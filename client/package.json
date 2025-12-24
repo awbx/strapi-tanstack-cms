@@ -6,7 +6,10 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cms-sync": "cd ../sync-tool && pnpm run sync",
+    "cms-sync:watch": "cd ../sync-tool && pnpm run sync:watch",
+    "cms-types": "cd ../sync-tool && pnpm run types-only"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.0.6",
@@ -16,12 +19,15 @@
     "@tanstack/react-router-ssr-query": "^1.131.7",
     "@tanstack/react-start": "^1.132.0",
     "@tanstack/router-plugin": "^1.132.0",
+    "@types/qs": "^6.14.0",
     "lucide-react": "^0.561.0",
     "nitro": "latest",
+    "qs": "^6.14.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.0.6",
-    "vite-tsconfig-paths": "^6.0.2"
+    "vite-tsconfig-paths": "^6.0.2",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "^0.3.11",

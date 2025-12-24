@@ -1,118 +1,161 @@
-import { createFileRoute } from '@tanstack/react-router'
-import {
-  Zap,
-  Server,
-  Route as RouteIcon,
-  Shield,
-  Waves,
-  Sparkles,
-} from 'lucide-react'
+/**
+ * Homepage route
+ * Fetches page data from Strapi with slug '' or 'home'
+ */
 
-export const Route = createFileRoute('/')({ component: App })
+import { BlockManager } from "@/components/BlockManager";
+import { strapiClient } from "@/lib/strapi/fetcher";
+import type {
+  StrapiCollectionResponse,
+  StrapiPage,
+} from "@/lib/strapi/generated/types";
+import { createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 
-function App() {
-  const features = [
-    {
-      icon: <Zap className="w-12 h-12 text-cyan-400" />,
-      title: 'Powerful Server Functions',
-      description:
-        'Write server-side code that seamlessly integrates with your client components. Type-safe, secure, and simple.',
-    },
-    {
-      icon: <Server className="w-12 h-12 text-cyan-400" />,
-      title: 'Flexible Server Side Rendering',
-      description:
-        'Full-document SSR, streaming, and progressive enhancement out of the box. Control exactly what renders where.',
-    },
-    {
-      icon: <RouteIcon className="w-12 h-12 text-cyan-400" />,
-      title: 'API Routes',
-      description:
-        'Build type-safe API endpoints alongside your application. No separate backend needed.',
-    },
-    {
-      icon: <Shield className="w-12 h-12 text-cyan-400" />,
-      title: 'Strongly Typed Everything',
-      description:
-        'End-to-end type safety from server to client. Catch errors before they reach production.',
-    },
-    {
-      icon: <Waves className="w-12 h-12 text-cyan-400" />,
-      title: 'Full Streaming Support',
-      description:
-        'Stream data from server to client progressively. Perfect for AI applications and real-time updates.',
-    },
-    {
-      icon: <Sparkles className="w-12 h-12 text-cyan-400" />,
-      title: 'Next Generation Ready',
-      description:
-        'Built from the ground up for modern web applications. Deploy anywhere JavaScript runs.',
-    },
-  ]
+/**
+ * Server function to fetch the homepage from Strapi
+ * Tries both empty slug and 'home' slug
+ */
+const getHomepage = createServerFn({ method: "GET" }).handler(async () => {
+  console.log("[Server] Fetching homepage from Strapi");
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
-      <section className="relative py-20 px-6 text-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-purple-500/10"></div>
-        <div className="relative max-w-5xl mx-auto">
-          <div className="flex items-center justify-center gap-6 mb-6">
-            <img
-              src="/tanstack-circle-logo.png"
-              alt="TanStack Logo"
-              className="w-24 h-24 md:w-32 md:h-32"
-            />
-            <h1 className="text-6xl md:text-7xl font-black text-white [letter-spacing:-0.08em]">
-              <span className="text-gray-300">TANSTACK</span>{' '}
-              <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
-                START
-              </span>
-            </h1>
-          </div>
-          <p className="text-2xl md:text-3xl text-gray-300 mb-4 font-light">
-            The framework for next generation AI applications
-          </p>
-          <p className="text-lg text-gray-400 max-w-3xl mx-auto mb-8">
-            Full-stack framework powered by TanStack Router for React and Solid.
-            Build modern applications with server functions, streaming, and type
-            safety.
-          </p>
-          <div className="flex flex-col items-center gap-4">
-            <a
-              href="https://tanstack.com/start"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-8 py-3 bg-cyan-500 hover:bg-cyan-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50"
-            >
-              Documentation
-            </a>
-            <p className="text-gray-400 text-sm mt-2">
-              Begin your TanStack Start journey by editing{' '}
-              <code className="px-2 py-1 bg-slate-700 rounded text-cyan-400">
-                /src/routes/index.tsx
-              </code>
-            </p>
-          </div>
-        </div>
-      </section>
+  // Try with empty slug first
+  // Temporarily use wildcard populate for testing
+  let response = await strapiClient<StrapiCollectionResponse<StrapiPage>>(
+    "pages",
+    {
+      filters: { slug: "" },
+      populate: {
+        contentSections: { populate: "*" },
+        metadata: { populate: "*" },
+      },
+    }
+  );
 
-      <section className="py-16 px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6 hover:border-cyan-500/50 transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/10"
-            >
-              <div className="mb-4">{feature.icon}</div>
-              <h3 className="text-xl font-semibold text-white mb-3">
-                {feature.title}
-              </h3>
-              <p className="text-gray-400 leading-relaxed">
-                {feature.description}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
-  )
+  // If not found, try 'home' slug
+  if (!response?.data || response.data.length === 0) {
+    response = await strapiClient<StrapiCollectionResponse<StrapiPage>>(
+      "pages",
+      {
+        filters: { slug: "home" },
+        populate: {
+          contentSections: { populate: "*" },
+          metadata: { populate: "*" },
+        },
+      }
+    );
+  }
+
+  if (!response?.data || response.data.length === 0) {
+    console.error("[Server] Homepage not found in Strapi");
+    return null;
+  }
+
+  // In Strapi v5, data is returned directly (no attributes wrapper)
+  const page = response.data[0];
+
+  return page;
+});
+
+export const Route = createFileRoute("/")({
+  loader: async () => {
+    const page = await getHomepage();
+    return { page };
+  },
+
+  head: ({ loaderData }) => {
+    const { page } = loaderData ?? { page: null };
+
+    if (!page) {
+      return {
+        meta: [{ title: "Home" }],
+      };
+    }
+
+    return {
+      meta: [
+        {
+          title: page.metadata?.metaTitle ?? "Home",
+        },
+        {
+          name: "description",
+          content: page.metadata?.metaDescription ?? "",
+        },
+        // Open Graph tags
+        {
+          property: "og:title",
+          content: page.metadata?.metaTitle ?? "Home",
+        },
+        {
+          property: "og:description",
+          content: page.metadata?.metaDescription ?? "",
+        },
+        ...(page.metadata?.shareImage
+          ? [
+              {
+                property: "og:image",
+                content: `${
+                  import.meta.env.VITE_STRAPI_URL ?? "http://localhost:1337"
+                }${page.metadata.shareImage.url}`,
+              },
+            ]
+          : []),
+        // Twitter Card tags
+        {
+          name: "twitter:card",
+          content: page.metadata?.twitterCardType ?? "summary",
+        },
+        ...(page.metadata?.twitterUsername
+          ? [
+              {
+                name: "twitter:site",
+                content: `@${page.metadata.twitterUsername}`,
+              },
+            ]
+          : []),
+      ],
+    };
+  },
+
+  component: HomePage,
+});
+
+function HomePage() {
+  const { page } = Route.useLoaderData() ?? { page: null };
+
+  // Show message if no homepage found in Strapi
+  if (!page) {
+    return (
+      <div className="container mx-auto py-16 text-center">
+        <h1 className="text-4xl font-bold mb-4">Welcome</h1>
+        <p className="text-gray-600 mb-8">
+          No homepage found in Strapi. Create a page with slug "" or "home" in
+          Strapi to get started.
+        </p>
+        <p className="text-sm text-gray-500">
+          Tip: Run{" "}
+          <code className="px-2 py-1 bg-gray-100 rounded">
+            npm run cms-sync
+          </code>{" "}
+          to sync your components.
+        </p>
+      </div>
+    );
+  }
+
+  // Show message if page has no sections
+  if (!page.contentSections || page.contentSections.length === 0) {
+    return (
+      <div className="container mx-auto py-16 text-center">
+        <h1 className="text-4xl font-bold mb-4">{page.shortName ?? "Home"}</h1>
+        <p className="text-gray-600">
+          This page has no content sections yet. Add sections in Strapi to build
+          your homepage.
+        </p>
+      </div>
+    );
+  }
+
+  // Render dynamic sections from Strapi
+  return <BlockManager sections={page.contentSections} />;
 }
