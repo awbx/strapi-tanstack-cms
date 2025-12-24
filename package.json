@@ -1,0 +1,21 @@
+{
+  "name": "cms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Type-safe CMS with Strapi and TanStack Start",
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "dev:strapi": "pnpm --filter strapi develop",
+    "cms-sync": "pnpm --filter client cms-sync",
+    "build": "pnpm --filter client build",
+    "build:strapi": "pnpm --filter strapi build"
+  },
+  "keywords": [
+    "strapi",
+    "tanstack-start",
+    "cms",
+    "monorepo"
+  ],
+  "author": "",
+  "license": "MIT"
+}

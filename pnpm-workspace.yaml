@@ -1,0 +1,4 @@
+packages:
+  - 'client'
+  - 'strapi'
+  - 'sync-tool'
