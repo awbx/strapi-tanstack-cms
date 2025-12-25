@@ -4,7 +4,7 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
-import { BlockManager } from "@/components/BlockManager";
+import { BlockManager } from "@/components/block-manager";
 import { strapiClient } from "@/lib/strapi/fetcher";
 import type {
   StrapiCollectionResponse,

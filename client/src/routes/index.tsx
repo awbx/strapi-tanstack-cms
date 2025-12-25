@@ -3,7 +3,7 @@
  * Fetches page data from Strapi with slug '' or 'home'
  */
 
-import { BlockManager } from "@/components/BlockManager";
+import { BlockManager } from "@/components/block-manager";
 import { strapiClient } from "@/lib/strapi/fetcher";
 import type {
   StrapiCollectionResponse,
