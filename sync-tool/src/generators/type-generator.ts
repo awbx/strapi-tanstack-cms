@@ -2,37 +2,38 @@
  * Generates client-side TypeScript type definitions from Strapi component schemas
  */
 
-import type { ComponentSchema } from '../types.js'
-import { getReactComponentName } from '../utils/naming.js'
+import type { ComponentSchema } from "../types.js";
 
 /**
  * Generate client-side TypeScript types file content
  */
 export function generateClientTypes(schemas: ComponentSchema[]): string {
-  const timestamp = new Date().toISOString()
+  const timestamp = new Date().toISOString();
 
-  const sections: string[] = []
+  const sections: string[] = [];
 
   // Header
-  sections.push(generateHeader(timestamp))
+  sections.push(generateHeader(timestamp));
 
   // Base types
-  sections.push(generateBaseTypes())
+  sections.push(generateBaseTypes());
 
   // Component interfaces
-  const componentInterfaces = schemas.map((schema) => generateComponentInterface(schema))
-  sections.push(componentInterfaces.join('\n\n'))
+  const componentInterfaces = schemas.map((schema) =>
+    generateComponentInterface(schema)
+  );
+  sections.push(componentInterfaces.join("\n\n"));
 
   // Section union type
-  const sectionSchemas = schemas.filter((s) => s.isSection)
+  const sectionSchemas = schemas.filter((s) => s.isSection);
   if (sectionSchemas.length > 0) {
-    sections.push(generateSectionUnionType(sectionSchemas))
+    sections.push(generateSectionUnionType(sectionSchemas));
   }
 
   // Response wrapper types
-  sections.push(generateResponseTypes())
+  sections.push(generateResponseTypes());
 
-  return sections.join('\n\n')
+  return sections.join("\n\n");
 }
 
 /**
@@ -47,7 +48,7 @@ function generateHeader(timestamp: string): string {
  * This file contains TypeScript type definitions for all Strapi components.
  * These types are used throughout the TanStack Start client for type-safe
  * component rendering and data fetching.
- */`
+ */`;
 }
 
 /**
@@ -122,71 +123,73 @@ export interface StrapiCollectionResponse<T> {
   meta: StrapiMeta
 }
 
-export type StrapiResponse<T> = StrapiSingleResponse<T> | StrapiCollectionResponse<T>`
+export type StrapiResponse<T> = StrapiSingleResponse<T> | StrapiCollectionResponse<T>`;
 }
 
 /**
  * Generate TypeScript interface for a component
  */
 function generateComponentInterface(schema: ComponentSchema): string {
-  const { name, strapiId, attributes, displayName, description } = schema
+  const { name, strapiId, attributes, displayName, description } = schema;
 
-  const lines: string[] = []
+  const lines: string[] = [];
 
   // JSDoc comment
   if (displayName || description) {
-    lines.push('/**')
+    lines.push("/**");
     if (displayName) {
-      lines.push(` * ${displayName}`)
+      lines.push(` * ${displayName}`);
     }
-    if (description && description !== '') {
-      lines.push(` * ${description}`)
+    if (description && description !== "") {
+      lines.push(` * ${description}`);
     }
-    lines.push(` * Strapi component: ${strapiId}`)
-    lines.push(' */')
+    lines.push(` * Strapi component: ${strapiId}`);
+    lines.push(" */");
   } else {
-    lines.push(`/** Strapi component: ${strapiId} */`)
+    lines.push(`/** Strapi component: ${strapiId} */`);
   }
 
   // Interface declaration
-  lines.push(`export interface ${name} {`)
+  lines.push(`export interface ${name} {`);
 
   // __component discriminator
-  lines.push(`  __component: '${strapiId}'`)
+  lines.push(`  __component: '${strapiId}'`);
 
   // Attributes
   for (const attr of attributes) {
-    const optional = !attr.required ? '?' : ''
-    const typeStr = attr.type.clientType
+    const optional = !attr.required ? "?" : "";
+    const typeStr = attr.type.clientType;
 
     // Add JSDoc for the attribute if it has a default value
     if (attr.defaultValue) {
-      lines.push(`  /** Default: ${attr.defaultValue} */`)
+      lines.push(`  /** Default: ${attr.defaultValue} */`);
     }
 
-    lines.push(`  ${attr.name}${optional}: ${typeStr}`)
+    lines.push(`  ${attr.name}${optional}: ${typeStr}`);
   }
 
-  lines.push('}')
+  lines.push("}");
 
-  return lines.join('\n')
+  return lines.join("\n");
 }
 
 /**
  * Generate union type for all section components
  */
 function generateSectionUnionType(sectionSchemas: ComponentSchema[]): string {
-  const lines: string[] = []
+  const lines: string[] = [];
 
-  lines.push('/**')
-  lines.push(' * Union type of all section components that can be used in dynamic zones')
-  lines.push(' */')
-  lines.push('export type StrapiSection =')
+  lines.push("/**");
+  lines.push(
+    " * Union type of all section components that can be used in dynamic zones"
+  );
+  lines.push(" */");
+  lines.push("export type StrapiSection =");
 
-  const sectionTypes = sectionSchemas.map((s) => `  | ${s.name}`)
-  lines.push(sectionTypes.join('\n'))
+  const sectionTypes = sectionSchemas.map((s) => `  | ${s.name}`);
+  lines.push(sectionTypes.join("\n"));
 
-  return lines.join('\n')
+  return lines.join("\n");
 }
 
 /**
@@ -226,5 +229,5 @@ export interface StrapiGlobal {
   updatedAt: string
   publishedAt: string
   locale: string
-}`
+}`;
 }

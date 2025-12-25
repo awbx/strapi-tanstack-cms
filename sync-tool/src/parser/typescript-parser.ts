@@ -285,7 +285,7 @@ function mapStrapiTypeToClientType(strapiType: string): TypeInfo {
       .split(',')
       .map((v) => v.trim().replace(/['"]/g, ''))
 
-    const clientType = enumValuesStr.trim()
+    const clientType = enumValuesStr.split(',').map((v) => v.trim()).join(' | ')
 
     return {
       raw,

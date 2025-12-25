@@ -1,7 +1,7 @@
 /**
  * AUTO-GENERATED FILE - DO NOT EDIT MANUALLY
  * Generated from: strapi/types/generated/components.d.ts
- * Last sync: 2025-12-24T16:16:58.734Z
+ * Last sync: 2025-12-25T16:33:57.674Z
  *
  * This file contains TypeScript type definitions for all Strapi components.
  * These types are used throughout the TanStack Start client for type-safe
@@ -137,7 +137,7 @@ export interface ElementsLogos {
 export interface ElementsNotificationBanner {
   __component: 'elements.notification-banner'
   text?: StrapiRichText
-  type: 'alert', 'info', 'warning'
+  type: 'alert' | 'info' | 'warning'
 }
 
 /**
@@ -197,7 +197,7 @@ export interface LayoutNavbar {
 export interface LinksButton {
   __component: 'links.button'
   text?: string
-  type?: 'primary', 'secondary'
+  type?: 'primary' | 'secondary'
 }
 
 /**
@@ -209,7 +209,7 @@ export interface LinksButtonLink {
   /** Default: false */
   newTab?: boolean
   text?: string
-  type?: 'primary', 'secondary'
+  type?: 'primary' | 'secondary'
   url?: string
 }
 
