@@ -49,7 +49,16 @@ export const Route = createFileRoute("/$slug")({
 
   head: ({ loaderData }) => {
     if (!loaderData) {
-      return {};
+      return {
+        meta: [
+          {
+            charSet: "utf-8",
+          },
+          {
+            title: "Page Not Found",
+          },
+        ],
+      };
     }
     const { page } = loaderData;
 

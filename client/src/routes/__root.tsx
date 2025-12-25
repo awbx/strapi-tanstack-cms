@@ -1,23 +1,23 @@
+import { TanStackDevtools } from "@tanstack/react-devtools";
 import {
-  HeadContent,
-  Scripts,
   createRootRoute,
+  HeadContent,
   Outlet,
+  Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { TanStackDevtools } from "@tanstack/react-devtools";
 // import { createServerFn } from '@tanstack/start/server'
-import { strapiClient } from "@/lib/strapi/fetcher";
-import { globalPopulate } from "@/lib/strapi/populations";
-import type {
-  StrapiSingleResponse,
-  StrapiGlobal,
-} from "@/lib/strapi/generated/types";
-import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { Navbar } from "@/components/layout/navbar";
+import { strapiClient } from "@/lib/strapi/fetcher";
+import type {
+  StrapiGlobal,
+  StrapiSingleResponse,
+} from "@/lib/strapi/generated/types";
+import { globalPopulate } from "@/lib/strapi/populations";
 
-import appCss from "../styles.css?url";
 import { createServerFn } from "@tanstack/react-start";
+import appCss from "../styles.css?url";
 
 /**
  * Server function to fetch global settings from Strapi
@@ -53,7 +53,31 @@ export const Route = createRootRoute({
   },
 
   head: ({ loaderData }) => {
-    const { global } = loaderData ?? { global: null };
+    if (!loaderData?.global) {
+      return {
+        meta: [
+          {
+            charSet: "utf-8",
+          },
+          {
+            name: "viewport",
+            content: "width=device-width, initial-scale=1",
+          },
+          {
+            // TODO: change it to something more appropriate
+            title: "Project Name",
+          },
+        ],
+        links: [
+          {
+            rel: "stylesheet",
+            href: appCss,
+          },
+        ],
+      };
+    }
+
+    const { global } = loaderData;
 
     return {
       meta: [
@@ -65,11 +89,12 @@ export const Route = createRootRoute({
           content: "width=device-width, initial-scale=1",
         },
         {
-          title: global?.metadata?.metaTitle ?? "TanStack Start + Strapi",
+          // TODO: change it to something more appropriate
+          title: global.metadata?.metaTitle ?? "Project Name",
         },
         {
           name: "description",
-          content: global?.metadata?.metaDescription ?? "",
+          content: global.metadata?.metaDescription ?? "",
         },
       ],
       links: [
@@ -77,7 +102,7 @@ export const Route = createRootRoute({
           rel: "stylesheet",
           href: appCss,
         },
-        ...(global?.favicon
+        ...(global.favicon
           ? [
               {
                 rel: "icon",
@@ -95,7 +120,7 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  const { global } = Route.useLoaderData() ?? { global: null };
+  const { global } = Route.useLoaderData();
 
   return (
     <html lang="en">
