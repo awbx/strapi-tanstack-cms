@@ -10,18 +10,50 @@
  * Generated: 2025-12-24T15:38:23.426Z
  */
 
+import * as React from 'react'
+import { Text } from '@/components/generic/text'
+import { Image } from '@/components/generic/image'
+import { Link } from '@/components/links/link'
+import { cn } from '@/lib/utils'
 import type { ElementsFeatureRow } from '@/lib/strapi/generated/types'
 
-// Import nested components as needed:
-// import { Link } from '@/components/links/link'
-
-export function FeatureRow(props: ElementsFeatureRow) {
-  const { description, link, media, title } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface FeatureRowProps extends ElementsFeatureRow {
+  className?: string
+  reverse?: boolean
 }
+
+export const FeatureRow = React.forwardRef<HTMLDivElement, FeatureRowProps>(
+  ({ description, link, media, title, className, reverse = false }, ref) => {
+    return (
+      <div
+        ref={ref}
+        className={cn(
+          'grid grid-cols-1 lg:grid-cols-2 gap-12 items-center',
+          reverse && 'lg:grid-flow-dense',
+          className
+        )}
+      >
+        {/* Content */}
+        <div className={cn('flex flex-col gap-6', reverse && 'lg:col-start-2')}>
+          {title && <Text variant="h3">{title}</Text>}
+          {description && <Text variant="p" className="text-muted-foreground">{description}</Text>}
+          {link && <Link {...link} variant="default" className="w-fit" />}
+        </div>
+
+        {/* Media */}
+        {media && (
+          <div className={cn('relative', reverse && 'lg:col-start-1 lg:row-start-1')}>
+            <Image
+              media={media}
+              aspectRatio="video"
+              rounded="lg"
+              className="shadow-lg"
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
+)
+
+FeatureRow.displayName = 'FeatureRow'

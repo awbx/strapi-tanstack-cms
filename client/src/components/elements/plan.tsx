@@ -10,18 +10,71 @@
  * Generated: 2025-12-24T15:38:23.427Z
  */
 
+import * as React from 'react'
+import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Text } from '@/components/generic/text'
+import { Divider } from '@/components/generic/divider'
+import { Feature } from '@/components/elements/feature'
+import { cn } from '@/lib/utils'
 import type { ElementsPlan } from '@/lib/strapi/generated/types'
 
-// Import nested components as needed:
-// import { Feature } from '@/components/elements/feature'
-
-export function Plan(props: ElementsPlan) {
-  const { description, features, isRecommended, name, price, pricePeriod } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface PlanProps extends ElementsPlan {
+  className?: string
 }
+
+export const Plan = React.forwardRef<HTMLDivElement, PlanProps>(
+  ({ description, features, isRecommended, name, price, pricePeriod, className }, ref) => {
+    return (
+      <Card
+        ref={ref}
+        className={cn(
+          'relative flex flex-col',
+          isRecommended && 'border-primary shadow-lg ring-2 ring-primary',
+          className
+        )}
+      >
+        {isRecommended && (
+          <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+            <Badge variant="default">Recommended</Badge>
+          </div>
+        )}
+
+        <CardHeader className="space-y-4">
+          {name && <Text variant="h3">{name}</Text>}
+          {description && <Text variant="muted">{description}</Text>}
+
+          <div className="flex items-baseline gap-2">
+            {price !== null && price !== undefined && (
+              <>
+                <Text variant="h1" className="font-bold">
+                  ${price}
+                </Text>
+                {pricePeriod && (
+                  <Text variant="muted" className="text-base">
+                    {pricePeriod}
+                  </Text>
+                )}
+              </>
+            )}
+          </div>
+        </CardHeader>
+
+        {features && features.length > 0 && (
+          <>
+            <Divider spacing="sm" className="mx-6" />
+            <CardContent className="flex-1">
+              <div className="flex flex-col gap-3">
+                {features.map((feature, idx) => (
+                  <Feature key={idx} {...feature} />
+                ))}
+              </div>
+            </CardContent>
+          </>
+        )}
+      </Card>
+    )
+  }
+)
+
+Plan.displayName = 'Plan'

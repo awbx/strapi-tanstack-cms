@@ -10,15 +10,63 @@
  * Generated: 2025-12-24T15:38:23.427Z
  */
 
+import * as React from 'react'
+import { X } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { ElementsNotificationBanner } from '@/lib/strapi/generated/types'
 
-export function NotificationBanner(props: ElementsNotificationBanner) {
-  const { text, type } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface NotificationBannerProps extends ElementsNotificationBanner {
+  className?: string
+  dismissible?: boolean
+  onDismiss?: () => void
 }
+
+export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationBannerProps>(
+  ({ text, type, className, dismissible = true, onDismiss }, ref) => {
+    const [isDismissed, setIsDismissed] = React.useState(false)
+
+    const handleDismiss = () => {
+      setIsDismissed(true)
+      onDismiss?.()
+    }
+
+    if (isDismissed || !text) return null
+
+    // Map Strapi types to Alert variants
+    const variantMap: Record<string, 'default' | 'destructive'> = {
+      alert: 'default',
+      info: 'default',
+      warning: 'default',
+      error: 'destructive',
+    }
+
+    const variant = type ? variantMap[type] || 'default' : 'default'
+
+    return (
+      <Alert ref={ref} variant={variant} className={cn('rounded-none border-x-0', className)}>
+        <div className="flex items-center justify-between gap-4 max-w-7xl mx-auto">
+          <AlertDescription
+            className="flex-1 text-center text-sm"
+            dangerouslySetInnerHTML={{ __html: text }}
+          />
+
+          {dismissible && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 shrink-0"
+              onClick={handleDismiss}
+              aria-label="Dismiss notification"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </Alert>
+    )
+  }
+)
+
+NotificationBanner.displayName = 'NotificationBanner'

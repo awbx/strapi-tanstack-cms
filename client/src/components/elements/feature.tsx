@@ -10,15 +10,30 @@
  * Generated: 2025-12-24T15:38:23.426Z
  */
 
+import * as React from 'react'
+import { Check } from 'lucide-react'
+import { Icon } from '@/components/generic/icon'
+import { Text } from '@/components/generic/text'
+import { cn } from '@/lib/utils'
 import type { ElementsFeature } from '@/lib/strapi/generated/types'
 
-export function Feature(props: ElementsFeature) {
-  const { name } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface FeatureProps extends ElementsFeature {
+  className?: string
 }
+
+export const Feature = React.forwardRef<HTMLDivElement, FeatureProps>(
+  ({ name, className }, ref) => {
+    if (!name) return null
+
+    return (
+      <div ref={ref} className={cn('flex items-start gap-3', className)}>
+        <Icon icon={Check} size="sm" variant="primary" className="mt-0.5" />
+        <Text variant="small" className="flex-1">
+          {name}
+        </Text>
+      </div>
+    )
+  }
+)
+
+Feature.displayName = 'Feature'

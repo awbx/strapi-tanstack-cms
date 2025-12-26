@@ -10,18 +10,23 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionContent } from '@/components/generic/section-content'
+import { FeatureColumn } from '@/components/elements/feature-column'
 import type { SectionsFeatureColumnsGroup } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { FeatureColumn } from '@/components/elements/feature-column'
 
 export function FeatureColumnsGroup(props: SectionsFeatureColumnsGroup) {
   const { features } = props
 
-  // TODO: Implement component
+  if (!features || features.length === 0) return null
+
   return (
-    <section className="container mx-auto py-8">
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer>
+      <SectionContent layout="grid">
+        {features.map((feature, idx) => (
+          <FeatureColumn key={idx} {...feature} />
+        ))}
+      </SectionContent>
+    </SectionContainer>
   )
 }

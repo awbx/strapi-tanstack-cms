@@ -10,18 +10,32 @@
  * Generated: 2025-12-24T15:38:23.426Z
  */
 
+import * as React from 'react'
+import { Text } from '@/components/generic/text'
+import { Link } from '@/components/links/link'
+import { cn } from '@/lib/utils'
 import type { ElementsFooterSection } from '@/lib/strapi/generated/types'
 
-// Import nested components as needed:
-// import { Link } from '@/components/links/link'
-
-export function FooterSection(props: ElementsFooterSection) {
-  const { links, title } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface FooterSectionProps extends ElementsFooterSection {
+  className?: string
 }
+
+export const FooterSection = React.forwardRef<HTMLDivElement, FooterSectionProps>(
+  ({ links, title, className }, ref) => {
+    return (
+      <div ref={ref} className={cn('flex flex-col gap-4', className)}>
+        {title && <Text variant="large" className="font-semibold">{title}</Text>}
+
+        {links && links.length > 0 && (
+          <nav className="flex flex-col gap-2" aria-label={title ?? 'Footer section'}>
+            {links.map((link, idx) => (
+              <Link key={idx} {...link} variant="muted" className="text-sm" />
+            ))}
+          </nav>
+        )}
+      </div>
+    )
+  }
+)
+
+FooterSection.displayName = 'FooterSection'

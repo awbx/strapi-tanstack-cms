@@ -10,19 +10,26 @@
  * Generated: 2025-12-24T15:38:23.430Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionHeader } from '@/components/generic/section-header'
+import { SectionContent } from '@/components/generic/section-content'
+import { Plan } from '@/components/elements/plan'
 import type { SectionsPricing } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { Plan } from '@/components/elements/plan'
 
 export function Pricing(props: SectionsPricing) {
   const { plans, title } = props
 
-  // TODO: Implement component
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer background="muted">
+      {title && <SectionHeader title={title} align="center" />}
+
+      {plans && plans.length > 0 && (
+        <SectionContent layout="grid" className="mt-12">
+          {plans.map((plan, idx) => (
+            <Plan key={idx} {...plan} />
+          ))}
+        </SectionContent>
+      )}
+    </SectionContainer>
   )
 }

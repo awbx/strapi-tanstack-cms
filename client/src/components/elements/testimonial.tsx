@@ -10,15 +10,75 @@
  * Generated: 2025-12-24T15:38:23.427Z
  */
 
+import * as React from 'react'
+import { Quote } from 'lucide-react'
+import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card'
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { Text } from '@/components/generic/text'
+import { Image } from '@/components/generic/image'
+import { Icon } from '@/components/generic/icon'
+import { Link } from '@/components/links/link'
+import { cn } from '@/lib/utils'
+import { normalizeStrapiUrl } from '@/lib/utils/url'
 import type { ElementsTestimonial } from '@/lib/strapi/generated/types'
 
-export function Testimonial(props: ElementsTestimonial) {
-  const { authorName, authorTitle, link, logo, picture, text } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface TestimonialProps extends ElementsTestimonial {
+  className?: string
 }
+
+export const Testimonial = React.forwardRef<HTMLDivElement, TestimonialProps>(
+  ({ authorName, authorTitle, link, logo, picture, text, className }, ref) => {
+    const avatarSrc = picture ? normalizeStrapiUrl(picture.url) : undefined
+    const initials = authorName
+      ? authorName
+          .split(' ')
+          .map((n) => n[0])
+          .join('')
+          .toUpperCase()
+      : '?'
+
+    return (
+      <Card ref={ref} className={cn('flex flex-col h-full', className)}>
+        <CardHeader>
+          <Icon icon={Quote} size="lg" variant="muted" />
+        </CardHeader>
+
+        <CardContent className="flex-1">
+          {text && (
+            <Text variant="p" className="italic">
+              "{text}"
+            </Text>
+          )}
+        </CardContent>
+
+        <CardFooter className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Avatar>
+              {avatarSrc && <AvatarImage src={avatarSrc} alt={authorName ?? ''} />}
+              <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+
+            <div className="flex flex-col">
+              {authorName && <Text variant="small" className="font-semibold">{authorName}</Text>}
+              {authorTitle && <Text variant="muted" className="text-xs">{authorTitle}</Text>}
+            </div>
+          </div>
+
+          {logo && (
+            <div className="h-8 w-20 flex items-center justify-end">
+              <Image media={logo} className="h-full w-auto grayscale opacity-50" aspectRatio="auto" />
+            </div>
+          )}
+        </CardFooter>
+
+        {link && (
+          <div className="px-6 pb-6">
+            <Link url={link} text="Read more" variant="default" __component="links.link" newTab={false} />
+          </div>
+        )}
+      </Card>
+    )
+  }
+)
+
+Testimonial.displayName = 'Testimonial'

@@ -10,15 +10,41 @@
  * Generated: 2025-12-24T15:38:23.427Z
  */
 
-import type { ElementsLogos } from '@/lib/strapi/generated/types'
+import * as React from 'react'
+import { Text } from '@/components/generic/text'
+import { Image } from '@/components/generic/image'
+import { cn } from '@/lib/utils'
+import type { ElementsLogos, StrapiMedia } from '@/lib/strapi/generated/types'
 
-export function Logos(props: ElementsLogos) {
-  const { logo, title } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface LogosProps extends ElementsLogos {
+  className?: string
 }
+
+export const Logos = React.forwardRef<HTMLDivElement, LogosProps>(
+  ({ logo, title, className }, ref) => {
+    // logo is a single StrapiMedia, not an array
+    if (!logo) return null
+
+    // If logo is actually an array (check at runtime)
+    const logoArray = Array.isArray(logo) ? logo : [logo]
+
+    return (
+      <div ref={ref} className={cn('space-y-8', className)}>
+        {title && <Text variant="muted" align="center" className="text-sm uppercase tracking-wide">{title}</Text>}
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-8 items-center">
+          {logoArray.map((logoItem: StrapiMedia, idx: number) => (
+            <div
+              key={idx}
+              className="flex items-center justify-center h-12 transition-all grayscale hover:grayscale-0 opacity-50 hover:opacity-100"
+            >
+              <Image media={logoItem} className="max-h-full w-auto max-w-full" aspectRatio="auto" />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+)
+
+Logos.displayName = 'Logos'

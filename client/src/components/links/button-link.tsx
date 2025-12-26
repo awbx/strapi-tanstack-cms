@@ -10,15 +10,130 @@
  * Generated: 2025-12-24T15:38:23.428Z
  */
 
+import * as React from 'react'
+import { Link as TanStackLink } from '@tanstack/react-router'
+import { cva, type VariantProps } from 'class-variance-authority'
+import { type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { isExternalUrl } from '@/lib/utils/url'
+import { Spinner } from '@/components/ui/spinner'
 import type { LinksButtonLink } from '@/lib/strapi/generated/types'
 
-export function ButtonLink(props: LinksButtonLink) {
-  const { newTab, text, type, url } = props
+const buttonLinkVariants = cva(
+  'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+        outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        link: 'text-primary underline-offset-4 hover:underline',
+      },
+      size: {
+        sm: 'h-9 px-3 text-xs',
+        md: 'h-10 px-4 py-2',
+        lg: 'h-11 px-8 text-base',
+      },
+    },
+    defaultVariants: {
+      variant: 'primary',
+      size: 'md',
+    },
+  }
+)
 
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface ButtonLinkProps
+  extends LinksButtonLink,
+    Omit<VariantProps<typeof buttonLinkVariants>, 'variant'> {
+  className?: string
+  loading?: boolean
+  disabled?: boolean
+  icon?: LucideIcon
+  iconPosition?: 'left' | 'right'
+  children?: React.ReactNode
 }
+
+export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
+  (
+    {
+      text,
+      url,
+      type,
+      newTab,
+      className,
+      loading = false,
+      disabled = false,
+      icon: IconComponent,
+      iconPosition = 'left',
+      size,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    if (!url) return null
+
+    // Map Strapi button types to component variants
+    const variantMap: Record<string, 'primary' | 'secondary' | 'outline' | 'ghost' | 'link'> = {
+      primary: 'primary',
+      secondary: 'secondary',
+      outline: 'outline',
+      ghost: 'ghost',
+      link: 'link',
+    }
+
+    const variant = type ? variantMap[type] || 'primary' : 'primary'
+    const displayText = children ?? text
+    const isExternal = isExternalUrl(url)
+
+    const content = (
+      <>
+        {loading && <Spinner className="h-4 w-4" />}
+        {!loading && IconComponent && iconPosition === 'left' && (
+          <IconComponent className="h-4 w-4" aria-hidden="true" />
+        )}
+        {displayText}
+        {!loading && IconComponent && iconPosition === 'right' && (
+          <IconComponent className="h-4 w-4" aria-hidden="true" />
+        )}
+      </>
+    )
+
+    const commonProps = {
+      className: cn(buttonLinkVariants({ variant, size, className })),
+      'aria-disabled': disabled || loading,
+      onClick: disabled || loading ? (e: React.MouseEvent) => e.preventDefault() : undefined,
+    }
+
+    // External link
+    if (isExternal) {
+      return (
+        <a
+          ref={ref}
+          href={url}
+          target={newTab ? '_blank' : undefined}
+          rel={newTab ? 'noopener noreferrer' : undefined}
+          {...commonProps}
+          {...props}
+        >
+          {content}
+        </a>
+      )
+    }
+
+    // Internal link using TanStack Router
+    return (
+      <TanStackLink
+        ref={ref as any}
+        to={url}
+        {...commonProps}
+        {...props}
+      >
+        {content}
+      </TanStackLink>
+    )
+  }
+)
+
+ButtonLink.displayName = 'ButtonLink'

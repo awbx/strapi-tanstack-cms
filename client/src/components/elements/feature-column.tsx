@@ -10,15 +10,40 @@
  * Generated: 2025-12-24T15:38:23.426Z
  */
 
+import * as React from 'react'
+import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { Text } from '@/components/generic/text'
+import { Image } from '@/components/generic/image'
+import { cn } from '@/lib/utils'
 import type { ElementsFeatureColumn } from '@/lib/strapi/generated/types'
 
-export function FeatureColumn(props: ElementsFeatureColumn) {
-  const { description, icon, title } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface FeatureColumnProps extends ElementsFeatureColumn {
+  className?: string
 }
+
+export const FeatureColumn = React.forwardRef<HTMLDivElement, FeatureColumnProps>(
+  ({ description, icon, title, className }, ref) => {
+    return (
+      <Card
+        ref={ref}
+        className={cn('transition-all hover:shadow-md hover:-translate-y-1', className)}
+      >
+        <CardHeader className="space-y-4">
+          {icon && (
+            <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden">
+              <Image media={icon} className="h-6 w-6" aspectRatio="auto" />
+            </div>
+          )}
+          {title && <Text variant="h4">{title}</Text>}
+        </CardHeader>
+        {description && (
+          <CardContent>
+            <Text variant="muted">{description}</Text>
+          </CardContent>
+        )}
+      </Card>
+    )
+  }
+)
+
+FeatureColumn.displayName = 'FeatureColumn'

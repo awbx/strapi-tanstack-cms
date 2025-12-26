@@ -10,16 +10,36 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionHeader } from '@/components/generic/section-header'
+import { normalizeStrapiUrl } from '@/lib/utils/url'
 import type { SectionsLargeVideo } from '@/lib/strapi/generated/types'
 
 export function LargeVideo(props: SectionsLargeVideo) {
   const { description, poster, title, video } = props
 
-  // TODO: Implement component
+  if (!video) return null
+
+  const videoUrl = normalizeStrapiUrl(video.url)
+  const posterUrl = poster ? normalizeStrapiUrl(poster.url) : undefined
+
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer>
+      {(title || description) && (
+        <SectionHeader title={title} description={description} align="center" />
+      )}
+
+      <div className="mt-12 rounded-lg overflow-hidden shadow-2xl">
+        <video
+          controls
+          poster={posterUrl}
+          className="w-full aspect-video bg-black"
+          preload="metadata"
+        >
+          <source src={videoUrl} type={video.mime} />
+          Your browser does not support the video tag.
+        </video>
+      </div>
+    </SectionContainer>
   )
 }

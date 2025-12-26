@@ -69,6 +69,7 @@ export function BlockManager({ sections }: BlockManagerProps) {
           default:
             // TypeScript exhaustiveness check
             const _exhaustive: never = section
+            void _exhaustive
             console.warn(`Unknown component type: ${(section as any).__component}`)
             return null
         }

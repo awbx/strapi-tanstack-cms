@@ -1,0 +1,44 @@
+import * as React from 'react'
+import { cn } from '@/lib/utils'
+import { Text } from './text'
+import { Badge } from '@/components/ui/badge'
+
+export interface SectionHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+  label?: string
+  title?: string
+  description?: string
+  align?: 'left' | 'center' | 'right'
+}
+
+export const SectionHeader = React.forwardRef<HTMLDivElement, SectionHeaderProps>(
+  ({ label, title, description, align = 'left', className, children, ...props }, ref) => {
+    const alignClasses = {
+      left: 'text-left items-start',
+      center: 'text-center items-center',
+      right: 'text-right items-end',
+    }
+
+    return (
+      <div
+        ref={ref}
+        className={cn('flex flex-col gap-4', alignClasses[align], className)}
+        {...props}
+      >
+        {label && (
+          <Badge variant="secondary" className="w-fit">
+            {label}
+          </Badge>
+        )}
+        {title && <Text variant="h2">{title}</Text>}
+        {description && (
+          <Text variant="lead" className="max-w-2xl">
+            {description}
+          </Text>
+        )}
+        {children}
+      </div>
+    )
+  }
+)
+
+SectionHeader.displayName = 'SectionHeader'

@@ -10,14 +10,48 @@
  * Generated: 2025-12-24T15:38:23.428Z
  */
 
-import type { LayoutFooter } from "@/lib/strapi/generated/types";
-
-// Import nested components as needed:
-// import { FooterSection } from '@/components/elements/footer-section'
+import { ContentContainer } from './content-container'
+import { Image } from '@/components/generic/image'
+import { Text } from '@/components/generic/text'
+import { FooterSection } from '@/components/elements/footer-section'
+import { Divider } from '@/components/generic/divider'
+import type { LayoutFooter } from '@/lib/strapi/generated/types'
 
 export function Footer(props: LayoutFooter) {
-  const { columns, logo, smallText } = props;
+  const { columns, logo, smallText } = props
 
-  // TODO: Implement component
-  return <div>{/* Add your implementation here */}</div>;
+  return (
+    <footer className="border-t bg-muted/50">
+      <ContentContainer className="py-12 md:py-16">
+        {/* Main Footer Content */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-8">
+          {/* Brand Column */}
+          <div className="col-span-2">
+            {logo && (
+              <div className="mb-4">
+                <Image media={logo} className="h-8 w-auto" aspectRatio="auto" />
+              </div>
+            )}
+            {smallText && <Text variant="muted">{smallText}</Text>}
+          </div>
+
+          {/* Footer Columns */}
+          {columns &&
+            columns.map((column, idx) => (
+              <div key={idx} className="col-span-1">
+                <FooterSection {...column} />
+              </div>
+            ))}
+        </div>
+
+        <Divider spacing="lg" className="mt-8" />
+
+        <div className="flex flex-col md:flex-row justify-center items-center gap-4">
+          <Text variant="muted" className="text-xs text-center">
+            © {new Date().getFullYear()} All rights reserved.
+          </Text>
+        </div>
+      </ContentContainer>
+    </footer>
+  )
 }

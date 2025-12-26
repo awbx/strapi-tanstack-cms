@@ -10,15 +10,61 @@
  * Generated: 2025-12-24T15:38:23.428Z
  */
 
+import * as React from 'react'
+import { Link as TanStackLink } from '@tanstack/react-router'
+import { cn } from '@/lib/utils'
+import { isExternalUrl } from '@/lib/utils/url'
 import type { LinksLink } from '@/lib/strapi/generated/types'
 
-export function Link(props: LinksLink) {
-  const { newTab, text, url } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+const linkVariants = {
+  default: 'text-primary hover:underline underline-offset-4 transition-colors',
+  muted: 'text-muted-foreground hover:text-foreground transition-colors',
+  underline: 'underline underline-offset-4 hover:text-primary transition-colors',
+  none: 'hover:text-primary transition-colors',
 }
+
+export interface LinkProps extends LinksLink {
+  className?: string
+  children?: React.ReactNode
+  variant?: 'default' | 'muted' | 'underline' | 'none'
+}
+
+export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
+  ({ text, url, newTab, className, children, variant = 'default', ...props }, ref) => {
+    if (!url) return null
+
+    const displayText = children ?? text
+    const isExternal = isExternalUrl(url)
+    const variantClass = linkVariants[variant]
+
+    // External link
+    if (isExternal) {
+      return (
+        <a
+          ref={ref}
+          href={url}
+          target={newTab ? '_blank' : undefined}
+          rel={newTab ? 'noopener noreferrer' : undefined}
+          className={cn(variantClass, className)}
+          {...props}
+        >
+          {displayText}
+        </a>
+      )
+    }
+
+    // Internal link using TanStack Router
+    return (
+      <TanStackLink
+        ref={ref as any}
+        to={url}
+        className={cn(variantClass, className)}
+        {...props}
+      >
+        {displayText}
+      </TanStackLink>
+    )
+  }
+)
+
+Link.displayName = 'Link'

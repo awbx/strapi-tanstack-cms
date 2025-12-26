@@ -11,14 +11,83 @@
  */
 
 import type { MetaMetadata } from '@/lib/strapi/generated/types'
+import { generateSEOMeta } from './seo-meta'
+import { generateOpenGraphMeta, type OpenGraphConfig } from './opengraph-meta'
+import { generateTwitterMeta, type TwitterCardConfig } from './twitter-meta'
+import { normalizeStrapiUrl } from '@/lib/utils/url'
 
-export function Metadata(props: MetaMetadata) {
-  const { metaDescription, metaTitle, shareImage, twitterCardType, twitterUsername } = props
+export interface MetaDescriptor {
+  title?: string
+  name?: string
+  property?: string
+  content?: string
+  charSet?: string
+}
 
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+/**
+ * Convert Strapi metadata to TanStack Router meta descriptors
+ * Combines SEO, OpenGraph, and Twitter meta tags
+ */
+export function metadataToMeta(
+  metadata: MetaMetadata,
+  options?: {
+    titleSuffix?: string
+    siteName?: string
+    siteUrl?: string
+  }
+): MetaDescriptor[] {
+  const title = metadata.metaTitle || 'Page'
+  const description = metadata.metaDescription || ''
+  const fullTitle = options?.titleSuffix ? `${title} ${options.titleSuffix}` : title
+
+  // SEO Meta
+  const seoMeta = generateSEOMeta({
+    title: fullTitle,
+    description,
+  })
+
+  // OpenGraph Meta
+  const ogConfig: OpenGraphConfig = {
+    title,
+    description,
+    type: 'website',
+    siteName: options?.siteName,
+    url: options?.siteUrl,
+  }
+
+  if (metadata.shareImage) {
+    ogConfig.image = normalizeStrapiUrl(metadata.shareImage.url)
+    ogConfig.imageWidth = metadata.shareImage.width ?? undefined
+    ogConfig.imageHeight = metadata.shareImage.height ?? undefined
+    ogConfig.imageAlt = metadata.shareImage.alternativeText || title
+  }
+
+  const ogMeta = generateOpenGraphMeta(ogConfig)
+
+  // Twitter Card Meta
+  const twitterConfig: TwitterCardConfig = {
+    title,
+    description,
+    card: (metadata.twitterCardType as any) || 'summary',
+    site: metadata.twitterUsername ? `@${metadata.twitterUsername}` : undefined,
+    creator: metadata.twitterUsername ? `@${metadata.twitterUsername}` : undefined,
+  }
+
+  if (metadata.shareImage) {
+    twitterConfig.image = normalizeStrapiUrl(metadata.shareImage.url)
+    twitterConfig.imageAlt = metadata.shareImage.alternativeText || title
+  }
+
+  const twitterMeta = generateTwitterMeta(twitterConfig)
+
+  return [...seoMeta, ...ogMeta, ...twitterMeta]
+}
+
+/**
+ * Metadata component (not typically rendered, but can be used for reference)
+ */
+export function Metadata(_props: MetaMetadata) {
+  // This component is primarily for exporting helper functions
+  // The actual meta tags are generated in route configurations
+  return null
 }

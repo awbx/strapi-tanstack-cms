@@ -10,15 +10,23 @@
  * Generated: 2025-12-24T15:38:23.430Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { ContentContainer } from '@/components/layout/content-container'
 import type { SectionsRichText } from '@/lib/strapi/generated/types'
 
 export function RichText(props: SectionsRichText) {
   const { content } = props
 
-  // TODO: Implement component
+  if (!content) return null
+
   return (
-    <section className="container mx-auto py-8">
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer width="narrow" container={false}>
+      <ContentContainer width="md">
+        <div
+          className="prose prose-lg dark:prose-invert max-w-none"
+          dangerouslySetInnerHTML={{ __html: content }}
+        />
+      </ContentContainer>
+    </SectionContainer>
   )
 }

@@ -10,19 +10,69 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
+import { Badge } from '@/components/ui/badge'
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionContent } from '@/components/generic/section-content'
+import { Text } from '@/components/generic/text'
+import { Image } from '@/components/generic/image'
+import { ButtonLink } from '@/components/links/button-link'
 import type { SectionsHero } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { ButtonLink } from '@/components/links/button-link'
 
 export function Hero(props: SectionsHero) {
   const { buttons, description, label, picture, smallTextWithLink, title } = props
 
-  // TODO: Implement component
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer layout="hero" background="gradient">
+      <SectionContent layout={picture ? 'split' : 'default'} align="center">
+        {/* Content */}
+        <div className="flex flex-col gap-6">
+          {label && (
+            <div>
+              <Badge variant="secondary" className="w-fit">
+                {label}
+              </Badge>
+            </div>
+          )}
+
+          {title && <Text variant="h1">{title}</Text>}
+
+          {description && (
+            <Text variant="lead" className="max-w-2xl">
+              {description}
+            </Text>
+          )}
+
+          {buttons && buttons.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {buttons.map((button, idx) => (
+                <ButtonLink key={idx} {...button} />
+              ))}
+            </div>
+          )}
+
+          {smallTextWithLink && (
+            <Text variant="small" className="text-muted-foreground">
+              {typeof smallTextWithLink === 'string'
+                ? smallTextWithLink
+                : smallTextWithLink.children?.map((child: any) => child.text || '').join('') || ''
+              }
+            </Text>
+          )}
+        </div>
+
+        {/* Image */}
+        {picture && (
+          <div className="relative">
+            <Image
+              media={picture}
+              aspectRatio="video"
+              rounded="lg"
+              className="shadow-2xl"
+              priority
+            />
+          </div>
+        )}
+      </SectionContent>
+    </SectionContainer>
   )
 }

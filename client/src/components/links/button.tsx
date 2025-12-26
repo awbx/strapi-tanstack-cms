@@ -10,15 +10,71 @@
  * Generated: 2025-12-24T15:38:23.428Z
  */
 
+import * as React from 'react'
+import { type LucideIcon } from 'lucide-react'
+import { Button as UIButton } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import type { LinksButton } from '@/lib/strapi/generated/types'
 
-export function Button(props: LinksButton) {
-  const { text, type } = props
-
-  // TODO: Implement component
-  return (
-    <div>
-      {/* Add your implementation here */}
-    </div>
-  )
+export interface ButtonProps extends LinksButton {
+  className?: string
+  loading?: boolean
+  disabled?: boolean
+  icon?: LucideIcon
+  iconPosition?: 'left' | 'right'
+  children?: React.ReactNode
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
 }
+
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  (
+    {
+      text,
+      type,
+      className,
+      loading = false,
+      disabled = false,
+      icon: IconComponent,
+      iconPosition = 'left',
+      children,
+      onClick,
+      ...props
+    },
+    ref
+  ) => {
+    // Map Strapi button types to shadcn UI Button variants
+    const variantMap: Record<string, 'default' | 'secondary' | 'outline' | 'ghost' | 'link' | 'destructive'> = {
+      primary: 'default',
+      secondary: 'secondary',
+      outline: 'outline',
+      ghost: 'ghost',
+      link: 'link',
+      destructive: 'destructive',
+    }
+
+    const variant = type ? variantMap[type] || 'default' : 'default'
+    const displayText = children ?? text
+
+    return (
+      <UIButton
+        ref={ref}
+        variant={variant}
+        disabled={disabled || loading}
+        className={className}
+        onClick={onClick}
+        {...props}
+      >
+        {loading && <Spinner className="h-4 w-4" />}
+        {!loading && IconComponent && iconPosition === 'left' && (
+          <IconComponent className="h-4 w-4" aria-hidden="true" />
+        )}
+        {displayText}
+        {!loading && IconComponent && iconPosition === 'right' && (
+          <IconComponent className="h-4 w-4" aria-hidden="true" />
+        )}
+      </UIButton>
+    )
+  }
+)
+
+Button.displayName = 'Button'

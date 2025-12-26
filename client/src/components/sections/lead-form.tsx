@@ -10,19 +10,58 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
+import { useState } from 'react'
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionContent } from '@/components/generic/section-content'
+import { Text } from '@/components/generic/text'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/links/button'
 import type { SectionsLeadForm } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { Button } from '@/components/links/button'
 
 export function LeadForm(props: SectionsLeadForm) {
   const { emailPlaceholder, location, submitButton, title } = props
+  const [email, setEmail] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // TODO: Implement component
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+
+    // TODO: Implement actual form submission logic
+    console.log('Form submitted:', { email, location })
+
+    // Simulate API call
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    setIsSubmitting(false)
+    setEmail('')
+  }
+
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer background="muted">
+      <SectionContent layout={location === 'left' ? 'split' : 'default'} align="center">
+        {title && (
+          <div className="flex flex-col gap-4">
+            <Text variant="h2">{title}</Text>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="w-full max-w-md">
+          <div className="flex gap-3">
+            <Input
+              type="email"
+              placeholder={emailPlaceholder || 'Enter your email'}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="flex-1"
+            />
+            {submitButton && (
+              <Button {...submitButton} loading={isSubmitting} />
+            )}
+          </div>
+        </form>
+      </SectionContent>
+    </SectionContainer>
   )
 }

@@ -10,19 +10,27 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { Text } from '@/components/generic/text'
+import { ButtonLink } from '@/components/links/button-link'
 import type { SectionsBottomActions } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { ButtonLink } from '@/components/links/button-link'
 
 export function BottomActions(props: SectionsBottomActions) {
   const { buttons, title } = props
 
-  // TODO: Implement component
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer background="primary">
+      <div className="flex flex-col items-center gap-8 text-center">
+        {title && <Text variant="h2">{title}</Text>}
+
+        {buttons && buttons.length > 0 && (
+          <div className="flex flex-wrap gap-3 justify-center">
+            {buttons.map((button, idx) => (
+              <ButtonLink key={idx} {...button} size="lg" />
+            ))}
+          </div>
+        )}
+      </div>
+    </SectionContainer>
   )
 }

@@ -10,21 +10,42 @@
  * Generated: 2025-12-24T15:38:23.430Z
  */
 
+import { SectionContainer } from '@/components/generic/section-container'
+import { SectionHeader } from '@/components/generic/section-header'
+import { SectionContent } from '@/components/generic/section-content'
+import { Testimonial } from '@/components/elements/testimonial'
+import { Logos } from '@/components/elements/logos'
+import { Link } from '@/components/links/link'
 import type { SectionsTestimonialsGroup } from '@/lib/strapi/generated/types'
-
-// Import nested components as needed:
-// import { Link } from '@/components/links/link'
-// import { Logos } from '@/components/elements/logos'
-// import { Testimonial } from '@/components/elements/testimonial'
 
 export function TestimonialsGroup(props: SectionsTestimonialsGroup) {
   const { description, link, logos, testimonials, title } = props
 
-  // TODO: Implement component
   return (
-    <section className="container mx-auto py-8">
-      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
-      {/* Add your implementation here */}
-    </section>
+    <SectionContainer>
+      <SectionHeader title={title} description={description} align="center" />
+
+      {testimonials && testimonials.length > 0 && (
+        <SectionContent layout="grid" className="mt-12">
+          {testimonials.map((testimonial, idx) => (
+            <Testimonial key={idx} {...testimonial} />
+          ))}
+        </SectionContent>
+      )}
+
+      {link && (
+        <div className="mt-8 text-center">
+          <Link {...link} variant="default" />
+        </div>
+      )}
+
+      {logos && Array.isArray(logos) && logos.length > 0 && (
+        <div className="mt-16 space-y-8">
+          {logos.map((logoItem, idx) => (
+            <Logos key={idx} {...logoItem} />
+          ))}
+        </div>
+      )}
+    </SectionContainer>
   )
 }
