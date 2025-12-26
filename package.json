@@ -4,11 +4,9 @@
   "private": true,
   "description": "Type-safe CMS with Strapi and TanStack Start",
   "scripts": {
-    "dev": "NODE_ENV=development turbo run dev --filter=client",
-    "dev:strapi": "NODE_ENV=development turbo run develop --filter=strapi",
+    "dev": "NODE_ENV=development turbo run dev",
     "cms-sync": "pnpm -F sync-tool run sync",
     "build": "NODE_ENV=production turbo run build",
-    "build:strapi": "NODE_ENV=production turbo run build --filter=strapi",
     "test": "turbo run test",
     "clean": "turbo run clean && git clean -xdf node_modules .turbo"
   },
