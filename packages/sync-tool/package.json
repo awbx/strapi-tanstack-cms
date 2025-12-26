@@ -11,7 +11,8 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "sync": "tsx src/cli.ts sync",
-    "sync:watch": "tsx src/cli.ts sync --watch"
+    "sync:watch": "tsx src/cli.ts sync --watch",
+    "clean": "git clean -xdf node_modules dist .turbo"
   },
   "keywords": [
     "strapi",

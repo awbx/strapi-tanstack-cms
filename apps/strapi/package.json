@@ -9,7 +9,8 @@
     "develop": "strapi develop",
     "dev": "strapi develop",
     "start": "strapi start",
-    "strapi": "strapi"
+    "strapi": "strapi",
+    "clean": "git clean -xdf node_modules dist .turbo"
   },
   "dependencies": {
     "@strapi/plugin-cloud": "5.33.0",

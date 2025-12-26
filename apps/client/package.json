@@ -7,9 +7,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "cms-sync": "cd ../sync-tool && pnpm run sync",
-    "cms-sync:watch": "cd ../sync-tool && pnpm run sync:watch",
-    "cms-types": "cd ../sync-tool && pnpm run types-only"
+    "cms-sync": "cd ../../packages/sync-tool && pnpm run sync",
+    "cms-sync:watch": "cd ../../packages/sync-tool && pnpm run sync:watch",
+    "cms-types": "cd ../../packages/sync-tool && pnpm run types-only",
+    "clean": "git clean -xdf node_modules dist dist-ssr .next .vinxi .output .turbo"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

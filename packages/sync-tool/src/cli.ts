@@ -20,9 +20,9 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 // Paths (relative to project root)
-const PROJECT_ROOT = path.resolve(__dirname, '../..')
-const STRAPI_COMPONENTS_FILE = path.join(PROJECT_ROOT, 'strapi/types/generated/components.d.ts')
-const CLIENT_DIR = path.join(PROJECT_ROOT, 'client/src')
+const PROJECT_ROOT = path.resolve(__dirname, '../../..')
+const STRAPI_COMPONENTS_FILE = path.join(PROJECT_ROOT, 'apps/strapi/types/generated/components.d.ts')
+const CLIENT_DIR = path.join(PROJECT_ROOT, 'apps/client/src')
 
 const program = new Command()
 

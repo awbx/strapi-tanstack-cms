@@ -4,11 +4,13 @@
   "private": true,
   "description": "Type-safe CMS with Strapi and TanStack Start",
   "scripts": {
-    "dev": "pnpm --filter client dev",
-    "dev:strapi": "pnpm --filter strapi develop",
-    "cms-sync": "pnpm --filter client cms-sync",
-    "build": "pnpm --filter client build",
-    "build:strapi": "pnpm --filter strapi build"
+    "dev": "NODE_ENV=development turbo run dev --filter=client",
+    "dev:strapi": "NODE_ENV=development turbo run develop --filter=strapi",
+    "cms-sync": "pnpm -F sync-tool run sync",
+    "build": "NODE_ENV=production turbo run build",
+    "build:strapi": "NODE_ENV=production turbo run build --filter=strapi",
+    "test": "turbo run test",
+    "clean": "turbo run clean && git clean -xdf node_modules .turbo"
   },
   "keywords": [
     "strapi",
@@ -17,5 +19,8 @@
     "monorepo"
   ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "turbo": "^2.7.2"
+  }
 }
