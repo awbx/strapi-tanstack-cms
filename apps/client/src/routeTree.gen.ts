@@ -9,9 +9,23 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as EventsRouteImport } from './routes/events'
+import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
+import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
 
+const EventsRoute = EventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArticlesRoute = ArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SlugRoute = SlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -22,35 +36,92 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
+  id: '/$eventSlug',
+  path: '/$eventSlug',
+  getParentRoute: () => EventsRoute,
+} as any)
+const ArticlesArticleSlugRoute = ArticlesArticleSlugRouteImport.update({
+  id: '/$articleSlug',
+  path: '/$articleSlug',
+  getParentRoute: () => ArticlesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/articles': typeof ArticlesRouteWithChildren
+  '/events': typeof EventsRouteWithChildren
+  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/events/$eventSlug': typeof EventsEventSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/articles': typeof ArticlesRouteWithChildren
+  '/events': typeof EventsRouteWithChildren
+  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/events/$eventSlug': typeof EventsEventSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/articles': typeof ArticlesRouteWithChildren
+  '/events': typeof EventsRouteWithChildren
+  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/events/$eventSlug': typeof EventsEventSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$slug'
+  fullPaths:
+    | '/'
+    | '/$slug'
+    | '/articles'
+    | '/events'
+    | '/articles/$articleSlug'
+    | '/events/$eventSlug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$slug'
-  id: '__root__' | '/' | '/$slug'
+  to:
+    | '/'
+    | '/$slug'
+    | '/articles'
+    | '/events'
+    | '/articles/$articleSlug'
+    | '/events/$eventSlug'
+  id:
+    | '__root__'
+    | '/'
+    | '/$slug'
+    | '/articles'
+    | '/events'
+    | '/articles/$articleSlug'
+    | '/events/$eventSlug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SlugRoute: typeof SlugRoute
+  ArticlesRoute: typeof ArticlesRouteWithChildren
+  EventsRoute: typeof EventsRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/events': {
+      id: '/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/articles': {
+      id: '/articles'
+      path: '/articles'
+      fullPath: '/articles'
+      preLoaderRoute: typeof ArticlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$slug': {
       id: '/$slug'
       path: '/$slug'
@@ -65,12 +136,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$eventSlug': {
+      id: '/events/$eventSlug'
+      path: '/$eventSlug'
+      fullPath: '/events/$eventSlug'
+      preLoaderRoute: typeof EventsEventSlugRouteImport
+      parentRoute: typeof EventsRoute
+    }
+    '/articles/$articleSlug': {
+      id: '/articles/$articleSlug'
+      path: '/$articleSlug'
+      fullPath: '/articles/$articleSlug'
+      preLoaderRoute: typeof ArticlesArticleSlugRouteImport
+      parentRoute: typeof ArticlesRoute
+    }
   }
 }
+
+interface ArticlesRouteChildren {
+  ArticlesArticleSlugRoute: typeof ArticlesArticleSlugRoute
+}
+
+const ArticlesRouteChildren: ArticlesRouteChildren = {
+  ArticlesArticleSlugRoute: ArticlesArticleSlugRoute,
+}
+
+const ArticlesRouteWithChildren = ArticlesRoute._addFileChildren(
+  ArticlesRouteChildren,
+)
+
+interface EventsRouteChildren {
+  EventsEventSlugRoute: typeof EventsEventSlugRoute
+}
+
+const EventsRouteChildren: EventsRouteChildren = {
+  EventsEventSlugRoute: EventsEventSlugRoute,
+}
+
+const EventsRouteWithChildren =
+  EventsRoute._addFileChildren(EventsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRoute: SlugRoute,
+  ArticlesRoute: ArticlesRouteWithChildren,
+  EventsRoute: EventsRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
