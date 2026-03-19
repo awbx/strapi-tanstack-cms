@@ -314,6 +314,62 @@ async function importEvents() {
   }
 }
 
+async function createNavigation(name: string, slug: string) {
+  return strapi.db.query('plugin::navigation.navigation').create({
+    data: { name, slug, visible: true },
+  });
+}
+
+async function createNavItem(
+  master: { id: number },
+  item: {
+    title: string;
+    type: 'INTERNAL' | 'EXTERNAL' | 'WRAPPER';
+    path?: string;
+    externalPath?: string;
+    uiRouterKey: string;
+    menuAttached?: boolean;
+    order: number;
+    parent?: { id: number } | null;
+  }
+) {
+  return strapi.db.query('plugin::navigation.navigation-item').create({
+    data: {
+      ...item,
+      menuAttached: item.menuAttached ?? true,
+      collapsed: false,
+      master,
+    },
+  });
+}
+
+async function importNavigation() {
+  const existing = await strapi.db.query('plugin::navigation.navigation').count({});
+  if (existing > 0) return;
+
+  // ── Main navigation ──────────────────────────────────────────────
+  const mainNav = await createNavigation('Main Navigation', 'main-nav');
+
+  await createNavItem(mainNav, { title: 'Home',     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
+  await createNavItem(mainNav, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
+  await createNavItem(mainNav, { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
+
+  // ── Footer navigation (top-level = columns via WRAPPER) ──────────
+  const footerNav = await createNavigation('Footer Navigation', 'footer-nav');
+
+  const contentCol = await createNavItem(footerNav, {
+    title: 'Content', type: 'WRAPPER', uiRouterKey: 'content', menuAttached: false, order: 1,
+  });
+  await createNavItem(footerNav, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
+  await createNavItem(footerNav, { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
+
+  const companyCol = await createNavItem(footerNav, {
+    title: 'Company', type: 'WRAPPER', uiRouterKey: 'company', menuAttached: false, order: 2,
+  });
+  await createNavItem(footerNav, { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
+  await createNavItem(footerNav, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
+}
+
 async function importSeedData() {
   // Allow read of application content types
   await setPublicPermissions({
@@ -339,4 +395,5 @@ async function importSeedData() {
   await importCategories();
   await importArticles();
   await importEvents();
+  await importNavigation();
 }
