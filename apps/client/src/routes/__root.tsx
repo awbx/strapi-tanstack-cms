@@ -6,103 +6,57 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-// import { createServerFn } from '@tanstack/start/server'
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { strapiClient } from "@/lib/strapi/fetcher";
+import { fetchNavigation } from "@/lib/strapi/navigation";
 import type {
   StrapiGlobal,
   StrapiSingleResponse,
+  NavigationItem,
 } from "@/lib/strapi/generated/types";
 import { globalPopulate } from "@/lib/strapi/populations";
 
 import { createServerFn } from "@tanstack/react-start";
 import appCss from "../styles.css?url";
 
-/**
- * Server function to fetch global settings from Strapi
- */
 const getGlobalSettings = createServerFn({ method: "GET" }).handler(
   async () => {
-    console.log("[Server] Fetching global settings from Strapi");
-
-    const response = await strapiClient<StrapiSingleResponse<StrapiGlobal>>(
-      "global",
-      {
+    const [globalResponse, mainNav, footerNav] = await Promise.all([
+      strapiClient<StrapiSingleResponse<StrapiGlobal>>("global", {
         populate: globalPopulate,
-      }
-    );
+      }),
+      fetchNavigation("main-nav"),
+      fetchNavigation("footer-nav"),
+    ]);
 
-    if (!response?.data) {
-      console.warn("[Server] Global settings not found in Strapi");
-      return null;
-    }
-
-    // In Strapi v5, data is returned directly (no attributes wrapper)
-    const global = response.data;
-
-    console.log("[Server] Global settings loaded");
-    return global;
+    return {
+      global: globalResponse?.data ?? null,
+      mainNav,
+      footerNav,
+    };
   }
 );
 
 export const Route = createRootRoute({
-  loader: async () => {
-    const global = await getGlobalSettings();
-    return { global };
-  },
+  loader: async () => getGlobalSettings(),
 
   head: ({ loaderData }) => {
-    if (!loaderData?.global) {
-      return {
-        meta: [
-          {
-            charSet: "utf-8",
-          },
-          {
-            name: "viewport",
-            content: "width=device-width, initial-scale=1",
-          },
-          {
-            // TODO: change it to something more appropriate
-            title: "Project Name",
-          },
-        ],
-        links: [
-          {
-            rel: "stylesheet",
-            href: appCss,
-          },
-        ],
-      };
-    }
-
-    const { global } = loaderData;
+    const global = loaderData?.global ?? null;
 
     return {
       meta: [
-        {
-          charSet: "utf-8",
-        },
-        {
-          name: "viewport",
-          content: "width=device-width, initial-scale=1",
-        },
-        {
-          // TODO: change it to something more appropriate
-          title: global.metadata?.metaTitle ?? "Project Name",
-        },
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: global?.metadata?.metaTitle ?? "Project Name" },
         {
           name: "description",
-          content: global.metadata?.metaDescription ?? "",
+          content: global?.metadata?.metaDescription ?? "",
         },
       ],
       links: [
-        {
-          rel: "stylesheet",
-          href: appCss,
-        },
-        ...(global.favicon
+        { rel: "stylesheet", href: appCss },
+        ...(global?.favicon
           ? [
               {
                 rel: "icon",
@@ -120,7 +74,11 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  const { global } = Route.useLoaderData();
+  const { global, mainNav, footerNav } = Route.useLoaderData() ?? {
+    global: null,
+    mainNav: [] as NavigationItem[],
+    footerNav: [] as NavigationItem[],
+  };
 
   return (
     <html lang="en">
@@ -128,10 +86,8 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
-        {/* Render notification banner if exists */}
         {global?.notificationBanner && (
           <div className="bg-blue-600 text-white text-center py-2 text-sm">
-            {/* TODO: Render notification banner component */}
             <div
               dangerouslySetInnerHTML={{
                 __html: global.notificationBanner.text || "",
@@ -140,22 +96,24 @@ function RootComponent() {
           </div>
         )}
 
-        {/* Render navbar from Strapi */}
-        {global?.navbar && <Navbar {...global.navbar} />}
+        <Navbar
+          items={mainNav}
+          logo={global?.navbar?.logo ?? null}
+          button={global?.navbar?.button ?? null}
+        />
 
-        {/* Main content */}
         <main>
           <Outlet />
         </main>
 
-        {/* Render footer from Strapi */}
-        {global?.footer && <Footer {...global.footer} />}
+        <Footer
+          items={footerNav}
+          logo={global?.footer?.logo ?? null}
+          smallText={global?.footer?.smallText ?? null}
+        />
 
-        {/* Dev tools */}
         <TanStackDevtools
-          config={{
-            position: "bottom-right",
-          }}
+          config={{ position: "bottom-right" }}
           plugins={[
             {
               name: "Tanstack Router",
