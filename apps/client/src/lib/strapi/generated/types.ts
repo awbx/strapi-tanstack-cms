@@ -1,7 +1,7 @@
 /**
  * AUTO-GENERATED FILE - DO NOT EDIT MANUALLY
  * Generated from: strapi/types/generated/components.d.ts
- * Last sync: 2025-12-25T16:33:57.674Z
+ * Last sync: 2026-03-19T00:29:41.994Z
  *
  * This file contains TypeScript type definitions for all Strapi components.
  * These types are used throughout the TanStack Start client for type-safe
@@ -240,6 +240,20 @@ export interface MetaMetadata {
 }
 
 /**
+ * Articles Section
+ * Embeds latest articles in a page
+ * Strapi component: sections.articles-section
+ */
+export interface SectionsArticlesSection {
+  __component: 'sections.articles-section'
+  /** Default: 3 */
+  articlesCount?: number
+  description?: string
+  title?: string
+  viewAllLink?: LinksLink
+}
+
+/**
  * Bottom actions
  * Strapi component: sections.bottom-actions
  */
@@ -247,6 +261,22 @@ export interface SectionsBottomActions {
   __component: 'sections.bottom-actions'
   buttons?: LinksButtonLink[]
   title?: string
+}
+
+/**
+ * Events Section
+ * Embeds upcoming events in a page
+ * Strapi component: sections.events-section
+ */
+export interface SectionsEventsSection {
+  __component: 'sections.events-section'
+  description?: string
+  /** Default: 3 */
+  eventsCount?: number
+  title?: string
+  /** Default: true */
+  upcomingOnly?: boolean
+  viewAllLink?: LinksLink
 }
 
 /**
@@ -341,7 +371,9 @@ export interface SectionsTestimonialsGroup {
  * Union type of all section components that can be used in dynamic zones
  */
 export type StrapiSection =
+  | SectionsArticlesSection
   | SectionsBottomActions
+  | SectionsEventsSection
   | SectionsFeatureColumnsGroup
   | SectionsFeatureRowsGroup
   | SectionsHero
@@ -382,5 +414,66 @@ export interface StrapiGlobal {
   createdAt: string
   updatedAt: string
   publishedAt: string
+  locale: string
+}
+
+/**
+ * Category content type
+ */
+export interface StrapiCategory {
+  id: number
+  documentId: string
+  name: string
+  slug: string
+  description?: string | null
+  createdAt: string
+  updatedAt: string
+  locale: string
+}
+
+/**
+ * Article content type
+ */
+export interface StrapiArticle {
+  id: number
+  documentId: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: StrapiRichText[] | null
+  coverImage?: StrapiMedia | null
+  author?: string | null
+  readingTime?: number | null
+  category?: StrapiCategory | null
+  metadata?: MetaMetadata | null
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
+  locale: string
+}
+
+/**
+ * Event content type
+ */
+export interface StrapiEvent {
+  id: number
+  documentId: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  description?: StrapiRichText[] | null
+  coverImage?: StrapiMedia | null
+  startDate: string
+  endDate?: string | null
+  location?: string | null
+  registrationUrl?: string | null
+  isFeatured: boolean
+  eventStatus: 'upcoming' | 'ongoing' | 'past' | 'cancelled'
+  organizer?: string | null
+  category?: StrapiCategory | null
+  metadata?: MetaMetadata | null
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
   locale: string
 }
