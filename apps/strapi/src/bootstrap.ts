@@ -5,191 +5,188 @@ import en from '../data/en.json';
 import fr from '../data/fr.json';
 import { leadFormSubmissions } from '../data/lead-form-submissions.json';
 
-const data = {
-  globals: [en.global, fr.global],
-  pages: [...en.pages, ...fr.pages],
-  leadFormSubmissions,
-};
+// ─── Types ─────────────────────────────────────────────────────────────────────
 
-/**
- * This function will be called when the app is boostrapped.
- */
+type FileData = { filepath: string; originalFileName: string; size: number; mimetype: string };
+type FileMap = Record<string, FileData>;
+
+// ─── Bootstrap entry point ─────────────────────────────────────────────────────
+
 export async function bootstrap() {
-  const shouldImportSeedData = true;
-  if (shouldImportSeedData) {
-    try {
-      console.log('Setting up the template...');
-      await importSeedData();
-      console.log('Ready to go');
-    } catch (error) {
-      console.log('Could not import seed data');
-      console.error(error);
+  try {
+    console.log('[seed] Running seed...');
+    await seed();
+    console.log('[seed] Done.');
+  } catch (error) {
+    console.error('[seed] Failed:', error);
+  }
+}
+
+// ─── Seed orchestration ────────────────────────────────────────────────────────
+
+async function seed() {
+  await ensureLocale('fr', 'French (fr)');
+  await ensurePublicPermissions();
+  await seedGlobal();
+  await seedPages([...en.pages as any[], ...fr.pages as any[]]);
+  await seedCollection('lead-form-submission', leadFormSubmissions as any[]);
+  await seedCategories();
+  await seedArticles();
+  await seedEvents();
+  await seedNavigations();
+}
+
+// ─── Locale ────────────────────────────────────────────────────────────────────
+
+async function ensureLocale(code: string, name: string) {
+  const existing = await strapi.db.query('plugin::i18n.locale').findOne({ where: { code } });
+  if (!existing) {
+    await strapi.db.query('plugin::i18n.locale').create({ data: { code, name } });
+  }
+}
+
+// ─── Permissions ──────────────────────────────────────────────────────────────
+
+async function ensurePublicPermissions() {
+  const publicRole = await strapi.query('plugin::users-permissions.role').findOne({
+    where: { type: 'public' },
+  });
+
+  const permissions: Record<string, string[]> = {
+    global:                ['find'],
+    page:                  ['find', 'findOne'],
+    'lead-form-submission':['create'],
+    article:               ['find', 'findOne'],
+    event:                 ['find', 'findOne'],
+    category:              ['find', 'findOne'],
+  };
+
+  for (const [controller, actions] of Object.entries(permissions)) {
+    for (const action of actions) {
+      const actionKey = `api::${controller}.${controller}.${action}`;
+      const exists = await strapi.query('plugin::users-permissions.permission').findOne({
+        where: { action: actionKey, role: publicRole.id },
+      });
+      if (!exists) {
+        await strapi.query('plugin::users-permissions.permission').create({
+          data: { action: actionKey, role: publicRole.id },
+        });
+      }
     }
   }
 }
 
-async function isFirstRun() {
-  const pluginStore = strapi.store({
-    environment: strapi.config.environment,
-    type: 'type',
-    name: 'setup',
-  });
-  const initHasRun = await pluginStore.get({ key: 'initHasRun' });
-  await pluginStore.set({ key: 'initHasRun', value: true });
-  return !initHasRun;
+// ─── File helpers ──────────────────────────────────────────────────────────────
+
+function fileData(fileName: string): FileData {
+  const filepath = `./data/uploads/${fileName}`;
+  const size = fs.statSync(filepath).size;
+  const ext = fileName.split('.').pop()!;
+  return { filepath, originalFileName: fileName, size, mimetype: `image/${ext === 'svg' ? 'svg+xml' : ext}` };
 }
 
-async function setPublicPermissions(newPermissions) {
-  // Find the ID of the public role
-  const publicRole = await strapi.query('plugin::users-permissions.role').findOne({
-    where: {
-      type: 'public',
-    },
-  });
-
-  // Create the new permissions and link them to the public role
-  const allPermissionsToCreate = [];
-  Object.keys(newPermissions).map((controller) => {
-    const actions = newPermissions[controller];
-    const permissionsToCreate = actions.map((action) => {
-      return strapi.query('plugin::users-permissions.permission').create({
-        data: {
-          action: `api::${controller}.${controller}.${action}`,
-          role: publicRole.id,
-        },
-      });
-    });
-    allPermissionsToCreate.push(...permissionsToCreate);
-  });
-  await Promise.all(allPermissionsToCreate);
-}
-
-function getFileSizeInBytes(filePath) {
-  const stats = fs.statSync(filePath);
-  const fileSizeInBytes = stats['size'];
-  return fileSizeInBytes;
-}
-
-function getFileData(fileName) {
-  const filePath = `./data/uploads/${fileName}`;
-
-  // Parse the file metadata
-  const size = getFileSizeInBytes(filePath);
-  const ext = fileName.split('.').pop();
-  const mimeType = `image/${ext === 'svg' ? 'svg+xml' : ext}`;
-
-  return {
-    filepath: filePath,
-    originalFileName: fileName,
-    size,
-    mimetype: mimeType,
-  };
-}
-
-async function uploadFiles(
-  entry: Record<string, unknown>,
-  files: Record<string, { originalFileName: string; size: number; mimetype: string; filepath: string }>
-) {
+async function uploadFiles(entry: Record<string, unknown>, files: FileMap) {
   for (const [key, file] of Object.entries(files)) {
-    const [fileName] = file.originalFileName.split('.');
-    const uploadedFile = await strapi
+    const [name] = file.originalFileName.split('.');
+    const [uploaded] = await strapi
       .plugin('upload')
       .service('upload')
-      .upload({
-        files: file,
-        data: {
-          fileInfo: {
-            alternativeText: fileName,
-            caption: fileName,
-            name: fileName,
-          },
-        },
-      });
-    set(entry, key, uploadedFile[0].id);
+      .upload({ files: file, data: { fileInfo: { alternativeText: name, caption: name, name } } });
+    set(entry, key, uploaded.id);
   }
 }
 
-// Create an entry, attach files if any, and return the documentId
-async function createEntry(
+// ─── Document helpers ──────────────────────────────────────────────────────────
+
+/** Creates a document only if none matching `where` exists in the DB. Returns documentId. */
+async function createIfNotExists(
   model: string,
-  entry: Record<string, unknown>,
-  files?: Record<string, { originalFileName: string; size: number; mimetype: string; filepath: string }>
+  where: Record<string, unknown>,
+  data: Record<string, unknown>,
+  files?: FileMap
 ): Promise<string | null> {
   try {
-    if (files) {
-      await uploadFiles(entry, files);
-    }
-    const created = await strapi.documents(`api::${model}.${model}` as any).create({
-      data: entry as any,
-    });
+    const existing = await strapi.db.query(`api::${model}.${model}`).findOne({ where });
+    if (existing) return (existing as any).document_id ?? (existing as any).documentId ?? null;
+
+    const entry = { ...data };
+    if (files) await uploadFiles(entry, files);
+    const created = await strapi.documents(`api::${model}.${model}` as any).create({ data: entry as any });
     return (created as any)?.documentId ?? null;
   } catch (e) {
-    console.log(e);
+    console.error(`[seed] createIfNotExists(${model}) failed:`, e);
     return null;
   }
 }
 
-// Add a localization to an existing document using update (avoids ai-localizations conflict)
-async function createLocalization(
+/** Adds a locale version to an existing document only if that locale doesn't already exist. */
+async function addLocaleIfNotExists(
   model: string,
   documentId: string,
   locale: string,
-  entry: Record<string, unknown>,
-  files?: Record<string, { originalFileName: string; size: number; mimetype: string; filepath: string }>
+  data: Record<string, unknown>,
+  files?: FileMap
 ): Promise<void> {
   try {
-    const data = { ...entry };
-    if (files) {
-      await uploadFiles(data, files);
-    }
-    await strapi.documents(`api::${model}.${model}` as any).update({
-      documentId,
-      locale,
-      data: data as any,
-    });
+    const existing = await strapi.db
+      .query(`api::${model}.${model}`)
+      .findOne({ where: { document_id: documentId, locale } });
+    if (existing) return;
+
+    const entry = { ...data };
+    if (files) await uploadFiles(entry, files);
+    await strapi
+      .documents(`api::${model}.${model}` as any)
+      .update({ documentId, locale, data: entry as any });
   } catch (e) {
-    console.log(e);
+    console.error(`[seed] addLocaleIfNotExists(${model}, ${locale}) failed:`, e);
   }
 }
 
-function getPageFiles(page: any) {
-  const files: Record<string, any> = {};
+// ─── Global ────────────────────────────────────────────────────────────────────
 
-  if (page.slug === '') {
-    files['metadata.shareImage'] = getFileData('undraw-content-team.png');
-  }
+async function seedGlobal() {
+  const files: FileMap = {
+    favicon:                fileData('favicon.png'),
+    'metadata.shareImage':  fileData('undraw-content-team.png'),
+    'navbar.logo':          fileData('logo.png'),
+    'footer.logo':          fileData('logo.png'),
+  };
 
-  page.contentSections.forEach((section: any, index: number) => {
+  const [enGlobal, frGlobal] = [en.global, fr.global] as any[];
+  const docId = await createIfNotExists('global', {}, enGlobal, { ...files });
+  if (docId) await addLocaleIfNotExists('global', docId, 'fr', frGlobal, { ...files });
+}
+
+// ─── Pages ────────────────────────────────────────────────────────────────────
+
+function getPageFiles(page: any): FileMap {
+  const files: FileMap = {};
+  if (page.slug === '') files['metadata.shareImage'] = fileData('undraw-content-team.png');
+
+  (page.contentSections ?? []).forEach((section: any, i: number) => {
     if (section.__component === 'sections.hero') {
-      files[`contentSections.${index}.picture`] = getFileData('undraw-content-team.svg');
+      files[`contentSections.${i}.picture`] = fileData('undraw-content-team.svg');
+
     } else if (section.__component === 'sections.feature-rows-group') {
-      const featureMedia = [
-        getFileData('undraw-design-page.svg'),
-        getFileData('undraw-create-page.svg'),
-      ];
-      section.features.forEach((_: unknown, featureIndex: number) => {
-        if (featureMedia[featureIndex]) {
-          files[`contentSections.${index}.features.${featureIndex}.media`] = featureMedia[featureIndex];
-        }
+      const media = [fileData('undraw-design-page.svg'), fileData('undraw-create-page.svg')];
+      (section.features ?? []).forEach((_: unknown, fi: number) => {
+        if (media[fi]) files[`contentSections.${i}.features.${fi}.media`] = media[fi];
       });
+
     } else if (section.__component === 'sections.feature-columns-group') {
-      const featureMedia = [
-        getFileData('preview.svg'),
-        getFileData('devices.svg'),
-        getFileData('palette.svg'),
-      ];
-      section.features.forEach((_: unknown, featureIndex: number) => {
-        if (featureMedia[featureIndex]) {
-          files[`contentSections.${index}.features.${featureIndex}.icon`] = featureMedia[featureIndex];
-        }
+      const media = [fileData('preview.svg'), fileData('devices.svg'), fileData('palette.svg')];
+      (section.features ?? []).forEach((_: unknown, fi: number) => {
+        if (media[fi]) files[`contentSections.${i}.features.${fi}.icon`] = media[fi];
       });
+
     } else if (section.__component === 'sections.testimonials-group') {
-      section.logos.forEach((_: unknown, logoIndex: number) => {
-        files[`contentSections.${index}.logos.${logoIndex}.logo`] = getFileData('logo.png');
+      (section.logos ?? []).forEach((_: unknown, li: number) => {
+        files[`contentSections.${i}.logos.${li}.logo`] = fileData('logo.png');
       });
-      section.testimonials.forEach((_: unknown, testimonialIndex: number) => {
-        files[`contentSections.${index}.testimonials.${testimonialIndex}.logo`] = getFileData('logo.png');
-        files[`contentSections.${index}.testimonials.${testimonialIndex}.picture`] = getFileData('user.png');
+      (section.testimonials ?? []).forEach((_: unknown, ti: number) => {
+        files[`contentSections.${i}.testimonials.${ti}.logo`]    = fileData('logo.png');
+        files[`contentSections.${i}.testimonials.${ti}.picture`] = fileData('user.png');
       });
     }
   });
@@ -197,203 +194,160 @@ function getPageFiles(page: any) {
   return files;
 }
 
-async function importPages(pages: any[]) {
+async function seedPages(pages: any[]) {
   const enPages = pages.filter((p) => !p.locale || p.locale === 'en');
   const frPages = pages.filter((p) => p.locale === 'fr');
-
-  // Map slug → documentId so FR pages can be added as localizations
   const slugToDocId = new Map<string, string>();
 
   for (const page of enPages) {
-    const docId = await createEntry('page', page, getPageFiles(page));
+    const docId = await createIfNotExists('page', { slug: page.slug }, page, getPageFiles(page));
     if (docId) slugToDocId.set(page.slug, docId);
   }
 
   for (const page of frPages) {
     const docId = slugToDocId.get(page.slug);
-    if (docId) {
-      await createLocalization('page', docId, 'fr', page, getPageFiles(page));
-    } else {
-      // Fallback: create standalone if no matching EN page found
-      await createEntry('page', page, getPageFiles(page));
-    }
+    if (docId) await addLocaleIfNotExists('page', docId, 'fr', page, getPageFiles(page));
   }
 }
 
-async function importGlobal() {
-  const files = {
-    favicon: getFileData('favicon.png'),
-    'metadata.shareImage': getFileData('undraw-content-team.png'),
-    'navbar.logo': getFileData('logo.png'),
-    'footer.logo': getFileData('logo.png'),
-  };
+// ─── Generic collection seeder ─────────────────────────────────────────────────
 
-  const [enGlobal, frGlobal] = data.globals as any[];
-
-  // Create EN global first, then add FR as localization to avoid ai-localizations conflict
-  const docId = await createEntry('global', enGlobal, { ...files });
-  if (docId && frGlobal) {
-    await createLocalization('global', docId, 'fr', frGlobal, { ...files });
+async function seedCollection(model: string, entries: any[]) {
+  for (const entry of entries) {
+    await createIfNotExists(model, { slug: entry.slug ?? entry.email ?? entry.id }, entry);
   }
 }
 
-async function importLeadFormSubmissionData() {
-  for (const submission of data.leadFormSubmissions) {
-    await createEntry('lead-form-submission', submission as Record<string, unknown>);
+// ─── Categories ───────────────────────────────────────────────────────────────
+
+const CATEGORIES = [
+  { name: 'Technology', slug: 'technology', description: 'Tech articles and events',  locale: 'en' },
+  { name: 'Business',   slug: 'business',   description: 'Business news and events',   locale: 'en' },
+  { name: 'Community',  slug: 'community',  description: 'Community news and events',  locale: 'en' },
+];
+
+async function seedCategories() {
+  for (const cat of CATEGORIES) {
+    await createIfNotExists('category', { slug: cat.slug }, cat);
   }
 }
 
-async function importCategories() {
-  const categories = [
-    { name: 'Technology', slug: 'technology', description: 'Tech articles and events', locale: 'en' },
-    { name: 'Business', slug: 'business', description: 'Business news and events', locale: 'en' },
-    { name: 'Community', slug: 'community', description: 'Community news and events', locale: 'en' },
-  ];
-  for (const category of categories) {
-    await createEntry('category', category);
+// ─── Articles ─────────────────────────────────────────────────────────────────
+
+const ARTICLES = [
+  {
+    title: 'Getting Started with Strapi',
+    slug: 'getting-started-with-strapi',
+    excerpt: 'Learn how to build your first Strapi application from scratch.',
+    author: 'Editorial Team',
+    readingTime: 5,
+    locale: 'en',
+    metadata: { metaTitle: 'Getting Started with Strapi', metaDescription: 'Learn how to build your first Strapi application.', twitterCardType: 'summary' },
+  },
+  {
+    title: 'Building with TanStack Start',
+    slug: 'building-with-tanstack-start',
+    excerpt: 'A deep dive into server-side rendering with TanStack Start and React 19.',
+    author: 'Editorial Team',
+    readingTime: 8,
+    locale: 'en',
+    metadata: { metaTitle: 'Building with TanStack Start', metaDescription: 'Server-side rendering with TanStack Start.', twitterCardType: 'summary' },
+  },
+];
+
+async function seedArticles() {
+  for (const article of ARTICLES) {
+    await createIfNotExists('article', { slug: article.slug }, article);
   }
 }
 
-async function importArticles() {
-  const articles = [
-    {
-      title: 'Getting Started with Strapi',
-      slug: 'getting-started-with-strapi',
-      excerpt: 'Learn how to build your first Strapi application from scratch.',
-      author: 'Editorial Team',
-      readingTime: 5,
-      locale: 'en',
-      metadata: { metaTitle: 'Getting Started with Strapi', metaDescription: 'Learn how to build your first Strapi application.', twitterCardType: 'summary' },
-    },
-    {
-      title: 'Building with TanStack Start',
-      slug: 'building-with-tanstack-start',
-      excerpt: 'A deep dive into server-side rendering with TanStack Start and React 19.',
-      author: 'Editorial Team',
-      readingTime: 8,
-      locale: 'en',
-      metadata: { metaTitle: 'Building with TanStack Start', metaDescription: 'Server-side rendering with TanStack Start.', twitterCardType: 'summary' },
-    },
-  ];
-  for (const article of articles) {
-    await createEntry('article', article);
+// ─── Events ───────────────────────────────────────────────────────────────────
+
+const EVENTS = [
+  {
+    title: 'Annual Tech Conference 2026',
+    slug: 'annual-tech-conference-2026',
+    excerpt: 'Join us for our annual technology conference covering the latest trends.',
+    startDate: '2026-06-15T09:00:00.000Z',
+    endDate: '2026-06-17T18:00:00.000Z',
+    location: 'San Francisco, CA',
+    eventStatus: 'upcoming',
+    isFeatured: true,
+    organizer: 'Editorial Team',
+    locale: 'en',
+    metadata: { metaTitle: 'Annual Tech Conference 2026', metaDescription: 'Our annual technology conference.', twitterCardType: 'summary' },
+  },
+  {
+    title: 'Community Meetup – March 2026',
+    slug: 'community-meetup-march-2026',
+    excerpt: 'Monthly community meetup for developers and designers.',
+    startDate: '2026-03-28T18:00:00.000Z',
+    endDate: '2026-03-28T21:00:00.000Z',
+    location: 'Online',
+    eventStatus: 'upcoming',
+    isFeatured: false,
+    organizer: 'Community Team',
+    locale: 'en',
+    metadata: { metaTitle: 'Community Meetup – March 2026', metaDescription: 'Monthly community meetup.', twitterCardType: 'summary' },
+  },
+];
+
+async function seedEvents() {
+  for (const event of EVENTS) {
+    await createIfNotExists('event', { slug: event.slug }, event);
   }
 }
 
-async function importEvents() {
-  const events = [
-    {
-      title: 'Annual Tech Conference 2026',
-      slug: 'annual-tech-conference-2026',
-      excerpt: 'Join us for our annual technology conference covering the latest trends.',
-      startDate: '2026-06-15T09:00:00.000Z',
-      endDate: '2026-06-17T18:00:00.000Z',
-      location: 'San Francisco, CA',
-      eventStatus: 'upcoming',
-      isFeatured: true,
-      organizer: 'Editorial Team',
-      locale: 'en',
-      metadata: { metaTitle: 'Annual Tech Conference 2026', metaDescription: 'Our annual technology conference.', twitterCardType: 'summary' },
-    },
-    {
-      title: 'Community Meetup – March 2026',
-      slug: 'community-meetup-march-2026',
-      excerpt: 'Monthly community meetup for developers and designers.',
-      startDate: '2026-03-28T18:00:00.000Z',
-      endDate: '2026-03-28T21:00:00.000Z',
-      location: 'Online',
-      eventStatus: 'upcoming',
-      isFeatured: false,
-      organizer: 'Community Team',
-      locale: 'en',
-      metadata: { metaTitle: 'Community Meetup – March 2026', metaDescription: 'Monthly community meetup.', twitterCardType: 'summary' },
-    },
-  ];
-  for (const event of events) {
-    await createEntry('event', event);
-  }
+// ─── Navigation ───────────────────────────────────────────────────────────────
+
+async function ensureNavigation(name: string, slug: string) {
+  const existing = await strapi.db
+    .query('plugin::navigation.navigation')
+    .findOne({ where: { slug } });
+  if (existing) return existing as { id: number };
+  return strapi.db
+    .query('plugin::navigation.navigation')
+    .create({ data: { name, slug, visible: true } }) as Promise<{ id: number }>;
 }
 
-async function createNavigation(name: string, slug: string) {
-  return strapi.db.query('plugin::navigation.navigation').create({
-    data: { name, slug, visible: true },
-  });
-}
-
-async function createNavItem(
+async function ensureNavItem(
   master: { id: number },
-  item: {
+  where: Record<string, unknown>,
+  data: {
     title: string;
     type: 'INTERNAL' | 'EXTERNAL' | 'WRAPPER';
     path?: string;
-    externalPath?: string;
     uiRouterKey: string;
     menuAttached?: boolean;
     order: number;
     parent?: { id: number } | null;
   }
 ) {
+  const existing = await strapi.db
+    .query('plugin::navigation.navigation-item')
+    .findOne({ where: { ...where, master: master.id } });
+  if (existing) return existing as { id: number };
   return strapi.db.query('plugin::navigation.navigation-item').create({
-    data: {
-      ...item,
-      menuAttached: item.menuAttached ?? true,
-      collapsed: false,
-      master,
-    },
-  });
+    data: { ...data, menuAttached: data.menuAttached ?? true, collapsed: false, master },
+  }) as Promise<{ id: number }>;
 }
 
-async function importNavigation() {
-  const existing = await strapi.db.query('plugin::navigation.navigation').count({});
-  if (existing > 0) return;
+async function seedNavigations() {
+  // Main navigation ───────────────────────────────────────────────────────────
+  const mainNav = await ensureNavigation('Main Navigation', 'main-nav');
 
-  // ── Main navigation ──────────────────────────────────────────────
-  const mainNav = await createNavigation('Main Navigation', 'main-nav');
+  await ensureNavItem(mainNav, { uiRouterKey: 'home' },     { title: 'Home',     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
+  await ensureNavItem(mainNav, { uiRouterKey: 'articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
+  await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
 
-  await createNavItem(mainNav, { title: 'Home',     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
-  await createNavItem(mainNav, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
-  await createNavItem(mainNav, { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
+  // Footer navigation ─────────────────────────────────────────────────────────
+  const footerNav = await ensureNavigation('Footer Navigation', 'footer-nav');
 
-  // ── Footer navigation (top-level = columns via WRAPPER) ──────────
-  const footerNav = await createNavigation('Footer Navigation', 'footer-nav');
+  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Content', type: 'WRAPPER', uiRouterKey: 'content', menuAttached: false, order: 1 });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
 
-  const contentCol = await createNavItem(footerNav, {
-    title: 'Content', type: 'WRAPPER', uiRouterKey: 'content', menuAttached: false, order: 1,
-  });
-  await createNavItem(footerNav, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
-  await createNavItem(footerNav, { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
-
-  const companyCol = await createNavItem(footerNav, {
-    title: 'Company', type: 'WRAPPER', uiRouterKey: 'company', menuAttached: false, order: 2,
-  });
-  await createNavItem(footerNav, { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
-  await createNavItem(footerNav, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
-}
-
-async function importSeedData() {
-  // Allow read of application content types
-  await setPublicPermissions({
-    global: ['find'],
-    page: ['find', 'findOne'],
-    'lead-form-submission': ['create'],
-    article: ['find', 'findOne'],
-    event: ['find', 'findOne'],
-    category: ['find', 'findOne'],
-  });
-
-  await strapi.query('plugin::i18n.locale').create({
-    data: {
-      name: 'French (fr)',
-      code: 'fr',
-    },
-  });
-
-  // Create all entries
-  await importGlobal();
-  await importPages(data.pages);
-  await importLeadFormSubmissionData();
-  await importCategories();
-  await importArticles();
-  await importEvents();
-  await importNavigation();
+  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', uiRouterKey: 'company', menuAttached: false, order: 2 });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
 }
