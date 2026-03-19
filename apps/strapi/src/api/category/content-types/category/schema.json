@@ -1,0 +1,14 @@
+{
+  "kind": "collectionType",
+  "collectionName": "categories",
+  "info": { "singularName": "category", "pluralName": "categories", "displayName": "Category", "name": "category" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "i18n": { "localized": true } },
+  "attributes": {
+    "name": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": true } } },
+    "slug": { "type": "uid", "targetField": "name", "pluginOptions": { "i18n": { "localized": false } } },
+    "description": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
+    "articles": { "type": "relation", "relation": "oneToMany", "target": "api::article.article", "mappedBy": "category" },
+    "events": { "type": "relation", "relation": "oneToMany", "target": "api::event.event", "mappedBy": "category" }
+  }
+}

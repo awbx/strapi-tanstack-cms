@@ -1,0 +1,23 @@
+{
+  "kind": "collectionType",
+  "collectionName": "events",
+  "info": { "singularName": "event", "pluralName": "events", "displayName": "Event", "name": "event" },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": { "i18n": { "localized": true } },
+  "attributes": {
+    "title": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": true } } },
+    "slug": { "type": "uid", "targetField": "title", "pluginOptions": { "i18n": { "localized": false } } },
+    "excerpt": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
+    "description": { "type": "richtext", "pluginOptions": { "i18n": { "localized": true } } },
+    "coverImage": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"], "pluginOptions": { "i18n": { "localized": false } } },
+    "startDate": { "type": "datetime", "required": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "endDate": { "type": "datetime", "pluginOptions": { "i18n": { "localized": false } } },
+    "location": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
+    "registrationUrl": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "isFeatured": { "type": "boolean", "default": false, "pluginOptions": { "i18n": { "localized": false } } },
+    "eventStatus": { "type": "enumeration", "enum": ["upcoming", "ongoing", "past", "cancelled"], "default": "upcoming", "pluginOptions": { "i18n": { "localized": false } } },
+    "organizer": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "category": { "type": "relation", "relation": "manyToOne", "target": "api::category.category", "inversedBy": "events" },
+    "metadata": { "type": "component", "repeatable": false, "component": "meta.metadata", "pluginOptions": { "i18n": { "localized": true } } }
+  }
+}

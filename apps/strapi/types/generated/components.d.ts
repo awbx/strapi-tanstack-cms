@@ -211,6 +211,21 @@ export interface MetaMetadata extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsArticlesSection extends Struct.ComponentSchema {
+  collectionName: 'components_sections_articles_sections';
+  info: {
+    description: 'Embeds latest articles in a page';
+    displayName: 'Articles Section';
+    icon: 'file-alt';
+  };
+  attributes: {
+    articlesCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<3>;
+    description: Schema.Attribute.Text;
+    title: Schema.Attribute.String;
+    viewAllLink: Schema.Attribute.Component<'links.link', false>;
+  };
+}
+
 export interface SectionsBottomActions extends Struct.ComponentSchema {
   collectionName: 'components_slices_bottom_actions';
   info: {
@@ -221,6 +236,22 @@ export interface SectionsBottomActions extends Struct.ComponentSchema {
   attributes: {
     buttons: Schema.Attribute.Component<'links.button-link', true>;
     title: Schema.Attribute.String;
+  };
+}
+
+export interface SectionsEventsSection extends Struct.ComponentSchema {
+  collectionName: 'components_sections_events_sections';
+  info: {
+    description: 'Embeds upcoming events in a page';
+    displayName: 'Events Section';
+    icon: 'calendar';
+  };
+  attributes: {
+    description: Schema.Attribute.Text;
+    eventsCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<3>;
+    title: Schema.Attribute.String;
+    upcomingOnly: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    viewAllLink: Schema.Attribute.Component<'links.link', false>;
   };
 }
 
@@ -354,7 +385,9 @@ declare module '@strapi/strapi' {
       'links.button-link': LinksButtonLink;
       'links.link': LinksLink;
       'meta.metadata': MetaMetadata;
+      'sections.articles-section': SectionsArticlesSection;
       'sections.bottom-actions': SectionsBottomActions;
+      'sections.events-section': SectionsEventsSection;
       'sections.feature-columns-group': SectionsFeatureColumnsGroup;
       'sections.feature-rows-group': SectionsFeatureRowsGroup;
       'sections.hero': SectionsHero;

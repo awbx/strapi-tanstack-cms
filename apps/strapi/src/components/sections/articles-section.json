@@ -1,0 +1,11 @@
+{
+  "collectionName": "components_sections_articles_sections",
+  "info": { "displayName": "Articles Section", "description": "Embeds latest articles in a page", "icon": "file-alt" },
+  "options": {},
+  "attributes": {
+    "title": { "type": "string" },
+    "description": { "type": "text" },
+    "articlesCount": { "type": "integer", "default": 3 },
+    "viewAllLink": { "type": "component", "repeatable": false, "component": "links.link" }
+  }
+}

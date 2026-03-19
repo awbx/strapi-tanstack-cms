@@ -46,7 +46,9 @@
         "sections.large-video",
         "sections.rich-text",
         "sections.pricing",
-        "sections.lead-form"
+        "sections.lead-form",
+        "sections.articles-section",
+        "sections.events-section"
       ],
       "pluginOptions": {
         "i18n": {

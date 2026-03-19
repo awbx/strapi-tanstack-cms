@@ -1,0 +1,12 @@
+{
+  "collectionName": "components_sections_events_sections",
+  "info": { "displayName": "Events Section", "description": "Embeds upcoming events in a page", "icon": "calendar" },
+  "options": {},
+  "attributes": {
+    "title": { "type": "string" },
+    "description": { "type": "text" },
+    "eventsCount": { "type": "integer", "default": 3 },
+    "upcomingOnly": { "type": "boolean", "default": true },
+    "viewAllLink": { "type": "component", "repeatable": false, "component": "links.link" }
+  }
+}
