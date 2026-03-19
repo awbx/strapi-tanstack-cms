@@ -477,3 +477,23 @@ export interface StrapiEvent {
   publishedAt: string | null
   locale: string
 }
+/**
+ * Navigation item from strapi-plugin-navigation
+ * Returned by GET /api/navigation/render/:idOrSlug?type=TREE
+ */
+export interface NavigationItem {
+  id: number
+  title: string
+  menuAttached: boolean
+  path: string
+  type: 'INTERNAL' | 'EXTERNAL' | 'WRAPPER'
+  uiRouterKey: string
+  slug?: string | null
+  external: boolean
+  related?: {
+    contentType: string
+    collectionName: string
+    id: number
+  } | null
+  items?: NavigationItem[]
+}
