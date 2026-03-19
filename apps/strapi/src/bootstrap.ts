@@ -214,7 +214,11 @@ async function seedPages(pages: any[]) {
 
 async function seedCollection(model: string, entries: any[]) {
   for (const entry of entries) {
-    await createIfNotExists(model, { slug: entry.slug ?? entry.email ?? entry.id }, entry);
+    const where = entry.slug != null ? { slug: entry.slug }
+                : entry.email != null ? { email: entry.email }
+                : null;
+    if (!where) continue;
+    await createIfNotExists(model, where, entry);
   }
 }
 
