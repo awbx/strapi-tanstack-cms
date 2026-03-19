@@ -98,6 +98,32 @@ function generatePopulationsContent(schemas: ComponentSchema[]): string {
     lines.push('')
   }
 
+  lines.push('/**')
+  lines.push(' * Population configuration for articles')
+  lines.push(' */')
+  lines.push('export const articlePopulate = {')
+  lines.push("  coverImage: { populate: '*' },")
+  lines.push("  category: { populate: '*' },")
+  lines.push("  metadata: { populate: '*' },")
+  lines.push('}')
+  lines.push('')
+
+  lines.push('/**')
+  lines.push(' * Population configuration for events')
+  lines.push(' */')
+  lines.push('export const eventPopulate = {')
+  lines.push("  coverImage: { populate: '*' },")
+  lines.push("  category: { populate: '*' },")
+  lines.push("  metadata: { populate: '*' },")
+  lines.push('}')
+  lines.push('')
+
+  lines.push('/**')
+  lines.push(' * Population configuration for categories')
+  lines.push(' */')
+  lines.push("export const categoryPopulate = { populate: '*' }")
+  lines.push('')
+
   return lines.join('\n')
 }
 

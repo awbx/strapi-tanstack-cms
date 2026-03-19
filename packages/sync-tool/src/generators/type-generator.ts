@@ -229,5 +229,66 @@ export interface StrapiGlobal {
   updatedAt: string
   publishedAt: string
   locale: string
+}
+
+/**
+ * Category content type
+ */
+export interface StrapiCategory {
+  id: number
+  documentId: string
+  name: string
+  slug: string
+  description?: string | null
+  createdAt: string
+  updatedAt: string
+  locale: string
+}
+
+/**
+ * Article content type
+ */
+export interface StrapiArticle {
+  id: number
+  documentId: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: StrapiRichText[] | null
+  coverImage?: StrapiMedia | null
+  author?: string | null
+  readingTime?: number | null
+  category?: StrapiCategory | null
+  metadata?: MetaMetadata | null
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
+  locale: string
+}
+
+/**
+ * Event content type
+ */
+export interface StrapiEvent {
+  id: number
+  documentId: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  description?: StrapiRichText[] | null
+  coverImage?: StrapiMedia | null
+  startDate: string
+  endDate?: string | null
+  location?: string | null
+  registrationUrl?: string | null
+  isFeatured: boolean
+  eventStatus: 'upcoming' | 'ongoing' | 'past' | 'cancelled'
+  organizer?: string | null
+  category?: StrapiCategory | null
+  metadata?: MetaMetadata | null
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
+  locale: string
 }`;
 }
