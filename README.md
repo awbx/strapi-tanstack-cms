@@ -92,6 +92,50 @@ pnpm dev
 
 Visit `http://localhost:3000` to see your homepage rendered from Strapi!
 
+## 🐳 Running with Docker
+
+The whole stack (Postgres + Strapi + client) is containerized. Images are built
+from the monorepo with `turbo prune`, so each service only ships what it needs.
+
+### 1. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set strong values for the Strapi secrets (`APP_KEYS`,
+`API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`) —
+e.g. generate them with `openssl rand -base64 32`.
+
+### 2. Build and start
+
+```bash
+make up            # docker compose up -d --build
+```
+
+- Client → `http://localhost:3000`
+- Strapi admin → `http://localhost:1337/admin`
+
+### 3. Common commands
+
+```bash
+make logs s=strapi   # tail a service's logs (omit s= for all)
+make ps              # list running services
+make down            # stop the stack (keeps data)
+make nuke            # stop and remove volumes (destructive)
+```
+
+### How it's wired
+
+- **db** — `postgres:17`, data persisted in the `data` volume.
+- **strapi** — connects to Postgres via `DATABASE_*`; uploads persist in the
+  `uploads` volume (`apps/strapi/public/uploads`).
+- **client** — the public, browser-facing Strapi URL (`VITE_STRAPI_URL`) is
+  baked in at runtime by the container entrypoint, while server-side rendering
+  reaches Strapi over the internal network via `STRAPI_INTERNAL_URL`
+  (`http://strapi:1337`). To deploy behind a domain, just change
+  `VITE_STRAPI_URL` — no rebuild required.
+
 ## 🔄 Development Workflow
 
 ### Creating New Components in Strapi

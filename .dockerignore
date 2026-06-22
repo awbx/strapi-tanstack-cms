@@ -1,0 +1,40 @@
+# Dependencies (reinstalled inside the image)
+**/node_modules
+.pnp
+.pnp.js
+
+# Build outputs (rebuilt inside the image)
+**/dist
+**/build
+**/.output
+**/.next
+**/.vinxi
+**/.turbo
+**/.strapi
+**/.tanstack
+
+# Local env files (provided at runtime via env_file / build placeholders)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Strapi runtime data
+apps/strapi/.tmp
+apps/strapi/public/uploads/*
+apps/strapi/data
+
+# VCS / tooling
+.git
+.gitignore
+**/.vscode
+**/coverage
+
+# Docker / misc
+Dockerfile
+**/Dockerfile
+.dockerignore
+docker-compose*.yml
+Makefile
+**/*.log
+.DS_Store

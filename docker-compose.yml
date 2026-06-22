@@ -1,0 +1,71 @@
+services:
+  db:
+    container_name: cms-db
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_USER: ${DATABASE_USERNAME}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: ${DATABASE_NAME}
+    volumes:
+      - data:/var/lib/postgresql/data
+    networks:
+      - network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  strapi:
+    build:
+      context: .
+      dockerfile: apps/strapi/Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: cms-strapi
+    container_name: cms-strapi
+    env_file: .env
+    ports:
+      - "1337:1337"
+    networks:
+      - network
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/apps/strapi/public/uploads
+
+  client:
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: cms-client
+    container_name: cms-client
+    env_file: .env
+    environment:
+      PORT: "3000"
+      STRAPI_INTERNAL_URL: "http://strapi:1337"
+    ports:
+      - "3000:3000"
+    networks:
+      - network
+    restart: unless-stopped
+    depends_on:
+      - strapi
+
+volumes:
+  data:
+  uploads:
+
+networks:
+  network:
+    driver: bridge

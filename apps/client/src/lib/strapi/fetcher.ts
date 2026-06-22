@@ -5,7 +5,12 @@
 
 import qs from "qs";
 
-const STRAPI_URL = import.meta.env.VITE_STRAPI_URL ?? "http://localhost:1337";
+// On the server (SSR) prefer STRAPI_INTERNAL_URL so requests reach Strapi over
+// the internal Docker network; the browser-facing VITE_STRAPI_URL stays public.
+const STRAPI_URL =
+  (typeof process !== "undefined" && process.env?.STRAPI_INTERNAL_URL) ||
+  import.meta.env.VITE_STRAPI_URL ||
+  "http://localhost:1337";
 
 /**
  * Options for Strapi API queries
