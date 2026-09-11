@@ -4,13 +4,7 @@
  */
 
 import qs from "qs";
-
-// On the server (SSR) prefer STRAPI_INTERNAL_URL so requests reach Strapi over
-// the internal Docker network; the browser-facing VITE_STRAPI_URL stays public.
-const STRAPI_URL =
-  (typeof process !== "undefined" && process.env?.STRAPI_INTERNAL_URL) ||
-  import.meta.env.VITE_STRAPI_URL ||
-  "http://localhost:1337";
+import { STRAPI_API_URL } from "./base-url";
 
 /**
  * Options for Strapi API queries
@@ -62,7 +56,7 @@ export async function strapiClient<T>(
     encodeValuesOnly: true,
   });
 
-  const url = `${STRAPI_URL}/api/${endpoint}?${queryString}`;
+  const url = `${STRAPI_API_URL}/api/${endpoint}?${queryString}`;
 
   try {
     const response = await fetch(url, {

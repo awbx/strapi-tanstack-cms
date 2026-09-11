@@ -7,15 +7,14 @@
  */
 
 import type { NavigationItem } from './generated/types'
-
-const STRAPI_URL = import.meta.env.VITE_STRAPI_URL ?? 'http://localhost:1337'
+import { STRAPI_API_URL } from './base-url'
 
 export async function fetchNavigation(
   slug: string,
   locale = 'en'
 ): Promise<NavigationItem[]> {
   try {
-    const url = `${STRAPI_URL}/api/navigation/render/${slug}?type=TREE&locale=${locale}`
+    const url = `${STRAPI_API_URL}/api/navigation/render/${slug}?type=TREE&locale=${locale}`
     const response = await fetch(url, {
       headers: { 'Content-Type': 'application/json' },
     })
