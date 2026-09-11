@@ -1,6 +1,16 @@
 export default ({ env }) => ({
   host: env('HOST', '0.0.0.0'),
   port: env.int('PORT', 1337),
+  // Public URL of the site (e.g. https://example.com). Used for absolute links
+  // such as password resets and SSO redirects.
+  url: env('PUBLIC_URL', ''),
+  // Trust X-Forwarded-* from the reverse proxy so ctx.request.secure and the
+  // client IP are correct (admin auth cookies are only `Secure` over https).
+  proxy: {
+    koa: env.bool('IS_PROXIED', false),
+    // Only the nearest proxy's X-Forwarded-For entry is trusted (anti-spoofing).
+    maxIpsCount: env.int('PROXY_MAX_IPS_COUNT', 1),
+  },
   app: {
     keys: env.array('APP_KEYS'),
   },

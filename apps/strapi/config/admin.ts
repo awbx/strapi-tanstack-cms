@@ -1,6 +1,23 @@
+// Browser-facing admin path when a proxy serves Strapi under a prefix, e.g.
+// PUBLIC_URL=http://localhost/strapi -> /strapi/admin. The auth cookies default
+// to `/admin`, which the browser would never send to /strapi/admin/*.
+const adminCookiePath = (publicUrl: string): string | undefined => {
+  try {
+    const prefix = new URL(publicUrl).pathname.replace(/\/+$/, '');
+    return prefix ? `${prefix}/admin` : undefined;
+  } catch {
+    return undefined; // no/relative PUBLIC_URL: keep Strapi's default
+  }
+};
+
 export default ({ env }) => ({
   auth: {
     secret: env('ADMIN_JWT_SECRET'),
+    // Inlined into the admin bundle at build time, so PUBLIC_URL must be set
+    // for `strapi build` too, not only at runtime.
+    cookie: {
+      path: adminCookiePath(env('PUBLIC_URL', '')),
+    },
   },
   apiToken: {
     salt: env('API_TOKEN_SALT'),

@@ -1,71 +1,167 @@
+# Production-style stack: nginx (single entrypoint) -> client + strapi -> postgres.
+#   /          -> client (TanStack Start)
+#   /strapi/*  -> strapi (prefix stripped; admin at /strapi/admin)
+#
+# Fork this project? Change `name` so containers, networks and volumes don't
+# collide with other stacks on the same host.
+name: cms
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-service: &service
+  restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+
 services:
   db:
-    container_name: cms-db
-    image: postgres:17
-    restart: always
+    <<: *service
+    image: postgres:17.11-trixie@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
     environment:
-      POSTGRES_USER: ${DATABASE_USERNAME}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
-      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USERNAME:?set DATABASE_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      POSTGRES_DB: ${DATABASE_NAME:?set DATABASE_NAME in .env}
     volumes:
       - data:/var/lib/postgresql/data
     networks:
-      - network
+      - backend
+    shm_size: 256mb
+    stop_grace_period: 60s
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1",
-        ]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${DB_MEMORY_LIMIT:-1g}
 
   strapi:
+    <<: *service
     build:
       context: .
       dockerfile: apps/strapi/Dockerfile
       args:
-        - BUILDKIT_INLINE_CACHE=1
+        # Baked into the admin bundle: rebuild after changing STRAPI_URL.
+        PUBLIC_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
+        # Bundles the SSO login button into the admin panel: rebuild after toggling.
+        OIDC_ENABLED: ${OIDC_ENABLED:-false}
     image: cms-strapi
-    container_name: cms-strapi
-    env_file: .env
-    ports:
-      - "1337:1337"
+    init: true
+    env_file:
+      - path: .env
+        required: true
+    # Overrides values coming from env_file.
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "1337"
+      PUBLIC_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
+      IS_PROXIED: "true"
+      APP_KEYS: ${APP_KEYS:?set APP_KEYS in .env}
+      API_TOKEN_SALT: ${API_TOKEN_SALT:?set API_TOKEN_SALT in .env}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?set ADMIN_JWT_SECRET in .env}
+      TRANSFER_TOKEN_SALT: ${TRANSFER_TOKEN_SALT:?set TRANSFER_TOKEN_SALT in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:?set DATABASE_USERNAME in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      DATABASE_SSL: "false"
+    volumes:
+      - uploads:/app/apps/strapi/public/uploads
     networks:
-      - network
-    restart: unless-stopped
+      - frontend
+      - backend
+    cap_drop:
+      - ALL
+    # healthcheck: defined in apps/strapi/Dockerfile (GET /_health)
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - uploads:/app/apps/strapi/public/uploads
+    deploy:
+      resources:
+        limits:
+          memory: ${STRAPI_MEMORY_LIMIT:-1g}
 
   client:
+    <<: *service
     build:
       context: .
       dockerfile: apps/client/Dockerfile
       args:
-        - BUILDKIT_INLINE_CACHE=1
+        # Inlined into the browser bundle: rebuild after changing STRAPI_URL.
+        VITE_STRAPI_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
     image: cms-client
-    container_name: cms-client
-    env_file: .env
+    init: true
+    # No env_file: the client must not receive database or Strapi secrets.
     environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
       PORT: "3000"
-      STRAPI_INTERNAL_URL: "http://strapi:1337"
-    ports:
-      - "3000:3000"
+      # SSR talks to Strapi directly over the Docker network (no proxy, no prefix).
+      STRAPI_INTERNAL_URL: http://strapi:1337
     networks:
-      - network
-    restart: unless-stopped
+      - frontend
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    # healthcheck: defined in apps/client/Dockerfile (GET /robots.txt)
+    deploy:
+      resources:
+        limits:
+          memory: ${CLIENT_MEMORY_LIMIT:-512m}
+
+  proxy:
+    <<: *service
+    image: nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:442753882674b49ae2c1de83ed67896131c0777f56df5005e356e62bc3f7e7ce
+    # Defaults to loopback: put a TLS-terminating host proxy in front of it.
+    # Set PROXY_BIND_ADDRESS=0.0.0.0 only when this container is the public edge.
+    ports:
+      - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_PORT:-80}:8080"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - frontend
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
-      - strapi
+      client:
+        condition: service_healthy
+      strapi:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${PROXY_MEMORY_LIMIT:-128m}
 
 volumes:
   data:
   uploads:
 
 networks:
-  network:
-    driver: bridge
+  frontend:
+  # No outbound internet access: only strapi can reach the database.
+  backend:
+    internal: true

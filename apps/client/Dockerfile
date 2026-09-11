@@ -1,49 +1,59 @@
-FROM node:22-alpine AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
-RUN corepack prepare pnpm@10.26.2 --activate
+# syntax=docker/dockerfile:1
+
+# Pinned by digest for reproducible builds; bump tag and digest together.
+ARG NODE_IMAGE=node:22.23.2-alpine3.24@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+
+FROM ${NODE_IMAGE} AS base
+ARG PNPM_VERSION=12.3.4
+# pnpm >= 11 only reads `pnpm_config_*` env vars; the store dir matches the cache mount below.
+ENV PNPM_HOME="/pnpm" \
+    PATH="/pnpm/bin:$PATH" \
+    pnpm_config_store_dir="/pnpm/store" \
+    TURBO_TELEMETRY_DISABLED=1
+RUN apk add --no-cache libc6-compat \
+  && npm install -g --no-fund --no-audit "pnpm@${PNPM_VERSION}"
 
 # Prune the monorepo down to what `client` needs
-FROM base AS builder
-RUN apk update && apk add --no-cache libc6-compat
+FROM base AS pruner
 WORKDIR /app
-RUN pnpm add -g turbo@^2.7.2
 COPY . .
-RUN turbo prune client --docker
+RUN pnpm dlx turbo@2.10.12 prune client --docker
 
 # Install deps and build the client
-FROM base AS installer
-RUN apk update && apk add --no-cache libc6-compat
+FROM base AS builder
 WORKDIR /app
 
-# Install dependencies (layer cached on lockfile)
-COPY --from=builder /app/out/json/ .
-RUN pnpm install --frozen-lockfile
+# Install dependencies (layer cached on the lockfile, pnpm store cached across builds)
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
-# Bake a placeholder for the public Strapi URL so the same image can run in
-# any environment; entrypoint.sh swaps it for the real value at runtime.
-COPY --from=builder /app/out/full/ .
-RUN echo 'VITE_STRAPI_URL="{{VITE_STRAPI_URL}}"' > apps/client/.env
-RUN pnpm turbo run build --filter=client
+# VITE_* values are inlined into content-hashed assets and Nitro records each
+# asset's size/etag at build time, so the public Strapi URL must be final here:
+# rewriting it at runtime changes the body length and desyncs Content-Length.
+ARG VITE_STRAPI_URL=http://localhost/strapi
+COPY --from=pruner /app/out/full/ .
+RUN printf 'VITE_STRAPI_URL="%s"\n' "$VITE_STRAPI_URL" > apps/client/.env \
+  && pnpm turbo run build --filter=client --env-mode=loose
 
-# Minimal runtime image: Nitro's node-server output is self-contained
-FROM base AS runner
+# Minimal runtime: Nitro's node-server output is self-contained (no pnpm, no node_modules)
+FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=3000
-ENV HOST=0.0.0.0
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000
 
 RUN addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 client
+  && adduser --system --uid 1001 --ingroup nodejs client
+
+COPY --from=builder --chown=client:nodejs /app/apps/client/.output ./.output
+
 USER client
-
-COPY --from=installer --chown=client:nodejs /app/apps/client/.output ./apps/client/.output
-COPY --from=installer --chown=client:nodejs /app/apps/client/entrypoint.sh ./apps/client/entrypoint.sh
-
-RUN chmod +x apps/client/entrypoint.sh
 
 EXPOSE 3000
 
-ENTRYPOINT ["/app/apps/client/entrypoint.sh"]
+# Static file: stays healthy even while Strapi is down (SSR pages would 500)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:3000/robots.txt || exit 1
+
+CMD ["node", ".output/server/index.mjs"]

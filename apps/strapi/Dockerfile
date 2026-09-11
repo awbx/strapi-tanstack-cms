@@ -1,55 +1,86 @@
-FROM node:22-alpine AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
-RUN corepack prepare pnpm@10.26.2 --activate
+# syntax=docker/dockerfile:1
+
+# Pinned by digest for reproducible builds; bump tag and digest together.
+ARG NODE_IMAGE=node:22.23.2-alpine3.24@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+
+FROM ${NODE_IMAGE} AS base
+ARG PNPM_VERSION=12.3.4
+# pnpm >= 11 only reads `pnpm_config_*` env vars; the store dir matches the cache mount below.
+ENV PNPM_HOME="/pnpm" \
+    PATH="/pnpm/bin:$PATH" \
+    pnpm_config_store_dir="/pnpm/store" \
+    TURBO_TELEMETRY_DISABLED=1 \
+    STRAPI_TELEMETRY_DISABLED=true
+RUN apk add --no-cache libc6-compat \
+  && npm install -g --no-fund --no-audit "pnpm@${PNPM_VERSION}"
 
 # Prune the monorepo down to what `strapi` needs
-FROM base AS builder
-RUN apk update && apk add --no-cache libc6-compat
+FROM base AS pruner
 WORKDIR /app
-RUN pnpm add -g turbo@^2.7.2
 COPY . .
-RUN turbo prune strapi --docker
+RUN pnpm dlx turbo@2.10.12 prune strapi --docker
 
 # Install deps and build the admin panel
-FROM base AS installer
-RUN apk update && apk add --no-cache libc6-compat
+FROM base AS builder
 WORKDIR /app
 
-# Install dependencies (layer cached on lockfile)
-COPY --from=builder /app/out/json/ .
-RUN pnpm install --frozen-lockfile
+# Install dependencies (layer cached on the lockfile, pnpm store cached across builds)
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
-# Build needs secrets present; real values are injected at runtime via env_file.
-COPY --from=builder /app/out/full/ .
-ENV NODE_OPTIONS="--max-old-space-size=4096" \
+# The admin bundle bakes the public URL (backend URL and /strapi/admin base path),
+# so it must be final here. Must be absolute and include the proxy prefix.
+ARG PUBLIC_URL=http://localhost/strapi
+# Plugins are only bundled into the admin panel when enabled at build time, so
+# the SSO login button needs this at build as well as at runtime.
+ARG OIDC_ENABLED=false
+
+# Loading config during the build requires these to be set. They are throwaway
+# values scoped to this RUN (not persisted as ENV); real secrets come from
+# env_file at runtime.
+COPY --from=pruner /app/out/full/ .
+RUN PUBLIC_URL="$PUBLIC_URL" \
+    OIDC_ENABLED="$OIDC_ENABLED" \
+    NODE_OPTIONS="--max-old-space-size=4096" \
     APP_KEYS="build1,build2" \
     API_TOKEN_SALT="build" \
     ADMIN_JWT_SECRET="build" \
     TRANSFER_TOKEN_SALT="build" \
-    JWT_SECRET="build"
-RUN pnpm turbo run build --filter=strapi
+    JWT_SECRET="build" \
+    pnpm turbo run build --filter=strapi --env-mode=loose
 
-# Runtime image
-FROM base AS runner
-RUN apk add --no-cache curl
-WORKDIR /app
-ENV NODE_ENV=production
+# Standalone copy with only strapi's own dependencies (no root workspace
+# node_modules, turbo or other workspace tooling). Not `--prod`: CLI commands
+# (admin:create-user, console, export, ...) recompile the TS project first and
+# need strapi's devDependencies (@types/node) plus src/ and types/.
+# `pnpm deploy` skips .gitignore'd files, so the build output (dist/) is added.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm --filter=strapi deploy /prod/strapi \
+  && cp -R apps/strapi/dist /prod/strapi/dist \
+  && rm -rf /prod/strapi/.env.example /prod/strapi/README.md
+
+# Runtime image: no pnpm, the strapi bin is run directly so signals reach node
+FROM ${NODE_IMAGE} AS runner
+ENV NODE_ENV=production \
+    STRAPI_TELEMETRY_DISABLED=true
 
 RUN addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 strapi
+  && adduser --system --uid 1001 --ingroup nodejs strapi
 
-COPY --from=installer --chown=strapi:nodejs /app .
+# Same path as before so the uploads volume mount stays /app/apps/strapi/public/uploads
+WORKDIR /app/apps/strapi
+COPY --from=builder --chown=strapi:nodejs /prod/strapi .
 
-RUN chmod +x apps/strapi/entrypoint.sh \
-  && mkdir -p apps/strapi/public/uploads \
-  && chown -R strapi:nodejs apps/strapi/public/uploads
+# Pre-create uploads so a fresh named volume inherits strapi ownership
+RUN mkdir -p public/uploads \
+  && chown strapi:nodejs public/uploads
 
 USER strapi
 
 EXPOSE 1337
 
-ENTRYPOINT ["/app/apps/strapi/entrypoint.sh"]
-CMD ["pnpm", "-C", "apps/strapi", "start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
+  CMD wget -q --spider http://127.0.0.1:1337/_health || exit 1
+
+CMD ["node_modules/.bin/strapi", "start"]

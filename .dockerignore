@@ -12,29 +12,33 @@
 **/.turbo
 **/.strapi
 **/.tanstack
+**/.cache
+**/*.tsbuildinfo
 
-# Local env files (provided at runtime via env_file / build placeholders)
+# Local env files (secrets come from env_file at runtime, public URLs from build args)
 .env
 .env.*
 **/.env
 **/.env.*
 
-# Strapi runtime data
-apps/strapi/.tmp
+# Strapi runtime data (apps/strapi/data is tracked seed data: keep it)
+**/.tmp
 apps/strapi/public/uploads/*
-apps/strapi/data
 
 # VCS / tooling
 .git
 .gitignore
+.claude
 **/.vscode
+**/.idea
 **/coverage
 
-# Docker / misc
-Dockerfile
+# Docker / deploy (not needed inside images)
 **/Dockerfile
 .dockerignore
 docker-compose*.yml
+compose*.yml
+deploy
 Makefile
 **/*.log
-.DS_Store
+**/.DS_Store
