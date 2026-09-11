@@ -13,17 +13,19 @@
     "clean": "git clean -xdf node_modules dist .turbo"
   },
   "dependencies": {
-    "@strapi/plugin-cloud": "5.33.0",
-    "@strapi/plugin-graphql": "^5.0.0",
-    "@strapi/plugin-users-permissions": "5.33.0",
-    "@strapi/strapi": "5.33.0",
-    "lodash": "^4.17.19",
-    "pg": "8.8.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "react-router-dom": "^6.0.0",
-    "strapi-plugin-navigation": "^3.3.6",
-    "styled-components": "^6.0.0"
+    "@strapi/plugin-cloud": "5.53.0",
+    "@strapi/plugin-graphql": "5.53.0",
+    "@strapi/plugin-users-permissions": "5.53.0",
+    "@strapi/strapi": "5.53.0",
+    "lodash": "^4.18.1",
+    "pg": "^8.23.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6",
+    "strapi-plugin-navigation": "^3.3.7",
+    "strapi-plugin-oidc-sso": "^0.1.1",
+    "styled-components": "^6.5.3",
+    "zod": "~3.25.76"
   },
   "engines": {
     "node": ">=20.0.0 <=24.x.x",
@@ -33,5 +35,8 @@
     "template": "website",
     "uuid": "e8d80672-c4e7-461f-93a4-ecc607b4768c",
     "installId": "2a8a5096237458b6e3c987e956a25d88d2b81207c12bbf13da47b6c2b92a4172"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2"
   }
 }

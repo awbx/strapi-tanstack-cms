@@ -1,3 +1,17 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# pnpm blocks dependency lifecycle scripts unless reviewed here.
+allowBuilds:
+  # Swaps the JS shim for the native binary and verifies the platform package.
+  esbuild: true
+  # Verifies the native binding and falls back to @swc/wasm if it can't load.
+  '@swc/core': true
+  # Only prints a funding banner.
+  core-js-pure: false
+  # Only warns about version schemes of dependents.
+  '@apollo/protobufjs': false
+
+minimumReleaseAgeExclude:
+  - strapi-plugin-oidc-sso@0.1.1

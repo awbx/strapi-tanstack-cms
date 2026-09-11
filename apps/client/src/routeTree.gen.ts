@@ -9,21 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as EventsRouteImport } from './routes/events'
-import { Route as ArticlesRouteImport } from './routes/articles'
-import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
+import { Route as SlugRouteImport } from './routes/$slug'
+import { Route as ArticlesRouteImport } from './routes/articles'
+import { Route as EventsRouteImport } from './routes/events'
 import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
+import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
 
-const EventsRoute = EventsRouteImport.update({
-  id: '/events',
-  path: '/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ArticlesRoute = ArticlesRouteImport.update({
-  id: '/articles',
-  path: '/articles',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SlugRoute = SlugRouteImport.update({
@@ -31,20 +26,25 @@ const SlugRoute = SlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ArticlesRoute = ArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
-  id: '/$eventSlug',
-  path: '/$eventSlug',
-  getParentRoute: () => EventsRoute,
+const EventsRoute = EventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ArticlesArticleSlugRoute = ArticlesArticleSlugRouteImport.update({
   id: '/$articleSlug',
   path: '/$articleSlug',
   getParentRoute: () => ArticlesRoute,
+} as any)
+const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
+  id: '/$eventSlug',
+  path: '/$eventSlug',
+  getParentRoute: () => EventsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -108,18 +108,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/events': {
-      id: '/events'
-      path: '/events'
-      fullPath: '/events'
-      preLoaderRoute: typeof EventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/articles': {
-      id: '/articles'
-      path: '/articles'
-      fullPath: '/articles'
-      preLoaderRoute: typeof ArticlesRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$slug': {
@@ -129,19 +122,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/articles': {
+      id: '/articles'
+      path: '/articles'
+      fullPath: '/articles'
+      preLoaderRoute: typeof ArticlesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/events/$eventSlug': {
-      id: '/events/$eventSlug'
-      path: '/$eventSlug'
-      fullPath: '/events/$eventSlug'
-      preLoaderRoute: typeof EventsEventSlugRouteImport
-      parentRoute: typeof EventsRoute
+    '/events': {
+      id: '/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof EventsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/articles/$articleSlug': {
       id: '/articles/$articleSlug'
@@ -149,6 +142,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/articles/$articleSlug'
       preLoaderRoute: typeof ArticlesArticleSlugRouteImport
       parentRoute: typeof ArticlesRoute
+    }
+    '/events/$eventSlug': {
+      id: '/events/$eventSlug'
+      path: '/$eventSlug'
+      fullPath: '/events/$eventSlug'
+      preLoaderRoute: typeof EventsEventSlugRouteImport
+      parentRoute: typeof EventsRoute
     }
   }
 }
