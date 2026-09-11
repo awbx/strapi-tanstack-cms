@@ -9,6 +9,101 @@ import { leadFormSubmissions } from '../data/lead-form-submissions.json';
 
 type FileData = { filepath: string; originalFileName: string; size: number; mimetype: string };
 type FileMap = Record<string, FileData>;
+type SeedData = Record<string, unknown>;
+
+/** Shape returned by strapi.db.query().findOne() in Strapi v5 */
+interface DbEntity {
+  id: number;
+  documentId: string;
+}
+
+/** Minimal shape returned by the upload service */
+interface UploadResult {
+  id: number;
+}
+
+interface NavMaster {
+  id: number;
+}
+
+interface NavItemData {
+  title: string;
+  type: 'INTERNAL' | 'EXTERNAL' | 'WRAPPER';
+  path?: string;
+  uiRouterKey: string;
+  menuAttached?: boolean;
+  order: number;
+  parent?: NavMaster | null;
+}
+
+// ─── Seed data types ────────────────────────────────────────────────────────
+
+interface MetadataSeed {
+  metaTitle: string;
+  metaDescription: string;
+  twitterCardType?: string;
+  twitterUsername?: string;
+  shareImage?: null;
+}
+
+interface ContentSection {
+  __component: string;
+  features?: unknown[];
+  logos?: unknown[];
+  testimonials?: unknown[];
+  [key: string]: unknown;
+}
+
+interface PageSeed extends SeedData {
+  slug: string;
+  locale?: string;
+  shortName?: string;
+  metadata?: MetadataSeed;
+  contentSections?: ContentSection[];
+}
+
+interface GlobalSeed extends SeedData {
+  locale?: string;
+  metaTitleSuffix: string;
+  metadata?: MetadataSeed;
+}
+
+interface LeadFormSubmissionSeed extends SeedData {
+  email: string;
+  status?: 'seen' | 'contacted' | 'ignored';
+  location?: string;
+}
+
+interface CategorySeed extends SeedData {
+  name: string;
+  slug: string;
+  description?: string;
+  locale?: string;
+}
+
+interface ArticleSeed extends SeedData {
+  title: string;
+  slug: string;
+  excerpt?: string;
+  author?: string;
+  readingTime?: number;
+  locale?: string;
+  metadata?: MetadataSeed;
+}
+
+interface EventSeed extends SeedData {
+  title: string;
+  slug: string;
+  excerpt?: string;
+  startDate: string;
+  endDate?: string;
+  location?: string;
+  eventStatus?: 'upcoming' | 'ongoing' | 'past' | 'cancelled';
+  isFeatured?: boolean;
+  organizer?: string;
+  locale?: string;
+  metadata?: MetadataSeed;
+}
 
 // ─── Bootstrap entry point ─────────────────────────────────────────────────────
 
@@ -28,8 +123,8 @@ async function seed() {
   await ensureLocale('fr', 'French (fr)');
   await ensurePublicPermissions();
   await seedGlobal();
-  await seedPages([...en.pages as any[], ...fr.pages as any[]]);
-  await seedCollection('lead-form-submission', leadFormSubmissions as any[]);
+  await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])]);
+  await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
   await seedArticles();
   await seedEvents();
@@ -38,7 +133,7 @@ async function seed() {
 
 // ─── Locale ────────────────────────────────────────────────────────────────────
 
-async function ensureLocale(code: string, name: string) {
+async function ensureLocale(code: string, name: string): Promise<void> {
   const existing = await strapi.db.query('plugin::i18n.locale').findOne({ where: { code } });
   if (!existing) {
     await strapi.db.query('plugin::i18n.locale').create({ data: { code, name } });
@@ -47,18 +142,23 @@ async function ensureLocale(code: string, name: string) {
 
 // ─── Permissions ──────────────────────────────────────────────────────────────
 
-async function ensurePublicPermissions() {
+async function ensurePublicPermissions(): Promise<void> {
   const publicRole = await strapi.query('plugin::users-permissions.role').findOne({
     where: { type: 'public' },
-  });
+  }) as DbEntity | null;
+
+  if (!publicRole) {
+    console.warn('[seed] Public role not found, skipping permissions setup');
+    return;
+  }
 
   const permissions: Record<string, string[]> = {
-    global:                ['find'],
-    page:                  ['find', 'findOne'],
-    'lead-form-submission':['create'],
-    article:               ['find', 'findOne'],
-    event:                 ['find', 'findOne'],
-    category:              ['find', 'findOne'],
+    global:                  ['find'],
+    page:                    ['find', 'findOne'],
+    'lead-form-submission':  ['create'],
+    article:                 ['find', 'findOne'],
+    event:                   ['find', 'findOne'],
+    category:                ['find', 'findOne'],
   };
 
   for (const [controller, actions] of Object.entries(permissions)) {
@@ -85,14 +185,15 @@ function fileData(fileName: string): FileData {
   return { filepath, originalFileName: fileName, size, mimetype: `image/${ext === 'svg' ? 'svg+xml' : ext}` };
 }
 
-async function uploadFiles(entry: Record<string, unknown>, files: FileMap) {
+async function uploadFiles(entry: SeedData, files: FileMap): Promise<void> {
   for (const [key, file] of Object.entries(files)) {
     const [name] = file.originalFileName.split('.');
-    const [uploaded] = await strapi
+    const results = await strapi
       .plugin('upload')
       .service('upload')
-      .upload({ files: file, data: { fileInfo: { alternativeText: name, caption: name, name } } });
-    set(entry, key, uploaded.id);
+      .upload({ files: file, data: { fileInfo: { alternativeText: name, caption: name, name } } }) as UploadResult[];
+    const [uploaded] = results;
+    if (uploaded) set(entry, key, uploaded.id);
   }
 }
 
@@ -102,17 +203,24 @@ async function uploadFiles(entry: Record<string, unknown>, files: FileMap) {
 async function createIfNotExists(
   model: string,
   where: Record<string, unknown>,
-  data: Record<string, unknown>,
+  data: SeedData,
   files?: FileMap
 ): Promise<string | null> {
   try {
-    const existing = await strapi.db.query(`api::${model}.${model}`).findOne({ where });
-    if (existing) return (existing as any).document_id ?? (existing as any).documentId ?? null;
+    const uid = `api::${model}.${model}` as Parameters<typeof strapi.documents>[0];
+    const existing = await strapi.db.query(uid).findOne({ where }) as DbEntity | null;
+    if (existing) return existing.documentId;
 
-    const entry = { ...data };
+    const entry: SeedData = { ...data };
     if (files) await uploadFiles(entry, files);
-    const created = await strapi.documents(`api::${model}.${model}` as any).create({ data: entry as any });
-    return (created as any)?.documentId ?? null;
+
+    // In Strapi v5, locale must be a top-level option, not inside data
+    const { locale, ...entryData } = entry;
+    const created = await strapi.documents(uid).create({
+      data: entryData as Parameters<ReturnType<typeof strapi.documents>['create']>[0]['data'],
+      ...(typeof locale === 'string' ? { locale } : {}),
+    });
+    return created.documentId;
   } catch (e) {
     console.error(`[seed] createIfNotExists(${model}) failed:`, e);
     return null;
@@ -124,20 +232,24 @@ async function addLocaleIfNotExists(
   model: string,
   documentId: string,
   locale: string,
-  data: Record<string, unknown>,
+  data: SeedData,
   files?: FileMap
 ): Promise<void> {
   try {
-    const existing = await strapi.db
-      .query(`api::${model}.${model}`)
-      .findOne({ where: { document_id: documentId, locale } });
+    const uid = `api::${model}.${model}` as Parameters<typeof strapi.documents>[0];
+    // In Strapi v5, strapi.db.query returns entities with documentId (camelCase)
+    const existing = await strapi.db.query(uid).findOne({ where: { documentId, locale } }) as DbEntity | null;
     if (existing) return;
 
-    const entry = { ...data };
+    const entry: SeedData = { ...data };
     if (files) await uploadFiles(entry, files);
-    await strapi
-      .documents(`api::${model}.${model}` as any)
-      .update({ documentId, locale, data: entry as any });
+
+    const { locale: _locale, ...entryData } = entry;
+    await strapi.documents(uid).update({
+      documentId,
+      locale,
+      data: entryData as Parameters<ReturnType<typeof strapi.documents>['update']>[0]['data'],
+    });
   } catch (e) {
     console.error(`[seed] addLocaleIfNotExists(${model}, ${locale}) failed:`, e);
   }
@@ -145,26 +257,28 @@ async function addLocaleIfNotExists(
 
 // ─── Global ────────────────────────────────────────────────────────────────────
 
-async function seedGlobal() {
+async function seedGlobal(): Promise<void> {
   const files: FileMap = {
-    favicon:                fileData('favicon.png'),
-    'metadata.shareImage':  fileData('undraw-content-team.png'),
-    'navbar.logo':          fileData('logo.png'),
-    'footer.logo':          fileData('logo.png'),
+    favicon:               fileData('favicon.png'),
+    'metadata.shareImage': fileData('undraw-content-team.png'),
+    'navbar.logo':         fileData('logo.png'),
+    'footer.logo':         fileData('logo.png'),
   };
 
-  const [enGlobal, frGlobal] = [en.global, fr.global] as any[];
+  const enGlobal = en.global as GlobalSeed;
+  const frGlobal = fr.global as GlobalSeed;
+
   const docId = await createIfNotExists('global', {}, enGlobal, { ...files });
   if (docId) await addLocaleIfNotExists('global', docId, 'fr', frGlobal, { ...files });
 }
 
 // ─── Pages ────────────────────────────────────────────────────────────────────
 
-function getPageFiles(page: any): FileMap {
+function getPageFiles(page: PageSeed): FileMap {
   const files: FileMap = {};
   if (page.slug === '') files['metadata.shareImage'] = fileData('undraw-content-team.png');
 
-  (page.contentSections ?? []).forEach((section: any, i: number) => {
+  (page.contentSections ?? []).forEach((section, i) => {
     if (section.__component === 'sections.hero') {
       files[`contentSections.${i}.picture`] = fileData('undraw-content-team.svg');
 
@@ -194,7 +308,7 @@ function getPageFiles(page: any): FileMap {
   return files;
 }
 
-async function seedPages(pages: any[]) {
+async function seedPages(pages: PageSeed[]): Promise<void> {
   const enPages = pages.filter((p) => !p.locale || p.locale === 'en');
   const frPages = pages.filter((p) => p.locale === 'fr');
   const slugToDocId = new Map<string, string>();
@@ -212,11 +326,12 @@ async function seedPages(pages: any[]) {
 
 // ─── Generic collection seeder ─────────────────────────────────────────────────
 
-async function seedCollection(model: string, entries: any[]) {
+async function seedCollection<T extends SeedData>(model: string, entries: T[]): Promise<void> {
   for (const entry of entries) {
-    const where = entry.slug != null ? { slug: entry.slug }
-                : entry.email != null ? { email: entry.email }
-                : null;
+    const where =
+      typeof entry.slug === 'string'  ? { slug: entry.slug } :
+      typeof entry.email === 'string' ? { email: entry.email } :
+      null;
     if (!where) continue;
     await createIfNotExists(model, where, entry);
   }
@@ -224,13 +339,13 @@ async function seedCollection(model: string, entries: any[]) {
 
 // ─── Categories ───────────────────────────────────────────────────────────────
 
-const CATEGORIES = [
+const CATEGORIES: CategorySeed[] = [
   { name: 'Technology', slug: 'technology', description: 'Tech articles and events',  locale: 'en' },
   { name: 'Business',   slug: 'business',   description: 'Business news and events',   locale: 'en' },
   { name: 'Community',  slug: 'community',  description: 'Community news and events',  locale: 'en' },
 ];
 
-async function seedCategories() {
+async function seedCategories(): Promise<void> {
   for (const cat of CATEGORIES) {
     await createIfNotExists('category', { slug: cat.slug }, cat);
   }
@@ -238,7 +353,7 @@ async function seedCategories() {
 
 // ─── Articles ─────────────────────────────────────────────────────────────────
 
-const ARTICLES = [
+const ARTICLES: ArticleSeed[] = [
   {
     title: 'Getting Started with Strapi',
     slug: 'getting-started-with-strapi',
@@ -259,7 +374,7 @@ const ARTICLES = [
   },
 ];
 
-async function seedArticles() {
+async function seedArticles(): Promise<void> {
   for (const article of ARTICLES) {
     await createIfNotExists('article', { slug: article.slug }, article);
   }
@@ -267,7 +382,7 @@ async function seedArticles() {
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
-const EVENTS = [
+const EVENTS: EventSeed[] = [
   {
     title: 'Annual Tech Conference 2026',
     slug: 'annual-tech-conference-2026',
@@ -296,7 +411,7 @@ const EVENTS = [
   },
 ];
 
-async function seedEvents() {
+async function seedEvents(): Promise<void> {
   for (const event of EVENTS) {
     await createIfNotExists('event', { slug: event.slug }, event);
   }
@@ -304,39 +419,31 @@ async function seedEvents() {
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
-async function ensureNavigation(name: string, slug: string) {
+async function ensureNavigation(name: string, slug: string): Promise<NavMaster> {
   const existing = await strapi.db
     .query('plugin::navigation.navigation')
-    .findOne({ where: { slug } });
-  if (existing) return existing as { id: number };
+    .findOne({ where: { slug, locale: 'en' } }) as NavMaster | null;
+  if (existing) return existing;
   return strapi.db
     .query('plugin::navigation.navigation')
-    .create({ data: { name, slug, visible: true } }) as Promise<{ id: number }>;
+    .create({ data: { name, slug, visible: true, locale: 'en' } }) as Promise<NavMaster>;
 }
 
 async function ensureNavItem(
-  master: { id: number },
+  master: NavMaster,
   where: Record<string, unknown>,
-  data: {
-    title: string;
-    type: 'INTERNAL' | 'EXTERNAL' | 'WRAPPER';
-    path?: string;
-    uiRouterKey: string;
-    menuAttached?: boolean;
-    order: number;
-    parent?: { id: number } | null;
-  }
-) {
+  data: NavItemData
+): Promise<NavMaster> {
   const existing = await strapi.db
     .query('plugin::navigation.navigation-item')
-    .findOne({ where: { ...where, master: master.id } });
-  if (existing) return existing as { id: number };
+    .findOne({ where: { ...where, master: master.id } }) as NavMaster | null;
+  if (existing) return existing;
   return strapi.db.query('plugin::navigation.navigation-item').create({
     data: { ...data, menuAttached: data.menuAttached ?? true, collapsed: false, master },
-  }) as Promise<{ id: number }>;
+  }) as Promise<NavMaster>;
 }
 
-async function seedNavigations() {
+async function seedNavigations(): Promise<void> {
   // Main navigation ───────────────────────────────────────────────────────────
   const mainNav = await ensureNavigation('Main Navigation', 'main-nav');
 
