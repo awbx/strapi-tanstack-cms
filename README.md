@@ -148,6 +148,19 @@ make down            # stop the stack (keeps data)
 make nuke            # stop and remove volumes (destructive)
 ```
 
+Strapi CLI commands run inside the Strapi container (they recompile the
+TypeScript project first, which takes a few seconds):
+
+```bash
+docker compose exec strapi node_modules/.bin/strapi admin:create-user \
+  --email=admin@example.com --password='…' --firstname=Admin --lastname=User
+docker compose exec strapi node_modules/.bin/strapi admin:reset-user-password \
+  --email=admin@example.com --password='…'
+docker compose exec strapi node_modules/.bin/strapi export --no-encrypt -f /tmp/backup
+# `console` starts its own server, so give it a free port
+docker compose exec -e PORT=1338 strapi node_modules/.bin/strapi console
+```
+
 ### How it's wired
 
 ```
@@ -199,6 +212,9 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
 - Log rotation (`json-file`, size-capped) and memory limits
 - Base images pinned by tag **and** digest for reproducible builds
 - Database on an internal network; proxy bound to `127.0.0.1` by default
+- Minimal runtime images: the client ships only Nitro's self-contained
+  `.output`; Strapi ships a `pnpm deploy` copy with just its own dependencies
+  (no workspace-root `node_modules`, turbo or other packages' tooling)
 
 ### Deploying behind a host TLS-terminating nginx
 
