@@ -17,3 +17,69 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - strapi-plugin-oidc-sso@0.1.1
+
+# Security fixes for transitive dependencies whose parents have not picked up
+# the patched release yet (pnpm audit). Each entry only rewrites versions below
+# the patched one and stays on the same major unless noted. Drop an entry once
+# the parent ships the fix.
+overrides:
+  # Strapi / Apollo / webpack toolchain
+  'brace-expansion@<1.1.21': ^1.1.21
+  'brace-expansion@>=2 <2.1.7': ^2.1.7
+  'brace-expansion@>=5 <5.0.12': ^5.0.12
+  'dompurify@<3.4.17': ^3.4.17
+  'fast-uri@<3.1.9': ^3.1.9
+  'follow-redirects@<1.16.1': ^1.16.1
+  'handlebars@<4.7.10': ^4.7.10
+  'hono@<4.13.11': ^4.13.11
+  'markdown-it@<14.3.3': ^14.3.3
+  'qs@<6.16.0': ^6.16.0
+  'sharp@<0.35.5': ^0.35.5
+  'shell-quote@<1.11.0': ^1.11.0
+  'source-map-js@<1.2.2': ^1.2.2
+  'undici@>=6 <6.29.1': ^6.29.1
+  'undici@>=8 <8.12.2': ^8.12.2
+  '@strapi/strapi>vite': ^6.4.5
+  'zod@>=4 <4.6.6': ^4.6.6
+  # Client devtools: solid-js 1.9.17 moves to the patched seroval 1.6 line.
+  'solid-js@<1.9.17': ^1.9.17
+  'launch-editor@<2.14.2': ^2.14.2
+  # Majors, checked against how the parent uses them:
+  # The sendmail provider only calls createTransport/sendMail; nodemailer 10
+  # is the same API (TypeScript rewrite, Node >= 20).
+  '@strapi/provider-email-sendmail>nodemailer': ^10.2.1
+  # uuid 11 keeps the CommonJS v1/v4 API the navigation plugin and Apollo use.
+  'uuid@<11.1.1': ^11.1.1
+  # Apollo Server 4 is end-of-life; 5 drops express (proxy-addr, body-parser,
+  # qs) and is driven by @as-integrations/koa 2.
+  '@strapi/plugin-graphql>@apollo/server': ^5.5.1
+  '@strapi/plugin-graphql>@as-integrations/koa': ^2.0.0
+  '@graphql-tools/utils@<12.0.2': ^12.1.0
+  '@graphql-tools/schema@<10.1.5': ^10.1.5
+  '@graphql-tools/merge@<9.2.8': ^9.2.8
+  # Only used by `strapi develop --bundler=webpack` (deprecated; this project
+  # uses the default vite bundler).
+  '@strapi/strapi>webpack-dev-middleware': ^7.4.6
+
+packageExtensions:
+  # The navigation plugin and its utils declare the plugin SDK (the plugin
+  # build tool, which brings vite 5 and esbuild 0.20) as a peer but never load it.
+  strapi-plugin-navigation:
+    peerDependenciesMeta:
+      '@strapi/sdk-plugin':
+        optional: true
+  '@sensinum/strapi-utils':
+    peerDependenciesMeta:
+      '@strapi/sdk-plugin':
+        optional: true
+
+auditConfig:
+  ignoreGhsas:
+    # stream-json 1.9.1 (@strapi/data-transfer, used by `strapi transfer`,
+    # `import` and `export`). The fixes are only in 3.x, which is ESM-only with
+    # renamed modules, so @strapi/data-transfer cannot load it. Strapi loads
+    # only jsonl/Parser (JSON.parse per line) and jsonl/Stringer; none of the
+    # affected code (filters, the JSONC parser, Assembler) is reached.
+    - GHSA-528h-pc64-c93x
+    - GHSA-hqr4-qq8f-hg3x
+    - GHSA-mjw6-4jj6-33hc
