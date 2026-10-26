@@ -119,8 +119,10 @@ runs:
         echo "\`$image\` \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
 
     # The SBOM describes what the registry serves: Syft reads the pushed digest back
-    # from it. ORAS attaches the SBOM to that digest as an OCI 1.1 referrer,
-    # which the registry lists under the image's accessories and deletes with it.
+    # from it, with the packages of any SBOM the image carries (pnpm's SBOM of
+    # what a bundle inlines, /app/.sbom/*.cdx.json). ORAS attaches the SBOM to
+    # that digest as an OCI 1.1 referrer, which the registry lists under the image's
+    # accessories and deletes with it.
     # Both tools are pinned and checked against their release's checksums;
     # the build runner keeps them in $HOME between jobs.
     - name: SBOM of ${{ inputs.image }}
@@ -156,7 +158,8 @@ runs:
         SYFT_REGISTRY_AUTH_AUTHORITY="$HARBOR_REGISTRY" \
         SYFT_REGISTRY_AUTH_USERNAME="$HARBOR_USERNAME" \
         SYFT_REGISTRY_AUTH_PASSWORD="$HARBOR_PASSWORD" \
-          "$bin/syft" scan "registry:$ref" --quiet -o "cyclonedx-json=$IMAGE.cdx.json"
+          "$bin/syft" scan "registry:$ref" --quiet --select-catalogers +sbom-cataloger \
+            -o "cyclonedx-json=$IMAGE.cdx.json"
         printf '%s' "$HARBOR_PASSWORD" | "$bin/oras" attach --no-tty \
           -u "$HARBOR_USERNAME" --password-stdin \
           --artifact-type application/vnd.cyclonedx+json \

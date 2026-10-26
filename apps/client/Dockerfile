@@ -28,6 +28,15 @@ COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 
+# The bundle inlines the client's runtime dependencies, where image scanners
+# cannot see them: pnpm's SBOM of them goes into the image instead, and CI's
+# Syft merges it into the image's SBOM. Cached with the install, on the
+# lockfile; the store has the packages' licenses.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    mkdir -p /sbom \
+  && pnpm --filter client sbom --sbom-format cyclonedx --sbom-type application \
+       --prod --out /sbom/client.cdx.json
+
 # VITE_* values are inlined into content-hashed assets and Nitro records each
 # asset's size/etag at build time, so the public Strapi URL must be final here:
 # rewriting it at runtime changes the body length and desyncs Content-Length.
@@ -61,6 +70,8 @@ RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs client
 
 COPY --from=builder --chown=client:nodejs /app/apps/client/.output ./.output
+# Never loaded: the SBOM of the packages the bundle inlines.
+COPY --from=builder /sbom ./.sbom
 
 # By number: Kubernetes can only check runAsNonRoot for a numeric user.
 USER 1001:1001
