@@ -271,6 +271,9 @@ What each service reads there:
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
   served.
+- Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
+  the registry, under the image's accessories:
+  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/dev-team/cms-strapi:<sha8>`.
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
   through the Gateway, with `X-Forwarded-For`, gets 404).
