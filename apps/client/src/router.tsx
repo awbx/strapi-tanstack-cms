@@ -1,5 +1,7 @@
 import { createRouter } from '@tanstack/react-router'
 
+import { RouteError } from './components/status/route-error'
+
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
 
@@ -11,6 +13,8 @@ export const getRouter = () => {
 
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    // Reports what a route's loader or render throws (GlitchTip).
+    defaultErrorComponent: RouteError,
   })
 
   return router

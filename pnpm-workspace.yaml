@@ -12,6 +12,8 @@ allowBuilds:
   core-js-pure: false
   # Only warns about version schemes of dependents.
   '@apollo/protobufjs': false
+  # Downloads the sentry-cli binary the Vite plugin uploads source maps with.
+  '@sentry/cli': true
 
 minimumReleaseAgeExclude:
   - strapi-plugin-oidc-sso@0.1.1

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
+import { Route as AppConfigRouteImport } from './routes/app-config'
 import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const SlugRoute = SlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppConfigRoute = AppConfigRouteImport.update({
+  id: '/app-config',
+  path: '/app-config',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticlesRoute = ArticlesRouteImport.update({
@@ -50,6 +56,7 @@ const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/app-config': typeof AppConfigRoute
   '/articles': typeof ArticlesRouteWithChildren
   '/events': typeof EventsRouteWithChildren
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/app-config': typeof AppConfigRoute
   '/articles': typeof ArticlesRouteWithChildren
   '/events': typeof EventsRouteWithChildren
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/app-config': typeof AppConfigRoute
   '/articles': typeof ArticlesRouteWithChildren
   '/events': typeof EventsRouteWithChildren
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$slug'
+    | '/app-config'
     | '/articles'
     | '/events'
     | '/articles/$articleSlug'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$slug'
+    | '/app-config'
     | '/articles'
     | '/events'
     | '/articles/$articleSlug'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$slug'
+    | '/app-config'
     | '/articles'
     | '/events'
     | '/articles/$articleSlug'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SlugRoute: typeof SlugRoute
+  AppConfigRoute: typeof AppConfigRoute
   ArticlesRoute: typeof ArticlesRouteWithChildren
   EventsRoute: typeof EventsRouteWithChildren
 }
@@ -120,6 +133,13 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/$slug'
       preLoaderRoute: typeof SlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app-config': {
+      id: '/app-config'
+      path: '/app-config'
+      fullPath: '/app-config'
+      preLoaderRoute: typeof AppConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/articles': {
@@ -179,6 +199,7 @@ const EventsRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRoute: SlugRoute,
+  AppConfigRoute: AppConfigRoute,
   ArticlesRoute: ArticlesRouteWithChildren,
   EventsRoute: EventsRouteWithChildren,
 }
@@ -187,10 +208,11 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

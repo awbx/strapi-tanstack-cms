@@ -62,8 +62,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 
 # Runtime image: no pnpm, the strapi bin is run directly so signals reach node
 FROM ${NODE_IMAGE} AS runner
+# The commit CI built (its first 8 characters, the image tag): the release
+# errors are reported under (@strapi/plugin-sentry).
+ARG GIT_SHA=dev
 ENV NODE_ENV=production \
-    STRAPI_TELEMETRY_DISABLED=true
+    STRAPI_TELEMETRY_DISABLED=true \
+    APP_VERSION=${GIT_SHA}
 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs strapi
@@ -76,7 +80,8 @@ COPY --from=builder --chown=strapi:nodejs /prod/strapi .
 RUN mkdir -p public/uploads \
   && chown strapi:nodejs public/uploads
 
-USER strapi
+# By number: Kubernetes can only check runAsNonRoot for a numeric user.
+USER 1001:1001
 
 EXPOSE 1337
 

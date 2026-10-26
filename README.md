@@ -242,6 +242,39 @@ container proxy passes `X-Forwarded-Proto` through, so Strapi sees `https` and
 issues `Secure` cookies; the real client IP is recovered from
 `X-Forwarded-For`. Add HSTS at the TLS-terminating proxy only.
 
+## ☸️ Running on the platform
+
+On the platform (`dev-team/cms`, deployed by `.forgejo/workflows/ci.yml`: `main` to
+production, `staging` to staging) Strapi and the client have their own hosts,
+without the `/strapi` prefix the compose stack uses:
+
+| | production | staging |
+| --- | --- | --- |
+| client | `https://example.com` | `https://example.com` |
+| Strapi (admin, API) | `https://example.com` | `https://example.com` |
+| media | `https://example.com/uploads/…` | `https://example.com/uploads/…` |
+
+What each service reads there:
+
+- **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
+  database); `PUBLIC_URL`, `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`,
+  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET` (Vault).
+  - **Media Library** in the environment's RustFS bucket
+    (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
+    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
+    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE`. Files are
+    linked as `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a
+    bucket, the local provider (compose).
+  - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
+    set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`, `POD_NAME`.
+- **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
+  errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
+  served at runtime as `/app-config`). Source maps are uploaded by CI and never
+  served.
+- Both images carry `APP_VERSION` (the commit, their tag) and serve
+  Prometheus metrics at `GET /metrics` to direct scrapes only (a request
+  through the Gateway, with `X-Forwarded-For`, gets 404).
+
 ## 🔐 Admin SSO (OIDC)
 
 The Strapi admin can sign in through any OpenID Connect provider (Microsoft

@@ -1,0 +1,123 @@
+# CI/CD on the platform's Forgejo (example.com).
+#
+#   pull request       install + test
+#   push to main       install + test, then both images to the registry
+#                      (../actions/build-image), then their tag into the
+#                      GitOps repository for production (../actions/deploy-gitops)
+#   push to staging    the same, deployed to staging
+#
+# Images: example.com/dev-team/cms-{strapi,client}:<sha8>. Each bakes its
+# environment's public Strapi URL (the admin panel and the client bundle), so
+# the branch decides it. Secrets are the dev-team organisation's, set by
+# the platform: HARBOR_* (push robot), SENTRY_* (GlitchTip source maps),
+# GITOPS_TOKEN (the team's CI user, which may push to the GitOps repository).
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Never stop a deploying branch half-way; a newer PR push replaces the old run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  STRAPI_TELEMETRY_DISABLED: "true"
+
+jobs:
+  test:
+    # the platform-light: no Docker needed.
+    runs-on: node
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: corepack enable && pnpm --version
+      # The store next to node_modules, on the same filesystem: pnpm
+      # hard-links from it instead of copying every file.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .pnpm-store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-
+      - run: pnpm install --frozen-lockfile --store-dir .pnpm-store
+      - name: Unit tests
+        run: pnpm turbo run test
+      # Reported, not blocking: Strapi 5.53's own dependency tree carries
+      # high and critical advisories (dompurify, handlebars, axios, ...) that
+      # only a Strapi upgrade fixes.
+      - name: Audit (high and critical)
+        continue-on-error: true
+        run: pnpm audit --audit-level=high
+
+  images:
+    if: github.event_name == 'push'
+    needs: [test]
+    # the platform-build: Buildah, no Docker daemon.
+    runs-on: buildah
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        app: [strapi, client]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: The environment's public Strapi URL
+        id: url
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "strapi=https://example.com" >> "$GITHUB_OUTPUT"
+          else
+            echo "strapi=https://example.com" >> "$GITHUB_OUTPUT"
+          fi
+      - name: strapi
+        if: matrix.app == 'strapi'
+        uses: ./.forgejo/actions/build-image
+        with:
+          dockerfile: apps/strapi/Dockerfile
+          image: cms-strapi
+          build-args: |
+            PUBLIC_URL=${{ steps.url.outputs.strapi }}
+          harbor-registry: ${{ secrets.HARBOR_REGISTRY }}
+          harbor-project: ${{ secrets.HARBOR_PROJECT }}
+          harbor-username: ${{ secrets.HARBOR_USERNAME }}
+          harbor-password: ${{ secrets.HARBOR_PASSWORD }}
+      # Its browser source maps go to GlitchTip's project cms, under the
+      # release GIT_SHA (the image tag), and are left out of the image.
+      - name: client
+        if: matrix.app == 'client'
+        uses: ./.forgejo/actions/build-image
+        with:
+          dockerfile: apps/client/Dockerfile
+          image: cms-client
+          sentry-project: cms
+          build-args: |
+            VITE_STRAPI_URL=${{ steps.url.outputs.strapi }}
+          harbor-registry: ${{ secrets.HARBOR_REGISTRY }}
+          harbor-project: ${{ secrets.HARBOR_PROJECT }}
+          harbor-username: ${{ secrets.HARBOR_USERNAME }}
+          harbor-password: ${{ secrets.HARBOR_PASSWORD }}
+          sentry-url: ${{ secrets.SENTRY_URL }}
+          sentry-org: ${{ secrets.SENTRY_ORG }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+  deploy:
+    needs: [images]
+    runs-on: node
+    timeout-minutes: 10
+    # Every push to a branch deploys to the same repository: one at a time.
+    concurrency:
+      group: gitops-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.forgejo/actions/deploy-gitops
+        with:
+          # The branch decides the environment.
+          environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          gitops-token: ${{ secrets.GITOPS_TOKEN }}
+          registry: ${{ secrets.HARBOR_REGISTRY }}/${{ secrets.HARBOR_PROJECT }}

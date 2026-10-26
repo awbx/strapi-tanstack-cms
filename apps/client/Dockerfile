@@ -32,23 +32,38 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 # asset's size/etag at build time, so the public Strapi URL must be final here:
 # rewriting it at runtime changes the body length and desyncs Content-Length.
 ARG VITE_STRAPI_URL=http://localhost/strapi
+# The commit CI built (the image tag), the release the source maps are
+# uploaded under; GlitchTip's upload settings come from CI (the token as a
+# BuildKit secret, never in a layer). Without them nothing is uploaded.
+ARG GIT_SHA=dev
+ARG SENTRY_URL
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
 COPY --from=pruner /app/out/full/ .
-RUN printf 'VITE_STRAPI_URL="%s"\n' "$VITE_STRAPI_URL" > apps/client/.env \
-  && pnpm turbo run build --filter=client --env-mode=loose
+# Source maps are uploaded (and deleted) by the build; never served.
+RUN --mount=type=secret,id=sentry_auth_token \
+    printf 'VITE_STRAPI_URL="%s"\n' "$VITE_STRAPI_URL" > apps/client/.env \
+  && APP_VERSION="$GIT_SHA" \
+     SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
+     pnpm turbo run build --filter=client --env-mode=loose \
+  && find apps/client/.output -name '*.map' -delete
 
 # Minimal runtime: Nitro's node-server output is self-contained (no pnpm, no node_modules)
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
+ARG GIT_SHA=dev
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    APP_VERSION=${GIT_SHA}
 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs client
 
 COPY --from=builder --chown=client:nodejs /app/apps/client/.output ./.output
 
-USER client
+# By number: Kubernetes can only check runAsNonRoot for a numeric user.
+USER 1001:1001
 
 EXPOSE 3000
 

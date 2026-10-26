@@ -16,6 +16,7 @@ import type {
   NavigationItem,
 } from "@/lib/strapi/generated/types";
 import { globalPopulate } from "@/lib/strapi/populations";
+import { buildImageUrl } from "@/lib/strapi/media";
 
 import { createServerFn } from "@tanstack/react-start";
 import appCss from "../styles.css?url";
@@ -60,13 +61,15 @@ export const Route = createRootRoute({
           ? [
               {
                 rel: "icon",
-                href: `${
-                  import.meta.env.VITE_STRAPI_URL ?? "http://localhost:1337"
-                }${global.favicon.url}`,
+                // Absolute when the media live in the bucket (the platform).
+                href: buildImageUrl(global.favicon),
               },
             ]
           : []),
       ],
+      // The browser's runtime config (error tracking), before the app's
+      // module scripts run.
+      scripts: [{ src: "/app-config" }],
     };
   },
 

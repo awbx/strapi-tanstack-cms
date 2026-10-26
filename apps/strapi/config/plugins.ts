@@ -1,8 +1,15 @@
+import { sentryConfig } from '../src/utils/sentry';
+import { uploadConfig } from '../src/utils/upload';
+
 export default ({ env }: { env: any }) => {
   // Blank entries in .env (`OIDC_BUTTON_COLOR=`) must mean "unset", not "".
   const optional = (key: string): string | undefined => env(key) || undefined;
 
+  // Both read process.env (the Secrets s3 and glitchtip on the platform).
+  const upload = uploadConfig(process.env);
   return {
+    ...(upload && { upload }),
+    sentry: sentryConfig(process.env),
     navigation: {
       enabled: true,
       config: {

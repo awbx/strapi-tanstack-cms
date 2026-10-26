@@ -1,0 +1,111 @@
+# Builds one image from the checked-out commit and pushes it to the team's
+# the registry project as <image>:<sha8>, the tag CI deploys. Used by
+# ../../workflows/ci.yml, once per image. With Buildah where the runner has it
+# (runs-on: buildah, the platform's builder without a Docker daemon), else with
+# the runner's Docker (runs-on: docker); both keep their layer cache.
+#
+# Secrets arrive as inputs and reach the scripts only through the
+# environment: the registry's robot name has a $ (robot$<team>+ci) the shell would
+# expand.
+name: Build image
+description: Build an image of this commit and push it to the registry
+
+inputs:
+  dockerfile:
+    description: Dockerfile path
+    required: true
+  image:
+    description: "Repository in the team's the registry project, e.g. cms-strapi"
+    required: true
+  target:
+    description: Dockerfile stage; empty for the last one
+    default: ""
+  build-args:
+    description: Extra build arguments, one NAME=value per line
+    default: ""
+  sentry-project:
+    description: GlitchTip project for source maps; empty uploads none
+    default: ""
+  harbor-registry:
+    required: true
+  harbor-project:
+    required: true
+  harbor-username:
+    required: true
+  harbor-password:
+    required: true
+  sentry-url:
+    default: ""
+  sentry-org:
+    default: ""
+  sentry-auth-token:
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # The job's container has the runner's Docker socket but no client:
+    # Docker's CLI and buildx (BuildKit, for RUN --mount and build secrets)
+    # from Docker's signed Debian repository.
+    - name: Docker client
+      shell: bash
+      run: |
+        set -euo pipefail
+        command -v buildah >/dev/null && exit 0
+        command -v docker >/dev/null && docker buildx version >/dev/null 2>&1 && exit 0
+        install -m 0755 -d /etc/apt/keyrings
+        curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+        echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+          > /etc/apt/sources.list.d/docker.list
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends docker-ce-cli docker-buildx-plugin >/dev/null
+        docker version --format 'client {{.Client.Version}}, server {{.Server.Version}}'
+
+    - name: Log in to the registry
+      shell: bash
+      env:
+        HARBOR_REGISTRY: ${{ inputs.harbor-registry }}
+        HARBOR_USERNAME: ${{ inputs.harbor-username }}
+        HARBOR_PASSWORD: ${{ inputs.harbor-password }}
+      run: |
+        set -euo pipefail
+        tool=docker; command -v buildah >/dev/null && tool=buildah
+        printf '%s' "$HARBOR_PASSWORD" | $tool login "$HARBOR_REGISTRY" -u "$HARBOR_USERNAME" --password-stdin
+
+    - name: Build and push ${{ inputs.image }}
+      shell: bash
+      env:
+        HARBOR_REGISTRY: ${{ inputs.harbor-registry }}
+        HARBOR_PROJECT: ${{ inputs.harbor-project }}
+        SENTRY_URL: ${{ inputs.sentry-url }}
+        SENTRY_ORG: ${{ inputs.sentry-org }}
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+        SENTRY_PROJECT: ${{ inputs.sentry-project }}
+        BUILD_ARGS: ${{ inputs.build-args }}
+        IMAGE: ${{ inputs.image }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+        TARGET: ${{ inputs.target }}
+        SHA: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        sha=${SHA:0:8}
+        image="$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE:$sha"
+        args=(--build-arg "GIT_SHA=$sha")
+        if [ -n "$SENTRY_PROJECT" ]; then
+          args+=(--build-arg "SENTRY_URL=$SENTRY_URL"
+                 --build-arg "SENTRY_ORG=$SENTRY_ORG"
+                 --build-arg "SENTRY_PROJECT=$SENTRY_PROJECT"
+                 --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN)
+        fi
+        while IFS= read -r a; do [ -n "$a" ] && args+=(--build-arg "$a"); done <<< "$BUILD_ARGS"
+        if [ -n "$TARGET" ]; then args+=(--target "$TARGET"); fi
+        if command -v buildah >/dev/null; then
+          # Steps share the pod's network; the process limit is the pod's,
+          # which Buildah may not raise.
+          buildah build --layers --network host --ulimit nproc=65535:65535 "${args[@]}" -f "$DOCKERFILE" -t "$image" .
+          buildah push "$image"
+        else
+          docker buildx build "${args[@]}" -f "$DOCKERFILE" -t "$image" --push .
+        fi
+        echo "### $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+        echo "\`$image\`" >> "$GITHUB_STEP_SUMMARY"
