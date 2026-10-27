@@ -4,18 +4,16 @@
 #   push to main       install + test, then both images to the registry
 #                      (../actions/build-image), then their tag into the
 #                      GitOps repository for production (../actions/deploy-gitops)
-#   push to staging    the same, deployed to staging
 #
-# Images: example.com/dev-team/cms-{strapi,client}:<sha8>. Each bakes its
-# environment's public Strapi URL (the admin panel and the client bundle), so
-# the branch decides it. Secrets are the dev-team organisation's, set by
+# Images: example.com/dev-team/cms-{strapi,client}:<sha8>. Each bakes
+# production's public Strapi URL (the admin panel and the client bundle). Secrets are the dev-team organisation's, set by
 # the platform: HARBOR_* (push robot), SENTRY_* (GlitchTip source maps),
 # DEPENDENCY_TRACK_* (SBOM upload), GITOPS_TOKEN (the team's CI user, which may push to the GitOps repository).
 name: CI
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -66,14 +64,9 @@ jobs:
         app: [strapi, client]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: The environment's public Strapi URL
+      - name: The public Strapi URL
         id: url
-        run: |
-          if [ "$GITHUB_REF" = refs/heads/main ]; then
-            echo "strapi=https://example.com" >> "$GITHUB_OUTPUT"
-          else
-            echo "strapi=https://example.com" >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "strapi=https://example.com" >> "$GITHUB_OUTPUT"
       - name: strapi
         if: matrix.app == 'strapi'
         uses: ./.forgejo/actions/build-image
@@ -86,7 +79,7 @@ jobs:
           harbor-project: ${{ secrets.HARBOR_PROJECT }}
           harbor-username: ${{ secrets.HARBOR_USERNAME }}
           harbor-password: ${{ secrets.HARBOR_PASSWORD }}
-          environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          environment: production
           dependency-track-url: ${{ secrets.DEPENDENCY_TRACK_URL }}
           dependency-track-api-key: ${{ secrets.DEPENDENCY_TRACK_API_KEY }}
       # Its browser source maps go to GlitchTip's project cms, under the
@@ -104,7 +97,7 @@ jobs:
           harbor-project: ${{ secrets.HARBOR_PROJECT }}
           harbor-username: ${{ secrets.HARBOR_USERNAME }}
           harbor-password: ${{ secrets.HARBOR_PASSWORD }}
-          environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          environment: production
           dependency-track-url: ${{ secrets.DEPENDENCY_TRACK_URL }}
           dependency-track-api-key: ${{ secrets.DEPENDENCY_TRACK_API_KEY }}
           sentry-url: ${{ secrets.SENTRY_URL }}
@@ -123,7 +116,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.forgejo/actions/deploy-gitops
         with:
-          # The branch decides the environment.
-          environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          environment: production
           gitops-token: ${{ secrets.GITOPS_TOKEN }}
           registry: ${{ secrets.HARBOR_REGISTRY }}/${{ secrets.HARBOR_PROJECT }}

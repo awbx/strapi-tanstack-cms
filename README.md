@@ -244,15 +244,15 @@ issues `Secure` cookies; the real client IP is recovered from
 
 ## ☸️ Running on the platform
 
-On the platform (`dev-team/cms`, deployed by `.forgejo/workflows/ci.yml`: `main` to
-production, `staging` to staging) Strapi and the client have their own hosts,
+On the platform (`dev-team/cms`, production only, deployed from `main` by
+`.forgejo/workflows/ci.yml`) Strapi and the client have their own hosts,
 without the `/strapi` prefix the compose stack uses:
 
-| | production | staging |
-| --- | --- | --- |
-| client | `https://example.com` | `https://example.com` |
-| Strapi (admin, API) | `https://example.com` | `https://example.com` |
-| media | `https://example.com/uploads/…` | `https://example.com/uploads/…` |
+| | production |
+| --- | --- |
+| client | `https://example.com` |
+| Strapi (admin, API) | `https://example.com` |
+| media | `https://example.com/uploads/…` |
 
 What each service reads there:
 
