@@ -272,7 +272,8 @@ What each service reads there:
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
   served.
 - Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
-  the registry, under the image's accessories:
+  the registry, under the image's accessories, and uploaded to Dependency-Track
+  (project `dev-team/cms-<app>`, version the environment):
   `oras discover --artifact-type application/vnd.cyclonedx+json example.com/dev-team/cms-strapi:<sha8>`.
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
