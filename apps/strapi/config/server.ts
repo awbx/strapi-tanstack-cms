@@ -14,4 +14,9 @@ export default ({ env }) => ({
   app: {
     keys: env.array('APP_KEYS'),
   },
+  // No daily npm check for a newer Strapi: the cluster refuses the call
+  // (registry.npmjs.org) and raises a blocked-egress alert.
+  logger: {
+    updates: { enabled: false },
+  },
 });
