@@ -131,6 +131,8 @@ runs:
     # what a bundle inlines, /app/.sbom/*.cdx.json). ORAS attaches the SBOM to
     # that digest as an OCI 1.1 referrer, which the registry lists under the image's
     # accessories and deletes with it.
+    # Syft also reads package.json files that are no installed package;
+    # ./sbom-filter.mjs leaves them out (Node: the build runner's own).
     # Both tools are pinned and checked against their release's checksums;
     # the build runner keeps them in $HOME between jobs.
     - name: SBOM of ${{ inputs.image }}
@@ -171,6 +173,10 @@ runs:
         SYFT_REGISTRY_AUTH_PASSWORD="$HARBOR_PASSWORD" \
           "$bin/syft" scan "registry:$ref" --quiet --select-catalogers +sbom-cataloger \
             -o "cyclonedx-json=$IMAGE.cdx.json"
+        # Only installed npm packages: a workspace's own package.json (apps/
+        # strapi is "strapi") or a test fixture's inside another package would
+        # match advisories of unrelated npm packages of the same name.
+        node "$GITHUB_ACTION_PATH/sbom-filter.mjs" "$IMAGE.cdx.json"
         printf '%s' "$HARBOR_PASSWORD" | "$bin/oras" attach --no-tty \
           -u "$HARBOR_USERNAME" --password-stdin \
           --artifact-type application/vnd.cyclonedx+json \
