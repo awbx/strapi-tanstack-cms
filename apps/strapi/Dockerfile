@@ -69,6 +69,11 @@ ENV NODE_ENV=production \
     STRAPI_TELEMETRY_DISABLED=true \
     APP_VERSION=${GIT_SHA}
 
+# Node only: npm, Corepack and yarn are not used at run time, and bundle a
+# vulnerable tar (GHSA-23hp-3jrh-7fpw).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs strapi
 
