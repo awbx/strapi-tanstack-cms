@@ -56,8 +56,8 @@ jobs:
   images:
     if: github.event_name == 'push'
     needs: [test]
-    # the platform-build: Buildah, no Docker daemon.
-    runs-on: buildah
+    # dt-runner-1/dt-runner-2, the CI nodes: the runner's Docker (BuildKit).
+    runs-on: docker
     timeout-minutes: 40
     strategy:
       matrix:
