@@ -35,6 +35,7 @@ apps/strapi/public/uploads/*
 
 # Docker / deploy (not needed inside images)
 **/Dockerfile
+**/Dockerfile.axis
 .dockerignore
 docker-compose*.yml
 compose*.yml
