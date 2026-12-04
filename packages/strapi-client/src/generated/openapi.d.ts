@@ -323,6 +323,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/upload/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["upload/get/upload_folders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upload/folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["upload/get/upload_folders_by_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/i18n/locales": {
         parameters: {
             query?: never;
@@ -840,10 +872,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PluginUploadFileDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -901,10 +930,7 @@ export interface components {
             shareImage?: components["schemas"]["PluginUploadFileDocument"];
         };
         ApiArticleArticleDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -937,10 +963,7 @@ export interface components {
             readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
         };
         ApiEventEventDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -990,10 +1013,7 @@ export interface components {
             readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
         };
         ApiCategoryCategoryDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -1076,10 +1096,7 @@ export interface components {
             links?: components["schemas"]["LinksLinkEntry"][];
         };
         ApiGlobalGlobalDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -1106,10 +1123,7 @@ export interface components {
             readonly localizations?: components["schemas"]["ApiGlobalGlobalDocument"][];
         };
         ApiPagePageDocument: {
-            /**
-             * Format: uuid
-             * @description The document ID, represented by a UUID
-             */
+            /** @description The document ID */
             documentId: string;
             id: string | number;
             /** @description A string field */
@@ -1199,10 +1213,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1321,10 +1332,7 @@ export interface operations {
                         locale?: string;
                         /** @description A media field */
                         coverImage?: unknown;
-                        /**
-                         * Format: uuid
-                         * @description A relational field
-                         */
+                        /** @description A relational field */
                         category?: string;
                         /** @description A component field */
                         metadata?: unknown;
@@ -1341,10 +1349,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1376,6 +1381,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -1460,10 +1466,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1584,10 +1587,7 @@ export interface operations {
                         locale?: string;
                         /** @description A media field */
                         coverImage?: unknown;
-                        /**
-                         * Format: uuid
-                         * @description A relational field
-                         */
+                        /** @description A relational field */
                         category?: string;
                         /** @description A component field */
                         metadata?: unknown;
@@ -1604,10 +1604,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1639,6 +1636,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -1718,10 +1716,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1753,6 +1748,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -1838,10 +1834,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1958,10 +1951,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -1985,6 +1975,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -2066,10 +2057,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2188,10 +2176,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2215,6 +2200,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -2291,10 +2277,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2318,6 +2301,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -2406,10 +2390,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2562,10 +2543,7 @@ export interface operations {
                         locale?: string;
                         /** @description A media field */
                         coverImage?: unknown;
-                        /**
-                         * Format: uuid
-                         * @description A relational field
-                         */
+                        /** @description A relational field */
                         category?: string;
                         /** @description A component field */
                         metadata?: unknown;
@@ -2582,10 +2560,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2634,6 +2609,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -2718,10 +2694,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2876,10 +2849,7 @@ export interface operations {
                         locale?: string;
                         /** @description A media field */
                         coverImage?: unknown;
-                        /**
-                         * Format: uuid
-                         * @description A relational field
-                         */
+                        /** @description A relational field */
                         category?: string;
                         /** @description A component field */
                         metadata?: unknown;
@@ -2896,10 +2866,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -2948,6 +2915,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3027,10 +2995,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3079,6 +3044,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3153,10 +3119,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3277,10 +3240,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3306,6 +3266,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiGlobalGlobalDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3377,10 +3338,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3406,6 +3364,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiGlobalGlobalDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3490,10 +3449,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3601,10 +3557,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3623,6 +3576,7 @@ export interface operations {
                             /** @description A datetime field */
                             publishedAt?: string;
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3703,10 +3657,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3816,10 +3767,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3838,6 +3786,7 @@ export interface operations {
                             /** @description A datetime field */
                             publishedAt?: string;
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -3913,10 +3862,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -3935,6 +3881,7 @@ export interface operations {
                             /** @description A datetime field */
                             publishedAt?: string;
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -4023,10 +3970,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -4142,10 +4086,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -4167,6 +4108,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -4251,10 +4193,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -4372,10 +4311,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -4397,6 +4333,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -4476,10 +4413,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /**
-                             * Format: uuid
-                             * @description The document ID, represented by a UUID
-                             */
+                            /** @description The document ID */
                             documentId: string;
                             id: string | number;
                             /** @description A string field */
@@ -4501,6 +4435,7 @@ export interface operations {
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
                         };
+                        meta: Record<string, never>;
                     };
                 };
             };
@@ -5256,7 +5191,7 @@ export interface operations {
                     text: string;
                     html?: string;
                 } & {
-                    [key: string]: string;
+                    [key: string]: unknown;
                 };
             };
         };
@@ -5336,7 +5271,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         alternativeText?: string | null;
@@ -5364,7 +5298,6 @@ export interface operations {
                         updatedBy?: number;
                     } | {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         alternativeText?: string | null;
@@ -5475,7 +5408,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         alternativeText?: string | null;
@@ -5587,7 +5519,6 @@ export interface operations {
                     "application/json": {
                         data: {
                             id: number;
-                            /** Format: uuid */
                             documentId: string;
                             name: string;
                             alternativeText?: string | null;
@@ -5700,7 +5631,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         alternativeText?: string | null;
@@ -5795,7 +5725,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         alternativeText?: string | null;
@@ -5871,6 +5800,198 @@ export interface operations {
             };
         };
     };
+    "upload/get/upload_folders": {
+        parameters: {
+            query?: {
+                sort?: string | string[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                "pagination[withCount]"?: boolean;
+                "pagination[page]"?: number;
+                "pagination[pageSize]"?: number;
+                "pagination[start]"?: number;
+                "pagination[limit]"?: number;
+                filters?: {
+                    [key: string]: unknown;
+                };
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            documentId: string;
+                            name: string;
+                            /** @description Made of pathIds. To filter a subtree, match this path, or paths that start with it followed by `/` */
+                            path: string;
+                            /** @description The path made of folder names. Computed, so it cannot be filtered or sorted on. Left out when `name` is private */
+                            namePath?: string;
+                            /** @description null at the library root. Left out when the token cannot list folders */
+                            parent?: {
+                                id: number;
+                                documentId: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                        meta: {
+                            pagination: {
+                                page: number;
+                                pageSize: number;
+                                pageCount?: number;
+                                total?: number;
+                            } | {
+                                start: number;
+                                limit: number;
+                                total?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "upload/get/upload_folders_by_id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number | string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            documentId: string;
+                            name: string;
+                            /** @description Made of pathIds. To filter a subtree, match this path, or paths that start with it followed by `/` */
+                            path: string;
+                            /** @description The path made of folder names. Computed, so it cannot be filtered or sorted on. Left out when `name` is private */
+                            namePath?: string;
+                            /** @description null at the library root. Left out when the token cannot list folders */
+                            parent?: {
+                                id: number;
+                                documentId: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
     "i18n/get/i18n_locales": {
         parameters: {
             query?: never;
@@ -5888,7 +6009,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: number;
-                        /** Format: uuid */
                         documentId: string;
                         name: string;
                         code: string;
