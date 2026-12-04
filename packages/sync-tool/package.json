@@ -30,6 +30,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
+    "better-sqlite3": "^12.11.1",
+    "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.13"
   }
 }

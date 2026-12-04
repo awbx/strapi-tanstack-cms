@@ -2,5 +2,45 @@
   "name": "@cms/strapi-client",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "description": "Type-safe Strapi client: generated OpenAPI paths, populate-aware types and the TanStack Query $api",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./populate": {
+      "types": "./src/populate/index.ts",
+      "default": "./src/populate/index.ts"
+    },
+    "./presets": {
+      "types": "./src/generated/presets.ts",
+      "default": "./src/generated/presets.ts"
+    },
+    "./openapi": {
+      "types": "./src/generated/openapi.d.ts"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --typecheck",
+    "bench:types": "node scripts/instantiations.mjs",
+    "clean": "git clean -xdf node_modules .turbo"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0",
+    "openapi-react-query": "^0.5.4",
+    "qs": "^6.16.1"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "^5.102.8",
+    "@types/qs": "^6.15.1",
+    "react": "^19.3.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
 }
