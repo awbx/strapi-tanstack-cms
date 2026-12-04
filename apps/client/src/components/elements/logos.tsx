@@ -14,7 +14,9 @@ import * as React from 'react'
 import { Text } from '@/components/generic/text'
 import { Image } from '@/components/generic/image'
 import { cn } from '@/lib/utils'
-import type { ElementsLogos, StrapiMedia } from '@/lib/strapi/generated/types'
+import type { Media, SectionOf } from '@/lib/strapi/types'
+
+type ElementsLogos = SectionOf<'sections.testimonials-group'>['logos'][number]
 
 export interface LogosProps extends ElementsLogos {
   className?: string
@@ -33,7 +35,7 @@ export const Logos = React.forwardRef<HTMLDivElement, LogosProps>(
         {title && <Text variant="muted" align="center" className="text-sm uppercase tracking-wide">{title}</Text>}
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-8 items-center">
-          {logoArray.map((logoItem: StrapiMedia, idx: number) => (
+          {logoArray.map((logoItem: Media, idx: number) => (
             <div
               key={idx}
               className="flex items-center justify-center h-12 transition-all grayscale hover:grayscale-0 opacity-50 hover:opacity-100"

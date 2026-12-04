@@ -15,7 +15,9 @@ import { Text } from '@/components/generic/text'
 import { Image } from '@/components/generic/image'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
-import type { ElementsFeatureRow } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
+
+type ElementsFeatureRow = SectionOf<'sections.feature-rows-group'>['features'][number]
 
 export interface FeatureRowProps extends ElementsFeatureRow {
   className?: string

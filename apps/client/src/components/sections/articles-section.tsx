@@ -5,10 +5,10 @@
  * the CMS-configured title, description, and a link to the full listing.
  */
 
-import type { SectionsArticlesSection } from "@/lib/strapi/generated/types";
+import type { SectionOf } from '@/lib/strapi/types'
 import { Link } from "@/components/links/link";
 
-export function ArticlesSection(data: SectionsArticlesSection) {
+export function ArticlesSection(data: SectionOf<'sections.articles-section'>) {
   return (
     <section className="py-16">
       <div className="container mx-auto">

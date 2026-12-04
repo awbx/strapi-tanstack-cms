@@ -20,7 +20,9 @@ import { Icon } from '@/components/generic/icon'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
-import type { ElementsTestimonial } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
+
+type ElementsTestimonial = SectionOf<'sections.testimonials-group'>['testimonials'][number]
 
 export interface TestimonialProps extends ElementsTestimonial {
   className?: string
@@ -73,7 +75,7 @@ export const Testimonial = React.forwardRef<HTMLDivElement, TestimonialProps>(
 
         {link && (
           <div className="px-6 pb-6">
-            <Link url={link} text="Read more" variant="default" __component="links.link" newTab={false} />
+            <Link url={link} text="Read more" variant="default" newTab={false} />
           </div>
         )}
       </Card>

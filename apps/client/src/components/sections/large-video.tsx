@@ -13,9 +13,9 @@
 import { SectionContainer } from '@/components/generic/section-container'
 import { SectionHeader } from '@/components/generic/section-header'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
-import type { SectionsLargeVideo } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function LargeVideo(props: SectionsLargeVideo) {
+export function LargeVideo(props: SectionOf<'sections.large-video'>) {
   const { description, poster, title, video } = props
 
   if (!video) return null

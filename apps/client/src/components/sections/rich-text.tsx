@@ -12,9 +12,9 @@
 
 import { SectionContainer } from '@/components/generic/section-container'
 import { ContentContainer } from '@/components/layout/content-container'
-import type { SectionsRichText } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function RichText(props: SectionsRichText) {
+export function RichText(props: SectionOf<'sections.rich-text'>) {
   const { content } = props
 
   if (!content) return null

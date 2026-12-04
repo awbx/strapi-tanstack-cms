@@ -14,7 +14,7 @@ import * as React from 'react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
-import type { LinksLink } from '@/lib/strapi/generated/types'
+import type { LinkData as LinksLink } from '@/lib/strapi/types'
 
 const linkVariants = {
   default: 'text-primary hover:underline underline-offset-4 transition-colors',
@@ -30,7 +30,7 @@ export interface LinkProps extends LinksLink {
 }
 
 export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
-  ({ text, url, newTab, className, children, variant = 'default', ...props }, ref) => {
+  ({ id: _id, text, url, newTab, className, children, variant = 'default', ...props }, ref) => {
     if (!url) return null
 
     const displayText = children ?? text

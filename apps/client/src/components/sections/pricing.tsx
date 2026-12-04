@@ -14,9 +14,9 @@ import { SectionContainer } from '@/components/generic/section-container'
 import { SectionHeader } from '@/components/generic/section-header'
 import { SectionContent } from '@/components/generic/section-content'
 import { Plan } from '@/components/elements/plan'
-import type { SectionsPricing } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function Pricing(props: SectionsPricing) {
+export function Pricing(props: SectionOf<'sections.pricing'>) {
   const { plans, title } = props
 
   return (

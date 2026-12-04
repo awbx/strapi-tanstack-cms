@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { getResponsiveImageUrl, getImageSrcSet } from '@/lib/utils/url'
-import type { StrapiMedia } from '@/lib/strapi/generated/types'
+import type { Media as StrapiMedia } from '@/lib/strapi/types'
 import { AspectRatio } from '@/components/ui/aspect-ratio'
 
 export interface ImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet'> {
