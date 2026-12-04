@@ -223,7 +223,7 @@ describe('BFF proxy: cookie flags', () => {
 describe('BFF proxy: what it refuses', () => {
   it('keeps token-issuing routes server-side', async () => {
     const { proxy, fetchMock } = setup(strapi())
-    for (const path of ['auth/local', 'auth/local/register', 'auth/refresh', 'auth/logout', 'auth/google/callback', 'auth/magic-link/verify']) {
+    for (const path of ['auth/local', 'auth/local/register', 'auth/refresh', 'auth/logout', 'auth/google/callback', 'auth/magic-link/verify', 'connect/google', 'connect/google/callback']) {
       const response = await proxy(browserRequest(path, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))
       expect(response.status, path).toBe(404)
     }

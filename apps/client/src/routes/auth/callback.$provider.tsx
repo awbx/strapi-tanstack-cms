@@ -9,10 +9,11 @@ import { authClient } from '@/lib/auth/client'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 
 /*
- * Where Strapi sends the browser after the provider (`grant.callback`,
+ * Where the OAuth relay ends (Strapi's `grant.callback`,
  * `${CLIENT_URL}/auth/callback/<provider>`). The provider's answer waits in
- * Strapi's grant session; a server function exchanges it for a session (or
- * links the provider when signed in). Strapi only adds `error` on failure.
+ * Strapi's grant session, which the relay keeps in the site's cookies; a
+ * server function exchanges it for a session (or links the provider when
+ * signed in). `error` is set on failure (by Strapi or the relay).
  */
 export const Route = createFileRoute('/auth/callback/$provider')({
   validateSearch: z.object({

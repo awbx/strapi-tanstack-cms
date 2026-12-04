@@ -27,6 +27,7 @@ import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
 import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback.$provider'
 import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
+import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,6 +118,12 @@ const AuthSocialProviderRoute = AuthSocialProviderRouteImport.update({
   path: '/social/$provider',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const ApiOauthProviderCallbackRoute =
+  ApiOauthProviderCallbackRouteImport.update({
+    id: '/api/oauth/$provider/callback',
+    path: '/api/oauth/$provider/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -155,6 +163,7 @@ export interface FileRoutesByTo {
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/oauth/$provider/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/oauth/$provider/callback'
   id:
     | '__root__'
     | '/'
@@ -236,6 +248,7 @@ export interface FileRouteTypes {
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/oauth/$provider/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -249,6 +262,7 @@ export interface RootRouteChildren {
   ArticlesIndexRoute: typeof ArticlesIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
+  ApiOauthProviderCallbackRoute: typeof ApiOauthProviderCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -379,6 +393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSocialProviderRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/api/oauth/$provider/callback': {
+      id: '/api/oauth/$provider/callback'
+      path: '/api/oauth/$provider/callback'
+      fullPath: '/api/oauth/$provider/callback'
+      preLoaderRoute: typeof ApiOauthProviderCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -429,6 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesIndexRoute: ArticlesIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
+  ApiOauthProviderCallbackRoute: ApiOauthProviderCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

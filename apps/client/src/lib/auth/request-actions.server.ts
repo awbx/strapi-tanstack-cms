@@ -1,8 +1,16 @@
 import '@tanstack/react-start/server-only'
 
+import { AUTH_FEATURES } from '@cms/shared'
 import { getCookie, getRequestHeader, getRequestUrl, setCookie } from '@tanstack/react-start/server'
 
-import { cookieOptions, isSecureRequest, OAUTH_NEXT_COOKIE, STRAPI_GRANT_COOKIES } from '@/lib/session/cookies'
+import {
+  cookieOptions,
+  grantCookieHeader,
+  isSecureRequest,
+  OAUTH_GRANT_COOKIES,
+  OAUTH_GRANT_PATHS,
+  OAUTH_NEXT_COOKIE,
+} from '@/lib/session/cookies'
 import { nextUrlSchema } from '@/lib/session/next-url'
 import {
   clearSession,
@@ -13,9 +21,23 @@ import {
 } from '@/lib/session/session.server'
 
 import { createAuthActions } from './actions.server'
+import { createOAuthRelay, type OAuthRelay } from './oauth-relay.server'
+
+let relay: OAuthRelay | undefined
+
+/* The OAuth relay (server routes /auth/social/$provider and /api/oauth/$provider/callback). */
+export function oauthRelay() {
+  relay ??= createOAuthRelay({
+    strapiUrl: strapiInternalUrl(),
+    strapiPublicUrl: process.env.STRAPI_PUBLIC_URL || process.env.VITE_STRAPI_URL || undefined,
+    providers: AUTH_FEATURES.oauth,
+  })
+  return relay
+}
 
 /* The auth actions bound to the current request's cookies (for server functions). */
 export function requestAuthActions() {
+  const secure = () => isSecureRequest(getRequestUrl())
   return createAuthActions({
     strapiUrl: strapiInternalUrl(),
     fetchAsUser: fetchStrapiAsUser,
@@ -29,15 +51,16 @@ export function requestAuthActions() {
       return headers
     },
     oauthSessionCookie() {
-      const pairs = STRAPI_GRANT_COOKIES.flatMap((name) => {
-        const value = getCookie(name)
-        return value ? [`${name}=${value}`] : []
-      })
-      return pairs.length ? pairs.join('; ') : undefined
+      return grantCookieHeader((name) => getCookie(name) || undefined)
+    },
+    clearOAuthSession() {
+      for (const name of Object.values(OAUTH_GRANT_COOKIES)) {
+        for (const path of OAUTH_GRANT_PATHS) setCookie(name, '', { ...cookieOptions(secure(), 0), path })
+      }
     },
     takeOAuthCallbackURL() {
       const value = nextUrlSchema.parse(getCookie(OAUTH_NEXT_COOKIE) || undefined)
-      setCookie(OAUTH_NEXT_COOKIE, '', cookieOptions(isSecureRequest(getRequestUrl()), 0))
+      setCookie(OAUTH_NEXT_COOKIE, '', cookieOptions(secure(), 0))
       return value
     },
   })

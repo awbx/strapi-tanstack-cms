@@ -58,6 +58,8 @@ const SERVER_ONLY_ROUTES = [
   /^auth\/magic-link\/verify$/,
   /^auth\/phone\/verify$/,
   /^auth\/[^/]+\/callback$/,
+  // The OAuth grant flow runs through the OAuth relay (lib/auth/oauth-relay.server.ts), never the proxy.
+  /^connect\//,
 ]
 
 /* Above this, or for uploads, the body is streamed (and a 401 cannot be retried). */

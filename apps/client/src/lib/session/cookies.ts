@@ -8,12 +8,43 @@ export const REFRESH_COOKIE = 'cms_refresh'
 
 /*
  * Where to go after an OAuth sign-in (a local path), kept across the
- * provider's redirects. Strapi's own grant session cookies (`koa.sess`,
- * `koa.sess.sig`) are read, never written, by the client's server.
+ * provider's redirects.
  */
 export const OAUTH_NEXT_COOKIE = 'cms_oauth_next'
 export const OAUTH_NEXT_MAX_AGE = 10 * 60
-export const STRAPI_GRANT_COOKIES = ['koa.sess', 'koa.sess.sig'] as const
+
+/*
+ * Strapi's grant session (its koa session cookies: the OAuth state, then the
+ * provider's answer), kept by the OAuth relay under the site's own names
+ * while a sign-in is under way. The browser never sees Strapi's cookies or
+ * origin. Sent only to the relay (/api/oauth/…) and to server functions,
+ * where `socialCallback` hands it back to Strapi and clears it.
+ */
+export const OAUTH_GRANT_COOKIES = { 'koa.sess': 'cms_oauth_sess', 'koa.sess.sig': 'cms_oauth_sess_sig' } as const
+export type StrapiGrantCookie = keyof typeof OAUTH_GRANT_COOKIES
+export const OAUTH_GRANT_MAX_AGE = 10 * 60
+/** The relay's routes and TanStack Start's server functions (`serverFns.base`). */
+export const OAUTH_GRANT_PATHS = ['/api/oauth', '/_serverFn'] as const
+
+/** Set-Cookie values keeping Strapi's grant session (or clearing it, null), on every path that reads it. */
+export function grantSetCookies(grant: Partial<Record<StrapiGrantCookie, string>> | null, secure: boolean) {
+  return (Object.keys(OAUTH_GRANT_COOKIES) as StrapiGrantCookie[]).flatMap((strapiName) =>
+    OAUTH_GRANT_PATHS.map((path) => {
+      const value = grant?.[strapiName]
+      const options = { ...cookieOptions(secure, value ? OAUTH_GRANT_MAX_AGE : 0), path }
+      return serializeCookie(OAUTH_GRANT_COOKIES[strapiName], value ?? '', options)
+    }),
+  )
+}
+
+/** Strapi's grant session as a Cookie header for Strapi, from the site's cookies (`read(name)`), if any. */
+export function grantCookieHeader(read: (name: string) => string | undefined) {
+  const pairs = (Object.keys(OAUTH_GRANT_COOKIES) as StrapiGrantCookie[]).flatMap((strapiName) => {
+    const value = read(OAUTH_GRANT_COOKIES[strapiName])
+    return value ? [`${strapiName}=${value}`] : []
+  })
+  return pairs.length ? pairs.join('; ') : undefined
+}
 
 /* Strapi decides how long a refresh token is valid; the cookie only has to outlive it. */
 export const REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30

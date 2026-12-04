@@ -20,6 +20,7 @@ function setup(handler: Handler = () => Response.json({ ...tokens, user }), over
     clearSession: vi.fn(),
     forwardedHeaders: () => ({ 'user-agent': 'Firefox' }),
     oauthSessionCookie: vi.fn((): string | undefined => 'koa.sess=abc; koa.sess.sig=def'),
+    clearOAuthSession: vi.fn(),
     takeOAuthCallbackURL: vi.fn((): string | undefined => '/articles'),
     ...overrides,
   } satisfies AuthActionDeps
@@ -119,6 +120,7 @@ describe('auth server actions', () => {
     expect(String(url)).toBe(`${STRAPI}/api/auth/google/callback`)
     expect(new Headers(init!.headers).get('cookie')).toBe('koa.sess=abc; koa.sess.sig=def')
     expect(deps.establishSession).toHaveBeenCalledWith(tokens)
+    expect(deps.clearOAuthSession).toHaveBeenCalledOnce()
     expect(result.data).toEqual({ user, callbackURL: '/articles' })
   })
 

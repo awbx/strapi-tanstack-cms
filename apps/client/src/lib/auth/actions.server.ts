@@ -43,8 +43,13 @@ export interface AuthActionDeps {
   clearSession(): void
   /** Headers of the browser's request worth passing on (user-agent for the session's device name). */
   forwardedHeaders(): Record<string, string>
-  /** Strapi's grant session cookies (`koa.sess`, `koa.sess.sig`) as a Cookie header, if the browser has them. */
+  /**
+   * Strapi's grant session (`koa.sess`, `koa.sess.sig`) as a Cookie header for
+   * Strapi, from the site cookies the OAuth relay keeps it in, if any.
+   */
   oauthSessionCookie(): string | undefined
+  /** Drops the relay's grant session cookies (single use). */
+  clearOAuthSession(): void
   /** Where `signIn.social` asked to go afterwards (read once, then cleared). */
   takeOAuthCallbackURL(): string | undefined
 }
@@ -170,14 +175,16 @@ export function createAuthActions(deps: AuthActionDeps) {
 
     /**
      * GET /api/auth/:provider/callback with Strapi's grant session (the
-     * provider's answer is kept there by `/api/connect/:provider/callback`).
-     * Signed in, it links the provider to the account instead.
+     * provider's answer, kept there by `/api/connect/:provider/callback`
+     * through the OAuth relay). Signed in, it links the provider to the
+     * account instead. The grant session is dropped either way.
      */
     async socialCallback(input: unknown): Promise<AuthResult<ServerSocialSignedIn>> {
       const parsed = parse(oauthCallbackSchema, input)
       if ('error' in parsed) return parsed.error
       const callbackURL = deps.takeOAuthCallbackURL()
       const grant = deps.oauthSessionCookie()
+      deps.clearOAuthSession()
       if (!grant) {
         return fail(
           { error: { status: 400, name: 'ApplicationError', message: 'The sign-in with this provider expired, start again', details: {} } },
