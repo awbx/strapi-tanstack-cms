@@ -13,9 +13,12 @@ import { categoryQueries } from './-queries'
 import { eventQueries, eventsSearch, eventStatusColors } from './events/-queries'
 
 const serialize = createSerializer(eventsSearch)
+// Wrapped in an arrow below: passed directly, the generic call leaves the
+// route's search type as {} (inference inside createFileRoute's options).
+const validate = searchValidator(eventsSearch)
 
 export const Route = createFileRoute('/events/')({
-  validateSearch: searchValidator(eventsSearch),
+  validateSearch: (search: Record<string, unknown>) => validate(search),
   loaderDeps: ({ search }) => ({
     page: search.page ?? eventsSearch.page.defaultValue,
     category: search.category ?? null,

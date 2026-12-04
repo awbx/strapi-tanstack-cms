@@ -13,9 +13,12 @@ import { categoryQueries } from './-queries'
 import { articleQueries, articlesSearch } from './articles/-queries'
 
 const serialize = createSerializer(articlesSearch)
+// Wrapped in an arrow below: passed directly, the generic call leaves the
+// route's search type as {} (inference inside createFileRoute's options).
+const validate = searchValidator(articlesSearch)
 
 export const Route = createFileRoute('/articles/')({
-  validateSearch: searchValidator(articlesSearch),
+  validateSearch: (search: Record<string, unknown>) => validate(search),
   loaderDeps: ({ search }) => ({
     page: search.page ?? articlesSearch.page.defaultValue,
     category: search.category ?? null,
