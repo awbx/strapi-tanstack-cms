@@ -6,7 +6,7 @@ import { createIsomorphicFn, createServerFn } from '@tanstack/react-start'
  * inside server code only, so it never reaches the browser bundle.
  */
 
-/** What `/api/users/me` returns. The typed `$api` user replaces this later. */
+/** The user of auth-extras' `GET /api/auth/me` (`{ user }`): role with its type and name only. */
 export interface SessionUser {
   id: number
   documentId: string
@@ -15,14 +15,17 @@ export interface SessionUser {
   provider?: string
   confirmed?: boolean
   blocked?: boolean
+  phoneNumber?: string | null
+  role: { type: string; name: string } | null
   createdAt?: string
   updatedAt?: string
 }
 
 function asUser(value: unknown): SessionUser | null {
   if (typeof value !== 'object' || value === null) return null
-  const user = value as Partial<SessionUser>
-  return typeof user.id === 'number' && typeof user.email === 'string' ? (user as SessionUser) : null
+  const user = (value as { user?: Partial<SessionUser> }).user
+  if (!user || typeof user.id !== 'number' || typeof user.email !== 'string') return null
+  return { ...user, role: user.role ?? null } as SessionUser
 }
 
 /**
@@ -34,7 +37,7 @@ export const getUserSession = createIsomorphicFn()
   .server(async (): Promise<SessionUser | null> => {
     const { fetchStrapiAsUser, hasSessionCookies } = await import('./session.server')
     if (!hasSessionCookies()) return null
-    const response = await fetchStrapiAsUser('/api/users/me', { headers: { accept: 'application/json' } })
+    const response = await fetchStrapiAsUser('/api/auth/me', { headers: { accept: 'application/json' } })
     if (!response.ok) {
       await response.body?.cancel()
       return null
@@ -42,7 +45,7 @@ export const getUserSession = createIsomorphicFn()
     return asUser(await response.json())
   })
   .client(async (): Promise<SessionUser | null> => {
-    const response = await fetch('/api/strapi/users/me', {
+    const response = await fetch('/api/strapi/auth/me', {
       credentials: 'same-origin',
       headers: { accept: 'application/json' },
     })

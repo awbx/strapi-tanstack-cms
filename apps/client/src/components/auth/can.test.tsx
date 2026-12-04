@@ -9,13 +9,30 @@ import { authClient } from '@/lib/auth/client'
 
 import { Can } from './can'
 
+// The app's fetch client, minus the Start runtime (its base URL and session middleware are isomorphic): the browser's view.
+const network = vi.hoisted(() => ({
+  handler: (_request: Request): Response | Promise<Response> => new Response(null, { status: 404 }),
+  requests: [] as Request[],
+}))
+vi.mock('@/lib/api', async () => {
+  const { createStrapiApi } = await import('@cms/strapi-client')
+  return createStrapiApi({
+    baseUrl: 'http://site.test/api/strapi',
+    fetch: (async (request: Request) => {
+      network.requests.push(request.clone())
+      return network.handler(request)
+    }) as typeof fetch,
+  })
+})
+
 // Access control on for these tests (it is off in the committed FEATURES).
 vi.mock('@cms/shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@cms/shared')>()
   return { ...actual, AUTH_FEATURES: { ...actual.AUTH_FEATURES, enabled: true, accessControl: true } }
 })
 
-const role = (type: string) => ({ id: 1, documentId: 'r', name: type, description: null, type, createdAt: '', updatedAt: '' })
+// What GET /auth/me carries: the role's type and name only.
+const role = (type: string) => ({ type, name: type })
 const session = (type: string | null): Session => ({
   user: {
     id: 1,
@@ -65,6 +82,17 @@ describe('<Can>', () => {
     expect(screen.getByText('no')).toBeTruthy()
   })
 
+  it("loads the session's role from GET /auth/me", async () => {
+    network.handler = (request) =>
+      new URL(request.url).pathname.endsWith('/auth/me')
+        ? Response.json(session('reviewer'))
+        : Response.json({ data: null, error: { status: 404, name: 'NotFoundError', message: 'Not Found', details: {} } }, { status: 404 })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={queryClient}>{approve}</QueryClientProvider>)
+    expect(await screen.findByText('approve')).toBeTruthy()
+    expect(network.requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(['GET /api/strapi/auth/me'])
+  })
+
   it('understands scoped grants', () => {
     withSession(
       session('member'),
@@ -84,6 +112,6 @@ describe('auth client types', () => {
     ;<Can resource="leadSubmission" action="approvee">x</Can>
     type Data = ReturnType<typeof authClient.useSession>['data']
     expectTypeOf<NonNullable<Data>['user']['phoneNumber']>().toEqualTypeOf<string | null | undefined>()
-    expectTypeOf<NonNullable<Data>['user']['role']>().toMatchTypeOf<{ type: string } | null>()
+    expectTypeOf<NonNullable<Data>['user']['role']>().toEqualTypeOf<{ type: string; name: string } | null>()
   })
 })
