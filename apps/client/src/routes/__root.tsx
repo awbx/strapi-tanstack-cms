@@ -1,5 +1,5 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import {
   createRootRouteWithContext,
@@ -11,84 +11,61 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
-import { strapiClient } from "@/lib/strapi/fetcher";
-import { fetchNavigation } from "@/lib/strapi/navigation";
-import type {
-  StrapiGlobal,
-  StrapiSingleResponse,
-  NavigationItem,
-} from "@/lib/strapi/generated/types";
-import { globalPopulate } from "@/lib/strapi/populations";
-import { buildImageUrl } from "@/lib/strapi/media";
+import { normalizeStrapiUrl } from "@/lib/utils/url";
 
-import { createServerFn } from "@tanstack/react-start";
 import appCss from "../styles.css?url";
-
-const getGlobalSettings = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const [globalResponse, mainNav, footerNav] = await Promise.all([
-      strapiClient<StrapiSingleResponse<StrapiGlobal>>("global", {
-        populate: globalPopulate,
-      }),
-      fetchNavigation("main-nav"),
-      fetchNavigation("footer-nav"),
-    ]);
-
-    return {
-      global: globalResponse?.data ?? null,
-      mainNav,
-      footerNav,
-    };
-  }
-);
+import { globalQueries, navigationQueries } from "./-queries";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  loader: async () => getGlobalSettings(),
-
-  head: ({ loaderData }) => {
-    const global = loaderData?.global ?? null;
-
+  /*
+   * The layout's data. Not fatal when Strapi has no global entry yet (fresh
+   * database, SKIP_SEED): the QueryCache reports the error and the layout
+   * renders without it, so the rest of the app still works.
+   */
+  loader: async ({ context: { queryClient } }) => {
+    const [global] = await Promise.all([
+      queryClient.ensureQueryData(globalQueries.settings()).catch(() => null),
+      queryClient.ensureQueryData(navigationQueries.menu("main-nav")),
+      queryClient.ensureQueryData(navigationQueries.menu("footer-nav")),
+    ]);
+    const settings = global?.data ?? null;
     return {
-      meta: [
-        { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: global?.metadata?.metaTitle ?? "Project Name" },
-        {
-          name: "description",
-          content: global?.metadata?.metaDescription ?? "",
-        },
-      ],
-      links: [
-        { rel: "stylesheet", href: appCss },
-        ...(global?.favicon
-          ? [
-              {
-                rel: "icon",
-                // Absolute when the media live in the bucket (the platform).
-                href: buildImageUrl(global.favicon),
-              },
-            ]
-          : []),
-      ],
-      // The browser's runtime config (error tracking), before the app's
-      // module scripts run.
-      scripts: [{ src: "/app-config" }],
+      metaTitle: settings?.metadata?.metaTitle ?? null,
+      metaDescription: settings?.metadata?.metaDescription ?? null,
+      faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
     };
   },
+
+  head: ({ loaderData }) => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: loaderData?.metaTitle ?? "Project Name" },
+      { name: "description", content: loaderData?.metaDescription ?? "" },
+    ],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      // Public URL: absolute when the media live in the bucket (the platform).
+      ...(loaderData?.faviconUrl ? [{ rel: "icon", href: loaderData.faviconUrl }] : []),
+    ],
+    // The browser's runtime config (error tracking), before the app's
+    // module scripts run.
+    scripts: [{ src: "/app-config" }],
+  }),
 
   component: RootComponent,
 });
 
 function RootComponent() {
-  const { global, mainNav, footerNav } = Route.useLoaderData() ?? {
-    global: null,
-    mainNav: [] as NavigationItem[],
-    footerNav: [] as NavigationItem[],
-  };
+  // useQuery, not useSuspenseQuery: without global data the layout renders
+  // bare rather than failing every page (see the loader).
+  const global = useQuery(globalQueries.settings()).data?.data ?? null;
+  const mainNav = useQuery(navigationQueries.menu("main-nav")).data ?? [];
+  const footerNav = useQuery(navigationQueries.menu("footer-nav")).data ?? [];
 
   return (
     <html lang="en">
@@ -97,11 +74,11 @@ function RootComponent() {
       </head>
       <body>
         <NuqsAdapter>
-          {global?.notificationBanner && (
+          {global?.notificationBanner?.text && (
             <div className="bg-blue-600 text-white text-center py-2 text-sm">
               <div
                 dangerouslySetInnerHTML={{
-                  __html: global.notificationBanner.text || "",
+                  __html: global.notificationBanner.text,
                 }}
               />
             </div>

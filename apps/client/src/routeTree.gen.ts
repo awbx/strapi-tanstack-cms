@@ -13,11 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AppConfigRouteImport } from './routes/app-config'
-import { Route as ArticlesRouteImport } from './routes/articles'
-import { Route as EventsRouteImport } from './routes/events'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
+import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
 import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
 import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
+import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
 
@@ -40,35 +40,35 @@ const AppConfigRoute = AppConfigRouteImport.update({
   path: '/app-config',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ArticlesRoute = ArticlesRouteImport.update({
-  id: '/articles',
-  path: '/articles',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventsRoute = EventsRouteImport.update({
-  id: '/events',
-  path: '/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ProtectedAccountRoute = ProtectedAccountRouteImport.update({
   id: '/account',
   path: '/account',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
+  id: '/articles/',
+  path: '/articles/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArticlesArticleSlugRoute = ArticlesArticleSlugRouteImport.update({
-  id: '/$articleSlug',
-  path: '/$articleSlug',
-  getParentRoute: () => ArticlesRoute,
+  id: '/articles/$articleSlug',
+  path: '/articles/$articleSlug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
   id: '/auth/sign-in',
   path: '/auth/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIndexRoute = EventsIndexRouteImport.update({
+  id: '/events/',
+  path: '/events/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
-  id: '/$eventSlug',
-  path: '/$eventSlug',
-  getParentRoute: () => EventsRoute,
+  id: '/events/$eventSlug',
+  path: '/events/$eventSlug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStrapiSplatRoute = ApiStrapiSplatRouteImport.update({
   id: '/api/strapi/$',
@@ -80,24 +80,24 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
   '/app-config': typeof AppConfigRoute
-  '/articles': typeof ArticlesRouteWithChildren
-  '/events': typeof EventsRouteWithChildren
   '/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
+  '/articles/': typeof ArticlesIndexRoute
+  '/events/': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
   '/app-config': typeof AppConfigRoute
-  '/articles': typeof ArticlesRouteWithChildren
-  '/events': typeof EventsRouteWithChildren
   '/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
+  '/articles': typeof ArticlesIndexRoute
+  '/events': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
 }
 export interface FileRoutesById {
@@ -106,12 +106,12 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
-  '/articles': typeof ArticlesRouteWithChildren
-  '/events': typeof EventsRouteWithChildren
   '/_protected/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
+  '/articles/': typeof ArticlesIndexRoute
+  '/events/': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
 }
 export interface FileRouteTypes {
@@ -120,24 +120,24 @@ export interface FileRouteTypes {
     | '/'
     | '/$slug'
     | '/app-config'
-    | '/articles'
-    | '/events'
     | '/account'
     | '/articles/$articleSlug'
     | '/auth/sign-in'
     | '/events/$eventSlug'
+    | '/articles/'
+    | '/events/'
     | '/api/strapi/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/$slug'
     | '/app-config'
-    | '/articles'
-    | '/events'
     | '/account'
     | '/articles/$articleSlug'
     | '/auth/sign-in'
     | '/events/$eventSlug'
+    | '/articles'
+    | '/events'
     | '/api/strapi/$'
   id:
     | '__root__'
@@ -145,12 +145,12 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/_protected'
     | '/app-config'
-    | '/articles'
-    | '/events'
     | '/_protected/account'
     | '/articles/$articleSlug'
     | '/auth/sign-in'
     | '/events/$eventSlug'
+    | '/articles/'
+    | '/events/'
     | '/api/strapi/$'
   fileRoutesById: FileRoutesById
 }
@@ -159,9 +159,11 @@ export interface RootRouteChildren {
   SlugRoute: typeof SlugRoute
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AppConfigRoute: typeof AppConfigRoute
-  ArticlesRoute: typeof ArticlesRouteWithChildren
-  EventsRoute: typeof EventsRouteWithChildren
+  ArticlesArticleSlugRoute: typeof ArticlesArticleSlugRoute
   AuthSignInRoute: typeof AuthSignInRoute
+  EventsEventSlugRoute: typeof EventsEventSlugRoute
+  ArticlesIndexRoute: typeof ArticlesIndexRoute
+  EventsIndexRoute: typeof EventsIndexRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
 }
 
@@ -195,20 +197,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/articles': {
-      id: '/articles'
-      path: '/articles'
-      fullPath: '/articles'
-      preLoaderRoute: typeof ArticlesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/events': {
-      id: '/events'
-      path: '/events'
-      fullPath: '/events'
-      preLoaderRoute: typeof EventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_protected/account': {
       id: '/_protected/account'
       path: '/account'
@@ -216,12 +204,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedAccountRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/articles/': {
+      id: '/articles/'
+      path: '/articles'
+      fullPath: '/articles/'
+      preLoaderRoute: typeof ArticlesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/articles/$articleSlug': {
       id: '/articles/$articleSlug'
-      path: '/$articleSlug'
+      path: '/articles/$articleSlug'
       fullPath: '/articles/$articleSlug'
       preLoaderRoute: typeof ArticlesArticleSlugRouteImport
-      parentRoute: typeof ArticlesRoute
+      parentRoute: typeof rootRouteImport
     }
     '/auth/sign-in': {
       id: '/auth/sign-in'
@@ -230,12 +225,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/': {
+      id: '/events/'
+      path: '/events'
+      fullPath: '/events/'
+      preLoaderRoute: typeof EventsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$eventSlug': {
       id: '/events/$eventSlug'
-      path: '/$eventSlug'
+      path: '/events/$eventSlug'
       fullPath: '/events/$eventSlug'
       preLoaderRoute: typeof EventsEventSlugRouteImport
-      parentRoute: typeof EventsRoute
+      parentRoute: typeof rootRouteImport
     }
     '/api/strapi/$': {
       id: '/api/strapi/$'
@@ -259,37 +261,16 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
   ProtectedRouteChildren,
 )
 
-interface ArticlesRouteChildren {
-  ArticlesArticleSlugRoute: typeof ArticlesArticleSlugRoute
-}
-
-const ArticlesRouteChildren: ArticlesRouteChildren = {
-  ArticlesArticleSlugRoute: ArticlesArticleSlugRoute,
-}
-
-const ArticlesRouteWithChildren = ArticlesRoute._addFileChildren(
-  ArticlesRouteChildren,
-)
-
-interface EventsRouteChildren {
-  EventsEventSlugRoute: typeof EventsEventSlugRoute
-}
-
-const EventsRouteChildren: EventsRouteChildren = {
-  EventsEventSlugRoute: EventsEventSlugRoute,
-}
-
-const EventsRouteWithChildren =
-  EventsRoute._addFileChildren(EventsRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRoute: SlugRoute,
   ProtectedRoute: ProtectedRouteWithChildren,
   AppConfigRoute: AppConfigRoute,
-  ArticlesRoute: ArticlesRouteWithChildren,
-  EventsRoute: EventsRouteWithChildren,
+  ArticlesArticleSlugRoute: ArticlesArticleSlugRoute,
   AuthSignInRoute: AuthSignInRoute,
+  EventsEventSlugRoute: EventsEventSlugRoute,
+  ArticlesIndexRoute: ArticlesIndexRoute,
+  EventsIndexRoute: EventsIndexRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
 }
 export const routeTree = rootRouteImport

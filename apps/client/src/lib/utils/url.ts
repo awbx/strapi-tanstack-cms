@@ -1,4 +1,4 @@
-import type { StrapiMedia } from '@/lib/strapi/generated/types'
+import type { Media as StrapiMedia } from '@/lib/strapi/types'
 
 /**
  * Determines if a URL is external (absolute) or internal (relative)
