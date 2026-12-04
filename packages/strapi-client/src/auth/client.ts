@@ -62,11 +62,14 @@ export interface InputSchema<T> {
   safeParse(input: unknown): { success: true; data: T } | { success: false; error: { issues: readonly Issue[] } };
 }
 
-/** The user as the API returns it (role populated, an id, or absent) -> `SessionUser`. */
+/** The user as the API returns it (role populated, an id, or absent) -> `SessionUser` (role: type and name only). */
 export function toSessionUser(user: unknown): SessionUser {
-  const raw = user as SessionUser & { role?: unknown };
-  const role = raw.role && typeof raw.role === "object" ? (raw.role as SessionUser["role"]) : null;
-  return { ...raw, role };
+  const raw = user as Omit<SessionUser, "role"> & { role?: unknown };
+  const role = raw.role && typeof raw.role === "object" ? (raw.role as { type?: unknown; name?: unknown }) : null;
+  return {
+    ...raw,
+    role: role && typeof role.type === "string" ? { type: role.type, name: typeof role.name === "string" ? role.name : role.type } : null,
+  };
 }
 
 /** What plugins get to build their methods with. */
@@ -108,12 +111,12 @@ export type ServerActionsOf<Plugins extends readonly AnyPlugin[]> = CoreServerAc
 // ─── the core client ──────────────────────────────────────────────────────────
 
 /**
- * The session's query key. Under `['get', '/users/me']` so a mutation that
+ * The session's query key. Under `['get', '/auth/me']` so a mutation that
  * names that `$api` prefix (`meta.invalidates`) refreshes the session too;
- * the last element keeps it apart from `$api`'s own `/users/me` queries,
- * whose data has another shape.
+ * the last element keeps it apart from `$api`'s own `/auth/me` queries,
+ * whose data has another shape (`{ user }`).
  */
-export const SESSION_QUERY_KEY = ["get", "/users/me", { session: true }] as const;
+export const SESSION_QUERY_KEY = ["get", "/auth/me", { session: true }] as const;
 
 /** A role, by its users-permissions type (`member`), or a role object. */
 export type RoleLike = string | { type: string } | null | undefined;
@@ -151,7 +154,10 @@ export interface CoreAuthClient {
   revokeSession(input: { id: string }): Promise<AuthResult<{ ok: true }>>;
   signOut(): Promise<AuthResult<{ ok: true }>>;
 
-  /** The current session (`GET /users/me?populate=role`), null when signed out. */
+  /**
+   * The current session (auth-extras `GET /auth/me`: the user with its
+   * role's type and name, without granting `role.find`), null when signed out.
+   */
   getSession(): Promise<Session | null>;
   sessionQueryKey: typeof SESSION_QUERY_KEY;
   sessionQueryOptions(): {
@@ -250,13 +256,13 @@ export function createStrapiAuthClient<const Plugins extends readonly AnyPlugin[
     });
 
   const getSession = async (): Promise<Session | null> => {
-    const { data, error, response } = await fetchClient.GET("/users/me", { params: { query: { populate: "role" } } });
+    const { data, error, response } = await fetchClient.GET("/auth/me");
     if (response.status === 401 || response.status === 403) {
       if (isBrowser) lastRole = undefined;
       return null;
     }
     if (error !== undefined || !data) throw toAuthError(error ?? {}, response.status);
-    const session = { user: toSessionUser(data) };
+    const session = { user: toSessionUser(data.user) };
     if (isBrowser) lastRole = session.user.role?.type;
     return session;
   };

@@ -179,17 +179,17 @@ describe("other calls go through the fetch client", () => {
     ]);
   });
 
-  it("getSession populates the role and is null when signed out", async () => {
+  it("getSession reads GET /auth/me (role type and name) and is null when signed out", async () => {
     let signedIn = true;
     const { authClient, requests } = setup(() =>
       signedIn
-        ? Response.json({ ...user, phoneNumber: "+212612345678", role: member })
-        : Response.json({ data: null, error: { status: 401, name: "UnauthorizedError", message: "Missing", details: {} } }, { status: 401 }),
+        ? Response.json({ user: { ...user, phoneNumber: "+212612345678", role: { type: "member", name: "Member" } } })
+        : Response.json({ data: null, error: { status: 403, name: "ForbiddenError", message: "Forbidden", details: {} } }, { status: 403 }),
     );
     const session = await authClient.getSession();
-    expect(session?.user.role?.type).toBe("member");
+    expect(session?.user.role).toEqual({ type: "member", name: "Member" });
     expect(session?.user.phoneNumber).toBe("+212612345678");
-    expect(new URL(requests[0]!.url).search).toBe("?populate=role");
+    expect(`${requests[0]!.method} ${path(requests[0]!)}`).toBe("GET /api/strapi/auth/me");
     signedIn = false;
     expect(await authClient.getSession()).toBeNull();
   });

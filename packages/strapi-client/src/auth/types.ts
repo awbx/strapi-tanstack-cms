@@ -1,7 +1,7 @@
 import type {
   AuthErrorCode,
   AuthIdentity,
-  AuthRole,
+  SessionRole,
   AuthSessionEntry,
   AuthUser,
   ChangePassword,
@@ -28,8 +28,8 @@ export interface StrapiAuthError extends StrapiError {
 /** better-auth style result: never throws for an expected failure. */
 export type AuthResult<T> = { data: T; error: null } | { data: null; error: StrapiAuthError };
 
-/** The signed-in user: users-permissions user with its role populated (or null). */
-export type SessionUser = Omit<AuthUser, "role"> & { role: AuthRole | null };
+/** The signed-in user (`GET /auth/me`): users-permissions user with its role's type and name (or null). */
+export type SessionUser = Omit<AuthUser, "role"> & { role: SessionRole | null };
 
 /** What `useSession()` / `getSession()` hold. */
 export interface Session {

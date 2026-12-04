@@ -23,16 +23,8 @@ describe("auth client types", () => {
   it("types the session user, phone number and role included", () => {
     const { data } = authClient.useSession();
     expectTypeOf(data!.user.phoneNumber).toEqualTypeOf<string | null | undefined>();
-    expectTypeOf(data!.user.role).toEqualTypeOf<{
-      id: number;
-      documentId: string;
-      name: string;
-      description: string | null;
-      type: string;
-      createdAt: string;
-      updatedAt: string;
-      publishedAt?: string | null | undefined;
-    } | null>();
+    // GET /auth/me: the role's type and name only.
+    expectTypeOf(data!.user.role).toEqualTypeOf<{ type: string; name: string } | null>();
     expectTypeOf(authClient.useSession().error).toEqualTypeOf<StrapiAuthError | null>();
   });
 
