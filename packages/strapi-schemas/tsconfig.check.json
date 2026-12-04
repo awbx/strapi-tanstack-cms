@@ -2,6 +2,9 @@
   // Typecheck only, with bundler resolution like the client that consumes
   // @cms/strapi-client. Covers src/generated/openapi-check.ts, which the
   // NodeNext build leaves out (it is a compile-time assertion, not runtime code).
+  // Its `paths` import is mapped to the generated file instead of a workspace
+  // dependency: @cms/strapi-client depends on this package (the auth client
+  // imports the auth schemas) and turbo refuses dependency cycles.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "ESNext",
@@ -9,7 +12,10 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "declaration": false,
-    "declarationMap": false
+    "declarationMap": false,
+    "paths": {
+      "@cms/strapi-client/openapi": ["../strapi-client/src/generated/openapi.d.ts"]
+    }
   },
   "include": ["src"],
   "exclude": []
