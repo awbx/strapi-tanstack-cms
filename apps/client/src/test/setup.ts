@@ -7,3 +7,6 @@ if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
   }
   Object.assign(globalThis, { ResizeObserver })
 }
+
+// The router restores scroll on navigation; jsdom has no layout to scroll.
+if (typeof window !== 'undefined') window.scrollTo = () => undefined
