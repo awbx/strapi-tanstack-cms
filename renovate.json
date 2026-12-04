@@ -2,5 +2,17 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>dev-team/renovate-config"
+  ],
+  "packageRules": [
+    {
+      "description": "@tanstack/react-start pins an exact @tanstack/react-router; bump them (and the other router/start packages) together so only one router-core is installed.",
+      "matchPackageNames": ["@tanstack/react-start", "@tanstack/react-router", "@tanstack/router-plugin", "@tanstack/react-router-ssr-query", "@tanstack/react-router-devtools"],
+      "groupName": "tanstack router and start"
+    },
+    {
+      "description": "Strapi core and its plugins/providers must stay on the same version.",
+      "matchPackageNames": ["@strapi/**"],
+      "groupName": "strapi"
+    }
   ]
 }
