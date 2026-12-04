@@ -24,3 +24,16 @@ export function reportError(error: unknown, tags: CaptureContext['tags'] = {}) {
   if (!shouldReport(error)) return undefined
   return capture(error, { tags })
 }
+
+/*
+ * Query and mutation failures (QueryCache/MutationCache onError). Only the
+ * key's leading string segments are tagged (method and path for $api keys):
+ * the rest holds params and search input.
+ */
+export function reportRequestError(error: unknown, source: 'query' | 'mutation', key: readonly unknown[] | undefined) {
+  const path = key
+    ?.slice(0, 2)
+    .filter((part) => typeof part === 'string')
+    .join(' ')
+  return reportError(error, { mechanism: source, api_path: path || undefined })
+}

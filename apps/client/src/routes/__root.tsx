@@ -1,11 +1,14 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
+import type { QueryClient } from "@tanstack/react-query";
+import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   HeadContent,
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { strapiClient } from "@/lib/strapi/fetcher";
@@ -39,7 +42,11 @@ const getGlobalSettings = createServerFn({ method: "GET" }).handler(
   }
 );
 
-export const Route = createRootRoute({
+export interface RouterContext {
+  queryClient: QueryClient;
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   loader: async () => getGlobalSettings(),
 
   head: ({ loaderData }) => {
@@ -89,31 +96,33 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
-        {global?.notificationBanner && (
-          <div className="bg-blue-600 text-white text-center py-2 text-sm">
-            <div
-              dangerouslySetInnerHTML={{
-                __html: global.notificationBanner.text || "",
-              }}
-            />
-          </div>
-        )}
+        <NuqsAdapter>
+          {global?.notificationBanner && (
+            <div className="bg-blue-600 text-white text-center py-2 text-sm">
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: global.notificationBanner.text || "",
+                }}
+              />
+            </div>
+          )}
 
-        <Navbar
-          items={mainNav}
-          logo={global?.navbar?.logo ?? null}
-          button={global?.navbar?.button ?? null}
-        />
+          <Navbar
+            items={mainNav}
+            logo={global?.navbar?.logo ?? null}
+            button={global?.navbar?.button ?? null}
+          />
 
-        <main>
-          <Outlet />
-        </main>
+          <main>
+            <Outlet />
+          </main>
 
-        <Footer
-          items={footerNav}
-          logo={global?.footer?.logo ?? null}
-          smallText={global?.footer?.smallText ?? null}
-        />
+          <Footer
+            items={footerNav}
+            logo={global?.footer?.logo ?? null}
+            smallText={global?.footer?.smallText ?? null}
+          />
+        </NuqsAdapter>
 
         <TanStackDevtools
           config={{ position: "bottom-right" }}
@@ -121,6 +130,10 @@ function RootComponent() {
             {
               name: "Tanstack Router",
               render: <TanStackRouterDevtoolsPanel />,
+            },
+            {
+              name: "TanStack Query",
+              render: <ReactQueryDevtoolsPanel />,
             },
           ]}
         />
