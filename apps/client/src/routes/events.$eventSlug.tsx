@@ -16,10 +16,12 @@ export const Route = createFileRoute('/events/$eventSlug')({
     return { metadata: event.metadata, title: event.title, excerpt: event.excerpt }
   },
   head: ({ loaderData }) => ({
-    meta: strapiMetadataToMeta(loaderData?.metadata ?? undefined, {
-      defaultTitle: loaderData?.title,
-      defaultDescription: loaderData?.excerpt ?? undefined,
-    }),
+    meta: loaderData
+      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
+          defaultTitle: loaderData.title,
+          defaultDescription: loaderData.excerpt ?? undefined,
+        })
+      : [{ title: 'Event Not Found' }],
   }),
   component: EventDetailPage,
   notFoundComponent: () => (

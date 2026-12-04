@@ -18,6 +18,7 @@ export async function loadPage(queryClient: QueryClient, slug: string) {
 }
 
 export function pageHead(loaderData: Awaited<ReturnType<typeof loadPage>> | undefined) {
+  if (!loaderData) return { meta: [{ title: 'Page Not Found' }] }
   return {
     meta: strapiMetadataToMeta(loaderData?.metadata, { defaultTitle: loaderData?.shortName ?? 'Page' }),
   }

@@ -16,10 +16,12 @@ export const Route = createFileRoute('/articles/$articleSlug')({
     return { metadata: article.metadata, title: article.title, excerpt: article.excerpt }
   },
   head: ({ loaderData }) => ({
-    meta: strapiMetadataToMeta(loaderData?.metadata ?? undefined, {
-      defaultTitle: loaderData?.title,
-      defaultDescription: loaderData?.excerpt ?? undefined,
-    }),
+    meta: loaderData
+      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
+          defaultTitle: loaderData.title,
+          defaultDescription: loaderData.excerpt ?? undefined,
+        })
+      : [{ title: 'Article Not Found' }],
   }),
   component: ArticleDetailPage,
   notFoundComponent: () => (
