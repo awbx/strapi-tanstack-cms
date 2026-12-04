@@ -12,3 +12,11 @@ export const nextUrlSchema = z
   .catch(undefined)
 
 export const signInSearchSchema = z.object({ nextUrl: nextUrlSchema })
+
+/*
+ * The sign-in page's search: `?confirmed=1` is where users-permissions sends
+ * a confirmed email (auth-extras sets `email_confirmation_redirection`).
+ */
+export const signInPageSearchSchema = signInSearchSchema.extend({
+  confirmed: z.coerce.string().optional().catch(undefined),
+})

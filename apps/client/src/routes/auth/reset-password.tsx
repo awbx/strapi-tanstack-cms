@@ -7,9 +7,9 @@ import { requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 
 /*
- * Target of users-permissions' reset email (`?code=`). Set the "Reset password
- * page" in Strapi (Users & Permissions > Advanced settings) to
- * `${CLIENT_URL}/auth/reset-password`.
+ * Target of users-permissions' reset email (`?code=`): auth-extras sets the
+ * "Reset password page" (advanced setting `email_reset_password`) to
+ * `${CLIENT_URL}/auth/reset-password` at boot.
  */
 export const Route = createFileRoute('/auth/reset-password')({
   validateSearch: z.object({ code: z.string().min(1).max(500).optional().catch(undefined) }),

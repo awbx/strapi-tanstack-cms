@@ -3,10 +3,11 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
 
 import { MagicLinkForm, OAuthButtons, PasswordSignInForm, PhoneOtpForm } from '@/components/auth/sign-in-forms'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DEFAULT_SIGNED_IN_PATH, enabledSignInMethods, type SignInMethod } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
-import { signInSearchSchema } from '@/lib/session/next-url'
+import { signInPageSearchSchema } from '@/lib/session/next-url'
 import { getUserSession } from '@/lib/session/session'
 
 const METHOD_LABELS: Record<SignInMethod, string> = {
@@ -18,7 +19,7 @@ const METHOD_LABELS: Record<SignInMethod, string> = {
 const methods = enabledSignInMethods()
 
 export const Route = createFileRoute('/auth/sign-in')({
-  validateSearch: signInSearchSchema,
+  validateSearch: signInPageSearchSchema,
   beforeLoad: async ({ search }) => {
     // Already signed in: straight on.
     if (await getUserSession()) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/auth/sign-in')({
 })
 
 function SignInPage() {
-  const { nextUrl } = Route.useSearch()
+  const { nextUrl, confirmed } = Route.useSearch()
   const onSignedIn = useAfterSignIn(nextUrl)
   // The method tab lives in the URL (?method=phone), only enabled ones parse.
   const [method, setMethod] = useQueryState('method', parseAsStringLiteral(methods).withDefault(methods[0] ?? 'password'))
@@ -36,6 +37,13 @@ function SignInPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Sign in</h1>
+
+      {/* Where the email confirmation link lands (users-permissions' email_confirmation_redirection). */}
+      {confirmed === '1' && (
+        <Alert role="status">
+          <AlertDescription>Your email is confirmed. Sign in to continue.</AlertDescription>
+        </Alert>
+      )}
 
       {methods.length > 1 ? (
         <Tabs value={method} onValueChange={(value) => void setMethod(value as SignInMethod)}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { signInSearchSchema } from './next-url'
+import { signInPageSearchSchema, signInSearchSchema } from './next-url'
 
 describe('nextUrl', () => {
   it('keeps a path on this site', () => {
@@ -11,5 +11,10 @@ describe('nextUrl', () => {
     for (const nextUrl of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', 42]) {
       expect(signInSearchSchema.parse({ nextUrl }).nextUrl).toBeUndefined()
     }
+  })
+
+  it('the sign-in page reads the email confirmation flag', () => {
+    expect(signInPageSearchSchema.parse({ confirmed: 1 }).confirmed).toBe('1')
+    expect(signInPageSearchSchema.parse({}).confirmed).toBeUndefined()
   })
 })
