@@ -1,8 +1,11 @@
+import { AUTH_FEATURES } from '@cms/shared'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 
+import { IdentitiesSection, SessionsSection } from '@/components/auth/account-sections'
+import { ChangePasswordForm } from '@/components/auth/password-forms'
 import { Button } from '@/components/ui/button'
-import { signOut } from '@/lib/session/session'
+import { authClient } from '@/lib/auth/client'
 
 export const Route = createFileRoute('/_protected/account')({
   head: () => ({ meta: [{ title: 'Account' }, { name: 'robots', content: 'noindex' }] }),
@@ -11,21 +14,43 @@ export const Route = createFileRoute('/_protected/account')({
 
 function AccountPage() {
   const { user } = Route.useRouteContext()
+  const { data: session } = authClient.useSession()
   const router = useRouter()
-  const signOutMutation = useMutation({
-    mutationFn: () => signOut(),
+  const signOut = useMutation({
+    mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
       await router.invalidate()
+      await router.navigate({ to: '/' })
     },
   })
+  const current = session?.user ?? user
 
   return (
-    <section className="container mx-auto max-w-md px-4 py-16">
-      <h1 className="text-2xl font-semibold">Account</h1>
-      <p className="text-muted-foreground mt-2">Signed in as {user.email}</p>
-      <Button className="mt-6" variant="outline" disabled={signOutMutation.isPending} onClick={() => signOutMutation.mutate()}>
-        Sign out
-      </Button>
+    <section className="container mx-auto max-w-xl space-y-6 px-4 py-16">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">Account</h1>
+        <p className="text-muted-foreground">
+          Signed in as {current.username} ({current.email}
+          {session?.user.phoneNumber ? `, ${session.user.phoneNumber}` : ''})
+        </p>
+      </div>
+
+      <IdentitiesSection />
+
+      {AUTH_FEATURES.password && (
+        <section className="space-y-3 border-t pt-6">
+          <h2 className="text-lg font-semibold">Password</h2>
+          <ChangePasswordForm />
+        </section>
+      )}
+
+      <SessionsSection />
+
+      <div className="border-t pt-6">
+        <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+          Sign out
+        </Button>
+      </div>
     </section>
   )
 }
