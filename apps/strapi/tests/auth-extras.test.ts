@@ -49,20 +49,36 @@ async function phoneSignIn(phoneNumber = phone()) {
   return res.body as { jwt: string; refreshToken: string; user: { id: number; email: string; phoneNumber: string } };
 }
 
-/** Full grant round-trip against the mock provider, then the (overridden) callback. */
-async function oauthSignIn(provider: string, profile: MockProfile, token?: string) {
+const RELAY = (provider: string) => `http://client.test/api/oauth/${provider}/callback`;
+
+/**
+ * Full grant round-trip against the mock provider, then the (overridden)
+ * callback. `relay` plays the client's server: it holds Strapi's session
+ * cookie and forwards the provider's return (`redirect_uri`, on the client)
+ * to `/api/connect/:provider/callback`. The browser only follows redirects
+ * between the client and the provider.
+ */
+async function oauthRoundTrip(provider: string, profile: MockProfile) {
   app.oauth.state.nextProfile = profile;
-  const browser = client(app.url);
-  const start = await browser.get(`/api/connect/${provider}`);
+  const relay = client(app.url);
+  const start = await relay.get(`/api/connect/${provider}`);
   assert.equal(start.status, 302, JSON.stringify(start.body));
-  const authorize = await browser.get(start.location!);
+  assert.equal(new URL(start.location!).searchParams.get('redirect_uri'), RELAY(provider));
+  const authorize = await fetch(start.location!, { redirect: 'manual' });
   assert.equal(authorize.status, 302);
-  const back = await browser.get(authorize.location!);
-  assert.equal(back.status, 302);
-  assert.ok(back.location!.startsWith(`http://client.test/auth/callback/${provider}`), back.location!);
-  assert.ok(!new URL(back.location!).searchParams.get('error'), back.location!);
-  const callback = await browser.get(`/api/auth/${provider}/callback`, { token });
-  return { ...callback, browser };
+  const back = new URL(authorize.headers.get('location')!);
+  assert.equal(`${back.origin}${back.pathname}`, RELAY(provider), 'the provider returns to the client');
+  return { relay, back };
+}
+
+async function oauthSignIn(provider: string, profile: MockProfile, token?: string) {
+  const { relay, back } = await oauthRoundTrip(provider, profile);
+  const connected = await relay.get(`/api/connect/${provider}/callback${back.search}`);
+  assert.equal(connected.status, 302);
+  assert.ok(connected.location!.startsWith(`http://client.test/auth/callback/${provider}`), connected.location!);
+  assert.ok(!new URL(connected.location!).searchParams.get('error'), connected.location!);
+  const callback = await relay.get(`/api/auth/${provider}/callback`, { token });
+  return { ...callback, browser: relay };
 }
 
 const errorCode = (res: { body: { error?: { details?: { code?: string } } } }) => res.body?.error?.details?.code;
@@ -341,11 +357,105 @@ describe('account linking (mock OAuth provider)', () => {
     assert.equal(res.body.user.id, session.user.id);
   });
 
+  it("the provider returns to the client's relay, and the code is exchanged with the same redirect_uri", async () => {
+    const before = app.oauth.state.redirectUris.length;
+    const res = await oauthSignIn('mock', { id: unique('g'), email: email(), emailVerified: true });
+    // The mock's /token refuses a code whose redirect_uri differs from /authorize's.
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(app.oauth.state.redirectUris.slice(before), [RELAY('mock')]);
+  });
+
+  it('refuses a provider return without the session that started it, or with another state', async () => {
+    const { back } = await oauthRoundTrip('mock', { id: unique('g'), email: email(), emailVerified: true });
+    // Another session (an attacker's return URL replayed in a victim's browser).
+    const other = client(app.url);
+    const noSession = await other.get(`/api/connect/mock/callback${back.search}`);
+    assert.equal(noSession.status, 302);
+    assert.equal(new URL(noSession.location!).searchParams.get('error'), 'oauth_error');
+    assert.equal((await other.get('/api/auth/mock/callback')).status, 400);
+
+    const { relay, back: second } = await oauthRoundTrip('mock', { id: unique('g'), email: email(), emailVerified: true });
+    const forged = new URLSearchParams(second.search);
+    forged.set('state', 'forged');
+    const mismatch = await relay.get(`/api/connect/mock/callback?${forged}`);
+    assert.equal(new URL(mismatch.location!).searchParams.get('error'), 'oauth_error');
+    assert.equal((await relay.get('/api/auth/mock/callback')).status, 400);
+  });
+
   it('the provider session is single-use', async () => {
     const res = await oauthSignIn('mock', { id: unique('g'), email: email(), emailVerified: true });
     assert.equal(res.status, 200);
     const replay = await res.browser.get('/api/auth/mock/callback');
     assert.equal(replay.status, 400);
+  });
+});
+
+describe('session user (GET /auth/me)', () => {
+  it("carries the role's type and name only, without role.find", async () => {
+    const session = await magicLinkSignIn(email());
+    const me = await api.get('/api/auth/me', { token: session.jwt });
+    assert.equal(me.status, 200, JSON.stringify(me.body));
+    assert.equal(me.body.user.id, session.user.id);
+    assert.deepEqual(me.body.user.role, { type: 'member', name: 'Member' });
+    assert.equal(me.body.user.password, undefined);
+
+    // users-permissions' own /users/me still drops the role (role.find is not granted).
+    const usersMe = await api.get('/api/users/me?populate=role', { token: session.jwt });
+    assert.equal(usersMe.status, 200);
+    assert.equal(usersMe.body.role, undefined);
+  });
+
+  it('needs a session', async () => {
+    assert.ok([401, 403].includes((await api.get('/api/auth/me')).status));
+  });
+});
+
+describe('emails point at the client', () => {
+  // Whatever users-permissions sends, kept here instead of the email provider.
+  const sent: Array<{ to: string; text?: string; html?: string }> = [];
+  let restore = () => {};
+  before(() => {
+    const provider = app.strapi.plugin('email').provider;
+    const original = provider.send;
+    provider.send = async (message: { to: string; text?: string; html?: string }) => {
+      sent.push(message);
+    };
+    restore = () => {
+      provider.send = original;
+    };
+  });
+  after(() => restore());
+  const lastTo = (address: string) => {
+    const message = sent.filter((m) => m.to === address).at(-1);
+    assert.ok(message, `no email sent to ${address}`);
+    return `${message.text ?? ''}\n${message.html ?? ''}`;
+  };
+
+  it('sets the reset page and the confirmation landing in the advanced settings', async () => {
+    const advanced = await app.strapi.store({ type: 'plugin', name: 'users-permissions', key: 'advanced' }).get();
+    assert.equal(advanced.email_reset_password, 'http://client.test/auth/reset-password');
+    assert.equal(advanced.email_confirmation_redirection, 'http://client.test/auth/sign-in?confirmed=1');
+  });
+
+  it('confirmation and reset emails link to the client', async () => {
+    const address = email();
+    const registered = await api.post('/api/auth/local/register', { username: unique('pw'), email: address, password: 'correct horse 1' });
+    assert.equal(registered.status, 200, JSON.stringify(registered.body));
+
+    // Confirmation: through the client's BFF proxy, which relays Strapi's redirect.
+    const confirmation = lastTo(address).match(/(http[^\s"'<>]*\/api\/strapi\/auth\/email-confirmation)\?confirmation=([0-9a-f]+)/);
+    assert.ok(confirmation, lastTo(address));
+    assert.equal(confirmation[1], 'http://client.test/api/strapi/auth/email-confirmation');
+    const confirmed = await api.get(`/api/auth/email-confirmation?confirmation=${confirmation[2]}`);
+    assert.equal(confirmed.status, 302);
+    assert.equal(confirmed.location, 'http://client.test/auth/sign-in?confirmed=1');
+
+    assert.equal((await api.post('/api/auth/forgot-password', { email: address })).status, 200);
+    const reset = lastTo(address).match(/(http[^\s"'<>?]*)\?code=([0-9a-f]+)/);
+    assert.ok(reset, lastTo(address));
+    assert.equal(reset[1], 'http://client.test/auth/reset-password');
+    const signedIn = await api.post('/api/auth/reset-password', { code: reset[2], password: 'new horse 22', passwordConfirmation: 'new horse 22' });
+    assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body));
   });
 });
 
@@ -474,7 +584,7 @@ describe('boot checks', () => {
     const { strapiAuth, magicLink, phoneNumber, consoleSms } = builder();
     const paths = (config: unknown) => enabledRoutes(config).map((r: { path: string }) => r.path);
 
-    assert.deepEqual(paths(strapiAuth({})), ['/auth/identities']);
+    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities']);
     assert.ok(paths(strapiAuth({ plugins: [magicLink({ url: 'http://x' })] })).includes('/auth/magic-link/verify'));
     const withPhone = strapiAuth({ plugins: [phoneNumber({ sendOTP: consoleSms() })] });
     assert.ok(paths(withPhone).includes('/auth/phone/dev/last-otp'));

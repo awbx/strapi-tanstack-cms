@@ -27,6 +27,19 @@ export default ({ strapi }: { strapi: any }) => ({
     return strapi.contentAPI.sanitize.output(user, strapi.getModel(USER_UID), { auth: ctx.state.auth });
   },
 
+  /**
+   * The user as the session sees it: sanitized like `/users/me`, plus the
+   * role's `type` and `name` only (no permissions, ids or description).
+   */
+  async sessionUser(id: number, ctx: Ctx) {
+    const user = await strapi.db.query(USER_UID).findOne({ where: { id }, populate: { role: { select: ['type', 'name'] } } });
+    if (!user) throw new errors.UnauthorizedError('Missing authentication');
+    const { role, ...rest } = user;
+    const sanitized = await this.sanitizeUser(rest, ctx);
+    delete sanitized.role;
+    return { ...sanitized, role: role ? { type: role.type, name: role.name } : null };
+  },
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async issue(ctx: Ctx, user: Record<string, any>) {
     if (user.blocked) {

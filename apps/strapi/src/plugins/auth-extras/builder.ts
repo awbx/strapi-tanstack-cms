@@ -86,6 +86,13 @@ export interface SocialProviderOptions {
    * `${clientURL}/auth/callback/<provider>`.
    */
   callbackURL?: string;
+  /**
+   * The `redirect_uri` the provider sends the browser back to (register it
+   * with the provider). The client's OAuth relay passes it on to Strapi's
+   * `/api/connect/<provider>/callback`, so the browser only ever talks to the
+   * site. Defaults to `${clientURL}/api/oauth/<provider>/callback`.
+   */
+  redirectURL?: string;
   /** Tenant subdomain (auth0, cognito, keycloak, ...). */
   subdomain?: string;
   /** Custom (non built-in) OAuth 2 provider: endpoints and profile lookup. */

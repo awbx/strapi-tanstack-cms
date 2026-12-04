@@ -135,6 +135,12 @@ export default ({ strapi }: { strapi: any }) => {
       ctx.body = { user: await session().sanitizeUser(user, ctx) };
     },
 
+    /** GET /auth/me (signed in) -> { user } with `role: { type, name } | null` */
+    async me(ctx: Ctx) {
+      const current = requireUser(ctx);
+      ctx.body = { user: await session().sessionUser(current.id, ctx) };
+    },
+
     /** GET /auth/identities (signed in) -> { data: identities } */
     async listIdentities(ctx: Ctx) {
       const current = requireUser(ctx);

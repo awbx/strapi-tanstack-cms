@@ -30,18 +30,24 @@ export interface MockProfile {
   username?: string;
 }
 
-/** OAuth 2 provider: /authorize redirects straight back with a code for `nextProfile`. */
+/**
+ * OAuth 2 provider: /authorize redirects straight back to `redirect_uri` with
+ * a code for `nextProfile`; /token only accepts the code with the same
+ * `redirect_uri` (as real providers do). `redirectUris` records what was asked.
+ */
 export async function startMockOAuth() {
-  const codes = new Map<string, MockProfile>();
+  const codes = new Map<string, { profile: MockProfile; redirectUri: string }>();
   const tokens = new Map<string, MockProfile>();
-  const state = { nextProfile: null as MockProfile | null };
+  const state = { nextProfile: null as MockProfile | null, redirectUris: [] as string[] };
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname === '/authorize') {
       const code = randomUUID();
-      codes.set(code, state.nextProfile!);
-      const back = new URL(url.searchParams.get('redirect_uri')!);
+      const redirectUri = url.searchParams.get('redirect_uri')!;
+      state.redirectUris.push(redirectUri);
+      codes.set(code, { profile: state.nextProfile!, redirectUri });
+      const back = new URL(redirectUri);
       back.searchParams.set('code', code);
       back.searchParams.set('state', url.searchParams.get('state') ?? '');
       res.writeHead(302, { location: back.toString() }).end();
@@ -50,7 +56,10 @@ export async function startMockOAuth() {
     if (url.pathname === '/token' && req.method === 'POST') {
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      const profile = codes.get(new URLSearchParams(raw).get('code') ?? '');
+      const form = new URLSearchParams(raw);
+      const entry = codes.get(form.get('code') ?? '');
+      codes.delete(form.get('code') ?? '');
+      const profile = entry && entry.redirectUri === form.get('redirect_uri') ? entry.profile : undefined;
       if (!profile) {
         res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid_grant' }));
         return;

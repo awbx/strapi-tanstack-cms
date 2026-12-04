@@ -50,8 +50,8 @@ export function assertConfig(config: AuthExtrasConfig, strapi: Strapi) {
     if (!custom && !registry.get(name)) {
       problems.push(`${name}: not a users-permissions provider; give authorizeURL, tokenURL and getUserInfo`);
     }
-    if (!provider.callbackURL && !config.clientURL) {
-      problems.push(`${name}: set callbackURL or clientURL (CLIENT_URL)`);
+    if ((!provider.callbackURL || !provider.redirectURL) && !config.clientURL) {
+      problems.push(`${name}: set callbackURL and redirectURL, or clientURL (CLIENT_URL)`);
     }
   }
 
@@ -136,7 +136,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
     });
   }
 
-  // OAuth callback: link accounts before the session is issued.
+  // OAuth: the provider returns to the client's relay; the callback links
+  // accounts before the session is issued.
+  getService('oauth').overrideRedirectUri();
   getService('oauth').overrideCallback();
 
   // Ownership for `:own` grants of the `can` policy: list queries only see the

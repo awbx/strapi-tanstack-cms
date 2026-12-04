@@ -6,11 +6,12 @@
  *
  * `register()` drops the routes of disabled methods, and the dev OTP route
  * outside its env gate. Access goes through users-permissions permissions,
- * granted at bootstrap (send/verify: public and every role; link and
- * identities: every role but public).
+ * granted at bootstrap (send/verify: public and every role; link,
+ * identities and me: every role but public).
  */
 import {
   authIdentitiesResponseSchema,
+  authMeResponseSchema,
   authResponseSchema,
   authUserResponseSchema,
   magicLinkLinkSchema,
@@ -86,6 +87,17 @@ export const routes = [
     config: rateLimited,
     request: { body: json(phoneLinkSchema) },
     response: authUserResponseSchema,
+  },
+  {
+    // The session's user with its role's type and name, without granting
+    // users-permissions' `role.find` (which `/users/me?populate=role` needs).
+    group: 'identities',
+    public: false,
+    method: 'GET',
+    path: '/auth/me',
+    handler: 'auth.me',
+    config: { prefix: '' },
+    response: authMeResponseSchema,
   },
   {
     group: 'identities',
