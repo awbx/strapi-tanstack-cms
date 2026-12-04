@@ -6,6 +6,15 @@
 export const ACCESS_COOKIE = 'cms_access'
 export const REFRESH_COOKIE = 'cms_refresh'
 
+/*
+ * Where to go after an OAuth sign-in (a local path), kept across the
+ * provider's redirects. Strapi's own grant session cookies (`koa.sess`,
+ * `koa.sess.sig`) are read, never written, by the client's server.
+ */
+export const OAUTH_NEXT_COOKIE = 'cms_oauth_next'
+export const OAUTH_NEXT_MAX_AGE = 10 * 60
+export const STRAPI_GRANT_COOKIES = ['koa.sess', 'koa.sess.sig'] as const
+
 /* Strapi decides how long a refresh token is valid; the cookie only has to outlive it. */
 export const REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
