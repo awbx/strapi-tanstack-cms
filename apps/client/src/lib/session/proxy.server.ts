@@ -1,0 +1,181 @@
+import '@tanstack/react-start/server-only'
+
+import { ACCESS_COOKIE, isSecureRequest, parseCookies, REFRESH_COOKIE, sessionSetCookies } from './cookies'
+import { type StrapiSession, StrapiUnavailableError } from './strapi-session.server'
+
+/*
+ * The browser's way to Strapi: /api/strapi/<path> → STRAPI_INTERNAL_URL/api/<path>.
+ * The session cookies become `Authorization: Bearer`; nothing else from the
+ * browser's cookies, and none of Strapi's, crosses the proxy. Bodies stream
+ * both ways, so multipart uploads go through without being buffered.
+ */
+
+/** Request headers passed on to Strapi. Everything else (cookie, authorization, host, hop-by-hop) stays here. */
+const FORWARDED_REQUEST_HEADERS = [
+  'accept',
+  'accept-language',
+  'content-type',
+  'if-match',
+  'if-none-match',
+  'if-modified-since',
+  'if-unmodified-since',
+  'range',
+  'strapi-response-format',
+  'x-request-id',
+  'x-forwarded-for',
+  'x-real-ip',
+]
+
+/*
+ * Response headers dropped: hop-by-hop ones, Strapi's own cookies, and the
+ * encoding/length of a body fetch has already decoded.
+ */
+const DROPPED_RESPONSE_HEADERS = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'set-cookie',
+  'content-encoding',
+  'content-length',
+])
+
+/*
+ * Routes whose responses carry tokens (or end the session). The browser never
+ * gets tokens: sign-in, verify, refresh and sign-out are server functions that
+ * keep them in the cookies.
+ */
+const SERVER_ONLY_ROUTES = [
+  /^auth\/local(\/register)?$/,
+  /^auth\/refresh$/,
+  /^auth\/logout$/,
+  /^auth\/reset-password$/,
+  /^auth\/change-password$/,
+  /^auth\/magic-link\/verify$/,
+  /^auth\/phone\/verify$/,
+  /^auth\/[^/]+\/callback$/,
+]
+
+/* Above this, or for uploads, the body is streamed (and a 401 cannot be retried). */
+const MAX_BUFFERED_BODY = 1024 * 1024
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+export interface StrapiProxyOptions {
+  session: StrapiSession
+  /** Where the proxy is mounted. */
+  prefix?: string
+}
+
+function strapiError(status: number, name: string, message: string) {
+  return Response.json({ data: null, error: { status, name, message, details: {} } }, { status })
+}
+
+/** The upstream URL for an encoded path below /api, or null when it would leave Strapi's /api. */
+export function upstreamUrl(base: string, path: string, search: string) {
+  const segments = path.split('/')
+  for (const segment of segments) {
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(segment)
+    } catch {
+      return null
+    }
+    if (decoded === '.' || decoded === '..' || decoded.includes('/') || decoded.includes('\\')) return null
+  }
+  const url = new URL(`${base}/api/${path}`)
+  if (url.origin !== new URL(base).origin || !url.pathname.startsWith('/api/')) return null
+  url.search = search
+  return url
+}
+
+function isStreamedBody(request: Request) {
+  const type = request.headers.get('content-type') ?? ''
+  if (type.startsWith('multipart/') || type === 'application/octet-stream') return true
+  const length = Number(request.headers.get('content-length') ?? Number.NaN)
+  // Unknown length (chunked) is streamed too.
+  return !Number.isFinite(length) || length > MAX_BUFFERED_BODY
+}
+
+export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiProxyOptions) {
+  return async function proxy(request: Request): Promise<Response> {
+    // The raw (still percent-encoded) path, not the router's decoded splat.
+    const { pathname, search } = new URL(request.url)
+    if (!pathname.startsWith(prefix)) return strapiError(404, 'NotFoundError', 'Not Found')
+    const path = pathname.slice(prefix.length)
+    const url = upstreamUrl(session.base, path, search)
+    if (!url) return strapiError(400, 'BadRequestError', 'Invalid path')
+    if (SERVER_ONLY_ROUTES.some((route) => route.test(decodeURIComponent(path)))) {
+      return strapiError(404, 'NotFoundError', 'Not Found')
+    }
+
+    const method = request.method.toUpperCase()
+    // SameSite=Lax already keeps the cookies off cross-site POSTs; this refuses them outright.
+    if (!SAFE_METHODS.has(method) && request.headers.get('sec-fetch-site') === 'cross-site') {
+      return strapiError(403, 'ForbiddenError', 'Cross-site request refused')
+    }
+
+    const headers = new Headers()
+    for (const name of FORWARDED_REQUEST_HEADERS) {
+      const value = request.headers.get(name)
+      if (value !== null) headers.set(name, value)
+    }
+
+    let body: BodyInit | null = null
+    let replayable = true
+    if (method !== 'GET' && method !== 'HEAD' && request.body) {
+      if (isStreamedBody(request)) {
+        body = request.body
+        replayable = false
+      } else {
+        body = await request.arrayBuffer()
+      }
+    }
+
+    const cookies = parseCookies(request.headers.get('cookie'))
+    const tokens = { jwt: cookies.get(ACCESS_COOKIE) || undefined, refreshToken: cookies.get(REFRESH_COOKIE) || undefined }
+    const hasSession = Boolean(tokens.jwt || tokens.refreshToken)
+
+    let result: Awaited<ReturnType<StrapiSession['send']>>
+    try {
+      result = await session.send(
+        url.toString(),
+        // duplex is required by fetch for a streamed body.
+        { method, headers, body, redirect: 'manual', ...(body instanceof ReadableStream ? { duplex: 'half' } : {}) } as RequestInit,
+        tokens,
+        { replayable },
+      )
+    } catch (error) {
+      if (error instanceof StrapiUnavailableError) {
+        return strapiError(502, 'BadGatewayError', 'Strapi is unavailable')
+      }
+      throw error
+    }
+
+    const { response, change } = result
+    const responseHeaders = new Headers()
+    response.headers.forEach((value, name) => {
+      if (!DROPPED_RESPONSE_HEADERS.has(name.toLowerCase())) responseHeaders.append(name, value)
+    })
+    if (hasSession) {
+      // Answers depend on who asks: never kept by a shared cache.
+      responseHeaders.set('cache-control', 'private, no-store')
+      responseHeaders.append('vary', 'cookie')
+    }
+    if (change !== undefined) {
+      for (const cookie of sessionSetCookies(change, isSecureRequest(request.url))) {
+        responseHeaders.append('set-cookie', cookie)
+      }
+    }
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: responseHeaders,
+    })
+  }
+}
