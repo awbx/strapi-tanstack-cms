@@ -3,10 +3,12 @@
   "ui": "tui",
   "tasks": {
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
     "develop": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },

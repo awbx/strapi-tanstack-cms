@@ -1,0 +1,126 @@
+/**
+ * Content API routes, under `/api` like users-permissions' `/auth/*`.
+ * `request`/`response` are the zod schemas of `@cms/strapi-schemas/auth`, so
+ * `strapi openapi generate` documents them for `$api`; the controllers parse
+ * bodies with the same objects.
+ *
+ * `register()` drops the routes of disabled methods, and the dev OTP route
+ * outside its env gate. Access goes through users-permissions permissions,
+ * granted at bootstrap (send/verify: public and every role; link and
+ * identities: every role but public).
+ */
+import {
+  authIdentitiesResponseSchema,
+  authResponseSchema,
+  authUserResponseSchema,
+  magicLinkLinkSchema,
+  magicLinkSendSchema,
+  magicLinkVerifySchema,
+  phoneLinkSchema,
+  phoneSendOtpSchema,
+  phoneVerifySchema,
+} from '@cms/strapi-schemas/auth';
+
+export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'devOtp';
+
+const json = (schema: unknown) => ({ 'application/json': schema });
+
+/** Strapi's own per-IP limiter (users-permissions `ratelimit` config), on top of the per-identifier limits. */
+const rateLimited = { prefix: '', middlewares: ['plugin::users-permissions.rateLimit'] };
+
+export const routes = [
+  {
+    group: 'magicLink',
+    public: true,
+    method: 'POST',
+    path: '/auth/magic-link/send',
+    handler: 'auth.magicLinkSend',
+    config: rateLimited,
+    request: { body: json(magicLinkSendSchema) },
+  },
+  {
+    group: 'magicLink',
+    public: true,
+    method: 'POST',
+    path: '/auth/magic-link/verify',
+    handler: 'auth.magicLinkVerify',
+    config: rateLimited,
+    request: { body: json(magicLinkVerifySchema) },
+    response: authResponseSchema,
+  },
+  {
+    group: 'magicLink',
+    public: false,
+    method: 'POST',
+    path: '/auth/magic-link/link',
+    handler: 'auth.magicLinkLink',
+    config: rateLimited,
+    request: { body: json(magicLinkLinkSchema) },
+    response: authUserResponseSchema,
+  },
+  {
+    group: 'phoneNumber',
+    public: true,
+    method: 'POST',
+    path: '/auth/phone/send-otp',
+    handler: 'auth.phoneSendOtp',
+    config: rateLimited,
+    request: { body: json(phoneSendOtpSchema) },
+  },
+  {
+    group: 'phoneNumber',
+    public: true,
+    method: 'POST',
+    path: '/auth/phone/verify',
+    handler: 'auth.phoneVerify',
+    config: rateLimited,
+    request: { body: json(phoneVerifySchema) },
+    response: authResponseSchema,
+  },
+  {
+    group: 'phoneNumber',
+    public: false,
+    method: 'POST',
+    path: '/auth/phone/link',
+    handler: 'auth.phoneLink',
+    config: rateLimited,
+    request: { body: json(phoneLinkSchema) },
+    response: authUserResponseSchema,
+  },
+  {
+    group: 'identities',
+    public: false,
+    method: 'GET',
+    path: '/auth/identities',
+    handler: 'auth.listIdentities',
+    config: { prefix: '' },
+    response: authIdentitiesResponseSchema,
+  },
+  {
+    // Dev/E2E only: never registered in production (see register()).
+    group: 'devOtp',
+    public: true,
+    method: 'GET',
+    path: '/auth/phone/dev/last-otp',
+    handler: 'auth.devLastOtp',
+    config: { prefix: '', auth: false },
+  },
+] as const satisfies ReadonlyArray<{
+  group: RouteGroup;
+  /** Allowed to the users-permissions public role (else signed-in roles only). */
+  public: boolean;
+  method: string;
+  path: string;
+  handler: string;
+  config?: unknown;
+  request?: unknown;
+  response?: unknown;
+}>;
+
+export default {
+  'content-api': {
+    type: 'content-api',
+    // Filled in register() with the enabled routes (without the group/public markers).
+    routes: [] as unknown[],
+  },
+};

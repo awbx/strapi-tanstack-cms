@@ -3,7 +3,7 @@
  */
 import type { paths } from "@cms/strapi-client/openapi";
 import type { z } from "zod";
-import type * as s from "./content-types";
+import type * as s from "./content-types.js";
 
 // Compile-time only: each content type schema matches the OpenAPI requestBody `data`.
 

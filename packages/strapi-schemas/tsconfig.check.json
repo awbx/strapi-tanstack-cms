@@ -1,0 +1,16 @@
+{
+  // Typecheck only, with bundler resolution like the client that consumes
+  // @cms/strapi-client. Covers src/generated/openapi-check.ts, which the
+  // NodeNext build leaves out (it is a compile-time assertion, not runtime code).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src"],
+  "exclude": []
+}

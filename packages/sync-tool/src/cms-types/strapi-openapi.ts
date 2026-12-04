@@ -26,7 +26,10 @@ export async function generateStrapiOpenApi(): Promise<unknown> {
   }
   Object.assign(env, {
     SKIP_SEED: "1",
-    NODE_ENV: "development",
+    // config/env/test turns auth-extras on with every method, so the spec (and
+    // the client types) are complete whatever FEATURES enables (spec: client
+    // types are always complete, servers and UI gate features).
+    NODE_ENV: "test",
     DATABASE_CLIENT: "sqlite",
     DATABASE_FILENAME: dbRelative,
     // Keep the spec independent of a developer's .env (plugins that call out

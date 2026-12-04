@@ -44,7 +44,7 @@ async function main() {
 
   await write(path.join(SCHEMAS_GENERATED, "content-types.ts"), generateZodSchemas(models));
   await write(path.join(SCHEMAS_GENERATED, "openapi-check.ts"), generateOpenApiCheck(models, spec.paths ?? {}));
-  await write(path.join(SCHEMAS_GENERATED, "index.ts"), `${HEADER}\nexport * from "./content-types";\n`);
+  await write(path.join(SCHEMAS_GENERATED, "index.ts"), `${HEADER}\nexport * from "./content-types.js";\n`);
   console.log("cms-types: done");
 }
 

@@ -2,16 +2,55 @@
   "name": "@cms/strapi-schemas",
   "version": "0.0.0",
   "private": true,
+  "description": "zod schemas for Strapi: generated content types and hand-written auth routes",
   "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "auth": [
+        "./dist/esm/auth/index.d.ts"
+      ],
+      "generated": [
+        "./dist/esm/generated/index.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./auth": {
+      "types": "./dist/esm/auth/index.d.ts",
+      "import": "./dist/esm/auth/index.js",
+      "require": "./dist/cjs/auth/index.js"
+    },
+    "./generated": {
+      "types": "./dist/esm/generated/index.d.ts",
+      "import": "./dist/esm/generated/index.js",
+      "require": "./dist/cjs/generated/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit"
+    "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "node --test 'src/**/*.test.ts' && tsc -p tsconfig.check.json",
+    "clean": "git clean -xdf node_modules dist .turbo"
   },
   "dependencies": {
+    "libphonenumber-js": "^1.13.18",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cms/strapi-client": "workspace:*",
+    "@types/node": "^22.20.2",
     "typescript": "^5.9.3"
   }
 }
