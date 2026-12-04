@@ -146,6 +146,15 @@ importers:
 
   apps/client:
     dependencies:
+      '@cms/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@cms/strapi-client':
+        specifier: workspace:*
+        version: link:../../packages/strapi-client
+      '@cms/strapi-schemas':
+        specifier: workspace:*
+        version: link:../../packages/strapi-schemas
       '@formity/react':
         specifier: ^3.0.1
         version: 3.0.1(react@19.3.0)

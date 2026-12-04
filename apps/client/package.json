@@ -13,6 +13,9 @@
     "clean": "git clean -xdf node_modules dist dist-ssr .next .vinxi .output .turbo"
   },
   "dependencies": {
+    "@cms/shared": "workspace:*",
+    "@cms/strapi-client": "workspace:*",
+    "@cms/strapi-schemas": "workspace:*",
     "@formity/react": "^3.0.1",
     "@hookform/resolvers": "^5.9.1",
     "@radix-ui/react-accordion": "^1.2.20",

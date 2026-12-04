@@ -22,3 +22,4 @@ export type {
   StrapiMediaFormat,
 } from "./populate";
 export * from "./generated/presets";
+export type { Middleware } from "openapi-fetch";
