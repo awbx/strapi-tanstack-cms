@@ -49,6 +49,9 @@ export async function generateStrapiOpenApi(): Promise<unknown> {
   });
 
   const strapiBin = path.join(STRAPI_DIR, "node_modules/.bin/strapi");
+  // Strapi loads the compiled app from dist/, and tsc never deletes output whose
+  // source is gone: a removed content type would stay in the spec. Start clean.
+  await fs.rm(path.join(STRAPI_DIR, "dist"), { recursive: true, force: true });
   try {
     await run(strapiBin, ["openapi", "generate", "-o", outFile], STRAPI_DIR, env);
     return JSON.parse(await fs.readFile(outFile, "utf-8"));
