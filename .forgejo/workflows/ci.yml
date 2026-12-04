@@ -46,6 +46,12 @@ jobs:
       - run: pnpm install --frozen-lockfile --store-dir .pnpm-store
       - name: Unit tests
         run: pnpm turbo run test
+      # Boots Strapi on a throwaway SQLite DB with SKIP_SEED=1 (no service or
+      # Docker needed), regenerates the types and fails on a diff.
+      - name: Generated Strapi types are up to date
+        run: pnpm cms-types:check
+      - name: Type instantiation budget (@cms/strapi-client)
+        run: pnpm -F @cms/strapi-client bench:types
       # Reported, not blocking: Strapi 5.53's own dependency tree carries
       # high and critical advisories (dompurify, handlebars, axios, ...) that
       # only a Strapi upgrade fixes.
