@@ -252,14 +252,14 @@ describe('BFF proxy: what it refuses', () => {
 describe('BFF proxy: streamed bodies', () => {
   let server: Server
   let upstream: string
-  const received: { headers: IncomingHttpHeaders; body: Buffer }[] = []
+  const received: { url?: string; headers: IncomingHttpHeaders; body: Buffer }[] = []
 
   beforeAll(async () => {
     server = createServer((req, res) => {
       const chunks: Buffer[] = []
       req.on('data', (chunk: Buffer) => chunks.push(chunk))
       req.on('end', () => {
-        received.push({ headers: req.headers, body: Buffer.concat(chunks) })
+        received.push({ url: req.url, headers: req.headers, body: Buffer.concat(chunks) })
         if (req.headers.authorization !== `Bearer ${NEW}`) {
           res.writeHead(401, { 'content-type': 'application/json' }).end('{"data":null,"error":{"status":401}}')
           return
@@ -288,6 +288,8 @@ describe('BFF proxy: streamed bodies', () => {
     expect(response.status).toBe(200)
     const [request] = received
     expect(request!.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/)
+    expect(request!.url).toBe('/api/upload')
+    expect(request!.headers.authorization).toBe(`Bearer ${NEW}`)
     expect(request!.headers.cookie).toBeUndefined()
     const parsed = await new Response(new Uint8Array(request!.body), { headers: { 'content-type': request!.headers['content-type']! } }).formData()
     expect((parsed.get('files') as File).size).toBe(3 * 1024 * 1024)
