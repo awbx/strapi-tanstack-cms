@@ -41,14 +41,14 @@ cms/
         │   ├── elements/      # Reusable elements
         │   ├── links/         # Link components
         │   ├── layout/        # Navbar, Footer
-        │   └── BlockManager.tsx  # Generated registry
-        ├── lib/strapi/
-        │   ├── generated/
-        │   │   └── types.ts   # Generated types
-        │   ├── populations.ts # Generated populations
-        │   ├── fetcher.ts     # Strapi API client
-        │   └── media.ts       # Media utilities
+        │   └── block-manager.tsx  # Generated registry (exhaustive)
+        ├── lib/
+        │   ├── api.ts         # $api / fetchClient (@cms/strapi-client)
+        │   └── strapi/
+        │       ├── types.ts   # Page, Section, SectionOf<…> from @cms/strapi-client
+        │       └── navigation.ts  # Navigation plugin menus
         └── routes/
+            ├── -queries.ts    # Query factories (global, pages, categories)
             ├── __root.tsx     # Global layout with Strapi data
             ├── index.tsx      # Homepage
             └── $slug.tsx      # Dynamic pages
@@ -382,19 +382,17 @@ graph LR
     A[Strapi Component Schema] --> B[components.d.ts]
     B --> C[TypeScript AST Parser]
     C --> D[Sync Tool]
-    D --> E[Client Types]
+    A --> E[pnpm cms-types: @cms/strapi-client types + presets]
     D --> F[Component Stubs]
     D --> G[BlockManager]
-    D --> H[Populations]
 ```
 
 1. **Strapi** generates TypeScript definitions in `strapi/types/generated/components.d.ts`
 2. **Sync Tool** parses the TypeScript AST to extract component metadata
 3. **Generators** create:
-   - `types.ts` - Client-side TypeScript interfaces
-   - `populations.ts` - Deep fetching configurations
    - Component stubs - React components with type-safe props
-   - `BlockManager.tsx` - Type-safe component registry
+   - `block-manager.tsx` - Exhaustive component registry
+4. **`pnpm cms-types`** generates the types and populate presets in `@cms/strapi-client`
 
 ### Type Safety Chain
 
@@ -521,16 +519,16 @@ Generated component stubs are **safe to customize**:
 
 ```tsx
 // AUTO-GENERATED STUB - Safe to customize
-import type { SectionsHero } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function Hero(props: SectionsHero) {
+export function Hero(props: SectionOf<'sections.hero'>) {
   const { title, description, picture, buttons } = props
 
   // Add your custom implementation
   return (
     <section className="hero bg-gradient-to-r from-blue-500 to-purple-600">
       {picture && (
-        <img src={buildImageUrl(picture)} alt={picture.alternativeText} />
+        <Image media={picture} />
       )}
       <h1 className="text-5xl font-bold">{title}</h1>
       <p>{description}</p>
@@ -611,7 +609,7 @@ export const pagePopulate = {
 
 ### TypeScript errors in generated types
 - Make sure all dependencies are installed: `pnpm install`
-- Check `apps/client/src/lib/strapi/generated/types.ts` for errors
+- Run `pnpm cms-types` to regenerate `@cms/strapi-client`
 - Report issues with specific component schemas
 
 ### Page not found (404)

@@ -1,75 +1,61 @@
 /**
- * Event detail route
+ * Event detail.
  */
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 
-import { createFileRoute } from '@tanstack/react-router'
-import { strapiClient } from '@/lib/strapi/fetcher'
-import type { StrapiCollectionResponse, StrapiEvent } from '@/lib/strapi/generated/types'
-import { eventPopulate } from '@/lib/strapi/populations'
+import { strapiMetadataToMeta } from '@/lib/utils/meta'
+import { normalizeStrapiUrl } from '@/lib/utils/url'
 
-async function fetchEventBySlug(slug: string): Promise<StrapiEvent> {
-  const response = await strapiClient<StrapiCollectionResponse<StrapiEvent>>('events', {
-    filters: { slug },
-    populate: eventPopulate,
-  })
-  if (!response?.data || response.data.length === 0) {
-    throw new Error('Event not found')
-  }
-  return response.data[0]
-}
-
-const statusColors: Record<string, string> = {
-  upcoming: 'bg-green-100 text-green-800',
-  ongoing: 'bg-blue-100 text-blue-800',
-  past: 'bg-gray-100 text-gray-800',
-  cancelled: 'bg-red-100 text-red-800',
-}
+import { eventQueries, eventStatusColors } from './events/-queries'
 
 export const Route = createFileRoute('/events/$eventSlug')({
-  loader: ({ params }) => fetchEventBySlug(params.eventSlug),
+  loader: async ({ context: { queryClient }, params }) => {
+    const event = (await queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug))).data[0]
+    if (!event) throw notFound()
+    return { metadata: event.metadata, title: event.title, excerpt: event.excerpt }
+  },
   head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData?.metadata?.metaTitle ?? loaderData?.title },
-      { name: 'description', content: loaderData?.metadata?.metaDescription ?? loaderData?.excerpt ?? '' },
-      { property: 'og:title', content: loaderData?.metadata?.metaTitle ?? loaderData?.title },
-      ...(loaderData?.metadata?.shareImage
-        ? [{ property: 'og:image', content: `${import.meta.env.VITE_STRAPI_URL ?? 'http://localhost:1337'}${loaderData.metadata.shareImage.url}` }]
-        : []),
-      { name: 'twitter:card', content: loaderData?.metadata?.twitterCardType ?? 'summary' },
-    ],
+    meta: loaderData
+      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
+          defaultTitle: loaderData.title,
+          defaultDescription: loaderData.excerpt ?? undefined,
+        })
+      : [{ title: 'Event Not Found' }],
   }),
   component: EventDetailPage,
-  errorComponent: ({ error }) => (
+  notFoundComponent: () => (
     <div className="container mx-auto py-16 text-center">
       <h1 className="text-4xl font-bold mb-4">Event Not Found</h1>
-      <p className="text-gray-600 mb-8">{error.message}</p>
-      <a href="/events" className="text-blue-600 hover:underline">Back to Events</a>
+      <a href="/events" className="text-blue-600 hover:underline">
+        Back to Events
+      </a>
     </div>
   ),
 })
 
 function EventDetailPage() {
-  const event = Route.useLoaderData()
+  const { eventSlug } = Route.useParams()
+  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug)).data.data[0]
+  if (!event) return null
 
   return (
     <div className="container mx-auto py-16 max-w-3xl">
       <div className="flex items-center gap-2 mb-4">
-        <span className={`text-sm font-medium px-3 py-1 rounded-full ${statusColors[event.eventStatus] ?? statusColors.upcoming}`}>
+        <span
+          className={`text-sm font-medium px-3 py-1 rounded-full ${eventStatusColors[event.eventStatus] ?? eventStatusColors.upcoming}`}
+        >
           {event.eventStatus}
         </span>
         {event.isFeatured && (
-          <span className="text-sm font-medium px-3 py-1 rounded-full bg-yellow-100 text-yellow-800">
-            Featured
-          </span>
+          <span className="text-sm font-medium px-3 py-1 rounded-full bg-yellow-100 text-yellow-800">Featured</span>
         )}
-        {event.category && (
-          <span className="text-sm text-blue-600 font-medium">{event.category.name}</span>
-        )}
+        {event.category && <span className="text-sm text-blue-600 font-medium">{event.category.name}</span>}
       </div>
       <h1 className="text-4xl font-bold mb-6">{event.title}</h1>
       {event.coverImage && (
         <img
-          src={`${import.meta.env.VITE_STRAPI_URL ?? 'http://localhost:1337'}${event.coverImage.url}`}
+          src={normalizeStrapiUrl(event.coverImage.url)}
           alt={event.coverImage.alternativeText ?? event.title}
           className="w-full rounded-lg mb-8"
         />
@@ -98,9 +84,7 @@ function EventDetailPage() {
           </div>
         )}
       </div>
-      {event.excerpt && (
-        <p className="text-xl text-gray-600 mb-8">{event.excerpt}</p>
-      )}
+      {event.excerpt && <p className="text-xl text-gray-600 mb-8">{event.excerpt}</p>}
       {event.description && (
         <div className="prose prose-lg max-w-none mb-8">
           {/* TODO: render Lexical rich text nodes */}

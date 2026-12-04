@@ -13,9 +13,9 @@
 import { SectionContainer } from '@/components/generic/section-container'
 import { SectionContent } from '@/components/generic/section-content'
 import { FeatureColumn } from '@/components/elements/feature-column'
-import type { SectionsFeatureColumnsGroup } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function FeatureColumnsGroup(props: SectionsFeatureColumnsGroup) {
+export function FeatureColumnsGroup(props: SectionOf<'sections.feature-columns-group'>) {
   const { features } = props
 
   if (!features || features.length === 0) return null

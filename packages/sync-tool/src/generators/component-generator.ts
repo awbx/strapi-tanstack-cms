@@ -55,7 +55,13 @@ export async function generateComponents(
  */
 function generateComponentContent(schema: ComponentSchema): string {
   const componentName = getReactComponentName(schema.componentName)
-  const interfaceName = schema.name
+  // Props come from @cms/strapi-client: a section is its member of the page's
+  // dynamic-zone union (narrowed by pagePopulate); any other component is
+  // its fields (narrow it further with Entity<uid, { populate }> as needed).
+  const propsType = schema.isSection ? `SectionOf<'${schema.strapiId}'>` : `Entity<'${schema.strapiId}'>`
+  const propsImport = schema.isSection
+    ? "import type { SectionOf } from '@/lib/strapi/types'"
+    : "import type { Entity } from '@cms/strapi-client'"
   const timestamp = new Date().toISOString()
 
   const lines: string[] = []
@@ -80,7 +86,7 @@ function generateComponentContent(schema: ComponentSchema): string {
   lines.push('')
 
   // Imports
-  lines.push(`import type { ${interfaceName} } from '@/lib/strapi/generated/types'`)
+  lines.push(propsImport)
 
   // Check if there are nested components we might need to import
   const nestedComponents = schema.attributes
@@ -101,7 +107,7 @@ function generateComponentContent(schema: ComponentSchema): string {
   lines.push('')
 
   // Component export
-  lines.push(`export function ${componentName}(props: ${interfaceName}) {`)
+  lines.push(`export function ${componentName}(props: ${propsType}) {`)
 
   // Props destructuring
   if (schema.attributes.length > 0) {

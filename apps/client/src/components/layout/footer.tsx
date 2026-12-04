@@ -3,7 +3,8 @@ import { ContentContainer } from './content-container'
 import { Image } from '@/components/generic/image'
 import { Text } from '@/components/generic/text'
 import { Divider } from '@/components/generic/divider'
-import type { NavigationItem, StrapiMedia } from '@/lib/strapi/generated/types'
+import type { NavigationItem } from '@/lib/strapi/navigation'
+import type { Media as StrapiMedia } from '@/lib/strapi/types'
 
 interface FooterProps {
   items: NavigationItem[]

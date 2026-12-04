@@ -14,7 +14,9 @@ import * as React from 'react'
 import { Text } from '@/components/generic/text'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
-import type { ElementsFooterSection } from '@/lib/strapi/generated/types'
+import type { Entity } from '@cms/strapi-client'
+
+type ElementsFooterSection = Entity<'elements.footer-section', { populate: { links: true } }>
 
 export interface FooterSectionProps extends ElementsFooterSection {
   className?: string

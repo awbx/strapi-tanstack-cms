@@ -6,7 +6,8 @@ import { Image } from '@/components/generic/image'
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import type { NavigationItem, StrapiMedia, LinksButtonLink } from '@/lib/strapi/generated/types'
+import type { NavigationItem } from '@/lib/strapi/navigation'
+import type { ButtonLinkData as LinksButtonLink, Media as StrapiMedia } from '@/lib/strapi/types'
 
 interface NavbarProps {
   items: NavigationItem[]

@@ -1,4 +1,4 @@
-import type { MetaMetadata } from '@/lib/strapi/generated/types'
+import type { Metadata as MetaMetadata } from '@/lib/strapi/types'
 import { normalizeStrapiUrl } from './url'
 
 export interface MetaDescriptor {

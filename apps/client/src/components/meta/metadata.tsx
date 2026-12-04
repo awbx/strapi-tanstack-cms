@@ -10,7 +10,7 @@
  * Generated: 2025-12-24T15:38:23.429Z
  */
 
-import type { MetaMetadata } from '@/lib/strapi/generated/types'
+import type { Metadata as MetaMetadata } from '@/lib/strapi/types'
 import { generateSEOMeta } from './seo-meta'
 import { generateOpenGraphMeta, type OpenGraphConfig } from './opengraph-meta'
 import { generateTwitterMeta, type TwitterCardConfig } from './twitter-meta'
