@@ -67,6 +67,47 @@ export const resetPasswordSchema = z
   });
 export type ResetPassword = z.infer<typeof resetPasswordSchema>;
 
+/** users-permissions `/auth/change-password` (signed in); answers with a new session. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    password: passwordSchema,
+    passwordConfirmation: z.string(),
+  })
+  .refine((v) => v.password === v.passwordConfirmation, {
+    path: ['passwordConfirmation'],
+    message: 'Passwords do not match',
+  })
+  .refine((v) => v.password !== v.currentPassword, {
+    path: ['password'],
+    message: 'The new password must be different',
+  });
+export type ChangePassword = z.infer<typeof changePasswordSchema>;
+
+/** users-permissions `/auth/send-email-confirmation`: sends the confirmation email again. */
+export const sendEmailConfirmationSchema = z.object({ email: emailSchema });
+export type SendEmailConfirmation = z.infer<typeof sendEmailConfirmationSchema>;
+
+// ─── OAuth ────────────────────────────────────────────────────────────────────
+
+/** A users-permissions grant provider name (`google`, `github`, a custom one). */
+export const oauthProviderSchema = z
+  .string()
+  .min(1)
+  .max(50)
+  .regex(/^[a-z0-9][a-z0-9_-]*$/, 'Unknown provider');
+
+/** Finishes the grant flow: `GET /auth/:provider/callback` with the grant session. */
+export const oauthCallbackSchema = z.object({ provider: oauthProviderSchema });
+export type OAuthCallback = z.infer<typeof oauthCallbackSchema>;
+
+/** Starts the grant flow (`/connect/:provider`), back to `callbackURL` afterwards. */
+export const signInSocialSchema = z.object({
+  provider: oauthProviderSchema,
+  callbackURL: callbackPathSchema.optional(),
+});
+export type SignInSocial = z.infer<typeof signInSocialSchema>;
+
 // ─── Magic link ───────────────────────────────────────────────────────────────
 
 export const magicLinkSendSchema = z.object({
@@ -138,6 +179,7 @@ export const authUserSchema = z.object({
   publishedAt: z.string().nullable().optional(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
+export type AuthRole = z.infer<typeof authRoleSchema>;
 
 /** Every sign-in (password, magic link, phone, OAuth) returns a session. */
 export const authResponseSchema = z.object({
@@ -164,6 +206,21 @@ export type AuthIdentity = z.infer<typeof authIdentitySchema>;
 
 export const authIdentitiesResponseSchema = z.object({ data: z.array(authIdentitySchema) });
 export type AuthIdentitiesResponse = z.infer<typeof authIdentitiesResponseSchema>;
+
+/** One entry of users-permissions `GET /auth/sessions` (`{ data: [...] }`). */
+export const authSessionEntrySchema = z.object({
+  id: z.string(),
+  deviceId: z.string().optional(),
+  deviceName: z.string().optional(),
+  /** The session of the request that listed them. */
+  current: z.boolean(),
+  loginAt: z.string().optional(),
+  lastActiveAt: z.string().optional(),
+});
+export type AuthSessionEntry = z.infer<typeof authSessionEntrySchema>;
+
+export const authSessionsResponseSchema = z.object({ data: z.array(authSessionEntrySchema) });
+export type AuthSessionsResponse = z.infer<typeof authSessionsResponseSchema>;
 
 /** `details.code` of auth-extras errors, for the client to branch on. */
 export const AUTH_ERROR_CODES = {

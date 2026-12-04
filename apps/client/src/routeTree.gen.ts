@@ -13,13 +13,20 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AppConfigRouteImport } from './routes/app-config'
+import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
 import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
 import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
+import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
+import { Route as AuthMagicLinkRouteImport } from './routes/auth/magic-link'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
+import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
 import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
+import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback.$provider'
+import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +47,11 @@ const AppConfigRoute = AppConfigRouteImport.update({
   path: '/app-config',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthRouteRoute = AuthRouteRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProtectedAccountRoute = ProtectedAccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -55,10 +67,30 @@ const ArticlesArticleSlugRoute = ArticlesArticleSlugRouteImport.update({
   path: '/articles/$articleSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthMagicLinkRoute = AuthMagicLinkRouteImport.update({
+  id: '/magic-link',
+  path: '/magic-link',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
-  id: '/auth/sign-in',
-  path: '/auth/sign-in',
-  getParentRoute: () => rootRouteImport,
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthSignUpRoute = AuthSignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const EventsIndexRoute = EventsIndexRouteImport.update({
   id: '/events/',
@@ -75,92 +107,144 @@ const ApiStrapiSplatRoute = ApiStrapiSplatRouteImport.update({
   path: '/api/strapi/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackProviderRoute = AuthCallbackProviderRouteImport.update({
+  id: '/callback/$provider',
+  path: '/callback/$provider',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthSocialProviderRoute = AuthSocialProviderRouteImport.update({
+  id: '/social/$provider',
+  path: '/social/$provider',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteRouteWithChildren
   '/$slug': typeof SlugRoute
   '/app-config': typeof AppConfigRoute
   '/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/magic-link': typeof AuthMagicLinkRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
+  '/auth/sign-up': typeof AuthSignUpRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
+  '/auth/callback/$provider': typeof AuthCallbackProviderRoute
+  '/auth/social/$provider': typeof AuthSocialProviderRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteRouteWithChildren
   '/$slug': typeof SlugRoute
   '/app-config': typeof AppConfigRoute
   '/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/magic-link': typeof AuthMagicLinkRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
+  '/auth/sign-up': typeof AuthSignUpRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles': typeof ArticlesIndexRoute
   '/events': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
+  '/auth/callback/$provider': typeof AuthCallbackProviderRoute
+  '/auth/social/$provider': typeof AuthSocialProviderRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteRouteWithChildren
   '/$slug': typeof SlugRoute
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
   '/_protected/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/magic-link': typeof AuthMagicLinkRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
+  '/auth/sign-up': typeof AuthSignUpRoute
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
+  '/auth/callback/$provider': typeof AuthCallbackProviderRoute
+  '/auth/social/$provider': typeof AuthSocialProviderRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/$slug'
     | '/app-config'
     | '/account'
     | '/articles/$articleSlug'
+    | '/auth/forgot-password'
+    | '/auth/magic-link'
+    | '/auth/reset-password'
     | '/auth/sign-in'
+    | '/auth/sign-up'
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
     | '/api/strapi/$'
+    | '/auth/callback/$provider'
+    | '/auth/social/$provider'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/$slug'
     | '/app-config'
     | '/account'
     | '/articles/$articleSlug'
+    | '/auth/forgot-password'
+    | '/auth/magic-link'
+    | '/auth/reset-password'
     | '/auth/sign-in'
+    | '/auth/sign-up'
     | '/events/$eventSlug'
     | '/articles'
     | '/events'
     | '/api/strapi/$'
+    | '/auth/callback/$provider'
+    | '/auth/social/$provider'
   id:
     | '__root__'
     | '/'
+    | '/auth'
     | '/$slug'
     | '/_protected'
     | '/app-config'
     | '/_protected/account'
     | '/articles/$articleSlug'
+    | '/auth/forgot-password'
+    | '/auth/magic-link'
+    | '/auth/reset-password'
     | '/auth/sign-in'
+    | '/auth/sign-up'
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
     | '/api/strapi/$'
+    | '/auth/callback/$provider'
+    | '/auth/social/$provider'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRouteRoute: typeof AuthRouteRouteWithChildren
   SlugRoute: typeof SlugRoute
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AppConfigRoute: typeof AppConfigRoute
   ArticlesArticleSlugRoute: typeof ArticlesArticleSlugRoute
-  AuthSignInRoute: typeof AuthSignInRoute
   EventsEventSlugRoute: typeof EventsEventSlugRoute
   ArticlesIndexRoute: typeof ArticlesIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
@@ -197,6 +281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_protected/account': {
       id: '/_protected/account'
       path: '/account'
@@ -218,12 +309,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArticlesArticleSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/forgot-password': {
+      id: '/auth/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/auth/forgot-password'
+      preLoaderRoute: typeof AuthForgotPasswordRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/magic-link': {
+      id: '/auth/magic-link'
+      path: '/magic-link'
+      fullPath: '/auth/magic-link'
+      preLoaderRoute: typeof AuthMagicLinkRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/auth/sign-in': {
       id: '/auth/sign-in'
-      path: '/auth/sign-in'
+      path: '/sign-in'
       fullPath: '/auth/sign-in'
       preLoaderRoute: typeof AuthSignInRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/sign-up': {
+      id: '/auth/sign-up'
+      path: '/sign-up'
+      fullPath: '/auth/sign-up'
+      preLoaderRoute: typeof AuthSignUpRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/events/': {
       id: '/events/'
@@ -246,8 +365,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStrapiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback/$provider': {
+      id: '/auth/callback/$provider'
+      path: '/callback/$provider'
+      fullPath: '/auth/callback/$provider'
+      preLoaderRoute: typeof AuthCallbackProviderRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/social/$provider': {
+      id: '/auth/social/$provider'
+      path: '/social/$provider'
+      fullPath: '/auth/social/$provider'
+      preLoaderRoute: typeof AuthSocialProviderRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
   }
 }
+
+interface AuthRouteRouteChildren {
+  AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
+  AuthMagicLinkRoute: typeof AuthMagicLinkRoute
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  AuthSignInRoute: typeof AuthSignInRoute
+  AuthSignUpRoute: typeof AuthSignUpRoute
+  AuthCallbackProviderRoute: typeof AuthCallbackProviderRoute
+  AuthSocialProviderRoute: typeof AuthSocialProviderRoute
+}
+
+const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthForgotPasswordRoute: AuthForgotPasswordRoute,
+  AuthMagicLinkRoute: AuthMagicLinkRoute,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+  AuthSignInRoute: AuthSignInRoute,
+  AuthSignUpRoute: AuthSignUpRoute,
+  AuthCallbackProviderRoute: AuthCallbackProviderRoute,
+  AuthSocialProviderRoute: AuthSocialProviderRoute,
+}
+
+const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
+  AuthRouteRouteChildren,
+)
 
 interface ProtectedRouteChildren {
   ProtectedAccountRoute: typeof ProtectedAccountRoute
@@ -263,11 +420,11 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRouteRoute: AuthRouteRouteWithChildren,
   SlugRoute: SlugRoute,
   ProtectedRoute: ProtectedRouteWithChildren,
   AppConfigRoute: AppConfigRoute,
   ArticlesArticleSlugRoute: ArticlesArticleSlugRoute,
-  AuthSignInRoute: AuthSignInRoute,
   EventsEventSlugRoute: EventsEventSlugRoute,
   ArticlesIndexRoute: ArticlesIndexRoute,
   EventsIndexRoute: EventsIndexRoute,

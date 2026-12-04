@@ -9,6 +9,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "default": "./src/auth/index.ts"
+    },
     "./populate": {
       "types": "./src/populate/index.ts",
       "default": "./src/populate/index.ts"
@@ -29,16 +33,20 @@
     "clean": "git clean -xdf node_modules .turbo"
   },
   "dependencies": {
+    "@cms/shared": "workspace:*",
+    "@cms/strapi-schemas": "workspace:*",
     "openapi-fetch": "^0.17.0",
     "openapi-react-query": "^0.5.4",
     "qs": "^6.16.1"
   },
   "peerDependencies": {
-    "@tanstack/react-query": "^5.0.0"
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@types/qs": "^6.15.1",
+    "@types/react": "^19.3.3",
     "react": "^19.3.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
