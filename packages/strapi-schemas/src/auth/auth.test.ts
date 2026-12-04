@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import { z } from 'zod';
 
 import {
+  changePasswordSchema,
   magicLinkSendSchema,
+  oauthCallbackSchema,
   phoneVerifySchema,
   signUpEmailSchema,
   authResponseSchema,
@@ -29,6 +31,19 @@ describe('auth schemas', () => {
     const base = { username: 'someone', email: 'a@b.co' };
     assert.ok(signUpEmailSchema.safeParse({ ...base, password: 'correct horse' }).success);
     assert.ok(!signUpEmailSchema.safeParse({ ...base, password: 'é'.repeat(37) }).success);
+  });
+
+  it('changes the password only to a new, confirmed one', () => {
+    const base = { currentPassword: 'old password', password: 'new password', passwordConfirmation: 'new password' };
+    assert.ok(changePasswordSchema.safeParse(base).success);
+    assert.ok(!changePasswordSchema.safeParse({ ...base, passwordConfirmation: 'other password' }).success);
+    assert.ok(!changePasswordSchema.safeParse({ ...base, currentPassword: 'new password' }).success);
+  });
+
+  it('only takes provider names', () => {
+    assert.ok(oauthCallbackSchema.safeParse({ provider: 'google' }).success);
+    assert.ok(!oauthCallbackSchema.safeParse({ provider: '../users' }).success);
+    assert.ok(!oauthCallbackSchema.safeParse({ provider: 'Google' }).success);
   });
 
   it('converts to JSON Schema for the OpenAPI spec', () => {
