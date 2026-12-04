@@ -1,0 +1,153 @@
+import {
+  magicLinkLinkSchema,
+  magicLinkSendSchema,
+  magicLinkVerifySchema,
+  phoneLinkSchema,
+  phoneSendOtpSchema,
+  phoneVerifySchema,
+  type MagicLinkLink,
+  type MagicLinkSend,
+  type MagicLinkVerify,
+  type PhoneLink,
+  type PhoneSendOtp,
+  type PhoneVerify,
+} from '@cms/strapi-schemas/auth';
+import { errors } from '@strapi/utils';
+
+import type { SendMagicLink } from '../../builder';
+import { getConfig, getService, normalizeEmail, parseBody } from '../utils';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Ctx = any;
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+
+/** Default delivery: Strapi's email plugin (nodemailer from SMTP env). */
+export const sendMagicLinkEmail: SendMagicLink = async ({ email, url }, { strapi }) => {
+  const subject = getConfig().magicLink?.subject ?? 'Your sign-in link';
+  const minutes = Math.round((getConfig().magicLink?.expiresIn ?? 900) / 60);
+  await strapi
+    .plugin('email')
+    .service('email')
+    .send({
+      to: email,
+      subject,
+      text: `Sign in with this link (valid ${minutes} minutes, once):\n\n${url}\n\nIf you did not ask for it, ignore this email.`,
+      html: `<p>Sign in with this link (valid ${minutes} minutes, once):</p><p><a href="${escapeHtml(url)}">Sign in</a></p><p>If you did not ask for it, ignore this email.</p>`,
+    });
+};
+
+const noContent = (ctx: Ctx) => {
+  ctx.status = 204;
+  ctx.body = null;
+};
+
+const requireUser = (ctx: Ctx) => {
+  if (!ctx.state.user) throw new errors.UnauthorizedError('Missing authentication');
+  return ctx.state.user;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default ({ strapi }: { strapi: any }) => {
+  const verification = () => getService('verification');
+  const accounts = () => getService('accounts');
+  const session = () => getService('session');
+
+  const magicLinkConfig = () => {
+    const config = getConfig().magicLink;
+    if (!config) throw new errors.NotFoundError();
+    return config;
+  };
+  const phoneConfig = () => {
+    const config = getConfig().phoneNumber;
+    if (!config) throw new errors.NotFoundError();
+    return config;
+  };
+
+  return {
+    /** POST /auth/magic-link/send -> 204. Same answer whether or not the email has an account. */
+    async magicLinkSend(ctx: Ctx) {
+      const config = magicLinkConfig();
+      const body = parseBody<MagicLinkSend>(magicLinkSendSchema, ctx.request.body);
+      const email = normalizeEmail(body.email);
+      await verification().assertSendAllowed('magic_link', email, ctx.request.ip);
+
+      if (await accounts().canReceive('email', email, config.signUpOnVerify, ctx.state.user)) {
+        const meta = body.callbackURL ? { callbackURL: body.callbackURL } : undefined;
+        const token = await verification().createMagicLinkToken(email, config.expiresIn, ctx.request.ip, meta);
+        const url = new URL(config.url);
+        url.searchParams.set('token', token);
+        if (body.callbackURL) url.searchParams.set('callbackURL', body.callbackURL);
+        await (config.sendMagicLink ?? sendMagicLinkEmail)({ email, url: url.toString(), token }, { strapi });
+      }
+      noContent(ctx);
+    },
+
+    /** POST /auth/magic-link/verify -> { jwt, refreshToken, user } */
+    async magicLinkVerify(ctx: Ctx) {
+      const config = magicLinkConfig();
+      const body = parseBody<MagicLinkVerify>(magicLinkVerifySchema, ctx.request.body);
+      const { email } = await verification().consumeMagicLinkToken(body.token);
+      const user = await accounts().signInWithEmail(email, config.signUpOnVerify);
+      ctx.body = await session().issue(ctx, user);
+    },
+
+    /** POST /auth/magic-link/link (signed in) -> { user }: sets the link's email on the account. */
+    async magicLinkLink(ctx: Ctx) {
+      magicLinkConfig();
+      const current = requireUser(ctx);
+      const body = parseBody<MagicLinkLink>(magicLinkLinkSchema, ctx.request.body);
+      const { email } = await verification().consumeMagicLinkToken(body.token);
+      const user = await accounts().addEmail(current, email);
+      ctx.body = { user: await session().sanitizeUser(user, ctx) };
+    },
+
+    /** POST /auth/phone/send-otp -> 204 */
+    async phoneSendOtp(ctx: Ctx) {
+      const config = phoneConfig();
+      const { phoneNumber } = parseBody<PhoneSendOtp>(phoneSendOtpSchema, ctx.request.body);
+      await verification().assertSendAllowed('phone_otp', phoneNumber, ctx.request.ip);
+
+      if (await accounts().canReceive('phone', phoneNumber, config.signUpOnVerify, ctx.state.user)) {
+        const code = await verification().createOtp(phoneNumber, config.expiresIn, ctx.request.ip);
+        await config.sendOTP({ phoneNumber, code }, { strapi });
+      }
+      noContent(ctx);
+    },
+
+    /** POST /auth/phone/verify -> { jwt, refreshToken, user } */
+    async phoneVerify(ctx: Ctx) {
+      const config = phoneConfig();
+      const { phoneNumber, code } = parseBody<PhoneVerify>(phoneVerifySchema, ctx.request.body);
+      await verification().consumeOtp(phoneNumber, code, config.allowedAttempts);
+      const user = await accounts().signInWithPhone(phoneNumber, config.signUpOnVerify);
+      ctx.body = await session().issue(ctx, user);
+    },
+
+    /** POST /auth/phone/link (signed in) -> { user }: adds the verified number to the account. */
+    async phoneLink(ctx: Ctx) {
+      const config = phoneConfig();
+      const current = requireUser(ctx);
+      const { phoneNumber, code } = parseBody<PhoneLink>(phoneLinkSchema, ctx.request.body);
+      await verification().consumeOtp(phoneNumber, code, config.allowedAttempts);
+      const user = await accounts().addPhone(current, phoneNumber);
+      ctx.body = { user: await session().sanitizeUser(user, ctx) };
+    },
+
+    /** GET /auth/identities (signed in) -> { data: identities } */
+    async listIdentities(ctx: Ctx) {
+      const current = requireUser(ctx);
+      ctx.body = { data: await accounts().listIdentities(current) };
+    },
+
+    /** GET /auth/phone/dev/last-otp?phoneNumber= (dev only, AUTH_DEV_OTP=true) -> { code } */
+    async devLastOtp(ctx: Ctx) {
+      const lastCode = getConfig().phoneNumber?.sendOTP.lastCode;
+      const phoneNumber = String(ctx.query.phoneNumber ?? '');
+      const code = lastCode?.(phoneNumber);
+      if (!code) throw new errors.NotFoundError('No code sent to this number');
+      ctx.body = { code };
+    },
+  };
+};

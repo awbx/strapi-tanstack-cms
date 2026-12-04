@@ -1,3 +1,9 @@
+import path from 'path';
+
+import { AUTH_FEATURES } from '@cms/shared';
+
+import { authConfig } from '../src/auth';
+import { emailConfig } from '../src/utils/email';
 import { sentryConfig } from '../src/utils/sentry';
 import { uploadConfig } from '../src/utils/upload';
 
@@ -7,8 +13,26 @@ export default ({ env }: { env: any }) => {
 
   // Both read process.env (the Secrets s3 and glitchtip on the platform).
   const upload = uploadConfig(process.env);
+  const email = emailConfig(process.env);
   return {
     ...(upload && { upload }),
+    ...(email && { email }),
+    // Declared before auth-extras, which builds on it (load and bootstrap order).
+    'users-permissions': {
+      config: {
+        // Sessions: short-lived access token + refresh token (/auth/refresh, /auth/logout).
+        jwtManagement: 'refresh',
+        sessions: { accessTokenLifespan: 15 * 60 },
+      },
+    },
+    // End-user auth extras (magic link, phone OTP, account linking, `can`
+    // policy). Off unless FEATURES.auth.enabled (@cms/shared). Integration
+    // tests (NODE_ENV=test) configure it in config/env/test/plugins.ts.
+    'auth-extras': {
+      enabled: AUTH_FEATURES.enabled,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'auth-extras'),
+      ...(process.env.NODE_ENV !== 'test' && { config: authConfig(env) }),
+    },
     sentry: sentryConfig(process.env),
     navigation: {
       enabled: true,

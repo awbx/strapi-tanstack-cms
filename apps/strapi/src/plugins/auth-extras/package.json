@@ -1,0 +1,12 @@
+{
+  "name": "auth-extras",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-user auth on users-permissions: magic link, phone OTP, account linking, typed access control",
+  "strapi": {
+    "name": "auth-extras",
+    "displayName": "Auth extras",
+    "description": "Magic link, phone OTP, account linking and typed access control on users-permissions",
+    "kind": "plugin"
+  }
+}
