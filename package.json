@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "NODE_ENV=development turbo run dev",
     "cms-sync": "pnpm -F sync-tool run sync",
+    "cms-types": "pnpm -F @cms/sync-tool run cms-types",
+    "cms-types:check": "bash scripts/cms-types-check.sh",
     "build": "NODE_ENV=production turbo run build",
     "test": "turbo run test",
     "clean": "turbo run clean && git clean -xdf node_modules .turbo"

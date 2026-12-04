@@ -12,6 +12,9 @@
     "dev": "tsc --watch",
     "sync": "tsx src/cli.ts sync",
     "sync:watch": "tsx src/cli.ts sync --watch",
+    "cms-types": "tsx src/cms-types/index.ts",
+    "types-only": "pnpm run cms-types",
+    "typecheck": "tsc --noEmit",
     "clean": "git clean -xdf node_modules dist .turbo"
   },
   "keywords": [
@@ -30,8 +33,10 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
-    "better-sqlite3": "^12.11.1",
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.13"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^12.11.1"
   }
 }
