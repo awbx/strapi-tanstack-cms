@@ -108,6 +108,11 @@ interface EventSeed extends SeedData {
 // ─── Bootstrap entry point ─────────────────────────────────────────────────────
 
 export async function bootstrap() {
+  // `pnpm cms-types` boots Strapi to write the OpenAPI spec; it must not seed.
+  if (process.env.SKIP_SEED === '1' || process.env.SKIP_SEED === 'true') {
+    console.log('[seed] Skipped (SKIP_SEED).');
+    return;
+  }
   try {
     console.log('[seed] Running seed...');
     await seed();
