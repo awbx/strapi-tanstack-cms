@@ -9,6 +9,7 @@ import {
   phoneVerifySchema,
   signUpEmailSchema,
   authResponseSchema,
+  authMeResponseSchema,
 } from './index.ts';
 
 describe('auth schemas', () => {
@@ -46,8 +47,25 @@ describe('auth schemas', () => {
     assert.ok(!oauthCallbackSchema.safeParse({ provider: 'Google' }).success);
   });
 
+  it('the session role carries only its type and name', () => {
+    const user = {
+      id: 1,
+      documentId: 'u1',
+      username: 'ada',
+      email: 'ada@example.com',
+      provider: 'local',
+      confirmed: true,
+      blocked: false,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const parsed = authMeResponseSchema.parse({ user: { ...user, role: { id: 3, type: 'member', name: 'Member', description: 'x' } } });
+    assert.deepEqual(parsed.user.role, { type: 'member', name: 'Member' });
+    assert.ok(authMeResponseSchema.safeParse({ user: { ...user, role: null } }).success);
+  });
+
   it('converts to JSON Schema for the OpenAPI spec', () => {
-    for (const schema of [magicLinkSendSchema, phoneVerifySchema, signUpEmailSchema, authResponseSchema]) {
+    for (const schema of [magicLinkSendSchema, phoneVerifySchema, signUpEmailSchema, authResponseSchema, authMeResponseSchema]) {
       assert.equal(z.toJSONSchema(schema).type, 'object');
     }
   });

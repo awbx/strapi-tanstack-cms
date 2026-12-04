@@ -192,6 +192,22 @@ export type AuthResponse = z.infer<typeof authResponseSchema>;
 export const authUserResponseSchema = z.object({ user: authUserSchema });
 export type AuthUserResponse = z.infer<typeof authUserResponseSchema>;
 
+/** The role as the session carries it: what `can()` and the UI need, nothing more. */
+export const sessionRoleSchema = z.object({
+  type: z.string(),
+  name: z.string(),
+});
+export type SessionRole = z.infer<typeof sessionRoleSchema>;
+
+/** The signed-in user with its role (`GET /auth/me`), without granting `role.find`. */
+export const sessionUserSchema = authUserSchema.omit({ role: true }).extend({
+  role: sessionRoleSchema.nullable(),
+});
+
+/** `GET /auth/me` (signed in): the session's user. */
+export const authMeResponseSchema = z.object({ user: sessionUserSchema });
+export type AuthMeResponse = z.infer<typeof authMeResponseSchema>;
+
 export const identityProviderSchema = z.string();
 
 export const authIdentitySchema = z.object({
