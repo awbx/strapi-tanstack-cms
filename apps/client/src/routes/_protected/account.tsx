@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 
 import { IdentitiesSection, SessionsSection } from '@/components/auth/account-sections'
+import { Can } from '@/components/auth/can'
 import { ChangePasswordForm } from '@/components/auth/password-forms'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
@@ -34,6 +35,23 @@ function AccountPage() {
           {session?.user.phoneNumber ? `, ${session.user.phoneNumber}` : ''})
         </p>
       </div>
+
+      {AUTH_FEATURES.accessControl && (
+        <section className="space-y-2 border-t pt-6">
+          <h2 className="text-lg font-semibold">Role</h2>
+          <p className="text-sm" data-testid="account-role">
+            {session?.user.role?.name ?? '…'}
+          </p>
+          {/* UI only: Strapi's `can` policy decides (@cms/shared/auth-access). */}
+          <Can
+            resource="leadSubmission"
+            action="review"
+            fallback={<p className="text-muted-foreground text-sm">Your role cannot review lead submissions.</p>}
+          >
+            <p className="text-sm">You can review lead submissions.</p>
+          </Can>
+        </section>
+      )}
 
       <IdentitiesSection />
 

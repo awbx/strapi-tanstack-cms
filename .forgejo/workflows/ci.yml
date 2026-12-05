@@ -1,7 +1,7 @@
 # CI/CD on the platform's Forgejo (example.com).
 #
-#   pull request       install + test
-#   push to main       install + test, then both images to the registry
+#   pull request       install + test, E2E (docker compose, apps/e2e)
+#   push to main       install + test + E2E, then both images to the registry
 #                      (../actions/build-image), then their tag into the
 #                      GitOps repository for production (../actions/deploy-gitops)
 #
@@ -44,6 +44,11 @@ jobs:
           key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-
       - run: pnpm install --frozen-lockfile --store-dir .pnpm-store
+      # The packages the others import from dist (@cms/shared,
+      # @cms/strapi-schemas); `turbo run test` would build them too (^build),
+      # the type budget below needs them as well.
+      - name: Build workspace packages
+        run: pnpm turbo run build --filter=@cms/shared --filter=@cms/strapi-schemas
       - name: Unit tests
         run: pnpm turbo run test
       # Boots Strapi on a throwaway SQLite DB with SKIP_SEED=1 (no service or
@@ -59,9 +64,38 @@ jobs:
         continue-on-error: true
         run: pnpm audit --audit-level=high
 
+  # Playwright against the production images with end-user auth switched on
+  # (CMS_FEATURES_AUTH=1), Strapi in a non-production profile and Mailpit:
+  # docker-compose.e2e.yml, run by scripts/e2e.sh. On the CI nodes' Docker
+  # (runs-on: docker); the job's container only gets the clients. Nothing is
+  # published on the host: Playwright runs inside the compose network.
+  e2e:
+    runs-on: docker
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Docker client and Compose
+        run: |
+          set -euo pipefail
+          command -v docker >/dev/null && docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1 && exit 0
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+            > /etc/apt/sources.list.d/docker.list
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends docker-ce-cli docker-buildx-plugin docker-compose-plugin >/dev/null
+          docker version --format 'client {{.Client.Version}}, server {{.Server.Version}}'
+          docker compose version
+      - name: E2E (Playwright)
+        env:
+          # One stack per run: the CI nodes' Docker is shared.
+          E2E_PROJECT: cms-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          E2E_RMI: "1"
+        run: bash scripts/e2e.sh
+
   images:
     if: github.event_name == 'push'
-    needs: [test]
+    needs: [test, e2e]
     # dt-runner-1/dt-runner-2, the CI nodes: the runner's Docker (BuildKit).
     runs-on: docker
     timeout-minutes: 40

@@ -141,6 +141,24 @@ export default ({ strapi }: { strapi: Strapi }) => {
   getService('oauth').overrideRedirectUri();
   getService('oauth').overrideCallback();
 
+  if (config.accessControl) {
+    // `GET /users/me?populate=role`: users-permissions drops the populate unless
+    // the user's role may read roles, so the session never carried its role and
+    // the UI's `can` (`<Can>`, authClient.can) always said no. The signed-in
+    // user's own role (loaded by the auth strategy) is added here.
+    const userController = strapi.plugin('users-permissions').controller('user');
+    const me = userController.me.bind(userController);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    userController.me = async (ctx: any) => {
+      await me(ctx);
+      const role = ctx.state.user?.role;
+      if (role && ctx.body && typeof ctx.body === 'object' && !ctx.body.role) {
+        const { id, documentId, name, description, type, createdAt, updatedAt } = role;
+        ctx.body = { ...ctx.body, role: { id, documentId, name, description: description ?? null, type, createdAt, updatedAt } };
+      }
+    };
+  }
+
   // Ownership for `:own` grants of the `can` policy: list queries only see the
   // user's documents; `assignOwner` sets the owner on create.
   if (config.accessControl) {

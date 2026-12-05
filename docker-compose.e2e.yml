@@ -1,0 +1,126 @@
+# End-to-end test stack (apps/e2e). Run it with `pnpm e2e` (scripts/e2e.sh):
+# builds the production images with end-user auth switched on, starts them
+# with Mailpit, runs Playwright inside the stack and tears everything down.
+#
+# Not production: Strapi runs with NODE_ENV=development on a throwaway SQLite
+# file, so the console SMS adapter and the dev OTP route (AUTH_DEV_OTP) are
+# allowed, and every secret below is a fixed test value. Nothing is published
+# on the host; Playwright shares the client container's network, so the
+# client is http://localhost:3000 for the browser (no Secure-cookie trouble)
+# and Strapi and Mailpit go by service name.
+name: cms-e2e
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "2"
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    logging: *logging
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "500"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  strapi:
+    build:
+      context: .
+      dockerfile: apps/strapi/Dockerfile
+      args:
+        PUBLIC_URL: http://strapi:1337
+    image: cms-strapi:${E2E_TAG:-e2e}
+    init: true
+    logging: *logging
+    environment:
+      # Not production: allows the console SMS adapter and AUTH_DEV_OTP.
+      NODE_ENV: development
+      # @cms/shared: end-user auth on, every method without a third-party secret.
+      CMS_FEATURES_AUTH: "1"
+      AUTH_DEV_OTP: "true"
+      # GET /api/e2e/review-queue, guarded by plugin::auth-extras.can (src/e2e.ts).
+      E2E_ROUTES: "true"
+      HOST: 0.0.0.0
+      PORT: "1337"
+      PUBLIC_URL: http://strapi:1337
+      CLIENT_URL: http://localhost:3000
+      DATABASE_CLIENT: sqlite
+      DATABASE_FILENAME: .tmp/e2e.db
+      APP_KEYS: e2eKey1,e2eKey2
+      API_TOKEN_SALT: e2e-api-token-salt
+      ADMIN_JWT_SECRET: e2e-admin-jwt-secret
+      TRANSFER_TOKEN_SALT: e2e-transfer-token-salt
+      ENCRYPTION_KEY: e2e-encryption-key
+      JWT_SECRET: e2e-jwt-secret
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      EMAIL_FROM: "CMS E2E <no-reply@example.com>"
+      OIDC_ENABLED: "false"
+      STRAPI_TELEMETRY_DISABLED: "true"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:1337/_health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  client:
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+      args:
+        # Media URLs in the browser: resolvable from the Playwright container.
+        VITE_STRAPI_URL: http://strapi:1337
+        # Inlined into the bundle: the UI's auth switches match Strapi's.
+        CMS_FEATURES_AUTH: "1"
+    image: cms-client:${E2E_TAG:-e2e}
+    init: true
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      STRAPI_INTERNAL_URL: http://strapi:1337
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      strapi:
+        condition: service_healthy
+
+  e2e:
+    build:
+      context: .
+      dockerfile: apps/e2e/Dockerfile
+    image: cms-e2e-runner:${E2E_TAG:-e2e}
+    logging: *logging
+    # The client's network namespace: localhost:3000 is the client.
+    network_mode: "service:client"
+    # Chromium needs more than Docker's default 64 MB of /dev/shm.
+    shm_size: 1gb
+    environment:
+      CI: "true"
+      E2E_BASE_URL: http://localhost:3000
+      E2E_STRAPI_URL: http://strapi:1337
+      E2E_MAILPIT_URL: http://mailpit:8025
+    depends_on:
+      client:
+        condition: service_healthy
+      strapi:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    profiles: ["test"]

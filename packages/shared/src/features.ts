@@ -51,15 +51,51 @@ export const FEATURES = {
 } as const;
 
 /**
- * Sub-flags resolved against the master switch, so consumers never have to
- * check both.
+ * Build-time override for end-to-end tests, read only when set (unset in
+ * production, where `FEATURES` alone decides):
+ *
+ * - `CMS_FEATURES_AUTH=1`: end-user auth on, with every method that needs no
+ *   third-party secret (password, magic link, phone OTP) and access control.
+ *   OAuth providers and `emailConfirmation` stay as in `FEATURES`.
+ * - `CMS_FEATURES_AUTH=0`: end-user auth off.
+ *
+ * Strapi reads it at boot; the client inlines it when it is built
+ * (`define` in apps/client/vite.config.ts), like every other UI switch, so
+ * the same value must reach both. Used by `pnpm e2e` (docker-compose.e2e.yml).
+ */
+export function authFeaturesOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_AUTH;
+  } catch {
+    // A browser bundle built without the define has no `process`: no override.
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+
+const override = authFeaturesOverride();
+const auth = {
+  enabled: override ?? FEATURES.auth.enabled,
+  password: override ?? FEATURES.auth.methods.password,
+  magicLink: override ?? FEATURES.auth.methods.magicLink,
+  phoneOtp: override ?? FEATURES.auth.methods.phoneOtp,
+  accessControl: override ?? FEATURES.auth.accessControl,
+};
+
+/**
+ * Sub-flags resolved against the master switch (and the E2E override above),
+ * so consumers never have to check both.
  */
 export const AUTH_FEATURES = {
-  enabled: FEATURES.auth.enabled,
-  password: FEATURES.auth.enabled && FEATURES.auth.methods.password,
-  magicLink: FEATURES.auth.enabled && FEATURES.auth.methods.magicLink,
-  phoneOtp: FEATURES.auth.enabled && FEATURES.auth.methods.phoneOtp,
-  oauth: (FEATURES.auth.enabled ? FEATURES.auth.methods.oauth : []) as readonly OAuthProvider[],
-  emailConfirmation: FEATURES.auth.enabled && FEATURES.auth.emailConfirmation,
-  accessControl: FEATURES.auth.enabled && FEATURES.auth.accessControl,
+  enabled: auth.enabled,
+  password: auth.enabled && auth.password,
+  magicLink: auth.enabled && auth.magicLink,
+  phoneOtp: auth.enabled && auth.phoneOtp,
+  oauth: (auth.enabled ? FEATURES.auth.methods.oauth : []) as readonly OAuthProvider[],
+  emailConfirmation: auth.enabled && FEATURES.auth.emailConfirmation,
+  accessControl: auth.enabled && auth.accessControl,
 };

@@ -7,6 +7,7 @@ import { createSerializer, useQueryStates } from 'nuqs'
 
 import { CategoryFilter, ListPagination } from '@/components/lists/list-controls'
 import { searchValidator } from '@/lib/search'
+import { formatDate } from '@/lib/utils/date'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { categoryQueries } from './-queries'
@@ -84,7 +85,7 @@ function EventsPage() {
                 </h2>
                 {event.excerpt && <p className="text-gray-600 text-sm mb-4">{event.excerpt}</p>}
                 <div className="text-sm text-gray-500 space-y-1">
-                  <div>{new Date(event.startDate).toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>
+                  <div>{formatDate(event.startDate)}</div>
                   {event.location && <div>{event.location}</div>}
                 </div>
               </div>

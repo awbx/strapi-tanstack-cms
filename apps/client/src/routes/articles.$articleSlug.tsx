@@ -4,6 +4,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import { formatDate } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 
@@ -46,7 +47,7 @@ function ArticleDetailPage() {
       <div className="flex items-center gap-4 text-sm text-gray-500 mb-8">
         {article.author && <span>By {article.author}</span>}
         {article.readingTime && <span>{article.readingTime} min read</span>}
-        {article.publishedAt && <span>{new Date(article.publishedAt).toLocaleDateString()}</span>}
+        {article.publishedAt && <span>{formatDate(article.publishedAt)}</span>}
       </div>
       {article.coverImage && (
         <img
