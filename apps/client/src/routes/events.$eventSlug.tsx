@@ -4,6 +4,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import { formatDateTime } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 
@@ -63,12 +64,12 @@ function EventDetailPage() {
       <div className="bg-gray-50 rounded-lg p-6 mb-8 space-y-3">
         <div className="flex gap-3">
           <span className="font-medium text-gray-700 w-24">Start</span>
-          <span>{new Date(event.startDate).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}</span>
+          <span>{formatDateTime(event.startDate)}</span>
         </div>
         {event.endDate && (
           <div className="flex gap-3">
             <span className="font-medium text-gray-700 w-24">End</span>
-            <span>{new Date(event.endDate).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}</span>
+            <span>{formatDateTime(event.endDate)}</span>
           </div>
         )}
         {event.location && (
