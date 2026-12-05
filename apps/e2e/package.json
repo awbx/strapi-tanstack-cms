@@ -1,0 +1,17 @@
+{
+  "name": "@cms/e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright end-to-end tests against the docker compose E2E stack (docker-compose.e2e.yml)",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "typecheck": "tsc --noEmit",
+    "clean": "git clean -xdf node_modules playwright-report test-results .turbo"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.2",
+    "typescript": "^7.0.2"
+  }
+}

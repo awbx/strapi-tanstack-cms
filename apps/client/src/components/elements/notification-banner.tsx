@@ -15,7 +15,9 @@ import { X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import type { ElementsNotificationBanner } from '@/lib/strapi/generated/types'
+import type { Entity } from '@cms/strapi-client'
+
+type ElementsNotificationBanner = Entity<'elements.notification-banner'>
 
 export interface NotificationBannerProps extends ElementsNotificationBanner {
   className?: string

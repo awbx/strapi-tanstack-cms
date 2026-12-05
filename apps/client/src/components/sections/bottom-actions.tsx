@@ -13,9 +13,9 @@
 import { SectionContainer } from '@/components/generic/section-container'
 import { Text } from '@/components/generic/text'
 import { ButtonLink } from '@/components/links/button-link'
-import type { SectionsBottomActions } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function BottomActions(props: SectionsBottomActions) {
+export function BottomActions(props: SectionOf<'sections.bottom-actions'>) {
   const { buttons, title } = props
 
   return (

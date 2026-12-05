@@ -123,6 +123,28 @@ services:
         limits:
           memory: ${CLIENT_MEMORY_LIMIT:-512m}
 
+  # Development only (`docker compose --profile dev up`): catches every email
+  # Strapi sends (magic links, confirmations, resets). Web UI and API on
+  # http://127.0.0.1:8025; set SMTP_HOST=mailpit, SMTP_PORT=1025 in .env.
+  # Local (non-Docker) Strapi: SMTP_HOST=localhost (port 1025 published too).
+  mailpit:
+    <<: *service
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    profiles: ["dev"]
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "500"
+    networks:
+      - frontend
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
   proxy:
     <<: *service
     image: nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:442753882674b49ae2c1de83ed67896131c0777f56df5005e356e62bc3f7e7ce

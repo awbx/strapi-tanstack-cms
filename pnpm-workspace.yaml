@@ -14,6 +14,9 @@ allowBuilds:
   '@apollo/protobufjs': false
   # Downloads the sentry-cli binary the Vite plugin uploads source maps with.
   '@sentry/cli': true
+  # Native SQLite binding (prebuilt download, falls back to node-gyp). Dev only:
+  # the Strapi integration tests and `pnpm cms-types` boot Strapi on throwaway SQLite.
+  better-sqlite3: true
 
 minimumReleaseAgeExclude:
   - strapi-plugin-oidc-sso@0.1.1

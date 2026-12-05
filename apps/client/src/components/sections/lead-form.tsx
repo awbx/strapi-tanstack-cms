@@ -16,9 +16,9 @@ import { SectionContent } from '@/components/generic/section-content'
 import { Text } from '@/components/generic/text'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/links/button'
-import type { SectionsLeadForm } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function LeadForm(props: SectionsLeadForm) {
+export function LeadForm(props: SectionOf<'sections.lead-form'>) {
   const { emailPlaceholder, location, submitButton, title } = props
   const [email, setEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)

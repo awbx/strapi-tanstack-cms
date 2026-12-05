@@ -1,0 +1,51 @@
+{
+  "name": "@cms/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Isomorphic feature switches and auth access statements, shared by Strapi and the client",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "features": [
+        "./dist/esm/features.d.ts"
+      ],
+      "auth-access": [
+        "./dist/esm/auth-access.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./features": {
+      "types": "./dist/esm/features.d.ts",
+      "import": "./dist/esm/features.js",
+      "require": "./dist/cjs/features.js"
+    },
+    "./auth-access": {
+      "types": "./dist/esm/auth-access.d.ts",
+      "import": "./dist/esm/auth-access.js",
+      "require": "./dist/cjs/auth-access.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test 'src/**/*.test.ts'",
+    "clean": "git clean -xdf node_modules dist .turbo"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "typescript": "^7.0.2"
+  }
+}

@@ -108,6 +108,11 @@ interface EventSeed extends SeedData {
 // ─── Bootstrap entry point ─────────────────────────────────────────────────────
 
 export async function bootstrap() {
+  // `pnpm cms-types` (openapi generate) and the integration tests boot Strapi without seeding.
+  if (['1', 'true'].includes(process.env.SKIP_SEED ?? '')) {
+    console.log('[seed] Skipped (SKIP_SEED).');
+    return;
+  }
   try {
     console.log('[seed] Running seed...');
     await seed();
@@ -174,6 +179,18 @@ async function ensurePublicPermissions(): Promise<void> {
       }
     }
   }
+
+  // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
+  for (const actionKey of ['plugin::navigation.client.render', 'plugin::navigation.client.renderChild']) {
+    const exists = await strapi.query('plugin::users-permissions.permission').findOne({
+      where: { action: actionKey, role: publicRole.id },
+    });
+    if (!exists) {
+      await strapi.query('plugin::users-permissions.permission').create({
+        data: { action: actionKey, role: publicRole.id },
+      });
+    }
+  }
 }
 
 // ─── File helpers ──────────────────────────────────────────────────────────────
@@ -216,9 +233,12 @@ async function createIfNotExists(
 
     // In Strapi v5, locale must be a top-level option, not inside data
     const { locale, ...entryData } = entry;
+    // Seeded content is meant to be visible: publish it when the type has drafts.
+    const draftAndPublish = Boolean(strapi.contentType(uid)?.options?.draftAndPublish);
     const created = await strapi.documents(uid).create({
       data: entryData as Parameters<ReturnType<typeof strapi.documents>['create']>[0]['data'],
       ...(typeof locale === 'string' ? { locale } : {}),
+      ...(draftAndPublish ? { status: 'published' as const } : {}),
     });
     return created.documentId;
   } catch (e) {

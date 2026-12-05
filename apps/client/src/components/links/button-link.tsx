@@ -17,7 +17,7 @@ import { type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
 import { Spinner } from '@/components/ui/spinner'
-import type { LinksButtonLink } from '@/lib/strapi/generated/types'
+import type { ButtonLinkData as LinksButtonLink } from '@/lib/strapi/types'
 
 const buttonLinkVariants = cva(
   'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
@@ -57,6 +57,7 @@ export interface ButtonLinkProps
 export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
   (
     {
+      id: _id,
       text,
       url,
       type,

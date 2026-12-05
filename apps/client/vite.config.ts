@@ -28,6 +28,14 @@ function sourcemapUpload(env: Record<string, string>): PluginOption {
 
 const config = defineConfig(({ mode }) => ({
   build: { sourcemap: 'hidden' },
+  /*
+   * @cms/shared's E2E override of the auth switches (CMS_FEATURES_AUTH, see
+   * packages/shared/src/features.ts), inlined at build time into the browser
+   * and server bundles alike. Empty (no override) unless the build sets it.
+   */
+  define: {
+    'process.env.CMS_FEATURES_AUTH': JSON.stringify(process.env.CMS_FEATURES_AUTH ?? ''),
+  },
   plugins: <PluginOption[]>[
     devtools(),
     nitro(),

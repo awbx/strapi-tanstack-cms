@@ -16,9 +16,9 @@ import { SectionContent } from '@/components/generic/section-content'
 import { Testimonial } from '@/components/elements/testimonial'
 import { Logos } from '@/components/elements/logos'
 import { Link } from '@/components/links/link'
-import type { SectionsTestimonialsGroup } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function TestimonialsGroup(props: SectionsTestimonialsGroup) {
+export function TestimonialsGroup(props: SectionOf<'sections.testimonials-group'>) {
   const { description, link, logos, testimonials, title } = props
 
   return (

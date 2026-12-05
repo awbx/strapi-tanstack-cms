@@ -32,9 +32,12 @@ apps/strapi/public/uploads/*
 **/.vscode
 **/.idea
 **/coverage
+**/playwright-report
+**/test-results
 
 # Docker / deploy (not needed inside images)
 **/Dockerfile
+**/Dockerfile.axis
 .dockerignore
 docker-compose*.yml
 compose*.yml

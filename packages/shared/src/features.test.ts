@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { describe, it } from 'node:test';
+
+import { AUTH_FEATURES, FEATURES } from './features.ts';
+
+/** AUTH_FEATURES as a fresh process sees it with CMS_FEATURES_AUTH set to `value`. */
+const resolvedWith = (value: string | undefined) => {
+  const env = { ...process.env };
+  delete env.CMS_FEATURES_AUTH;
+  if (value !== undefined) env.CMS_FEATURES_AUTH = value;
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `const m = await import(${module}); console.log(JSON.stringify(m.AUTH_FEATURES))`],
+    { env, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as typeof AUTH_FEATURES;
+};
+
+describe('AUTH_FEATURES', () => {
+  it('follows FEATURES when CMS_FEATURES_AUTH is unset', () => {
+    assert.equal(resolvedWith(undefined).enabled, FEATURES.auth.enabled);
+    assert.equal(resolvedWith('').enabled, FEATURES.auth.enabled);
+  });
+
+  it('CMS_FEATURES_AUTH=1 turns on every method without a third-party secret', () => {
+    const features = resolvedWith('1');
+    assert.equal(features.enabled, true);
+    assert.equal(features.password, true);
+    assert.equal(features.magicLink, true);
+    assert.equal(features.phoneOtp, true);
+    assert.equal(features.accessControl, true);
+    assert.deepEqual(features.oauth, FEATURES.auth.methods.oauth);
+    assert.equal(features.emailConfirmation, FEATURES.auth.emailConfirmation);
+  });
+
+  it('CMS_FEATURES_AUTH=0 turns auth off', () => {
+    const features = resolvedWith('0');
+    assert.equal(features.enabled, false);
+    assert.equal(features.password, false);
+    assert.deepEqual(features.oauth, []);
+  });
+});
