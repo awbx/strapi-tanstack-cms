@@ -553,6 +553,9 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+      typescript-7:
+        specifier: npm:typescript@^7.0.2
+        version: typescript@7.0.2
     optionalDependencies:
       better-sqlite3:
         specifier: ^12.11.1
