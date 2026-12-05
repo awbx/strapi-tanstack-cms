@@ -10,8 +10,8 @@
   "scripts": {
     "build": "node node_modules/typescript-7/bin/tsc",
     "dev": "node node_modules/typescript-7/bin/tsc --watch",
+    "cli": "tsx src/cli.ts",
     "sync": "tsx src/cli.ts sync",
-    "sync:watch": "tsx src/cli.ts sync --watch",
     "cms-types": "tsx src/cms-types/index.ts",
     "types-only": "pnpm run cms-types",
     "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
