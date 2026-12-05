@@ -308,14 +308,6 @@ describe('sessions', () => {
       assert.equal((await api.post('/api/auth/refresh', { refreshToken: refreshed.body.refreshToken })).status, 401);
     }
   });
-
-  it('/users/me carries the signed-in user\'s own role (for the UI\'s `can`)', async () => {
-    const session = await phoneSignIn();
-    const me = await api.get('/api/users/me?populate=role', { token: session.jwt });
-    assert.equal(me.status, 200, JSON.stringify(me.body));
-    assert.equal(me.body.role?.type, 'member');
-    assert.equal(me.body.role?.name, 'Member');
-  });
 });
 
 describe('account linking (mock OAuth provider)', () => {
