@@ -130,10 +130,16 @@ export function formFile(plan: ScaffoldPlan): string {
     for (const f of left) out.push(` * - ${f.name}: ${(f.field as { why: string }).why}`)
     out.push(' */')
   }
-  out.push(`const ${formSchema} = ${zodSchema}`)
-  const pick = `  .pick({ ${picked.map((f) => `${f.name}: true`).join(', ')} })`
-  if (pick.length <= 120) out.push(pick)
-  else out.push('  .pick({', ...picked.map((f) => `    ${f.name}: true,`), '  })')
+  const pickArg = `{ ${picked.map((f) => `${f.name}: true`).join(', ')} }`
+  const oneLine = `const ${formSchema} = ${zodSchema}.pick(${pickArg})`
+  if (!media.length && oneLine.length <= 120) {
+    out.push(oneLine)
+  } else {
+    out.push(`const ${formSchema} = ${zodSchema}`)
+    const pick = `  .pick(${pickArg})`
+    if (pick.length <= 120) out.push(pick)
+    else out.push('  .pick({', ...picked.map((f) => `    ${f.name}: true,`), '  })')
+  }
   if (media.length) {
     const ext = media.map((f) => {
       const multiple = f.field.kind === 'media' && f.field.multiple
