@@ -23,6 +23,9 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@cms/sync-tool#test": {
+      "dependsOn": ["^build", "@cms/shared#build", "@cms/strapi-schemas#build"]
+    },
     "clean": {
       "cache": false
     }

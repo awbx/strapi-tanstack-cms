@@ -14,7 +14,8 @@
     "sync": "tsx src/cli.ts sync",
     "cms-types": "tsx src/cms-types/index.ts",
     "types-only": "pnpm run cms-types",
-    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
+    "typecheck": "node node_modules/typescript-7/bin/tsc -p tsconfig.test.json",
+    "test": "vitest run",
     "clean": "git clean -xdf node_modules dist .turbo"
   },
   "keywords": [
@@ -35,7 +36,8 @@
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.13",
     "typescript": "^5.9.3",
-    "typescript-7": "npm:typescript@^7.0.2"
+    "typescript-7": "npm:typescript@^7.0.2",
+    "vitest": "^5.1.2"
   },
   "optionalDependencies": {
     "better-sqlite3": "^12.11.1"
