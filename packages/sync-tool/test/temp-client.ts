@@ -71,6 +71,10 @@ export async function createTempClient(): Promise<TempClient> {
           generatedRouteTree: path.join(src, 'routeTree.gen.ts'),
           routeTreeFileFooter: [footer],
           disableLogging: true,
+          // The generator writes here, then renames into src/. Inside the temp
+          // client, so the rename never crosses filesystems (CI's /tmp is not
+          // on the same device as the checkout: EXDEV).
+          tmpDir: path.join(dir, '.tanstack', 'tmp'),
         },
         dir,
       )
