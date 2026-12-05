@@ -32,6 +32,8 @@ apps/strapi/public/uploads/*
 **/.vscode
 **/.idea
 **/coverage
+**/playwright-report
+**/test-results
 
 # Docker / deploy (not needed inside images)
 **/Dockerfile

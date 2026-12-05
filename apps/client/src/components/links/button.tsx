@@ -14,7 +14,7 @@ import * as React from 'react'
 import { type LucideIcon } from 'lucide-react'
 import { Button as UIButton } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import type { LinksButton } from '@/lib/strapi/generated/types'
+import type { ButtonData as LinksButton } from '@/lib/strapi/types'
 
 export interface ButtonProps extends LinksButton {
   className?: string
@@ -29,6 +29,7 @@ export interface ButtonProps extends LinksButton {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
+      id: _id,
       text,
       type,
       className,

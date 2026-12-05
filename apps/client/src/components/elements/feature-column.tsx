@@ -15,7 +15,9 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { Text } from '@/components/generic/text'
 import { Image } from '@/components/generic/image'
 import { cn } from '@/lib/utils'
-import type { ElementsFeatureColumn } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
+
+type ElementsFeatureColumn = SectionOf<'sections.feature-columns-group'>['features'][number]
 
 export interface FeatureColumnProps extends ElementsFeatureColumn {
   className?: string

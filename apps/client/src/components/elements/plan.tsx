@@ -17,7 +17,9 @@ import { Text } from '@/components/generic/text'
 import { Divider } from '@/components/generic/divider'
 import { Feature } from '@/components/elements/feature'
 import { cn } from '@/lib/utils'
-import type { ElementsPlan } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
+
+type ElementsPlan = SectionOf<'sections.pricing'>['plans'][number]
 
 export interface PlanProps extends ElementsPlan {
   className?: string

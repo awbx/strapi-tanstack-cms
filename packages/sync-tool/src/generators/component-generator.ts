@@ -1,5 +1,6 @@
 /**
  * Generates React component stub files from Strapi component schemas
+ * (schema.json, see ../types.ts)
  */
 
 import * as fs from 'fs/promises'
@@ -7,13 +8,17 @@ import * as path from 'path'
 import type { ComponentSchema } from '../types.js'
 import { getComponentFileName, getReactComponentName } from '../utils/naming.js'
 
+/** Attribute types whose value is a plain string. */
+const STRING_TYPES = new Set(['string', 'text', 'email', 'uid', 'date', 'time', 'datetime', 'timestamp'])
+
 /**
  * Generate React component stubs for all schemas
  * Only creates files that don't already exist (never overwrites)
  */
 export async function generateComponents(
   schemas: ComponentSchema[],
-  clientComponentsDir: string
+  clientComponentsDir: string,
+  now: Date = new Date()
 ): Promise<{ created: number; skipped: number; files: string[] }> {
   let created = 0
   let skipped = 0
@@ -38,7 +43,7 @@ export async function generateComponents(
     await fs.mkdir(categoryDir, { recursive: true })
 
     // Generate component content
-    const content = generateComponentContent(schema)
+    const content = generateComponentContent(schema, now)
 
     // Write file
     await fs.writeFile(filePath, content, 'utf-8')
@@ -53,10 +58,16 @@ export async function generateComponents(
 /**
  * Generate the content for a React component stub
  */
-function generateComponentContent(schema: ComponentSchema): string {
+export function generateComponentContent(schema: ComponentSchema, now: Date = new Date()): string {
   const componentName = getReactComponentName(schema.componentName)
-  const interfaceName = schema.name
-  const timestamp = new Date().toISOString()
+  // Props come from @cms/strapi-client: a section is its member of the page's
+  // dynamic-zone union (narrowed by pagePopulate); any other component is
+  // its fields (narrow it further with Entity<uid, { populate }> as needed).
+  const propsType = schema.isSection ? `SectionOf<'${schema.strapiId}'>` : `Entity<'${schema.strapiId}'>`
+  const propsImport = schema.isSection
+    ? "import type { SectionOf } from '@/lib/strapi/types'"
+    : "import type { Entity } from '@cms/strapi-client'"
+  const timestamp = now.toISOString()
 
   const lines: string[] = []
 
@@ -80,12 +91,12 @@ function generateComponentContent(schema: ComponentSchema): string {
   lines.push('')
 
   // Imports
-  lines.push(`import type { ${interfaceName} } from '@/lib/strapi/generated/types'`)
+  lines.push(propsImport)
 
   // Check if there are nested components we might need to import
   const nestedComponents = schema.attributes
-    .filter((attr) => attr.type.isComponent)
-    .map((attr) => attr.type.componentRef)
+    .filter((attr) => attr.type === 'component')
+    .map((attr) => attr.component)
     .filter((ref): ref is string => ref !== undefined)
 
   if (nestedComponents.length > 0) {
@@ -101,7 +112,7 @@ function generateComponentContent(schema: ComponentSchema): string {
   lines.push('')
 
   // Component export
-  lines.push(`export function ${componentName}(props: ${interfaceName}) {`)
+  lines.push(`export function ${componentName}(props: ${propsType}) {`)
 
   // Props destructuring
   if (schema.attributes.length > 0) {
@@ -121,9 +132,7 @@ function generateComponentContent(schema: ComponentSchema): string {
     lines.push('    <section className="container mx-auto py-8">')
 
     // If there's a title attribute, show it
-    const titleAttr = schema.attributes.find(
-      (a) => a.name === 'title' && a.type.clientType === 'string'
-    )
+    const titleAttr = schema.attributes.find((a) => a.name === 'title' && STRING_TYPES.has(a.type))
     if (titleAttr) {
       lines.push('      {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}')
     }

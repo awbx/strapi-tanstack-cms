@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { ContentContainer } from './content-container'
+import { AccountLink } from '@/components/auth/account-link'
 import { Image } from '@/components/generic/image'
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import type { NavigationItem, StrapiMedia, LinksButtonLink } from '@/lib/strapi/generated/types'
+import type { NavigationItem } from '@/lib/strapi/navigation'
+import type { ButtonLinkData as LinksButtonLink, Media as StrapiMedia } from '@/lib/strapi/types'
 
 interface NavbarProps {
   items: NavigationItem[]
@@ -60,11 +62,10 @@ export function Navbar({ items, logo, button }: NavbarProps) {
             )}
           </div>
 
-          {button && (
-            <div className="hidden md:block">
-              <ButtonLink {...button} />
-            </div>
-          )}
+          <div className="hidden md:flex items-center gap-6">
+            <AccountLink />
+            {button && <ButtonLink {...button} />}
+          </div>
 
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild className="md:hidden">

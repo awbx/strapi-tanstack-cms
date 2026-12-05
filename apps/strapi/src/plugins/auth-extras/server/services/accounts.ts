@@ -1,0 +1,241 @@
+/**
+ * Users and identities: who a proof (link, code, OAuth profile) signs in,
+ * when a new user is created, and the account-linking rules.
+ *
+ * - Magic link proves the email: it signs in to the user with that email.
+ * - OAuth links to an existing user only for a verified email from a trusted
+ *   provider; otherwise "account exists, sign in to link".
+ * - A signed-in user can add a verified phone or email to the account.
+ */
+import crypto from 'crypto';
+
+import type { SocialProviderProfile } from '../../builder';
+import {
+  AUTH_ERROR_CODES,
+  IDENTITY_UID,
+  ROLE_UID,
+  USER_UID,
+  authError,
+  getConfig,
+  normalizeEmail,
+} from '../utils';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type User = Record<string, any> & { id: number };
+
+/**
+ * Built-in users-permissions providers whose profile lookup already rejects
+ * unverified emails (Strapi 5.59 providers-registry).
+ */
+const BUILTIN_VERIFIED = new Set([
+  'auth0',
+  'cas',
+  'cognito',
+  'discord',
+  'github',
+  'google',
+  'keycloak',
+  'linkedin',
+  'patreon',
+  'twitch',
+  'twitter',
+]);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default ({ strapi }: { strapi: any }) => {
+  const users = () => strapi.db.query(USER_UID);
+  const identities = () => strapi.db.query(IDENTITY_UID);
+
+  async function advancedSettings() {
+    return (await strapi.store({ type: 'plugin', name: 'users-permissions', key: 'advanced' }).get()) ?? {};
+  }
+
+  async function defaultRoleId(): Promise<number> {
+    const settings = await advancedSettings();
+    const role = await strapi.db.query(ROLE_UID).findOne({ where: { type: settings.default_role ?? 'authenticated' } });
+    if (!role) throw new Error(`auth-extras: default role "${settings.default_role}" not found`);
+    return role.id;
+  }
+
+  /** A free username from `base` (users-permissions requires a unique one). */
+  async function freeUsername(base: string): Promise<string> {
+    const clean = base.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'user';
+    const candidate = clean.length >= 3 ? clean : `${clean}user`;
+    if (!(await users().findOne({ where: { username: candidate } }))) return candidate;
+    for (let i = 0; i < 5; i += 1) {
+      const next = `${candidate}-${crypto.randomBytes(3).toString('hex')}`;
+      if (!(await users().findOne({ where: { username: next } }))) return next;
+    }
+    return `${candidate}-${crypto.randomUUID()}`;
+  }
+
+  async function createUser(data: { email: string; username: string; phoneNumber?: string; provider?: string }): Promise<User> {
+    return users().create({
+      data: {
+        username: await freeUsername(data.username),
+        email: data.email,
+        phoneNumber: data.phoneNumber ?? null,
+        provider: data.provider ?? 'local',
+        confirmed: true,
+        blocked: false,
+        role: await defaultRoleId(),
+      },
+    });
+  }
+
+  /** Records that `user` can sign in with `provider` (idempotent). */
+  async function ensureIdentity(
+    user: User,
+    provider: string,
+    providerUserId: string,
+    extra: { email?: string | null; phone?: string | null; verified?: boolean } = {},
+  ) {
+    const existing = await identities().findOne({ where: { provider, providerUserId }, populate: { user: { select: ['id'] } } });
+    if (existing) {
+      if (existing.user?.id !== user.id) {
+        throw authError('application', AUTH_ERROR_CODES.alreadyLinked, 'This sign-in method belongs to another account');
+      }
+      return existing;
+    }
+    return identities().create({
+      data: {
+        user: user.id,
+        provider,
+        providerUserId,
+        email: extra.email ?? null,
+        phone: extra.phone ?? null,
+        verifiedAt: extra.verified === false ? null : new Date(),
+      },
+    });
+  }
+
+  const findByEmail = (email: string): Promise<User | null> => users().findOne({ where: { email: normalizeEmail(email) } });
+  const findByPhone = (phoneNumber: string): Promise<User | null> => users().findOne({ where: { phoneNumber } });
+
+  return {
+    findByEmail,
+    findByPhone,
+    ensureIdentity,
+
+    /** Whether a send should go out for this identifier (no enumeration: the route answers 204 either way). */
+    async canReceive(kind: 'email' | 'phone', identifier: string, signUpOnVerify: boolean, currentUser?: User | null) {
+      const user = kind === 'email' ? await findByEmail(identifier) : await findByPhone(identifier);
+      if (user) return !user.blocked;
+      return signUpOnVerify || !!currentUser;
+    },
+
+    /** Magic link verified: the user with this email, created on first sign-in when allowed. */
+    async signInWithEmail(email: string, signUpOnVerify: boolean): Promise<User> {
+      let user = await findByEmail(email);
+      if (!user) {
+        if (!signUpOnVerify) throw authError('application', AUTH_ERROR_CODES.signUpDisabled, 'Sign-up is disabled');
+        user = await createUser({ email: normalizeEmail(email), username: email.split('@')[0] });
+      } else if (!user.confirmed) {
+        // The link proves the address: it confirms a pending password sign-up too.
+        user = await users().update({ where: { id: user.id }, data: { confirmed: true } });
+      }
+      await ensureIdentity(user, 'magic_link', normalizeEmail(email), { email: normalizeEmail(email) });
+      return user;
+    },
+
+    /** OTP verified: the user with this number, created on first sign-in when allowed. */
+    async signInWithPhone(phoneNumber: string, signUpOnVerify: boolean): Promise<User> {
+      let user = await findByPhone(phoneNumber);
+      if (!user) {
+        if (!signUpOnVerify) throw authError('application', AUTH_ERROR_CODES.signUpDisabled, 'Sign-up is disabled');
+        const phone = getConfig().phoneNumber;
+        const digits = phoneNumber.replace(/\D/g, '');
+        const email = phone?.getTempEmail?.(phoneNumber) ?? `${digits}@phone.invalid`;
+        if (await findByEmail(email)) throw authError('application', AUTH_ERROR_CODES.accountExists, 'An account already exists');
+        user = await createUser({ email, username: `user${digits}`, phoneNumber });
+      }
+      await ensureIdentity(user, 'phone', phoneNumber, { phone: phoneNumber });
+      return user;
+    },
+
+    /** Adds a verified phone number to the signed-in user. */
+    async addPhone(user: User, phoneNumber: string): Promise<User> {
+      const owner = await findByPhone(phoneNumber);
+      if (owner && owner.id !== user.id) {
+        throw authError('application', AUTH_ERROR_CODES.alreadyLinked, 'This phone number belongs to another account');
+      }
+      const updated = await users().update({ where: { id: user.id }, data: { phoneNumber } });
+      await ensureIdentity(updated, 'phone', phoneNumber, { phone: phoneNumber });
+      return updated;
+    },
+
+    /** Sets a verified email on the signed-in user (replaces a phone placeholder or an old address). */
+    async addEmail(user: User, email: string): Promise<User> {
+      const normalized = normalizeEmail(email);
+      const owner = await findByEmail(normalized);
+      if (owner && owner.id !== user.id) {
+        throw authError('application', AUTH_ERROR_CODES.alreadyLinked, 'This email belongs to another account');
+      }
+      const updated = await users().update({ where: { id: user.id }, data: { email: normalized, confirmed: true } });
+      await ensureIdentity(updated, 'magic_link', normalized, { email: normalized });
+      return updated;
+    },
+
+    /**
+     * OAuth profile -> user, before any session is issued:
+     * 1. a known identity signs in to its user;
+     * 2. a signed-in user links the provider to the account;
+     * 3. an existing user with the same email is linked only for a verified
+     *    email from a trusted provider, else "account exists, sign in to link";
+     * 4. otherwise a new user, when registration is allowed.
+     */
+    async resolveOAuthUser(provider: string, profile: SocialProviderProfile, currentUser?: User | null): Promise<User> {
+      const email = profile.email ? normalizeEmail(profile.email) : '';
+      if (!email) throw authError('application', AUTH_ERROR_CODES.invalidToken, 'Email was not available');
+      const providerUserId = String(profile.id ?? email);
+      const verified = profile.emailVerified ?? BUILTIN_VERIFIED.has(provider);
+
+      const identity = await identities().findOne({ where: { provider, providerUserId }, populate: ['user'] });
+      if (identity?.user) {
+        if (currentUser && currentUser.id !== identity.user.id) {
+          throw authError('application', AUTH_ERROR_CODES.alreadyLinked, 'This account is linked to another user');
+        }
+        return identity.user;
+      }
+
+      if (currentUser) {
+        await ensureIdentity(currentUser, provider, providerUserId, { email, verified });
+        return currentUser;
+      }
+
+      const existing = await findByEmail(email);
+      if (existing) {
+        const { enabled, trustedProviders } = getConfig().accountLinking;
+        if (!enabled || !verified || !trustedProviders.includes(provider)) {
+          throw authError(
+            'application',
+            AUTH_ERROR_CODES.accountExists,
+            'An account with this email already exists. Sign in to it, then link this provider.',
+          );
+        }
+        await ensureIdentity(existing, provider, providerUserId, { email, verified });
+        return existing;
+      }
+
+      const settings = await advancedSettings();
+      if (!settings.allow_register) {
+        throw authError('application', AUTH_ERROR_CODES.signUpDisabled, 'Register action is actually not available.');
+      }
+      const user = await createUser({ email, username: profile.username || email.split('@')[0], provider });
+      await ensureIdentity(user, provider, providerUserId, { email, verified });
+      return user;
+    },
+
+    async listIdentities(user: User) {
+      const rows = await identities().findMany({ where: { user: user.id }, orderBy: { createdAt: 'asc' } });
+      return rows.map((row: Record<string, unknown>) => ({
+        documentId: row.documentId,
+        provider: row.provider,
+        email: row.email ?? null,
+        phone: row.phone ?? null,
+        verifiedAt: row.verifiedAt ? new Date(row.verifiedAt as string).toISOString() : null,
+        createdAt: new Date(row.createdAt as string).toISOString(),
+      }));
+    },
+  };
+};

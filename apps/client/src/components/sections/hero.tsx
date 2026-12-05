@@ -16,9 +16,9 @@ import { SectionContent } from '@/components/generic/section-content'
 import { Text } from '@/components/generic/text'
 import { Image } from '@/components/generic/image'
 import { ButtonLink } from '@/components/links/button-link'
-import type { SectionsHero } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
 
-export function Hero(props: SectionsHero) {
+export function Hero(props: SectionOf<'sections.hero'>) {
   const { buttons, description, label, picture, smallTextWithLink, title } = props
 
   return (
@@ -52,10 +52,7 @@ export function Hero(props: SectionsHero) {
 
           {smallTextWithLink && (
             <Text variant="small" className="text-muted-foreground">
-              {typeof smallTextWithLink === 'string'
-                ? smallTextWithLink
-                : smallTextWithLink.children?.map((child: any) => child.text || '').join('') || ''
-              }
+              {smallTextWithLink}
             </Text>
           )}
         </div>

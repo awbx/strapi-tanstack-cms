@@ -15,7 +15,9 @@ import { Check } from 'lucide-react'
 import { Icon } from '@/components/generic/icon'
 import { Text } from '@/components/generic/text'
 import { cn } from '@/lib/utils'
-import type { ElementsFeature } from '@/lib/strapi/generated/types'
+import type { SectionOf } from '@/lib/strapi/types'
+
+type ElementsFeature = SectionOf<'sections.pricing'>['plans'][number]['features'][number]
 
 export interface FeatureProps extends ElementsFeature {
   className?: string

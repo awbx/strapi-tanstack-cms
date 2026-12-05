@@ -1,0 +1,78 @@
+# @cms/e2e
+
+Playwright end-to-end tests of the site with end-user auth switched on:
+
+| Spec | What it checks |
+| --- | --- |
+| `auth-password.spec.ts` | Password sign-up, refused sign-in before confirmation, confirmation link from Mailpit, sign-in, `/account`, session survives a reload |
+| `auth-magic-link.spec.ts` | Magic link sign-in with the link from Mailpit; the link works once |
+| `auth-phone.spec.ts` | Phone OTP sign-in with the code from Strapi's dev route |
+| `protected-redirect.spec.ts` | `_protected` pages redirect to `/auth/sign-in?nextUrl=...` and come back after sign-in |
+| `roles.spec.ts` | Access control: `<Can>` on the account page and the `plugin::auth-extras.can` policy (401 signed out, 403 for a member, 200 once an admin makes the user a reviewer) |
+| `content.spec.ts` | Home, an article and an event render on the server, hydrate, and navigate on the client with no console errors (browser locale and time zone differ from the server's on purpose) |
+
+OAuth is not covered here; the Strapi integration tests cover it with a mocked provider.
+
+## Run
+
+```sh
+pnpm e2e                          # from the repository root
+pnpm e2e tests/roles.spec.ts      # arguments go to `playwright test`
+E2E_KEEP=1 pnpm e2e               # leave the stack running afterwards
+```
+
+Needs Docker with Compose v2. `scripts/e2e.sh` builds and starts
+`docker-compose.e2e.yml`, waits until every service is healthy, runs
+Playwright in a container inside the stack, copies the HTML report to
+`apps/e2e/playwright-report` (`pnpm --filter @cms/e2e exec playwright show-report`)
+and removes the stack and its volumes. Nothing is published on the host.
+
+CI runs the same script in the `e2e` job of `.forgejo/workflows/ci.yml`, on
+pull requests and on pushes to main (the images job waits for it).
+
+## The stack
+
+`docker-compose.e2e.yml` builds the production Dockerfiles, with two
+differences that never reach production:
+
+- **Auth on.** `CMS_FEATURES_AUTH=1` overrides `FEATURES.auth` in
+  `@cms/shared` (`packages/shared/src/features.ts`): auth on with password,
+  magic link, phone OTP and access control. Strapi reads it at boot; the
+  client inlines it at build time (`define` in `apps/client/vite.config.ts`,
+  build arg `CMS_FEATURES_AUTH` of `apps/client/Dockerfile`), so both get it.
+  Unset (production), `FEATURES` alone decides; the committed default stays off.
+- **Strapi is not in production mode.** `NODE_ENV=development` on a throwaway
+  SQLite file, so the console SMS adapter and the dev OTP route
+  (`AUTH_DEV_OTP=true`, `GET /api/auth/phone/dev/last-otp`) are allowed;
+  both are refused under `NODE_ENV=production`. `E2E_ROUTES=true` mounts
+  `GET /api/e2e/review-queue` (`apps/strapi/src/e2e.ts`), guarded by
+  `can(leadSubmission, review)`, because no content type uses the policy yet.
+  Email goes to Mailpit; the tests read it through Mailpit's HTTP API.
+
+The role test promotes a user through Strapi's admin API (it registers the
+first admin of the fresh database), as an editor would in the admin panel.
+
+Playwright shares the client container's network, so the browser opens
+`http://localhost:3000` (plain-http localhost: the session cookies are not
+`Secure`), and Strapi and Mailpit are `http://strapi:1337` and
+`http://mailpit:8025`.
+
+## Against another stack
+
+The tests only need URLs:
+
+| Variable | Default |
+| --- | --- |
+| `E2E_BASE_URL` | `http://localhost:3000` (the client) |
+| `E2E_STRAPI_URL` | `http://localhost:1337` |
+| `E2E_MAILPIT_URL` | `http://localhost:8025` |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | the Strapi admin the role test registers or signs in as |
+
+Strapi must run with `CMS_FEATURES_AUTH=1 AUTH_DEV_OTP=true E2E_ROUTES=true`,
+outside production, sending email to Mailpit, with `CLIENT_URL` set to the
+client; the client must be built with `CMS_FEATURES_AUTH=1`. Then:
+
+```sh
+pnpm --filter @cms/e2e exec playwright install chromium   # once
+pnpm --filter @cms/e2e test:e2e
+```

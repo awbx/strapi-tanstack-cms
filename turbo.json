@@ -1,12 +1,15 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalEnv": ["CMS_FEATURES_AUTH"],
   "tasks": {
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
     "develop": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
@@ -19,6 +22,9 @@
     },
     "test": {
       "dependsOn": ["^build"]
+    },
+    "@cms/sync-tool#test": {
+      "dependsOn": ["^build", "@cms/shared#build", "@cms/strapi-schemas#build"]
     },
     "clean": {
       "cache": false

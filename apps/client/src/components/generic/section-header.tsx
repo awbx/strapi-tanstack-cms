@@ -3,10 +3,10 @@ import { cn } from '@/lib/utils'
 import { Text } from './text'
 import { Badge } from '@/components/ui/badge'
 
-export interface SectionHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface SectionHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   label?: string
-  title?: string
-  description?: string
+  title?: string | null
+  description?: string | null
   align?: 'left' | 'center' | 'right'
 }
 

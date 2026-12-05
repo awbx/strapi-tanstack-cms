@@ -1,196 +1,129 @@
 # CMS Sync Tool
 
-Automatic component synchronization tool for Strapi CMS to TanStack Start frontend.
+Code generation from the Strapi schema for the TanStack Start client. One source of truth: the
+content type and component `schema.json` files under `apps/strapi/src`, read by
+`src/cms-types/model.ts`. Both commands generate from that model.
 
-## Overview
+| Command (repo root) | Generates |
+|---|---|
+| `pnpm cms-types` | `@cms/strapi-client`: OpenAPI `paths`, the populate-aware `ContentTypes` map, populate presets (`pagePopulate`, …), zod schemas. See `docs/specs/strapi-auth-and-typed-api.md`. |
+| `pnpm cms-sync` | Client component stubs and the `BlockManager`. |
+| `pnpm cms-sync scaffold <content-type>` | Routes (and with `--form` a form) for one content type. |
 
-This tool parses Strapi's auto-generated TypeScript definitions and generates:
-- ✅ Client-side TypeScript types
-- ✅ React component stubs
-- ✅ Type-safe BlockManager (component registry)
-- ✅ Deep population configurations for Strapi API queries
+Client types are not generated here: components derive them from `@cms/strapi-client`
+(`apps/client/src/lib/strapi/types.ts`: `Page`, `Section`, `SectionOf<'sections.hero'>`, `Entity<uid>`).
 
-## Usage
+## The schema model
 
-### Full Sync
+`readModels()` returns one `Model` per content type (`api::article.article`) and component
+(`sections.hero`): kind, names, category, `info.displayName`/`description`, i18n,
+draft & publish, and the attributes as written in `schema.json` (relations, components,
+dynamic zones, validations). `sectionUids()` is the set of components in the page's
+(`api::page.page`) dynamic zone: what `Section` in the client can be.
 
-```bash
-pnpm run sync
-```
-
-Generates all artifacts:
-- Types: `client/src/lib/strapi/generated/types.ts`
-- Populations: `client/src/lib/strapi/populations.ts`
-- Components: `client/src/components/{category}/{name}.tsx`
-- BlockManager: `client/src/components/BlockManager.tsx`
-
-### Types Only (Faster for Development)
+## `cms-sync`
 
 ```bash
-pnpm run types-only
+pnpm cms-sync            # or: pnpm --filter @cms/sync-tool run sync
+pnpm cms-sync --dry-run  # read and report only
 ```
 
-Generates only TypeScript types - useful when you just need to update type definitions.
+Writes:
 
-### Watch Mode (Planned)
+- **Component stubs** (`src/generators/component-generator.ts`): `apps/client/src/components/{category}/{name}.tsx`,
+  only when the file does not exist. Sections take `SectionOf<'<uid>'>`, other components `Entity<'<uid>'>`.
+- **BlockManager** (`src/generators/registry-generator.ts`): `apps/client/src/components/block-manager.tsx`,
+  overwritten. An exhaustive switch over `Section`, the `contentSections` union narrowed by `pagePopulate`:
+  a section type that is not rendered is a compile error.
+
+A section is a member of the page's dynamic zone, whatever its category.
+
+Adding a section: create it in Strapi and add it to the page's `contentSections`, run `pnpm cms-types`
+(types and `pagePopulate`), then `pnpm cms-sync` (stub and BlockManager case), then implement the stub.
+
+## `cms-sync scaffold`
 
 ```bash
-pnpm run sync --watch
+pnpm cms-sync scaffold <content-type> [--form] [--dry-run] [--out <client src dir>]
+pnpm cms-sync scaffold article            # singular, plural or uid
+pnpm cms-sync scaffold category --form
 ```
 
-Automatically re-sync when Strapi component definitions change.
+Writes new files only: a file that exists is skipped (and reported), never overwritten.
+`--dry-run` prints the files it would create. The output follows the hand-written
+`routes/articles*` and `routes/events*` (the reference; a test compares them):
 
-## Architecture
+| Content type | Files (under `apps/client/src`) |
+|---|---|
+| Collection type with a uid (or `slug`) field | `routes/<plural>/-queries.ts`, `routes/<plural>.index.tsx`, `routes/<plural>.$<name>Slug.tsx` |
+| Collection type without one | the same, with `routes/<plural>.$<name>Id.tsx` (by `documentId`) |
+| Single type | `routes/<name>/-queries.ts` (`<name>Queries.get()`), `routes/<name>.tsx` |
+| `--form` | `components/forms/<name>-form.tsx` |
 
-### Input
-- Reads: `strapi/types/generated/components.d.ts`
-- Parses TypeScript AST using TypeScript Compiler API
-- Extracts component metadata (name, category, attributes, types)
+- **`-queries.ts`**: `<PLURAL>_PAGE_SIZE`, the list's URL state as nuqs parsers (`<plural>Search`: `page`, plus one
+  `parseAsString` per to-one relation whose target has a slug, e.g. `category`), `<Name>ListParams`, and
+  `<name>Queries` on `$api.queryOptions`: `list` asks only card fields (scalars, no rich text; `publishedAt` with
+  draft & publish), populates the cover and the relations' label and slug, filters on the relation slugs;
+  `bySlug` (or `byId`) uses the `<name>Populate` preset; `<relation>Options` lists a relation's labels and slugs
+  for the filter.
+- **List route**: `validateSearch` through `searchValidator`, `loaderDeps`, loader `ensureQueryData`, component
+  `useQueryStates` + `useSuspenseQuery`, `CategoryFilter` per relation filter and `ListPagination` with real links.
+- **Detail route**: loader `ensureQueryData`, `notFound()` when empty (a Strapi 404 for `byId` and single types),
+  returns only what `head()` needs; `head()` from the `meta.metadata` component when the type has one
+  (`strapiMetadataToMeta`), else the title; the component reads with `useSuspenseQuery`.
+- **Form**: `<name>Schema` from `@cms/strapi-schemas` `.pick()`ed to the fields the form edits, media
+  `.extend()`ed to uploads; `useTypedForm<Input, Output>` + `standardSchemaResolver`, `SuperForm`, and per attribute
+  type: string/uid/email/date/datetime/time → `TextField`, text/richtext → `TextareaField`, integer/decimal/float →
+  `NumberField`, boolean → `SwitchField`, enumeration → `SelectField`, media → `OneFileField`/`MultipleFileField`,
+  to-one relation → `SelectField` with a TODO for its options. Components, dynamic zones and to-many relations are
+  listed in a comment (kept in the schema with a TODO when required). Submits with
+  `$api.useMutation('post', '/<plural>')` (`put` for a single type), media linked by id, Strapi errors onto the
+  fields with `setStrapiErrors`, `meta.invalidates: [['get', '/<plural>']]`.
 
-### Processing
-1. **TypeScript Parser** (`src/parser/typescript-parser.ts`)
-   - Finds interfaces extending `Struct.ComponentSchema`
-   - Extracts attributes with full type information
-   - Handles media, components, enumerations, rich text
+After scaffolding, `pnpm --filter client dev` (or `build`) regenerates `src/routeTree.gen.ts`.
 
-2. **Type Generator** (`src/generators/type-generator.ts`)
-   - Maps Strapi types to client types
-   - Generates discriminated unions for sections
-   - Creates response wrapper types
-
-3. **Component Generator** (`src/generators/component-generator.ts`)
-   - Creates React component stubs
-   - Never overwrites existing files
-   - Includes type-safe props
-
-4. **Registry Generator** (`src/generators/registry-generator.ts`)
-   - Generates BlockManager with switch-case registry
-   - Type-safe exhaustiveness checking
-   - Section-only filtering
-
-5. **Population Generator** (`src/generators/population-generator.ts`)
-   - Recursively analyzes component relationships
-   - Generates deep population configs
-   - Handles media and nested components
-
-### Output
-- Client-side files in `client/src/`
-- All generated files include timestamp and "DO NOT EDIT" warnings
-
-## Type Mappings
-
-| Strapi Type | Client Type |
-|-------------|-------------|
-| `Schema.Attribute.String` | `string` |
-| `Schema.Attribute.Text` | `string` |
-| `Schema.Attribute.RichText` | `StrapiRichText` |
-| `Schema.Attribute.Media<'images'>` | `StrapiMedia` |
-| `Schema.Attribute.Integer` | `number` |
-| `Schema.Attribute.Boolean` | `boolean` |
-| `Schema.Attribute.Enumeration<['a', 'b']>` | `'a' \| 'b'` |
-| `Schema.Attribute.Component<'x.y', true>` | `ComponentType[]` |
-| `Schema.Attribute.Component<'x.y', false>` | `ComponentType` |
-
-## Component Categories
-
-Components are organized by Strapi category:
-- **sections/** - Page-level components (appear in BlockManager)
-- **elements/** - Reusable building blocks
-- **links/** - Link and button components
-- **layout/** - Global layout components (navbar, footer)
-- **meta/** - Metadata components (SEO)
-
-Only `sections/*` components are included in the BlockManager registry.
-
-## Development
-
-### Setup
+## Tests
 
 ```bash
-pnpm install
+pnpm --filter @cms/sync-tool test
 ```
 
-### Build
+- `test/sync.test.ts`: the model (sections from the dynamic zone), the BlockManager byte for byte against the
+  committed one, stub content.
+- `test/scaffold.test.ts`: the plan and templates (a fake content type covering every field kind), never-overwrite,
+  and a golden check of scaffolded `article` and `event` against the hand-written routes (exports, query factories
+  and keys, URL state, route options).
+- `test/typecheck.test.ts`: copies `apps/client` to a temp directory, replaces the article and event routes with
+  scaffolded ones, scaffolds every other content type with `--form`, regenerates the route tree with TanStack's
+  generator and runs the client's `tsc`: zero errors, no `any`. Needs `@cms/shared` and `@cms/strapi-schemas` built
+  (the turbo `test` task does that).
 
-```bash
-pnpm run build
-```
+## TypeScript versions
 
-Compiles TypeScript to `dist/`
+The package builds and typechecks with TypeScript 7 (`typescript-7`, an alias of `typescript@^7`). Its own
+`typescript` dependency stays on 5.9: `openapi-typescript` (used by `cms-types`) has a `typescript ^5` peer and
+calls the compiler API at run time, which TypeScript 7's package does not ship; pnpm resolves that peer from this
+package's `typescript`. Nothing else here needs TypeScript at run time.
 
-### Dev Mode
-
-```bash
-pnpm run dev
-```
-
-Watch mode - recompiles on changes
-
-## File Structure
+## File structure
 
 ```
 sync-tool/
 ├── src/
-│   ├── cli.ts                      # CLI entry point
-│   ├── types.ts                    # Core type definitions
-│   ├── parser/
-│   │   └── typescript-parser.ts    # AST parser
+│   ├── cli.ts                      # cms-sync: sync (default), scaffold
+│   ├── types.ts                    # Component view of the model (stubs, BlockManager)
+│   ├── cms-types/                  # pnpm cms-types pipeline; model.ts is the schema model
 │   ├── generators/
-│   │   ├── type-generator.ts       # Type generation
 │   │   ├── component-generator.ts  # Component stubs
-│   │   ├── registry-generator.ts   # BlockManager
-│   │   └── population-generator.ts # Population configs
+│   │   └── registry-generator.ts   # BlockManager
+│   ├── scaffold/
+│   │   ├── plan.ts                 # What a content type's routes need, from the model
+│   │   ├── routes.ts               # -queries.ts, list and detail route templates
+│   │   ├── form.ts                 # Form template
+│   │   └── index.ts                # Files, never-overwrite writer
 │   └── utils/
 │       └── naming.ts               # Naming conventions
+├── test/
 ├── package.json
-├── tsconfig.json
-└── README.md
+└── tsconfig.json
 ```
-
-## CLI Options
-
-### sync command
-
-```bash
-cms-sync sync [options]
-```
-
-Options:
-- `--dry-run` - Show what would be generated without writing files
-- `--watch` - Watch for changes (planned)
-
-### types-only command
-
-```bash
-cms-sync types-only
-```
-
-Faster alternative when you only need type updates.
-
-## Exit Codes
-
-- `0` - Success
-- `1` - Error (parsing failed, file not found, etc.)
-
-## Error Handling
-
-The tool handles:
-- ✅ Missing Strapi components file
-- ✅ Invalid interface names
-- ✅ Unknown type mappings (fallback to `any`)
-- ✅ Circular component references (depth limit)
-
-Errors are logged with context and the process exits with code 1.
-
-## Contributing
-
-When modifying the sync tool:
-
-1. Update types in `src/types.ts`
-2. Test with real Strapi components
-3. Verify generated output compiles
-4. Check that existing components aren't overwritten
-
-## License
-
-MIT
