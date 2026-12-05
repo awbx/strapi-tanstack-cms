@@ -540,9 +540,6 @@ importers:
       glob:
         specifier: ^10.5.0
         version: 10.5.0
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
     devDependencies:
       '@types/node':
         specifier: ^22.20.2
@@ -553,6 +550,9 @@ importers:
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
     optionalDependencies:
       better-sqlite3:
         specifier: ^12.11.1

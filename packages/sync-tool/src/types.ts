@@ -1,54 +1,37 @@
 /**
- * Core types used throughout the sync tool
+ * The component view `cms-sync` generates from: a component of the schema.json
+ * model (`src/cms-types/model.ts`, shared with `pnpm cms-types`).
  */
+import { type Attribute, type Model, sectionUids } from './cms-types/model.js'
 
 export interface ComponentSchema {
-  /** Interface name (e.g., "SectionsHero") */
-  name: string
-  /** Category (e.g., "sections") */
-  category: string
-  /** Component name in kebab-case (e.g., "hero") */
-  componentName: string
-  /** Strapi component ID (e.g., "sections.hero") */
+  /** Strapi component uid: "sections.hero" */
   strapiId: string
-  /** Component attributes */
-  attributes: AttributeDefinition[]
-  /** True if this is a section component */
+  /** Category (the folder under src/components in Strapi and the client): "sections" */
+  category: string
+  /** File name without extension: "hero" */
+  componentName: string
+  /** A member of the page's dynamic zone: rendered by the BlockManager */
   isSection: boolean
-  /** Display name from Strapi */
   displayName?: string
-  /** Description from Strapi */
   description?: string
+  /** Sorted by name, like Strapi's generated components.d.ts */
+  attributes: Array<{ name: string } & Attribute>
 }
 
-export interface AttributeDefinition {
-  /** Attribute name */
-  name: string
-  /** Type information */
-  type: TypeInfo
-  /** Whether the attribute is required */
-  required: boolean
-  /** Whether the attribute is repeatable (array) */
-  repeatable: boolean
-  /** Default value if any */
-  defaultValue?: string
-}
-
-export interface TypeInfo {
-  /** The raw Strapi type string */
-  raw: string
-  /** The client-side TypeScript type */
-  clientType: string
-  /** Whether this is a media field */
-  isMedia: boolean
-  /** Whether this is a component reference */
-  isComponent: boolean
-  /** Whether this is rich text */
-  isRichText: boolean
-  /** Whether this is an enumeration */
-  isEnumeration: boolean
-  /** For component types, the referenced component ID */
-  componentRef?: string
-  /** For enumerations, the possible values */
-  enumValues?: string[]
+export function componentSchemas(models: Model[]): ComponentSchema[] {
+  const sections = sectionUids(models)
+  return models
+    .filter((m) => m.kind === 'component')
+    .map((m) => ({
+      strapiId: m.uid,
+      category: m.category!,
+      componentName: m.name,
+      isSection: sections.has(m.uid),
+      displayName: m.displayName,
+      description: m.description,
+      attributes: Object.entries(m.attributes)
+        .map(([name, attr]) => ({ name, ...attr }))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
+    }))
 }
