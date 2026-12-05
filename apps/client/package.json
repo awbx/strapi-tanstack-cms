@@ -8,7 +8,6 @@
     "preview": "vite preview",
     "test": "vitest run",
     "cms-sync": "cd ../../packages/sync-tool && pnpm run sync",
-    "cms-sync:watch": "cd ../../packages/sync-tool && pnpm run sync:watch",
     "cms-types": "cd ../../packages/sync-tool && pnpm run types-only",
     "clean": "git clean -xdf node_modules dist dist-ssr .next .vinxi .output .turbo"
   },
