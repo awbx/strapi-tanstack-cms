@@ -1,0 +1,82 @@
+import { expect } from '@playwright/test'
+
+import { STRAPI_ADMIN, STRAPI_URL } from './env'
+
+async function call<T>(method: string, path: string, { token, body }: { token?: string; body?: unknown } = {}) {
+  const response = await fetch(`${STRAPI_URL}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(token && { authorization: `Bearer ${token}` }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await response.text()
+  return { status: response.status, body: (text ? JSON.parse(text) : null) as T }
+}
+
+/**
+ * The last code the console SMS adapter "sent" to `phoneNumber`
+ * (`GET /api/auth/phone/dev/last-otp`, only with AUTH_DEV_OTP=true outside
+ * production).
+ */
+export async function lastOtp(phoneNumber: string): Promise<string> {
+  let code = ''
+  await expect
+    .poll(
+      async () => {
+        const res = await call<{ code?: string }>('GET', `/api/auth/phone/dev/last-otp?phoneNumber=${encodeURIComponent(phoneNumber)}`)
+        code = res.body?.code ?? ''
+        return res.status
+      },
+      { message: `an OTP sent to ${phoneNumber}` },
+    )
+    .toBe(200)
+  return code
+}
+
+let adminToken: string | undefined
+
+/** A Strapi admin panel token: registers the first admin of a fresh database, else signs in. */
+async function admin(): Promise<string> {
+  if (adminToken) return adminToken
+  const { email, password } = STRAPI_ADMIN
+  const registered = await call<{ data?: { token: string } }>('POST', '/admin/register-admin', {
+    body: { email, password, firstname: 'E2E', lastname: 'Admin' },
+  })
+  const res = registered.body?.data?.token
+    ? registered
+    : await call<{ data?: { token: string } }>('POST', '/admin/login', { body: { email, password } })
+  if (!res.body?.data?.token) throw new Error(`Strapi admin sign-in failed: ${res.status} ${JSON.stringify(res.body)}`)
+  adminToken = res.body.data.token
+  return adminToken
+}
+
+const USER_UID = 'plugin::users-permissions.user'
+
+/**
+ * Gives the user with `email` the users-permissions role `roleType` (e.g.
+ * `reviewer`, synced from @cms/shared/auth-access), through the admin
+ * panel's own API, as an editor would.
+ */
+export async function setUserRole(email: string, roleType: string) {
+  const token = await admin()
+  const roles = await call<{ roles: Array<{ id: number; type: string }> }>('GET', '/users-permissions/roles', { token })
+  const role = roles.body.roles?.find((r) => r.type === roleType)
+  if (!role) throw new Error(`no role "${roleType}": ${JSON.stringify(roles.body)}`)
+
+  const query = `filters[$and][0][email][$eq]=${encodeURIComponent(email)}`
+  const users = await call<{ results: Array<{ documentId: string }> }>(
+    'GET',
+    `/content-manager/collection-types/${USER_UID}?${query}`,
+    { token },
+  )
+  const user = users.body.results?.[0]
+  if (!user) throw new Error(`no user ${email}: ${JSON.stringify(users.body)}`)
+
+  const updated = await call('PUT', `/content-manager/collection-types/${USER_UID}/${user.documentId}`, {
+    token,
+    body: { role: { connect: [{ id: role.id }] } },
+  })
+  if (updated.status !== 200) throw new Error(`role update failed: ${updated.status} ${JSON.stringify(updated.body)}`)
+}

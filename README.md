@@ -146,6 +146,7 @@ make logs s=strapi   # tail a service's logs (omit s= for all)
 make ps              # list services and their health
 make down            # stop the stack (keeps data)
 make nuke            # stop and remove volumes (destructive)
+pnpm e2e             # Playwright E2E on its own throwaway stack (apps/e2e/README.md)
 ```
 
 Strapi CLI commands run inside the Strapi container (they recompile the
