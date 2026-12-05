@@ -1,72 +1,41 @@
 /**
- * Naming convention utilities for component transformations
+ * Naming conventions shared by the generators.
  */
 
 /**
- * Convert PascalCase to kebab-case
- * Example: "FeatureColumn" -> "feature-column"
- */
-export function toKebabCase(str: string): string {
-  return str
-    .replace(/([a-z])([A-Z])/g, '$1-$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
-    .toLowerCase()
-}
-
-/**
- * Convert kebab-case to PascalCase
- * Example: "feature-column" -> "FeatureColumn"
+ * kebab-case to PascalCase: "feature-column" -> "FeatureColumn"
  */
 export function toPascalCase(str: string): string {
   return str
     .split('-')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('')
 }
 
 /**
- * Extract category and component name from interface name
- * Example: "SectionsHero" -> { category: "sections", name: "hero" }
- */
-export function parseInterfaceName(interfaceName: string): {
-  category: string
-  componentName: string
-} {
-  // Match pattern: [Category][Name]
-  // First part is category (lowercase), rest is component name
-  const match = interfaceName.match(/^([A-Z][a-z]+)(.+)$/)
-
-  if (!match) {
-    throw new Error(`Invalid interface name format: ${interfaceName}`)
-  }
-
-  const [, categoryPart, namePart] = match
-  const category = categoryPart.toLowerCase()
-  const componentName = toKebabCase(namePart)
-
-  return { category, componentName }
-}
-
-/**
- * Build Strapi component ID from category and name
- * Example: ("sections", "hero") -> "sections.hero"
- */
-export function buildStrapiId(category: string, componentName: string): string {
-  return `${category}.${componentName}`
-}
-
-/**
- * Get component file name from component name
- * Example: "hero" -> "hero.tsx"
+ * Component file name: "hero" -> "hero.tsx"
  */
 export function getComponentFileName(componentName: string): string {
   return `${componentName}.tsx`
 }
 
 /**
- * Get React component name from component name
- * Example: "feature-column" -> "FeatureColumn"
+ * React component name: "feature-column" -> "FeatureColumn"
  */
 export function getReactComponentName(componentName: string): string {
   return toPascalCase(componentName)
+}
+
+/**
+ * Human label from an attribute or schema name: "readingTime" -> "Reading time",
+ * "lead-form-submissions" -> "Lead form submissions"
+ */
+export function humanize(str: string): string {
+  const words = str
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s\-_]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase())
+  const sentence = words.join(' ')
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }

@@ -13,7 +13,7 @@ type Populate = Record<string, unknown>;
 const STAR = { populate: "*" } as const;
 const MAX_DEPTH = 5;
 
-function populateOf(model: Model, byUid: Map<string, Model>, depth: number): Populate {
+export function populateOf(model: Model, byUid: Map<string, Model>, depth: number): Populate {
   const out: Populate = {};
   for (const [name, attr] of Object.entries(model.attributes)) {
     if (attr.type === "media") out[name] = STAR;

@@ -23,7 +23,7 @@ export async function generateBlockManager(
   console.log(`✅ Generated BlockManager: ${outputPath}`)
 }
 
-function generateBlockManagerContent(sectionSchemas: ComponentSchema[]): string {
+export function generateBlockManagerContent(sectionSchemas: ComponentSchema[]): string {
   const sorted = [...sectionSchemas].sort((a, b) => a.strapiId.localeCompare(b.strapiId))
   const lines: string[] = []
 
@@ -37,7 +37,7 @@ function generateBlockManagerContent(sectionSchemas: ComponentSchema[]): string 
   lines.push("import type { Section } from '@/lib/strapi/types'")
   lines.push('')
   for (const schema of sorted) {
-    lines.push(`import { ${getReactComponentName(schema.componentName)} } from './sections/${schema.componentName}'`)
+    lines.push(`import { ${getReactComponentName(schema.componentName)} } from './${schema.category}/${schema.componentName}'`)
   }
   lines.push('')
   lines.push('export function renderSection(section: Section, key: string) {')
