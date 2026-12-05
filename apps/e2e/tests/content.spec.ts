@@ -14,10 +14,10 @@ const ARTICLE = { slug: 'getting-started-with-strapi', title: 'Getting Started w
 const EVENT = { slug: 'annual-tech-conference-2026', title: 'Annual Tech Conference 2026' }
 
 /*
- * Signed out, the session query (`GET /api/strapi/users/me`) answers 401/403
+ * Signed out, the session query (`GET /api/strapi/auth/me`) answers 401/403
  * by design, and Chromium logs every failed request as a console error.
  */
-const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/users\/me(\?|$)/]
+const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/(users|auth)\/me(\?|$)/]
 
 function collectErrors(page: Page) {
   const errors: string[] = []
