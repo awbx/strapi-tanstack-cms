@@ -27,7 +27,7 @@ export const RequestsWidget = () => {
     <Flex direction="column" alignItems="stretch" gap={4}>
       <Grid.Root gap={2}>
         {STATUSES.map((status) => (
-          <Grid.Item key={status} col={4} s={6}>
+          <Grid.Item key={status} col={4} s={6} xs={6}>
             <Box
               tag={Link}
               to={`/plugins/${PLUGIN_ID}?status=${status}`}

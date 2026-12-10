@@ -133,13 +133,13 @@ export const RequestPage = () => {
       />
       <Layouts.Content>
         <Grid.Root gap={4}>
-          <Grid.Item col={8} s={12} direction="column" alignItems="stretch" gap={4}>
+          <Grid.Item col={8} s={12} xs={12} direction="column" alignItems="stretch" gap={4}>
             <Card title="Details">
               <Grid.Root gap={5}>
-                <Grid.Item col={6} s={12}>
+                <Grid.Item col={6} s={12} xs={12}>
                   <FieldRow label="Needed on">{formatDate(request.neededOn)}</FieldRow>
                 </Grid.Item>
-                <Grid.Item col={6} s={12}>
+                <Grid.Item col={6} s={12} xs={12}>
                   <FieldRow label="Location">
                     {request.location ? `${request.location.name}${request.location.site ? `, ${request.location.site.name}` : ''}` : ''}
                   </FieldRow>
@@ -178,13 +178,13 @@ export const RequestPage = () => {
               </Grid.Root>
               <Divider />
               <Grid.Root gap={5}>
-                <Grid.Item col={4} s={12}>
+                <Grid.Item col={4} s={12} xs={12}>
                   <FieldRow label="Contact">{request.contactName}</FieldRow>
                 </Grid.Item>
-                <Grid.Item col={4} s={12}>
+                <Grid.Item col={4} s={12} xs={12}>
                   <FieldRow label="Email">{request.contactEmail}</FieldRow>
                 </Grid.Item>
-                <Grid.Item col={4} s={12}>
+                <Grid.Item col={4} s={12} xs={12}>
                   <FieldRow label="Phone">{request.contactPhone}</FieldRow>
                 </Grid.Item>
                 <Grid.Item col={12}>
@@ -232,7 +232,7 @@ export const RequestPage = () => {
             </Card>
           </Grid.Item>
 
-          <Grid.Item col={4} s={12} direction="column" alignItems="stretch" gap={4}>
+          <Grid.Item col={4} s={12} xs={12} direction="column" alignItems="stretch" gap={4}>
             <Card title="Review">
               <FieldRow label="Reviewer">{request.reviewer?.name}</FieldRow>
               {request.lastNote && <FieldRow label="Note to the requester">{request.lastNote}</FieldRow>}
