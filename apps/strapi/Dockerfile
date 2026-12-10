@@ -42,6 +42,9 @@ ARG OIDC_ENABLED=false
 ARG CMS_FEATURES_AUTH=
 ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
 # workflow-example:end
+# Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search at build
+# too (the Meilisearch plugin's admin page is bundled only when it is on).
+ARG CMS_FEATURES_SEARCH=
 
 # Loading config during the build requires these to be set. They are throwaway
 # values scoped to this RUN (not persisted as ENV); real secrets come from
@@ -51,12 +54,15 @@ RUN PUBLIC_URL="$PUBLIC_URL" \
     OIDC_ENABLED="$OIDC_ENABLED" \
     CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
     CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
+    CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
     NODE_OPTIONS="--max-old-space-size=4096" \
     APP_KEYS="build1,build2" \
     API_TOKEN_SALT="build" \
     ADMIN_JWT_SECRET="build" \
     TRANSFER_TOKEN_SALT="build" \
     JWT_SECRET="build" \
+    MEILISEARCH_HOST="http://build" \
+    MEILISEARCH_ADMIN_KEY="build" \
     pnpm turbo run build --filter=strapi --env-mode=loose
 
 # Standalone copy with only strapi's own dependencies (no root workspace

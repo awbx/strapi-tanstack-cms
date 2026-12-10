@@ -52,6 +52,8 @@ ARG SENTRY_PROJECT
 # override, inlined into the bundle. Empty in production: FEATURES decides.
 ARG CMS_FEATURES_AUTH=
 ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
+# Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search (inlined).
+ARG CMS_FEATURES_SEARCH=
 COPY --from=pruner /app/out/full/ .
 # Source maps are uploaded (and deleted) by the build; never served.
 RUN --mount=type=secret,id=sentry_auth_token \
@@ -59,6 +61,7 @@ RUN --mount=type=secret,id=sentry_auth_token \
   && APP_VERSION="$GIT_SHA" \
      CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
      CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
+     CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
      pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete
