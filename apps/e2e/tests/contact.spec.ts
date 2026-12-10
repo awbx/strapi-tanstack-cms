@@ -34,7 +34,7 @@ test('the contact form validates, sends, and the team gets the message', async (
   await form.getByRole('button', { name: 'Send message' }).click()
 
   await expect(page.getByRole('heading', { name: 'Message sent' })).toBeFocused()
-  await expect(page.getByRole('status')).toContainText('Thank you, your message is on its way.')
+  await expect(page.getByRole('status').filter({ hasText: 'Thank you, your message is on its way.' })).toBeVisible()
 
   const mail = await mailTo(TEAM, subject)
   expect(mail.Text).toContain(message)

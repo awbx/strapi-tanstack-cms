@@ -4,6 +4,14 @@ import { PASSWORD, unique, uniqueEmail } from './helpers/data'
 import { skipCompleteProfile } from './helpers/auth'
 import { linkFromMail } from './helpers/mailpit'
 
+/**
+ * The complete-profile page with `nextUrl`, decoded: the redirect sends
+ * `?nextUrl=%2Faccount`, and once the stepper adds its own search params the
+ * router writes it back as `?nextUrl=/account&step=…`.
+ */
+const completeProfile = (nextUrl: string) => (url: URL) =>
+  url.pathname === '/account/complete-profile' && url.searchParams.get('nextUrl') === nextUrl
+
 test('sign-up, then complete the profile step by step, and land on the account page', async ({ page }) => {
   const email = uniqueEmail('profile')
   const username = unique('user')
@@ -14,7 +22,7 @@ test('sign-up, then complete the profile step by step, and land on the account p
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.locator('input[name="password"]').fill(PASSWORD)
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('main').getByRole('status').first()).toContainText(`we sent a confirmation link to ${email}`)
+  await expect(page.getByRole('status').filter({ hasText: `we sent a confirmation link to ${email}` })).toBeVisible()
 
   const link = await linkFromMail(email, /email-confirmation\?confirmation=/)
   const confirmed = await fetch(link, { redirect: 'manual' })
@@ -26,7 +34,7 @@ test('sign-up, then complete the profile step by step, and land on the account p
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.locator('input[name="password"]').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/account\/complete-profile\?nextUrl=%2Faccount/)
+  await expect(page).toHaveURL(completeProfile('/account'))
   const steps = page.getByRole('navigation', { name: 'Profile steps' }).filter({ visible: true })
 
   // 1. About you: required fields first.
@@ -97,10 +105,10 @@ test('"Skip for now" goes on, and the account page offers to finish later', asyn
   await page.waitForLoadState('networkidle')
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click()
-  await expect(page.getByRole('main').getByRole('status').first()).toContainText(`If ${email} can sign in, a link is on its way`)
+  await expect(page.getByRole('status').filter({ hasText: `If ${email} can sign in, a link is on its way` })).toBeVisible()
   await page.goto(await linkFromMail(email, /\/auth\/magic-link\?token=/))
 
-  await expect(page).toHaveURL(/\/account\/complete-profile\?nextUrl=%2Farticles/)
+  await expect(page).toHaveURL(completeProfile('/articles'))
   await skipCompleteProfile(page)
   await expect(page).toHaveURL(/\/articles$/)
 
