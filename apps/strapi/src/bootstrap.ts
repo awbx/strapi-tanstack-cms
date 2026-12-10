@@ -202,13 +202,22 @@ function fileData(fileName: string): FileData {
   return { filepath, originalFileName: fileName, size, mimetype: `image/${ext === 'svg' ? 'svg+xml' : ext}` };
 }
 
+/** Alt text of the seed's photographs (apps/strapi/data/uploads, CREDITS.md). */
+const SEED_ALT_TEXT: Record<string, string> = {
+  'team-workshop': 'A small team working together around a table',
+  'team-review': 'Colleagues reviewing work together on a laptop',
+  'whiteboard-planning': 'Team mapping ideas on a glass wall with sticky notes',
+  'customer-portrait': 'Portrait of Elena Marsh, Head of Operations at Larkspur Studio',
+  logo: 'Acme',
+};
+
 async function uploadFiles(entry: SeedData, files: FileMap): Promise<void> {
   for (const [key, file] of Object.entries(files)) {
     const [name] = file.originalFileName.split('.');
     const results = await strapi
       .plugin('upload')
       .service('upload')
-      .upload({ files: file, data: { fileInfo: { alternativeText: name, caption: name, name } } }) as UploadResult[];
+      .upload({ files: file, data: { fileInfo: { alternativeText: SEED_ALT_TEXT[name] ?? name, caption: name, name } } }) as UploadResult[];
     const [uploaded] = results;
     if (uploaded) set(entry, key, uploaded.id);
   }
@@ -280,7 +289,7 @@ async function addLocaleIfNotExists(
 async function seedGlobal(): Promise<void> {
   const files: FileMap = {
     favicon:               fileData('favicon.png'),
-    'metadata.shareImage': fileData('undraw-content-team.png'),
+    'metadata.shareImage': fileData('team-workshop.jpeg'),
     'navbar.logo':         fileData('logo.png'),
     'footer.logo':         fileData('logo.png'),
   };
@@ -296,14 +305,14 @@ async function seedGlobal(): Promise<void> {
 
 function getPageFiles(page: PageSeed): FileMap {
   const files: FileMap = {};
-  if (page.slug === '') files['metadata.shareImage'] = fileData('undraw-content-team.png');
+  if (page.slug === '') files['metadata.shareImage'] = fileData('team-workshop.jpeg');
 
   (page.contentSections ?? []).forEach((section, i) => {
     if (section.__component === 'sections.hero') {
-      files[`contentSections.${i}.picture`] = fileData('undraw-content-team.svg');
+      files[`contentSections.${i}.picture`] = fileData('team-workshop.jpeg');
 
     } else if (section.__component === 'sections.feature-rows-group') {
-      const media = [fileData('undraw-design-page.svg'), fileData('undraw-create-page.svg')];
+      const media = [fileData('team-review.jpeg'), fileData('whiteboard-planning.jpeg')];
       (section.features ?? []).forEach((_: unknown, fi: number) => {
         if (media[fi]) files[`contentSections.${i}.features.${fi}.media`] = media[fi];
       });
@@ -320,7 +329,7 @@ function getPageFiles(page: PageSeed): FileMap {
       });
       (section.testimonials ?? []).forEach((_: unknown, ti: number) => {
         files[`contentSections.${i}.testimonials.${ti}.logo`]    = fileData('logo.png');
-        files[`contentSections.${i}.testimonials.${ti}.picture`] = fileData('user.png');
+        files[`contentSections.${i}.testimonials.${ti}.picture`] = fileData('customer-portrait.jpeg');
       });
     }
   });

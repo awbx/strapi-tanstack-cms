@@ -46,7 +46,7 @@ async function assertSignedEntry(url: string | undefined, expected: { path: stri
 }
 
 before(async () => {
-  app = await startStrapi({ env: { CLIENT_URL: `${CLIENT}/`, PREVIEW_SECRET: SECRET } });
+  app = await startStrapi({ env: { CLIENT_URL: `${CLIENT}/`, PREVIEW_CLIENT_URL: `${CLIENT}/`, PREVIEW_SECRET: SECRET } });
   api = client(app.url);
 });
 
