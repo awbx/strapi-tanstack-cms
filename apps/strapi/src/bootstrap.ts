@@ -4,6 +4,8 @@ import { set } from 'lodash';
 import en from '../data/en.json';
 import fr from '../data/fr.json';
 import { leadFormSubmissions } from '../data/lead-form-submissions.json';
+import articles from '../data/articles.json';
+import events from '../data/events.json';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -85,6 +87,11 @@ interface ArticleSeed extends SeedData {
   title: string;
   slug: string;
   excerpt?: string;
+  content?: string;
+  /** Category slug. */
+  category?: string;
+  /** File in data/uploads. */
+  cover?: string;
   author?: string;
   readingTime?: number;
   locale?: string;
@@ -95,6 +102,12 @@ interface EventSeed extends SeedData {
   title: string;
   slug: string;
   excerpt?: string;
+  description?: string;
+  registrationUrl?: string;
+  /** Category slug. */
+  category?: string;
+  /** File in data/uploads. */
+  cover?: string;
   startDate: string;
   endDate?: string;
   location?: string;
@@ -369,9 +382,9 @@ async function seedCollection<T extends SeedData>(model: string, entries: T[]): 
 // ─── Categories ───────────────────────────────────────────────────────────────
 
 const CATEGORIES: CategorySeed[] = [
-  { name: 'Technology', slug: 'technology', description: 'Tech articles and events',  locale: 'en' },
-  { name: 'Business',   slug: 'business',   description: 'Business news and events',   locale: 'en' },
-  { name: 'Community',  slug: 'community',  description: 'Community news and events',  locale: 'en' },
+  { name: 'Technology', slug: 'technology', description: 'Product, engineering and design at Acme', locale: 'en' },
+  { name: 'Business',   slug: 'business',   description: 'How teams plan, run and grow their work',  locale: 'en' },
+  { name: 'Community',  slug: 'community',  description: 'Meetups, talks and stories from our community', locale: 'en' },
 ];
 
 async function seedCategories(): Promise<void> {
@@ -382,68 +395,32 @@ async function seedCategories(): Promise<void> {
 
 // ─── Articles ─────────────────────────────────────────────────────────────────
 
-const ARTICLES: ArticleSeed[] = [
-  {
-    title: 'Getting Started with Strapi',
-    slug: 'getting-started-with-strapi',
-    excerpt: 'Learn how to build your first Strapi application from scratch.',
-    author: 'Editorial Team',
-    readingTime: 5,
-    locale: 'en',
-    metadata: { metaTitle: 'Getting Started with Strapi', metaDescription: 'Learn how to build your first Strapi application.', twitterCardType: 'summary' },
-  },
-  {
-    title: 'Building with TanStack Start',
-    slug: 'building-with-tanstack-start',
-    excerpt: 'A deep dive into server-side rendering with TanStack Start and React 19.',
-    author: 'Editorial Team',
-    readingTime: 8,
-    locale: 'en',
-    metadata: { metaTitle: 'Building with TanStack Start', metaDescription: 'Server-side rendering with TanStack Start.', twitterCardType: 'summary' },
-  },
-];
+/*
+ * Articles and events (data/articles.json, data/events.json): realistic
+ * content to test the site with, in Markdown (Strapi's richtext). `category`
+ * is a category slug, `cover` a file in data/uploads.
+ */
+async function categoryId(slug?: string): Promise<string | undefined> {
+  if (!slug) return undefined;
+  const category = (await strapi.db.query('api::category.category').findOne({ where: { slug } })) as DbEntity | null;
+  return category?.documentId;
+}
+
+async function seedWithCover(model: 'article' | 'event', { category, cover, ...entry }: ArticleSeed | EventSeed): Promise<void> {
+  const data: SeedData = { ...entry, locale: 'en', category: await categoryId(category) };
+  data.metadata ??= { metaTitle: entry.title, metaDescription: entry.excerpt, twitterCardType: 'summary_large_image' };
+  await createIfNotExists(model, { slug: entry.slug }, data, cover ? { coverImage: fileData(cover) } : undefined);
+}
 
 async function seedArticles(): Promise<void> {
-  for (const article of ARTICLES) {
-    await createIfNotExists('article', { slug: article.slug }, article);
-  }
+  // Oldest first: publishing sets publishedAt to now, and the list shows the newest first.
+  for (const article of [...(articles as ArticleSeed[])].reverse()) await seedWithCover('article', article);
 }
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
-const EVENTS: EventSeed[] = [
-  {
-    title: 'Annual Tech Conference 2026',
-    slug: 'annual-tech-conference-2026',
-    excerpt: 'Join us for our annual technology conference covering the latest trends.',
-    startDate: '2026-06-15T09:00:00.000Z',
-    endDate: '2026-06-17T18:00:00.000Z',
-    location: 'San Francisco, CA',
-    eventStatus: 'upcoming',
-    isFeatured: true,
-    organizer: 'Editorial Team',
-    locale: 'en',
-    metadata: { metaTitle: 'Annual Tech Conference 2026', metaDescription: 'Our annual technology conference.', twitterCardType: 'summary' },
-  },
-  {
-    title: 'Community Meetup – March 2026',
-    slug: 'community-meetup-march-2026',
-    excerpt: 'Monthly community meetup for developers and designers.',
-    startDate: '2026-03-28T18:00:00.000Z',
-    endDate: '2026-03-28T21:00:00.000Z',
-    location: 'Online',
-    eventStatus: 'upcoming',
-    isFeatured: false,
-    organizer: 'Community Team',
-    locale: 'en',
-    metadata: { metaTitle: 'Community Meetup – March 2026', metaDescription: 'Monthly community meetup.', twitterCardType: 'summary' },
-  },
-];
-
 async function seedEvents(): Promise<void> {
-  for (const event of EVENTS) {
-    await createIfNotExists('event', { slug: event.slug }, event);
-  }
+  for (const event of events as EventSeed[]) await seedWithCover('event', event);
 }
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
@@ -485,11 +462,15 @@ async function seedNavigations(): Promise<void> {
   // each child's path with its parent's, and a missing one renders "/null/...".
   const footerNav = await ensureNavigation('Footer Navigation', 'footer-nav');
 
-  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Content', type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 1 });
+  const productCol = await ensureNavItem(footerNav, { uiRouterKey: 'product' }, { title: 'Product', type: 'WRAPPER', path: '', uiRouterKey: 'product', menuAttached: false, order: 1 });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-pricing' }, { title: 'Pricing', type: 'INTERNAL', path: '/pricing',      uiRouterKey: 'footer-pricing', order: 1, parent: productCol });
+  await ensureNavItem(footerNav, { uiRouterKey: 'footer-sign-up' }, { title: 'Sign up', type: 'INTERNAL', path: '/auth/sign-up', uiRouterKey: 'footer-sign-up', order: 2, parent: productCol });
+
+  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Resources', type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 2 });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
 
-  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 2 });
+  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 3 });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
 }

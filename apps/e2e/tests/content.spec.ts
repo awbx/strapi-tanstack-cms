@@ -10,8 +10,8 @@ import { expect, test, type Page } from '@playwright/test'
 // rendered with the runtime's defaults would not hydrate.
 test.use({ locale: 'fr-FR', timezoneId: 'Asia/Tokyo' })
 
-const ARTICLE = { slug: 'getting-started-with-strapi', title: 'Getting Started with Strapi' }
-const EVENT = { slug: 'annual-tech-conference-2026', title: 'Annual Tech Conference 2026' }
+const ARTICLE = { slug: 'remote-first-planning', title: 'How we run planning in a remote-first team' }
+const EVENT = { slug: 'spring-meetup-lisbon-2027', title: 'Acme Spring Meetup: Lisbon' }
 
 /*
  * Signed out, the session query (`GET /api/strapi/auth/me`) answers 401/403

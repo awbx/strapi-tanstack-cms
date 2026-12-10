@@ -377,6 +377,43 @@
           ]
         }
       ]
+    },
+    {
+      "slug": "about",
+      "locale": "fr",
+      "shortName": "À propos",
+      "publishedAt": "2021-10-22T08:11:55.490Z",
+      "metadata": {
+        "metaTitle": "À propos d'Acme",
+        "metaDescription": "L'équipe derrière Acme et notre vision du travail.",
+        "twitterCardType": "summary",
+        "twitterUsername": null,
+        "shareImage": null
+      },
+      "contentSections": [
+        {
+          "__component": "sections.rich-text",
+          "content": "# À propos d'Acme\n\nAcme conçoit des logiciels pensés pour les équipes. Nous avons commencé en 2019 avec une idée simple : les outils du quotidien doivent aider à se concentrer, pas réclamer sans cesse notre attention.\n\nAujourd'hui, plus de 2 000 équipes, des studios de cinq personnes aux entreprises de cinq cents, utilisent Acme pour planifier leur travail, publier leurs pages et avancer ensemble.\n\n## Ce que nous défendons\n\n* **Le calme plutôt que l'agitation.** Moins de notifications, des priorités plus claires.\n* **L'écrit d'abord.** Une décision écrite se partage et se relit plus facilement.\n* **Accessible par défaut.** Si quelqu'un ne peut pas l'utiliser, ce n'est pas terminé.\n\n## Qui sommes-nous\n\nNous sommes 48 personnes entre Lisbonne, Paris et Lviv, en télétravail, et nous nous retrouvons chaque trimestre.\n\nEnvie de nous rejoindre ? Nos offres sont publiées dans nos [articles](/articles), et vous pouvez toujours [nous écrire](/contact)."
+        },
+        {
+          "__component": "sections.bottom-actions",
+          "title": "Venez nous rencontrer",
+          "buttons": [
+            {
+              "url": "/events",
+              "newTab": false,
+              "text": "Voir les événements",
+              "type": "primary"
+            },
+            {
+              "url": "/contact",
+              "newTab": false,
+              "text": "Nous contacter",
+              "type": "secondary"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
