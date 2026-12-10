@@ -4,14 +4,18 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { createSerializer, useQueryStates } from 'nuqs'
+import { useDeferredValue } from 'react'
 
+import { EventCard, isPastEvent, type EventSummary } from '@/components/content/event-card'
+import { ListEmpty, ListHeader } from '@/components/content/list-layout'
+import { ContentContainer } from '@/components/layout/content-container'
 import { CategoryFilter, ListPagination } from '@/components/lists/list-controls'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { searchValidator } from '@/lib/search'
-import { formatDate } from '@/lib/utils/date'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { categoryQueries } from './-queries'
-import { eventQueries, eventsSearch, eventStatusColors } from './events/-queries'
+import { eventQueries, eventsSearch } from './events/-queries'
 
 const serialize = createSerializer(eventsSearch)
 // Wrapped in an arrow below: passed directly, the generic call leaves the
@@ -37,69 +41,81 @@ export const Route = createFileRoute('/events/')({
 })
 
 function EventsPage() {
-  const [{ page, category }, setSearch] = useQueryStates(eventsSearch, { history: 'push', scroll: true })
-  const { data: events, meta } = useSuspenseQuery(eventQueries.list({ page, category })).data
+  const [{ page, category }, setSearch] = useQueryStates(eventsSearch, { history: 'push' })
+  // Query with deferred params: React keeps the current list on screen while
+  // the next one loads, instead of suspending to the route's fallback.
+  const deferredPage = useDeferredValue(page)
+  const deferredCategory = useDeferredValue(category)
+  const stale = page !== deferredPage || category !== deferredCategory
+  const { data: events, meta } = useSuspenseQuery(
+    eventQueries.list({ page: deferredPage, category: deferredCategory }),
+  ).data
   const categories = useSuspenseQuery(categoryQueries.list()).data.data
 
+  const categoryName = categories.find((c) => c.slug === deferredCategory)?.name
+  const upcoming = events.filter((event) => !isPastEvent(event))
+  const past = events.filter((event) => isPastEvent(event))
+
   return (
-    <div className="container mx-auto py-16">
-      <h1 className="text-4xl font-bold mb-8">Events</h1>
-      <CategoryFilter
-        categories={categories}
-        value={category}
-        hrefFor={(c) => serialize('/events', { category: c })}
-        onSelect={(c) => void setSearch({ category: c, page: null })}
-      />
+    <ContentContainer className="py-16 sm:py-24">
+      <ListHeader title="Events" description="Talks, meetups and workshops: meet the Acme team in person and online." />
+      <div className="mt-10 mb-12 border-b pb-6 sm:mt-14">
+        <CategoryFilter
+          categories={categories}
+          value={category}
+          hrefFor={(c) => serialize('/events', { category: c })}
+          onSelect={(c) => void setSearch({ category: c, page: null })}
+        />
+      </div>
 
-      {events.length === 0 ? (
-        <p className="text-gray-600">No events found.</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {events.map((event) => (
-            <article key={event.documentId} className="border rounded-lg overflow-hidden">
-              {event.coverImage && (
-                <img
-                  src={normalizeStrapiUrl(event.coverImage.url)}
-                  alt={event.coverImage.alternativeText ?? event.title}
-                  className="w-full h-48 object-cover"
-                />
-              )}
-              <div className="p-6">
-                <div className="flex items-center gap-2 mb-2">
-                  <span
-                    className={`text-xs font-medium px-2 py-1 rounded-full ${eventStatusColors[event.eventStatus] ?? eventStatusColors.upcoming}`}
-                  >
-                    {event.eventStatus}
-                  </span>
-                  {event.isFeatured && (
-                    <span className="text-xs font-medium px-2 py-1 rounded-full bg-yellow-100 text-yellow-800">
-                      Featured
-                    </span>
-                  )}
-                </div>
-                {event.category && <span className="text-sm text-blue-600 font-medium">{event.category.name}</span>}
-                <h2 className="text-xl font-semibold mt-2 mb-3">
-                  <a href={`/events/${event.slug}`} className="hover:text-blue-600">
-                    {event.title}
-                  </a>
-                </h2>
-                {event.excerpt && <p className="text-gray-600 text-sm mb-4">{event.excerpt}</p>}
-                <div className="text-sm text-gray-500 space-y-1">
-                  <div>{formatDate(event.startDate)}</div>
-                  {event.location && <div>{event.location}</div>}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+      <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
+        {events.length === 0 ? (
+          <ListEmpty
+            title={categoryName ? `No ${categoryName} events yet` : 'No events here yet'}
+            description="New events are announced here first. In the meantime, see everything on the calendar."
+          >
+            <Button asChild size="lg">
+              <a
+                href={serialize('/events', {})}
+                onClick={(event) => {
+                  event.preventDefault()
+                  void setSearch({ category: null, page: null })
+                }}
+              >
+                Show all events
+              </a>
+            </Button>
+          </ListEmpty>
+        ) : (
+          <div className="space-y-16">
+            {upcoming.length > 0 && <EventGroup title="Coming up" events={upcoming} hideTitle={past.length === 0} />}
+            {past.length > 0 && <EventGroup title="Past events" events={past} hideTitle={upcoming.length === 0} />}
+          </div>
+        )}
 
-      <ListPagination
-        page={page}
-        pageCount={meta.pagination.pageCount}
-        hrefFor={(p) => serialize('/events', { page: p, category })}
-        onSelect={(p) => void setSearch({ page: p })}
-      />
-    </div>
+        <ListPagination
+          page={deferredPage}
+          pageCount={meta.pagination.pageCount}
+          hrefFor={(p) => serialize('/events', { page: p, category })}
+          onSelect={(p) => void setSearch({ page: p }, { scroll: true })}
+        />
+      </div>
+    </ContentContainer>
+  )
+}
+
+/** A run of events; its heading only shows when the list has both runs. */
+function EventGroup({ title, events, hideTitle }: { title: string; events: EventSummary[]; hideTitle: boolean }) {
+  return (
+    <section aria-label={hideTitle ? title : undefined}>
+      {!hideTitle && <h2 className="mb-6 text-2xl font-semibold">{title}</h2>}
+      <ul className="grid gap-4">
+        {events.map((event) => (
+          <li key={event.slug ?? event.title}>
+            <EventCard event={event} headingLevel={hideTitle ? 'h2' : 'h3'} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

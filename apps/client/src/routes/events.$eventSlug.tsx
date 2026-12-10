@@ -5,11 +5,21 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import { usePreview } from '@/lib/preview/queries'
-import { formatDateTime } from '@/lib/utils/date'
-import { strapiMetadataToMeta } from '@/lib/utils/meta'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
+import { ArrowUpRight, CalendarDays, MapPin, Users } from 'lucide-react'
+import type * as React from 'react'
 
-import { eventQueries, eventStatusColors } from './events/-queries'
+import { BackLink } from '@/components/content/back-link'
+import { CategoryBadge } from '@/components/content/category-badge'
+import { CoverImage } from '@/components/content/cover-image'
+import { DateTile, formatTime, sameDay } from '@/components/content/date-tile'
+import { EventStatus, isPastEvent } from '@/components/content/event-card'
+import { Prose } from '@/components/content/prose'
+import { ContentContainer } from '@/components/layout/content-container'
+import { Button } from '@/components/ui/button'
+import { formatDate, formatDateTime } from '@/lib/utils/date'
+import { strapiMetadataToMeta } from '@/lib/utils/meta'
+
+import { eventQueries } from './events/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
 export const Route = createFileRoute('/events/$eventSlug')({
@@ -36,69 +46,110 @@ function EventDetailPage() {
   const { eventSlug } = Route.useParams()
   const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, usePreview())).data.data[0]
   if (!event) return null
+  const past = isPastEvent(event)
 
   return (
-    <div className="container mx-auto py-16 max-w-3xl">
-      <div className="flex items-center gap-2 mb-4">
-        <span
-          className={`text-sm font-medium px-3 py-1 rounded-full ${eventStatusColors[event.eventStatus] ?? eventStatusColors.upcoming}`}
-        >
-          {event.eventStatus}
-        </span>
-        {event.isFeatured && (
-          <span className="text-sm font-medium px-3 py-1 rounded-full bg-yellow-100 text-yellow-800">Featured</span>
+    <article className="pb-24">
+      <ContentContainer className="pt-12 sm:pt-16 lg:pt-24">
+        <BackLink to="/events">All events</BackLink>
+        <header className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
+          <DateTile date={event.startDate} size="lg" muted={past} />
+          <div className="min-w-0 max-w-4xl">
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+              {event.category && <CategoryBadge>{event.category.name}</CategoryBadge>}
+              <EventStatus event={event} />
+            </div>
+            <h1 className="mt-4 text-4xl leading-[1.05] font-semibold sm:text-5xl lg:text-6xl">{event.title}</h1>
+            {event.excerpt && (
+              <p className="mt-5 max-w-2xl text-pretty text-xl leading-relaxed text-muted-foreground">{event.excerpt}</p>
+            )}
+          </div>
+        </header>
+
+        {event.coverImage && (
+          <CoverImage image={event.coverImage} title={event.title} eager className="mt-12 max-h-[34rem] sm:mt-16" />
         )}
-        {event.category && <span className="text-sm text-blue-600 font-medium">{event.category.name}</span>}
-      </div>
-      <h1 className="text-4xl font-bold mb-6">{event.title}</h1>
-      {event.coverImage && (
-        <img
-          src={normalizeStrapiUrl(event.coverImage.url)}
-          alt={event.coverImage.alternativeText ?? event.title}
-          className="w-full rounded-lg mb-8"
-        />
-      )}
-      <div className="bg-gray-50 rounded-lg p-6 mb-8 space-y-3">
-        <div className="flex gap-3">
-          <span className="font-medium text-gray-700 w-24">Start</span>
-          <span>{formatDateTime(event.startDate)}</span>
+
+        <div className="mt-12 grid gap-12 sm:mt-16 lg:grid-cols-12 lg:gap-16">
+          <aside className="lg:order-last lg:col-span-4">
+            <div className="rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
+              <h2 className="sr-only">Details</h2>
+              <dl className="grid gap-5 text-sm">
+                <Detail icon={CalendarDays} label="When">
+                  <EventWhen start={event.startDate} end={event.endDate} />
+                </Detail>
+                {event.location && (
+                  <Detail icon={MapPin} label="Where">
+                    {event.location}
+                  </Detail>
+                )}
+                {event.organizer && (
+                  <Detail icon={Users} label="Organised by">
+                    {event.organizer}
+                  </Detail>
+                )}
+              </dl>
+              {event.registrationUrl && !past && (
+                <Button asChild size="lg" className="mt-6 w-full">
+                  <a href={event.registrationUrl} target="_blank" rel="noopener noreferrer">
+                    Register
+                    <ArrowUpRight aria-hidden />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </Button>
+              )}
+            </div>
+          </aside>
+          <div className="lg:col-span-8">
+            {event.description ? (
+              <Prose html={event.description} />
+            ) : (
+              <p className="max-w-prose text-lg text-muted-foreground">The full programme will be announced here.</p>
+            )}
+          </div>
         </div>
-        {event.endDate && (
-          <div className="flex gap-3">
-            <span className="font-medium text-gray-700 w-24">End</span>
-            <span>{formatDateTime(event.endDate)}</span>
-          </div>
-        )}
-        {event.location && (
-          <div className="flex gap-3">
-            <span className="font-medium text-gray-700 w-24">Location</span>
-            <span>{event.location}</span>
-          </div>
-        )}
-        {event.organizer && (
-          <div className="flex gap-3">
-            <span className="font-medium text-gray-700 w-24">Organizer</span>
-            <span>{event.organizer}</span>
-          </div>
-        )}
+      </ContentContainer>
+    </article>
+  )
+}
+
+function Detail({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex gap-3">
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div>
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd className="mt-1 font-medium">{children}</dd>
       </div>
-      {event.excerpt && <p className="text-xl text-gray-600 mb-8">{event.excerpt}</p>}
-      {event.description && (
-        <div className="prose prose-lg max-w-none mb-8">
-          {/* TODO: render Lexical rich text nodes */}
-          <p className="text-gray-500 italic">Rich text content rendering not yet implemented.</p>
-        </div>
-      )}
-      {event.registrationUrl && (
-        <a
-          href={event.registrationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block bg-blue-600 text-white px-8 py-3 rounded-lg font-medium hover:bg-blue-700"
-        >
-          Register Now
-        </a>
-      )}
     </div>
+  )
+}
+
+/** One day: the date, then the hours. Several days: start and end, each with its time. */
+function EventWhen({ start, end }: { start: string; end?: string | null }) {
+  if (end && !sameDay(start, end)) {
+    return (
+      <>
+        <span className="block">From {formatDateTime(start)}</span>
+        <span className="block">to {formatDateTime(end)}</span>
+      </>
+    )
+  }
+  const startTime = formatTime(start)
+  return (
+    <>
+      <span className="block">{formatDate(start, 'long')}</span>
+      <span className="block text-muted-foreground">
+        {end ? `${startTime.replace(/ UTC$/, '')} to ${formatTime(end)}` : startTime}
+      </span>
+    </>
   )
 }
