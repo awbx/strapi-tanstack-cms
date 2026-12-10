@@ -2,11 +2,14 @@ import './instrument.server'
 
 import handler from '@tanstack/react-start/server-entry'
 
+import { caches } from '@/lib/cache/caches.server'
 import { reportServerError } from '@/lib/error-tracking/server'
 import { createMetrics } from '@/lib/metrics'
 import { frameAncestorsPolicy, withFrameAncestors } from '@/lib/preview/frame-ancestors'
 
 const metrics = createMetrics()
+// Visitors' pages from memory, Cache-Control on every page (lib/cache/page-cache.ts).
+const pages = caches().pages
 // Only Strapi's admin may frame the pages (its preview pane).
 const frameAncestors = frameAncestorsPolicy({
   STRAPI_PUBLIC_URL: process.env.STRAPI_PUBLIC_URL,
@@ -22,7 +25,7 @@ export default {
   async fetch(req: Request): Promise<Response> {
     return metrics(req, async (request) => {
       try {
-        return withFrameAncestors(await handler.fetch(request), frameAncestors)
+        return await pages.handle(request, async (req) => withFrameAncestors(await handler.fetch(req), frameAncestors))
       } catch (error) {
         reportServerError(error, { mechanism: 'server-entry' }, 'request failed', { path: new URL(request.url).pathname })
         throw error

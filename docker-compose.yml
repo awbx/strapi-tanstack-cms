@@ -83,6 +83,12 @@ services:
       CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-}
       CONTACT_SEND_ACK: ${CONTACT_SEND_ACK:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Purges the client's page cache on publish (README "Caching"); off
+      # without REVALIDATE_SECRET. Every client replica: Docker's DNS returns
+      # each one's address.
+      CLIENT_REVALIDATE_URL: http://client:3000/api/revalidate
+      CLIENT_REVALIDATE_FANOUT: "true"
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     volumes:
       - uploads:/app/apps/strapi/public/uploads
     networks:
@@ -120,6 +126,9 @@ services:
       # read-only Strapi API token for drafts. Server-side only.
       PREVIEW_SECRET: ${PREVIEW_SECRET:-}
       STRAPI_PREVIEW_TOKEN: ${STRAPI_PREVIEW_TOKEN:-}
+      # Page cache (README "Caching"): seconds, 0 = off; Strapi's purge secret.
+      PAGE_CACHE_TTL: ${PAGE_CACHE_TTL:-60}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       # Contact form: Cloudflare Turnstile site key (optional, with Strapi's secret).
       PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
       # Search engines (robots.txt, sitemap, noindex): on only with both set.

@@ -11,6 +11,7 @@ import {
   REFRESH_COOKIE_MAX_AGE,
   type SessionTokens,
 } from './cookies'
+import { caches } from '../cache/caches.server'
 import { createStrapiProxy } from './proxy.server'
 import { createStrapiSession, type SessionChange, type SessionCookies, type StrapiSession } from './strapi-session.server'
 
@@ -36,7 +37,7 @@ export function strapiSession() {
 let sharedProxy: ReturnType<typeof createStrapiProxy> | undefined
 
 export function strapiProxy() {
-  sharedProxy ??= createStrapiProxy({ session: strapiSession() })
+  sharedProxy ??= createStrapiProxy({ session: strapiSession(), readCache: caches().strapi })
   return sharedProxy
 }
 

@@ -52,7 +52,22 @@ const sessionMiddleware: Middleware = {
   onResponse: ({ request, response }) => retryRejected(request, response),
 }
 
+/*
+ * Server: a visitor's read (no Authorization once the session middleware
+ * ran) may come from the in-process Strapi read cache (lib/cache), dropped
+ * when Strapi publishes. Browser: plain fetch.
+ */
+const strapiFetch = createIsomorphicFn()
+  .server((): typeof fetch => async (input, init) => {
+    const request = new Request(input, init)
+    const { caches } = await import('./cache/caches.server')
+    const { response } = await caches().strapi.fetch(request.url, request.method, request.headers, () => fetch(request))
+    return response
+  })
+  .client((): typeof fetch | undefined => undefined)
+
 export const { $api, fetchClient } = createStrapiApi({
   baseUrl: baseUrl(),
   middleware: sessionMiddleware,
+  fetch: strapiFetch(),
 })

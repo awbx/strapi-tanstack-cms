@@ -71,6 +71,9 @@ services:
       JWT_SECRET: e2e-jwt-secret
       # Preview links to the client (CLIENT_URL), signed with this.
       PREVIEW_SECRET: e2e-preview-secret
+      # Purges the client's page cache on publish (apps/e2e/tests/cache.spec.ts).
+      CLIENT_REVALIDATE_URL: http://client:3000/api/revalidate
+      REVALIDATE_SECRET: e2e-revalidate-secret
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURE: "false"
@@ -112,6 +115,8 @@ services:
       # Indexing on, so the e2e checks robots.txt's Sitemap line (seo.spec.ts).
       SITE_URL: http://localhost:3000
       SITE_INDEXING: "true"
+      # Strapi's purge on publish (POST /api/revalidate).
+      REVALIDATE_SECRET: e2e-revalidate-secret
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
       interval: 5s

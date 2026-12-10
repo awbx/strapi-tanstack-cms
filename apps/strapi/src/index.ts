@@ -3,6 +3,9 @@ import { bootstrap } from './bootstrap';
 import { registerE2ERoutes } from './e2e';
 import { guardDrafts } from './utils/preview';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
+import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
+
+let revalidator: Revalidator | undefined;
 
 export default {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,6 +16,8 @@ export default {
     limitRelatedArticles(strapi);
     // Contact messages are read in the admin only: no GraphQL queries or mutations either.
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::contact-message.contact-message').disable();
+    // The client's page cache is purged when public content changes (CLIENT_REVALIDATE_URL).
+    revalidator = registerRevalidation(strapi);
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async bootstrap({ strapi }: { strapi: any }) {
@@ -20,5 +25,6 @@ export default {
     registerE2ERoutes(strapi);
     await describeRelatedArticlesField(strapi);
     await bootstrap();
+    if (revalidator) await startRevalidation(strapi, revalidator);
   },
 };

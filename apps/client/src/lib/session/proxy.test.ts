@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './cookies'
+import { createStrapiReadCache } from '../cache/strapi-read-cache'
 import { createStrapiProxy } from './proxy.server'
 import { createStrapiSession } from './strapi-session.server'
 
@@ -373,5 +374,37 @@ describe('BFF proxy: event streams', () => {
     browser.abort()
     await reader.cancel().catch(() => {})
     await vi.waitFor(() => expect(closed).toBe(1))
+  })
+})
+
+describe('BFF proxy: visitor reads cache', () => {
+  function cached(handler: Handler) {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => handler(new URL(String(input)), init))
+    const session = createStrapiSession({ upstream: STRAPI, fetch: fetchMock as typeof fetch })
+    const readCache = createStrapiReadCache({ ttlSeconds: 60, maxEntries: 10, maxBytes: 1024 * 1024 })
+    return { proxy: createStrapiProxy({ session, readCache }), fetchMock, readCache }
+  }
+
+  it('answers a visitor GET from the cache the second time', async () => {
+    const { proxy, fetchMock, readCache } = cached(strapi())
+    const first = await proxy(browserRequest('articles?page=2', { cookies: { cms_locale: 'fr' } }))
+    expect(await first.json()).toEqual({ data: { path: '/api/articles', auth: false } })
+    await vi.waitFor(() => expect(readCache.stats.entries).toBe(1))
+    const second = await proxy(browserRequest('articles?page=2'))
+    expect(await second.json()).toEqual({ data: { path: '/api/articles', auth: false } })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('never caches a signed-in read nor serves it a visitor answer', async () => {
+    const { proxy, fetchMock, readCache } = cached(strapi())
+    await (await proxy(browserRequest('articles'))).json()
+    await vi.waitFor(() => expect(readCache.stats.entries).toBe(1))
+    const signedIn = await proxy(browserRequest('articles', { cookies: { [ACCESS_COOKIE]: NEW } }))
+    expect(await signedIn.json()).toEqual({ data: { path: '/api/articles', auth: true } })
+    expect(signedIn.headers.get('cache-control')).toBe('private, no-store')
+    await (await proxy(browserRequest('auth/me'))).json()
+    await (await proxy(browserRequest('auth/me'))).json()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(readCache.stats.entries).toBe(1)
   })
 })

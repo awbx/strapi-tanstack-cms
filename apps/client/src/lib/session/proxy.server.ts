@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 
 import { ACCESS_COOKIE, isSecureRequest, parseCookies, REFRESH_COOKIE, sessionSetCookies } from './cookies'
 import { type StrapiSession, StrapiUnavailableError } from './strapi-session.server'
+import type { StrapiReadCache } from '../cache/strapi-read-cache'
 
 /*
  * The browser's way to Strapi: /api/strapi/<path> → STRAPI_INTERNAL_URL/api/<path>.
@@ -71,6 +72,8 @@ export interface StrapiProxyOptions {
   session: StrapiSession
   /** Where the proxy is mounted. */
   prefix?: string
+  /** Visitors' GETs (no session) answered from here when cached (lib/cache). */
+  readCache?: StrapiReadCache
 }
 
 function strapiError(status: number, name: string, message: string) {
@@ -103,7 +106,7 @@ function isStreamedBody(request: Request) {
   return !Number.isFinite(length) || length > MAX_BUFFERED_BODY
 }
 
-export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiProxyOptions) {
+export function createStrapiProxy({ session, prefix = '/api/strapi/', readCache }: StrapiProxyOptions) {
   return async function proxy(request: Request): Promise<Response> {
     // The raw (still percent-encoded) path, not the router's decoded splat.
     const { pathname, search } = new URL(request.url)
@@ -142,9 +145,8 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiPr
     const tokens = { jwt: cookies.get(ACCESS_COOKIE) || undefined, refreshToken: cookies.get(REFRESH_COOKIE) || undefined }
     const hasSession = Boolean(tokens.jwt || tokens.refreshToken)
 
-    let result: Awaited<ReturnType<StrapiSession['send']>>
-    try {
-      result = await session.send(
+    const send = () =>
+      session.send(
         url.toString(),
         // duplex is required by fetch for a streamed body.
         {
@@ -159,6 +161,21 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiPr
         tokens,
         { replayable },
       )
+
+    let result: Awaited<ReturnType<StrapiSession['send']>>
+    try {
+      if (readCache && !hasSession && method === 'GET') {
+        // A visitor's read: the same for every visitor, so possibly cached.
+        let change: Awaited<ReturnType<StrapiSession['send']>>['change']
+        const { response } = await readCache.fetch(url.toString(), method, headers, async () => {
+          const sent = await send()
+          change = sent.change
+          return sent.response
+        })
+        result = { response, change }
+      } else {
+        result = await send()
+      }
     } catch (error) {
       if (error instanceof StrapiUnavailableError) {
         return strapiError(502, 'BadGatewayError', 'Strapi is unavailable')
