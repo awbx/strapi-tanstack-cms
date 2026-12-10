@@ -4,6 +4,7 @@ import { Link as TanStackLink } from '@tanstack/react-router'
 import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
+import { LanguageSwitch } from '@/components/i18n/language-switch'
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
@@ -109,6 +110,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
+            <LanguageSwitch />
             <AccountLink />
             {headerButton && <ButtonLink {...headerButton} size="sm" />}
           </div>
@@ -133,6 +135,9 @@ export function Navbar({ items, logo, button }: NavbarProps) {
                 ))}
               </nav>
               <div className="flex flex-col gap-3 border-t bg-muted/60 px-6 py-6">
+                <div className="flex items-center empty:hidden">
+                  <LanguageSwitch align="start" className="-ml-3" onNavigate={close} />
+                </div>
                 <div onClick={close}>
                   <AccountLink
                     className={cn(
