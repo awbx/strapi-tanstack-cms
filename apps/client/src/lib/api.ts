@@ -26,8 +26,30 @@ const withSession = createIsomorphicFn()
   })
   .client(async (request: Request) => request)
 
+/*
+ * A read whose token Strapi rejects (expired, revoked, signed with an old
+ * secret): refreshed and retried, or answered as a visitor's with the
+ * session cookies cleared when the session is over, like the BFF proxy does.
+ * Without it a dead session cookie turned every server-rendered page into a 401.
+ */
+const retryRejected = createIsomorphicFn()
+  .server(async (request: Request, response: Response) => {
+    const method = request.method.toUpperCase()
+    if (response.status !== 401 || !request.headers.has('authorization') || (method !== 'GET' && method !== 'HEAD')) {
+      return response
+    }
+    const { fetchStrapiAsUser } = await import('./session/session.server')
+    const url = new URL(request.url)
+    const headers = new Headers(request.headers)
+    headers.delete('authorization')
+    await response.body?.cancel()
+    return fetchStrapiAsUser(`${url.pathname}${url.search}`, { method, headers })
+  })
+  .client(async (_request: Request, response: Response) => response)
+
 const sessionMiddleware: Middleware = {
   onRequest: ({ request }) => withSession(request),
+  onResponse: ({ request, response }) => retryRejected(request, response),
 }
 
 export const { $api, fetchClient } = createStrapiApi({
