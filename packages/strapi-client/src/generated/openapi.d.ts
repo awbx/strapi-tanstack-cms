@@ -835,6 +835,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["auth-extras/put/auth_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/navigation/render/{idOrSlug}": {
         parameters: {
             query?: never;
@@ -8736,6 +8752,15 @@ export interface operations {
                             createdAt: string;
                             updatedAt: string;
                             publishedAt?: string | null;
+                            firstName?: string | null;
+                            lastName?: string | null;
+                            jobTitle?: string | null;
+                            company?: string | null;
+                            teamSize?: ("solo" | "small" | "medium" | "large" | "enterprise") | null;
+                            language?: ("en" | "fr" | "uk") | null;
+                            newsletter?: boolean | null;
+                            interests?: string[] | null;
+                            profileCompletedAt?: string | null;
                             role: {
                                 type: string;
                                 name: string;
@@ -8815,6 +8840,114 @@ export interface operations {
                             verifiedAt?: string | null;
                             createdAt: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "auth-extras/put/auth_profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    firstName?: string;
+                    lastName?: string;
+                    username?: string;
+                    jobTitle?: string | null;
+                    company?: string | null;
+                    teamSize?: (("solo" | "small" | "medium" | "large" | "enterprise") | "") | null;
+                    /** @enum {string} */
+                    language?: "en" | "fr" | "uk";
+                    newsletter?: boolean;
+                    interests?: ("technology" | "business" | "community")[];
+                    complete?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user: {
+                            id: number;
+                            documentId: string;
+                            username: string;
+                            email: string;
+                            provider: string;
+                            confirmed: boolean;
+                            blocked: boolean;
+                            phoneNumber?: string | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            publishedAt?: string | null;
+                            firstName?: string | null;
+                            lastName?: string | null;
+                            jobTitle?: string | null;
+                            company?: string | null;
+                            teamSize?: ("solo" | "small" | "medium" | "large" | "enterprise") | null;
+                            language?: ("en" | "fr" | "uk") | null;
+                            newsletter?: boolean | null;
+                            interests?: string[] | null;
+                            profileCompletedAt?: string | null;
+                            role: {
+                                type: string;
+                                name: string;
+                            } | null;
+                        };
                     };
                 };
             };
