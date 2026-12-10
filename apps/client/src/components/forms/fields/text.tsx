@@ -36,7 +36,12 @@ export function TextField<TFieldValues extends FieldValues = FieldValues, TName 
         <FormItem className={cn(hidden && 'hidden')}>
           <FieldLabel label={label} required={props.required} />
           <FormControl>
-            <Input className={cn('w-full', className)} {...props} {...field} value={field.value ?? ''} />
+            <Input
+              className={cn('bg-card aria-invalid:border-destructive h-11 w-full', className)}
+              {...props}
+              {...field}
+              value={field.value ?? ''}
+            />
           </FormControl>
           {description && <FormDescription>{description}</FormDescription>}
           <FormMessage />

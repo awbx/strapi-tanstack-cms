@@ -11,15 +11,15 @@ interface StepLayoutProps {
 
 export function StepLayout({ title, description, children, footer }: StepLayoutProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+    <Card className="rounded-2xl shadow-xs">
+      <CardHeader className="px-5 pt-6 sm:px-8 sm:pt-7">
+        <CardTitle className="font-display">{title}</CardTitle>
+        {description && <CardDescription className="text-pretty">{description}</CardDescription>}
       </CardHeader>
-      <CardContent>
-        <div className="grid gap-4 md:grid-cols-2">{children}</div>
+      <CardContent className="px-5 sm:px-8">
+        <div className="grid gap-5 md:grid-cols-2">{children}</div>
       </CardContent>
-      <CardFooter>{footer}</CardFooter>
+      <CardFooter className="border-t px-5 pt-6 sm:px-8">{footer}</CardFooter>
     </Card>
   )
 }

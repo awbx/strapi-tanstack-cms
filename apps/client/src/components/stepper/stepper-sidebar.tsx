@@ -27,7 +27,7 @@ export function StepperSidebar<TId extends string>({ title, entries, handle }: S
             aria-current={entry.state === 'active' ? 'step' : undefined}
             onClick={() => handle.current?.jump(entry.id)}
             className={cn(
-              'flex w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm transition-colors',
+              'focus-visible:ring-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
               entry.state === 'active' && 'bg-primary/10 text-primary font-medium',
               interactive && 'hover:bg-accent',
               entry.state === 'locked' && 'text-muted-foreground cursor-not-allowed',

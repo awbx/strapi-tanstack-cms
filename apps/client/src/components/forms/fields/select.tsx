@@ -52,7 +52,7 @@ export function SelectField<TFieldValues extends FieldValues = FieldValues, TNam
           <FieldLabel label={label} required={props.required} />
           <Select {...props} name={field.name} disabled={field.disabled} value={field.value ?? ''} onValueChange={field.onChange}>
             <FormControl>
-              <SelectTrigger className={cn('w-full', className)} onBlur={field.onBlur} ref={field.ref}>
+              <SelectTrigger className={cn('bg-card aria-invalid:border-destructive h-11 w-full', className)} onBlur={field.onBlur} ref={field.ref}>
                 <SelectValue placeholder={placeholder} />
               </SelectTrigger>
             </FormControl>
