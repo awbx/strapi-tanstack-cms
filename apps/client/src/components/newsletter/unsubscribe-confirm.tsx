@@ -5,6 +5,7 @@
  * (RFC 8058) posts straight to the endpoint and never sees this page.
  */
 import { MailMinus } from 'lucide-react'
+import { useHydrated } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { HomeButton, NewsletterStatus } from '@/components/newsletter/newsletter-status'
@@ -28,6 +29,7 @@ export function UnsubscribeConfirm(props: { token?: string; onDone: () => void; 
 
 function UnsubscribeView({ token, onDone, unsubscribe }: { token?: string; onDone: () => void; unsubscribe: Unsubscribe }) {
   const copy = newsletterCopy(useLocale().locale)
+  const hydrated = useHydrated()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -53,7 +55,7 @@ function UnsubscribeView({ token, onDone, unsubscribe }: { token?: string; onDon
       title={copy.unsubscribe.title}
       action={
         token ? (
-          <Button size="lg" onClick={() => void confirm()} disabled={busy} aria-busy={busy}>
+          <Button size="lg" onClick={() => void confirm()} disabled={busy || !hydrated} aria-busy={busy}>
             {busy ? copy.unsubscribe.working : copy.unsubscribe.button}
           </Button>
         ) : (
