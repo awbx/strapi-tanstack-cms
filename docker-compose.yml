@@ -21,7 +21,7 @@ x-service: &service
 services:
   db:
     <<: *service
-    image: postgres:17.11-trixie@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
+    image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     environment:
       POSTGRES_USER: ${DATABASE_USERNAME:?set DATABASE_USERNAME in .env}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
@@ -162,7 +162,7 @@ services:
 
   proxy:
     <<: *service
-    image: nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:442753882674b49ae2c1de83ed67896131c0777f56df5005e356e62bc3f7e7ce
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     # Defaults to loopback: put a TLS-terminating host proxy in front of it.
     # Set PROXY_BIND_ADDRESS=0.0.0.0 only when this container is the public edge.
     ports:

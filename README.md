@@ -59,9 +59,9 @@ cms/
 ### Prerequisites
 
 - **Node.js 22+**
-- **pnpm 12** — the version is pinned via `packageManager: pnpm@12.3.4` in
-  `package.json`. Install or upgrade with `pnpm self-update 12.3.4` (or
-  `curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.3.4 sh -`).
+- **pnpm 12** — the version is pinned via `packageManager: pnpm@12.28.0` in
+  `package.json`. Install or upgrade with `pnpm self-update 12.28.0` (or
+  `curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.28.0 sh -`).
   pnpm 12 reads settings (e.g. `allowBuilds`) from `pnpm-workspace.yaml`, not
   from the `pnpm` field of `package.json`.
 
