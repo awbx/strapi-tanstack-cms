@@ -5,6 +5,7 @@
  * homepage layout.
  */
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { after, before, describe, it } from 'node:test';
 
 import { client, startStrapi } from './harness.ts';
@@ -18,6 +19,8 @@ const MESSAGE = 'api::contact-message.contact-message';
 const LEAD = 'api::lead-form-submission.lead-form-submission';
 const USER = 'plugin::users-permissions.user';
 const READ = 'plugin::content-manager.explorer.read';
+/** The installed Strapi: the system widget reports it. */
+const STRAPI_VERSION: string = createRequire(import.meta.url)('@strapi/strapi/package.json').version;
 
 let app: Awaited<ReturnType<typeof startStrapi>>;
 let api: ReturnType<typeof client>;
@@ -25,6 +28,7 @@ let superToken: string;
 let editorToken: string;
 
 const get = (path: string, token = superToken) => api.get(path, { token });
+const workflowExample = () => Boolean(app.strapi.plugin('workflow-example'));
 const stats = async (widget: string, token = superToken) => {
   const res = await get(`/dashboard-stats/${widget}`, token);
   assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -255,7 +259,7 @@ describe('dashboard stats routes', () => {
     const res = await get('/dashboard-stats/system');
     assert.equal(res.status, 200);
     const data = res.body.data;
-    assert.equal(data.strapiVersion, '5.65.0');
+    assert.equal(data.strapiVersion, STRAPI_VERSION);
     assert.equal(data.nodeVersion, process.version);
     assert.equal(data.environment, 'test');
     assert.match(data.database, /^SQLite /);
@@ -328,9 +332,14 @@ describe('default homepage layout', () => {
       'plugin::dashboard-stats.users',
       'plugin::dashboard-stats.media',
       'plugin::dashboard-stats.system',
+      // The example workflow's queue, when that plugin is on (FEATURES.workflowExample).
+      ...(workflowExample() ? ['plugin::workflow-example.requests'] : []),
     ]);
     rows(res.body.data.widgets);
-    assert.deepEqual(res.body.data.widgets.map((w: { width: number }) => w.width), [6, 6, 8, 4, 6, 6, 6, 6, 12]);
+    assert.deepEqual(
+      res.body.data.widgets.map((w: { width: number }) => w.width),
+      [6, 6, 8, 4, 6, 6, 6, 6, ...(workflowExample() ? [6, 6] : [12])],
+    );
   });
 
   it('leaves out what a role cannot read and still fills the rows', async () => {
