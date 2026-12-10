@@ -179,6 +179,23 @@ describe("other calls go through the fetch client", () => {
     ]);
   });
 
+  it("updateProfile puts the profile, tells listeners, and refuses protected fields locally", async () => {
+    const completed = { ...user, firstName: "Ada", profileCompletedAt: "2026-12-01T00:00:00.000Z", role: { type: "member", name: "Member" } };
+    const { authClient, requests } = setup(() => Response.json({ user: completed }));
+    const listener = vi.fn();
+    authClient.onSessionChange(listener);
+
+    const result = await authClient.updateProfile({ firstName: "Ada", complete: true });
+    expect(result.data?.user.profileCompletedAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(`${requests[0]!.method} ${path(requests[0]!)}`).toBe("PUT /api/strapi/auth/profile");
+    expect(await requests[0]!.json()).toEqual({ firstName: "Ada", complete: true });
+    expect(listener).toHaveBeenCalledWith({ user: expect.objectContaining({ firstName: "Ada" }) });
+
+    const refused = await authClient.updateProfile({ firstName: "Ada", role: 1 } as never);
+    expect(refused.error?.error.name).toBe("ValidationError");
+    expect(requests).toHaveLength(1);
+  });
+
   it("getSession reads GET /auth/me (role type and name) and is null when signed out", async () => {
     let signedIn = true;
     const { authClient, requests } = setup(() =>

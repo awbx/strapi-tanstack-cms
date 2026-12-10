@@ -15,6 +15,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   oauthCallbackSchema,
+  profileUpdateSchema,
   resetPasswordSchema,
   sendEmailConfirmationSchema,
   signInEmailSchema,
@@ -23,6 +24,7 @@ import {
   type ChangePassword,
   type ForgotPassword,
   type OAuthCallback,
+  type ProfileUpdate,
   type ResetPassword,
   type SendEmailConfirmation,
   type SignInEmail,
@@ -142,6 +144,12 @@ export interface CoreAuthClient {
   sendVerificationEmail(input: SendEmailConfirmation): Promise<AuthResult<{ ok: true }>>;
   /** Signed in: adds an OAuth provider to the account (same grant flow as `signIn.social`). */
   linkSocial(input: SignInSocial): Promise<AuthResult<{ url: string; redirect: true }>>;
+  /**
+   * Signed in: updates the user's own profile (`PUT /auth/profile`); with
+   * `complete: true` Strapi marks it complete once every required field
+   * holds. The session follows.
+   */
+  updateProfile(input: ProfileUpdate): Promise<AuthResult<{ user: SessionUser }>>;
   /** The account's sign-in methods (auth-extras identities). */
   listAccounts(): Promise<AuthResult<AuthIdentity[]>>;
   /**
@@ -298,6 +306,12 @@ export function createStrapiAuthClient<const Plugins extends readonly AnyPlugin[
         fromFetch(fetchClient.POST("/auth/send-email-confirmation", { body }), () => ({ ok: true as const })),
       ),
     linkSocial: social,
+    updateProfile: (input) =>
+      run(profileUpdateSchema, input, async (body) => {
+        const result = await fromFetch(fetchClient.PUT("/auth/profile", { body }), (data) => ({ user: toSessionUser(data.user) }));
+        if (result.data) sessionChanged({ user: result.data.user });
+        return result;
+      }),
     listAccounts: () =>
       fromFetch(fetchClient.GET("/auth/identities"), (body) => (body as { data: AuthIdentity[] }).data),
     listSessions: () =>
