@@ -1,0 +1,80 @@
+{
+  "en": {
+    "enabled": true,
+    "policyVersion": 1,
+    "title": "Cookies on this site",
+    "text": "We use cookies that the site needs to work. With your permission we would also like to remember your preferences, measure how the site is used and show embedded videos, which set cookies of their own. You can change your choice at any time from **Cookie settings** at the bottom of every page.",
+    "privacyLink": { "text": "Privacy notice", "url": "/privacy", "newTab": false },
+    "categories": [
+      {
+        "category": "necessary",
+        "title": "Strictly necessary",
+        "description": "Needed for the site to work: your sign-in session, the language you picked, security, and remembering this choice. They cannot be switched off."
+      },
+      {
+        "category": "preferences",
+        "title": "Preferences",
+        "description": "Remember choices that make the site more convenient for you, such as hiding an announcement you have already read."
+      },
+      {
+        "category": "analytics",
+        "title": "Analytics",
+        "description": "Count visits and see which pages are read, so we can improve the site. The figures are aggregated and never used to identify you."
+      },
+      {
+        "category": "marketing",
+        "title": "Marketing and embedded content",
+        "description": "Content from other sites, such as YouTube videos. Those sites may set cookies and track you across the web."
+      }
+    ],
+    "acceptAllLabel": "Accept all",
+    "rejectAllLabel": "Reject all",
+    "customizeLabel": "Customize",
+    "saveLabel": "Save choices",
+    "settingsTitle": "Cookie settings",
+    "settingsLinkLabel": "Cookie settings",
+    "alwaysOnLabel": "Always on",
+    "gpcNotice": "Your browser sends a Global Privacy Control signal, so analytics and marketing start switched off. You can still turn them on here.",
+    "videoNotice": "This video is hosted by YouTube, which sets cookies when it loads.",
+    "loadVideoLabel": "Load video (sets cookies)"
+  },
+  "fr": {
+    "enabled": true,
+    "policyVersion": 1,
+    "title": "Les cookies sur ce site",
+    "text": "Nous utilisons les cookies dont le site a besoin pour fonctionner. Avec votre accord, nous aimerions aussi retenir vos préférences, mesurer l’audience du site et afficher les vidéos intégrées, qui déposent leurs propres cookies. Vous pouvez changer d’avis à tout moment avec **Paramètres des cookies** en bas de chaque page.",
+    "privacyLink": { "text": "Politique de confidentialité", "url": "/privacy", "newTab": false },
+    "categories": [
+      {
+        "category": "necessary",
+        "title": "Strictement nécessaires",
+        "description": "Indispensables au fonctionnement du site : votre session de connexion, la langue choisie, la sécurité et la mémorisation de ce choix. Ils ne peuvent pas être désactivés."
+      },
+      {
+        "category": "preferences",
+        "title": "Préférences",
+        "description": "Retiennent des choix qui rendent le site plus pratique, comme masquer une annonce déjà lue."
+      },
+      {
+        "category": "analytics",
+        "title": "Mesure d’audience",
+        "description": "Comptent les visites et les pages lues pour améliorer le site. Les chiffres sont agrégés et ne servent jamais à vous identifier."
+      },
+      {
+        "category": "marketing",
+        "title": "Marketing et contenus intégrés",
+        "description": "Contenus d’autres sites, comme les vidéos YouTube. Ces sites peuvent déposer des cookies et vous suivre sur le web."
+      }
+    ],
+    "acceptAllLabel": "Tout accepter",
+    "rejectAllLabel": "Tout refuser",
+    "customizeLabel": "Personnaliser",
+    "saveLabel": "Enregistrer mes choix",
+    "settingsTitle": "Paramètres des cookies",
+    "settingsLinkLabel": "Paramètres des cookies",
+    "alwaysOnLabel": "Toujours actifs",
+    "gpcNotice": "Votre navigateur envoie un signal Global Privacy Control : la mesure d’audience et le marketing sont donc désactivés. Vous pouvez tout de même les activer ici.",
+    "videoNotice": "Cette vidéo est hébergée par YouTube, qui dépose des cookies à son chargement.",
+    "loadVideoLabel": "Charger la vidéo (dépose des cookies)"
+  }
+}

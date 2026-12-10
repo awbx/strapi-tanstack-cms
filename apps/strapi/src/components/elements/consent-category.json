@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_elements_consent_categories",
+  "info": {
+    "name": "ConsentCategory",
+    "displayName": "Consent category",
+    "icon": "shield",
+    "description": "A cookie category in the consent dialog"
+  },
+  "options": {},
+  "attributes": {
+    "category": {
+      "type": "enumeration",
+      "enum": ["necessary", "preferences", "analytics", "marketing"],
+      "required": true
+    },
+    "title": {
+      "type": "string",
+      "required": true,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "text",
+      "maxLength": 600
+    }
+  }
+}

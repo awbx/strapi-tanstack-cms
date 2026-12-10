@@ -8,6 +8,7 @@ import articles from '../data/articles.json';
 import articlesFr from '../data/articles.fr.json';
 import events from '../data/events.json';
 import eventsFr from '../data/events.fr.json';
+import cookieConsent from '../data/cookie-consent.json';
 import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -161,6 +162,7 @@ async function seed() {
   await ensureLocale('fr', 'French (fr)');
   await ensureContentPermissions();
   await seedGlobal();
+  await seedCookieConsent();
   await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])]);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
@@ -200,6 +202,8 @@ export async function ensureContentPermissions(): Promise<void> {
 
   const content: Record<string, string[]> = {
     global:                  ['find'],
+    // The cookie banner's texts and policy version (apps/client/src/lib/consent).
+    'cookie-consent':        ['find'],
     page:                    ['find', 'findOne'],
     'lead-form-submission':  ['create'],
     // `related`: GET /api/articles/:slug/related (routes/related.ts).
@@ -348,6 +352,18 @@ async function seedGlobal(): Promise<void> {
 
   const docId = await createIfNotExists('global', {}, enGlobal, { ...files });
   if (docId) await addLocaleIfNotExists('global', docId, 'fr', frGlobal, { ...files });
+}
+
+// ─── Cookie consent ───────────────────────────────────────────────────────────
+
+/**
+ * The cookie banner's texts (data/cookie-consent.json), in English and French.
+ * A database that predates the type gets them at its next boot, like Global:
+ * only when there is no entry (or no version in a locale) yet.
+ */
+async function seedCookieConsent(): Promise<void> {
+  const docId = await createIfNotExists('cookie-consent', {}, cookieConsent.en);
+  if (docId) await addLocaleIfNotExists('cookie-consent', docId, 'fr', cookieConsent.fr);
 }
 
 // ─── Pages ────────────────────────────────────────────────────────────────────
