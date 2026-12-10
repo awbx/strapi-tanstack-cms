@@ -47,7 +47,7 @@ describe('schema.json model', async () => {
   it('sections are the members of the page dynamic zone', () => {
     const page = models.find((m) => m.uid === 'api::page.page')!
     expect([...sectionUids(models)].sort()).toEqual([...page.attributes.contentSections.components!].sort())
-    expect(sectionUids(models).size).toBe(11)
+    expect(sectionUids(models).size).toBe(12)
   })
 
   it('a dynamic-zone member outside sections/ is a section; a sections/ component outside it is not', () => {
@@ -71,7 +71,7 @@ describe('schema.json model', async () => {
   it('groups components by category', () => {
     const counts: Record<string, number> = {}
     for (const c of componentSchemas(models)) counts[c.category] = (counts[c.category] ?? 0) + 1
-    expect(counts).toEqual({ elements: 8, layout: 2, links: 3, meta: 1, sections: 11 })
+    expect(counts).toEqual({ elements: 8, layout: 2, links: 3, meta: 1, sections: 12 })
   })
 })
 
