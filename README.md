@@ -395,6 +395,49 @@ admin and it shows up in the language switch within five minutes.
 - UI strings (buttons, labels) are English: the client has no string
   translation system.
 
+## 📰 Related articles
+
+Every article page ends with **Related articles**: three cards, server-rendered,
+hidden when there are none. Strapi decides which ones.
+
+- **Editors** pick up to three on an article (`relatedArticles`, a one-way
+  manyToMany self relation: picking B on A does not put A on B). The admin
+  shows "Up to 3; the rest is filled automatically" under the field. A fourth
+  is refused with a ValidationError on the field
+  (`apps/strapi/src/utils/related-articles.ts`, a Document Service middleware
+  that counts after the write, in a transaction, so `connect`/`disconnect`/`set`
+  are all covered).
+- **Languages and drafts**: in Strapi 5 every relation of a localized type is
+  localized (there is no per-relation switch), so each language version has
+  its own picks, linked to the picked articles' versions in that same language;
+  a French version starts with none and gets automatic suggestions. Draft and
+  published versions have their own links too: the site reads the published
+  version's, and those only point to published articles. A pick that is
+  republished stays picked; a pick that was a draft when the article was
+  published shows up after the article is published again.
+- **`GET /api/articles/:slug/related?locale=fr&limit=3`** (`limit` 1–6, default 3;
+  `locale` defaults to Strapi's default locale) answers `{ data: Article[] }`
+  with the list's card fields (title, slug, excerpt, author, reading time,
+  `publishedAt`, locale, cover, category). Filled in this order, published
+  articles in that locale only, never the article itself, no duplicates:
+  1. the editor's picks, in their order;
+  2. the same category's, newest first;
+  3. the newest articles.
+
+  At most three small queries (the article with its picks, then one per step
+  still needed, each limited to the places left). 404 when the article has no
+  published version in that locale, 400 on a bad `limit`. Public like the
+  other article reads (the seed grants `api::article.article.related` to every
+  role). Its schemas are in `@cms/strapi-schemas/articles`, so it is in the
+  OpenAPI spec and typed in `$api`.
+- **Client**: the article route's loader prefetches
+  `articleQueries.related(slug, locale)` (`apps/client/src/routes/articles/-queries.ts`)
+  in the served version's language, the default locale's on a fallback page.
+  In preview mode the section shows published articles only (a draft-only
+  article has none). Links keep the page's prefix.
+- **Seed**: `related` (slugs) in `data/articles.json` on two articles, set
+  when they are created; an existing database keeps what it has.
+
 ## ✉️ Contact form
 
 Editors add a **Contact form** section (`sections.contact-form`: title,
