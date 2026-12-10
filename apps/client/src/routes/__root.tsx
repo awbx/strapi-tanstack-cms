@@ -11,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { TopLoader } from "@/components/layout/top-loader";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -73,6 +74,7 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
+        <TopLoader />
         <NuqsAdapter>
           {global?.notificationBanner?.text && (
             <div className="bg-blue-600 text-white text-center py-2 text-sm">
