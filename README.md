@@ -367,7 +367,9 @@ process (`apps/client/src/lib/cache`):
   `PAGE_CACHE_TTL` seconds (60), keyed on the URL (locale prefix and query
   string included), the public origin, and the two cookies that only change
   what a visitor sees: `cms_locale` (the language switch, for `/`) and
-  `cms_banner_dismissed`. Concurrent misses of a page render it once.
+  `cms_banner_dismissed`, plus the cookie choices (`cms_consent`, as policy
+  version and choices only, so a few variants; with no answer yet, the
+  `Sec-GPC` header instead). Concurrent misses of a page render it once.
 - **Strapi reads:** GETs made without credentials, by the server render and
   by the BFF proxy (`/api/strapi/*`, client-side navigation of visitors), for
   the same TTL. Signed-in reads and the `auth`/`users` routes are never kept.
@@ -387,7 +389,7 @@ Headers:
 
 | Response | `Cache-Control` |
 | --- | --- |
-| A visitor's page | `public, max-age=0, s-maxage=60, stale-while-revalidate=300`, `Vary: Cookie` |
+| A visitor's page | `public, max-age=0, s-maxage=60, stale-while-revalidate=300`, `Vary: Cookie, Sec-GPC` |
 | Signed-in, preview, sign-in and account pages; anything setting a cookie | `private, no-store` |
 | `/assets/*` (hashed build files) | `public, max-age=31536000, immutable` (Nitro) |
 | Uploads (`/strapi/uploads/`, compose nginx) | `public, max-age=86400` |

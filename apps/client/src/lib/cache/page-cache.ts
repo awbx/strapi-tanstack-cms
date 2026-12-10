@@ -1,3 +1,4 @@
+import { CONSENT_COOKIE, consentCacheKey } from '@/lib/consent/cookie'
 import { ResponseCache, type CacheStatus } from './response-cache'
 
 /**
@@ -12,6 +13,10 @@ import { ResponseCache, type CacheStatus } from './response-cache'
  * - the site's own cookies (`cms_*`):
  *   - the language switch's choice and the dismissed announcement bar only
  *     change what a visitor sees: their values are in the key;
+ *   - the cookie choices (`cms_consent`): the banner and consent-gated
+ *     content; in the key as policy version and choices only (not the time
+ *     or id), so there are a handful of variants. With no answer yet, the
+ *     Sec-GPC header (it answers for the visitor) is in the key instead;
  *   - every other one (the session, preview mode, the profile skip, the
  *     OAuth return path, any added later) makes the response personal: never
  *     cached, `Cache-Control: private, no-store`;
@@ -58,15 +63,21 @@ export function pagePolicy(request: Request): PagePolicy {
   if (request.headers.has('authorization')) return { cache: false, private: true }
 
   const vary = new Map<string, string>()
+  let consentCookie: string | null = null
   for (const [name, value] of cookiePairs(request.headers.get('cookie'))) {
     if (!name.startsWith(APP_COOKIE_PREFIX)) continue
+    if (name === CONSENT_COOKIE) {
+      consentCookie = value
+      continue
+    }
     if (!(VARY_COOKIES as readonly string[]).includes(name)) return { cache: false, private: true }
     if (value) vary.set(name, value)
   }
 
   const proto = firstValue(request.headers.get('x-forwarded-proto')) ?? url.protocol.replace(/:$/, '')
   const host = firstValue(request.headers.get('x-forwarded-host')) ?? url.host
-  const cookies = VARY_COOKIES.map((name) => `${name}=${vary.get(name) ?? ''}`).join(';')
+  const consent = consentCacheKey(consentCookie, request.headers.get('sec-gpc'))
+  const cookies = VARY_COOKIES.map((name) => `${name}=${vary.get(name) ?? ''}`).join(';') + (consent ? `;${CONSENT_COOKIE}=${consent}` : '')
   return { cache: true, key: `${proto}://${host}${url.pathname}${url.search}|${cookies}` }
 }
 
@@ -125,7 +136,7 @@ export function createPageCache(options: PageCacheOptions) {
 
   /* A public page's headers: browsers revalidate, shared caches keep it for the TTL. */
   const decorate = (response: Response, status: CacheStatus) => {
-    if (status === 'HIT' || storable(response)) return withHeaders(response, { 'cache-control': publicControl, 'x-cache': status }, { vary: 'Cookie' })
+    if (status === 'HIT' || storable(response)) return withHeaders(response, { 'cache-control': publicControl, 'x-cache': status }, { vary: 'Cookie, Sec-GPC' })
     return guardSetCookie(response)
   }
 

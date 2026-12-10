@@ -5,6 +5,7 @@ import { PREVIEW_COOKIE } from '@/lib/preview/preview'
 import { BANNER_COOKIE } from '@/lib/banner-dismissal'
 import { LOCALE_COOKIE } from '@/lib/i18n/locales'
 import { PROFILE_SKIP_COOKIE } from '@/lib/auth/profile'
+import { CONSENT_COOKIE, serializeConsent } from '@/lib/consent/cookie'
 
 import { createPageCache, pagePolicy, VARY_COOKIES } from './page-cache'
 import { TtlLru } from './lru'
@@ -151,6 +152,34 @@ describe('page cache', () => {
     const dismissed = await pages.handle(visit('/', { cookies: { [BANNER_COOKIE]: 'h1' } }), next)
     expect(await dismissed.text()).toBe('<p>cms_banner_dismissed=h1</p>')
     expect(next).toHaveBeenCalledTimes(2)
+  })
+
+  it('keys pages on the cookie choices: a consented visitor still gets HIT, different choices get their own render', async () => {
+    const pages = cache()
+    const next = vi.fn(async (request: Request) => html(`<p>${/cms_consent=[^.]+\.\d+\.\d+\.([^.]+)/.exec(request.headers.get('cookie') ?? '')?.[1] ?? 'banner'}</p>`))
+    const choice = (granted: { preferences: boolean; analytics: boolean; marketing: boolean }, id: string, timestamp: number) =>
+      serializeConsent({ policyVersion: 1, timestamp, choices: granted, id })
+    const rejectA = choice({ preferences: false, analytics: false, marketing: false }, 'visitor-aaaa', 1_700_000_000_000)
+    const rejectB = choice({ preferences: false, analytics: false, marketing: false }, 'visitor-bbbb', 1_700_000_500_000)
+    const accept = choice({ preferences: true, analytics: true, marketing: true }, 'visitor-cccc', 1_700_000_000_000)
+
+    expect(pagePolicy(visit('/', { cookies: { [CONSENT_COOKIE]: rejectA } }))).toEqual({ cache: true, key: `${SITE}/|cms_locale=;cms_banner_dismissed=;cms_consent=1.-` })
+
+    expect(await (await pages.handle(visit('/', { cookies: { [CONSENT_COOKIE]: rejectA } }), next)).text()).toBe('<p>-</p>')
+    await vi.waitFor(() => expect(pages.stats.entries).toBe(1))
+    // Another visitor with the same choices (another id and time): the same page.
+    const hit = await pages.handle(visit('/', { cookies: { [CONSENT_COOKIE]: rejectB } }), next)
+    expect(hit.headers.get('x-cache')).toBe('HIT')
+    expect(hit.headers.get('cache-control')).toMatch(/^public/)
+    expect(await (await pages.handle(visit('/', { cookies: { [CONSENT_COOKIE]: accept } }), next)).text()).toBe('<p>pam</p>')
+    expect(await (await pages.handle(visit('/'), next)).text()).toBe('<p>banner</p>')
+    expect(next).toHaveBeenCalledTimes(3)
+  })
+
+  it('keys a visitor with no answer yet on Sec-GPC (GPC answers for them: no banner)', () => {
+    const gpc = pagePolicy(visit('/', { headers: { 'sec-gpc': '1' } }))
+    expect(gpc).toEqual({ cache: true, key: `${SITE}/|cms_locale=;cms_banner_dismissed=;cms_consent=gpc` })
+    expect(pagePolicy(visit('/'))).not.toEqual(gpc)
   })
 
   it('expires pages after the TTL', async () => {
