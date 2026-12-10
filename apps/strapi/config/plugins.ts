@@ -7,6 +7,36 @@ import { emailConfig } from '../src/utils/email';
 import { sentryConfig } from '../src/utils/sentry';
 import { uploadConfig } from '../src/utils/upload';
 
+// Long-form text: articles, events (headings from H2, the page title is the H1).
+const body = {
+  heading: { levels: [2, 3, 4] },
+  bold: true,
+  italic: true,
+  underline: true,
+  strike: true,
+  code: true,
+  codeBlock: true,
+  blockquote: true,
+  bulletList: true,
+  orderedList: true,
+  horizontalRule: true,
+  hardBreak: true,
+  history: true,
+  link: true,
+  table: true,
+  mediaLibrary: true,
+  // Registered in src/admin/app.tsx.
+  components: { youtube: true },
+};
+
+const tiptapPresets = {
+  body,
+  // The page's rich-text section can carry the page's H1 (About, Contact).
+  page: { ...body, heading: { levels: [1, 2, 3, 4] } },
+  // One-line texts (announcements, the hero's small print): emphasis and links.
+  inline: { bold: true, italic: true, link: true, hardBreak: true, history: true },
+};
+
 export default ({ env }: { env: any }) => {
   // Blank entries in .env (`OIDC_BUTTON_COLOR=`) must mean "unset", not "".
   const optional = (key: string): string | undefined => env(key) || undefined;
@@ -34,6 +64,14 @@ export default ({ env }: { env: any }) => {
       ...(process.env.NODE_ENV !== 'test' && { config: authConfig(env) }),
     },
     sentry: sentryConfig(process.env),
+    // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
+    // stored as Tiptap JSON. A field picks its preset in schema.json
+    // (`options.preset`). The site renders every node these presets allow
+    // (apps/client/src/components/content/rich-text-body.tsx); a new feature
+    // here needs a renderer there.
+    'tiptap-editor': {
+      config: { presets: tiptapPresets },
+    },
     navigation: {
       enabled: true,
       config: {

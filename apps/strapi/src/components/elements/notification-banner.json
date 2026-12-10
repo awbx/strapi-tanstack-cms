@@ -8,7 +8,9 @@
   "options": {},
   "attributes": {
     "text": {
-      "type": "richtext"
+      "type": "customField",
+      "customField": "plugin::tiptap-editor.RichText",
+      "options": { "preset": "inline" }
     },
     "type": {
       "type": "enumeration",

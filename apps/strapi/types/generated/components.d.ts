@@ -78,7 +78,13 @@ export interface ElementsNotificationBanner extends Struct.ComponentSchema {
     name: 'NotificationBanner';
   };
   attributes: {
-    text: Schema.Attribute.RichText;
+    text: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'inline';
+        }
+      >;
     type: Schema.Attribute.Enumeration<['alert', 'info', 'warning']> &
       Schema.Attribute.Required;
   };
@@ -309,7 +315,13 @@ export interface SectionsHero extends Struct.ComponentSchema {
     description: Schema.Attribute.String;
     label: Schema.Attribute.String;
     picture: Schema.Attribute.Media<'images'>;
-    smallTextWithLink: Schema.Attribute.RichText;
+    smallTextWithLink: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'inline';
+        }
+      >;
     title: Schema.Attribute.String;
   };
 }
@@ -366,7 +378,13 @@ export interface SectionsRichText extends Struct.ComponentSchema {
     name: 'RichText';
   };
   attributes: {
-    content: Schema.Attribute.RichText;
+    content: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'page';
+        }
+      >;
   };
 }
 

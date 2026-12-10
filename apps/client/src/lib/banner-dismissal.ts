@@ -1,4 +1,5 @@
 import { createIsomorphicFn } from '@tanstack/react-start'
+import { richTextToPlainText, toRichTextDoc } from '@cms/shared/rich-text'
 
 /*
  * A dismissed announcement bar stays dismissed: a cookie holds a short hash
@@ -16,12 +17,13 @@ export interface BannerContent {
 }
 
 /**
- * The announcements worth showing: those with some text. A single object (a
- * Strapi still on the schema before the list, e.g. mid-deploy) counts as one.
+ * The announcements worth showing: those with some text (the rich-text field
+ * can hold an empty document). A single object (a Strapi still on the schema
+ * before the list, e.g. mid-deploy) counts as one.
  */
 export function visibleAnnouncements<T extends BannerContent>(items: readonly T[] | T | null | undefined): T[] {
   const list: readonly T[] = Array.isArray(items) ? items : items ? [items as T] : []
-  return list.filter((item) => !!item.text?.trim())
+  return list.filter((item) => !!richTextToPlainText(toRichTextDoc(item.text)))
 }
 
 /** FNV-1a (32-bit) of the shown announcements' types and texts (links included), base 36. */

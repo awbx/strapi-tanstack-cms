@@ -1,4 +1,4 @@
-import { Markdown } from '@/components/sections/rich-text'
+import { RichTextBody } from '@/components/content/rich-text-body'
 
 /*
  * Long-form type for CMS rich text (the typography plugin isn't installed,
@@ -24,14 +24,13 @@ const proseClasses = [
 ].join(' ')
 
 /**
- * Renders CMS rich text. Strapi's `richtext` fields hold Markdown: rendered to
- * React elements like the rich-text section, raw HTML shown as text, never
- * injected.
+ * Renders CMS rich text (Tiptap JSON, or Markdown not migrated yet) to React
+ * elements like the rich-text section: nothing is injected as HTML.
  */
 export function Prose({ source, className }: { source: string; className?: string }) {
   return (
     <div className={className ? `${proseClasses} ${className}` : proseClasses}>
-      <Markdown source={source} />
+      <RichTextBody value={source} />
     </div>
   )
 }

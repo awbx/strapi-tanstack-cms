@@ -971,7 +971,7 @@ export interface components {
             slug?: string;
             /** @description A text field */
             excerpt?: string;
-            /** @description A richtext field */
+            /** @description A text field */
             content?: string;
             /** @description A string field */
             author?: string;
@@ -1004,7 +1004,7 @@ export interface components {
             slug?: string;
             /** @description A text field */
             excerpt?: string;
-            /** @description A richtext field */
+            /** @description A text field */
             description?: string;
             /** @description A datetime field */
             startDate: string;
@@ -1070,7 +1070,7 @@ export interface components {
             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
         };
         ElementsNotificationBannerEntry: {
-            /** @description A richtext field */
+            /** @description A text field */
             text?: string;
             /**
              * @description An enum field
@@ -1254,7 +1254,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1352,7 +1352,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         content?: string;
                         /** @description A string field */
                         author?: string;
@@ -1390,7 +1390,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1507,7 +1507,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1607,7 +1607,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         content?: string;
                         /** @description A string field */
                         author?: string;
@@ -1645,7 +1645,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1757,7 +1757,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -2519,7 +2519,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2634,7 +2634,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         description?: string;
                         /** @description A datetime field */
                         startDate: string;
@@ -2689,7 +2689,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2823,7 +2823,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2940,7 +2940,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         description?: string;
                         /** @description A datetime field */
                         startDate?: string;
@@ -2995,7 +2995,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -3124,7 +3124,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;

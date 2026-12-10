@@ -36,6 +36,14 @@ describe('schema.json model', async () => {
     })
   })
 
+  it('reads the Tiptap custom field as rich text, and keeps its uid', () => {
+    const article = models.find((m) => m.uid === 'api::article.article')!
+    expect(article.attributes.content).toMatchObject({ type: 'richtext', customField: 'plugin::tiptap-editor.RichText' })
+    expect(models.find((m) => m.uid === 'elements.notification-banner')!.attributes.text.type).toBe('richtext')
+    const fields = models.flatMap((m) => Object.values(m.attributes))
+    expect(fields.filter((a) => a.type === 'customField')).toEqual([])
+  })
+
   it('sections are the members of the page dynamic zone', () => {
     const page = models.find((m) => m.uid === 'api::page.page')!
     expect([...sectionUids(models)].sort()).toEqual([...page.attributes.contentSections.components!].sort())

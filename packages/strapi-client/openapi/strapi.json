@@ -191,7 +191,7 @@
             "type": "string"
           },
           "content": {
-            "description": "A richtext field",
+            "description": "A text field",
             "type": "string"
           },
           "author": {
@@ -275,7 +275,7 @@
             "type": "string"
           },
           "description": {
-            "description": "A richtext field",
+            "description": "A text field",
             "type": "string"
           },
           "startDate": {
@@ -441,7 +441,7 @@
         "type": "object",
         "properties": {
           "text": {
-            "description": "A richtext field",
+            "description": "A text field",
             "type": "string"
           },
           "type": {
@@ -1171,7 +1171,7 @@
                             "type": "string"
                           },
                           "content": {
-                            "description": "A richtext field",
+                            "description": "A text field",
                             "type": "string"
                           },
                           "author": {
@@ -1473,7 +1473,7 @@
                           "type": "string"
                         },
                         "content": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "author": {
@@ -1622,7 +1622,7 @@
                         "type": "string"
                       },
                       "content": {
-                        "description": "A richtext field",
+                        "description": "A text field",
                         "type": "string"
                       },
                       "author": {
@@ -1984,7 +1984,7 @@
                           "type": "string"
                         },
                         "content": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "author": {
@@ -2295,7 +2295,7 @@
                           "type": "string"
                         },
                         "content": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "author": {
@@ -2444,7 +2444,7 @@
                         "type": "string"
                       },
                       "content": {
-                        "description": "A richtext field",
+                        "description": "A text field",
                         "type": "string"
                       },
                       "author": {
@@ -2703,7 +2703,7 @@
                           "type": "string"
                         },
                         "content": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "author": {
@@ -5005,7 +5005,7 @@
                             "type": "string"
                           },
                           "description": {
-                            "description": "A richtext field",
+                            "description": "A text field",
                             "type": "string"
                           },
                           "startDate": {
@@ -5344,7 +5344,7 @@
                           "type": "string"
                         },
                         "description": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "startDate": {
@@ -5525,7 +5525,7 @@
                         "type": "string"
                       },
                       "description": {
-                        "description": "A richtext field",
+                        "description": "A text field",
                         "type": "string"
                       },
                       "startDate": {
@@ -5947,7 +5947,7 @@
                           "type": "string"
                         },
                         "description": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "startDate": {
@@ -6295,7 +6295,7 @@
                           "type": "string"
                         },
                         "description": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "startDate": {
@@ -6476,7 +6476,7 @@
                         "type": "string"
                       },
                       "description": {
-                        "description": "A richtext field",
+                        "description": "A text field",
                         "type": "string"
                       },
                       "startDate": {
@@ -6774,7 +6774,7 @@
                           "type": "string"
                         },
                         "description": {
-                          "description": "A richtext field",
+                          "description": "A text field",
                           "type": "string"
                         },
                         "startDate": {
