@@ -9,6 +9,8 @@ export interface AppConfig {
   PUBLIC_SENTRY_DSN?: string
   PUBLIC_SENTRY_ENVIRONMENT?: string
   PUBLIC_SENTRY_RELEASE?: string
+  /** Cloudflare Turnstile site key: the contact form shows the widget when set (Strapi then needs TURNSTILE_SECRET_KEY). */
+  PUBLIC_TURNSTILE_SITE_KEY?: string
 }
 
 type Env = Record<string, string | undefined>
@@ -19,6 +21,7 @@ export function publicConfig(env: Env): AppConfig {
     PUBLIC_SENTRY_ENVIRONMENT: env.PUBLIC_SENTRY_ENVIRONMENT || undefined,
     // The image's version (CI's commit), the release its source maps belong to.
     PUBLIC_SENTRY_RELEASE: env.APP_VERSION || undefined,
+    PUBLIC_TURNSTILE_SITE_KEY: env.PUBLIC_TURNSTILE_SITE_KEY || undefined,
   }
 }
 

@@ -108,6 +108,9 @@ export const pagePopulate = {
           },
         },
       },
+      'sections.contact-form': {
+        populate: '*',
+      },
       'sections.events-section': {
         populate: {
           viewAllLink: {

@@ -369,6 +369,16 @@
           "content": "# Contactez-nous\n\nUne question sur nos offres, besoin d’un coup de main pour démarrer, ou envie de découvrir Acme avec votre équipe ? Écrivez-nous : une vraie personne vous répond sous un jour ouvré.\n\n## Nous écrire\n\n* Ventes : [sales@acme.example](mailto:sales@acme.example)\n* Support : [support@acme.example](mailto:support@acme.example)\n* Presse : [press@acme.example](mailto:press@acme.example)\n\n## Nous rendre visite\n\nAcme, Inc.\n12 rue de l'Exemple\n__92210__ **Saint-Cloud**, *France*\n\nNotre studio est ouvert du lundi au vendredi, de 9 h à 18 h. Passez prendre un café, prévenez-nous simplement de votre venue."
         },
         {
+          "__component": "sections.contact-form",
+          "title": "Écrivez-nous",
+          "description": "Dites-nous en quelques mots ce dont vous avez besoin : nous vous répondons sous un jour ouvré.",
+          "successMessage": "Merci, votre message est bien parti. Nous vous répondons sous un jour ouvré.",
+          "consentLabel": "J’accepte qu’Acme conserve mon message et mes coordonnées pour me répondre.",
+          "privacyLinkLabel": "Lire notre politique de confidentialité",
+          "privacyPath": "/privacy",
+          "submitLabel": "Envoyer le message"
+        },
+        {
           "__component": "sections.bottom-actions",
           "title": "Vous préférez en parler ?",
           "buttons": [
@@ -422,6 +432,25 @@
               "type": "secondary"
             }
           ]
+        }
+      ]
+    },
+    {
+      "slug": "privacy",
+      "locale": "fr",
+      "shortName": "Confidentialité",
+      "publishedAt": "2021-10-22T08:11:55.490Z",
+      "metadata": {
+        "metaTitle": "Confidentialité",
+        "metaDescription": "Ce qu’Acme fait des informations que vous lui envoyez.",
+        "twitterCardType": "summary",
+        "twitterUsername": null,
+        "shareImage": null
+      },
+      "contentSections": [
+        {
+          "__component": "sections.rich-text",
+          "content": "# Confidentialité\n\nCette page explique ce qu’Acme fait des informations que vous nous envoyez.\n\n## Le formulaire de contact\n\nQuand vous nous écrivez, nous conservons votre nom, votre adresse e-mail, votre entreprise, l’objet et le contenu de votre message pour vous répondre, ainsi que la page depuis laquelle vous avez écrit. Pour protéger le formulaire des abus, nous gardons aussi une empreinte irréversible de votre adresse IP (jamais l’adresse elle-même) et le nom de votre navigateur. Nous ne nous en servons jamais à des fins commerciales.\n\nNous gardons les messages le temps de donner suite à votre demande, puis nous les supprimons. Pour consulter, corriger ou supprimer les informations qui vous concernent, écrivez à [privacy@acme.example](mailto:privacy@acme.example)."
         }
       ]
     }

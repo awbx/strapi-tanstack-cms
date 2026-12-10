@@ -349,6 +349,123 @@ Preview stays off in Strapi (no button) until `CLIENT_URL` and
 `PREVIEW_SECRET` are both set. Restart both apps after setting them; the
 client reads them at runtime (in dev, from `apps/client/.env`).
 
+## ✉️ Contact form
+
+Editors add a **Contact form** section (`sections.contact-form`: title,
+description, success message, consent label, privacy link and button label,
+all optional) to any page; the seed puts one on `/contact` and adds a
+`/privacy` page its consent checkbox links to. Visitors' messages are stored
+in Strapi as **Contact message** entries (Content Manager > Contact message),
+with a status editors move along: `new`, `read`, `answered`, `spam`. Each
+entry also keeps the page path and locale it came from, the browser's user
+agent (300 characters) and a keyed hash of the visitor's IP (never the IP);
+these are private fields, shown in the admin only.
+
+How a message travels:
+
+1. The form (`apps/client/src/components/sections/contact-form.tsx`) checks
+   the fields with the schema Strapi uses (`@cms/strapi-schemas/contact`):
+   name 1–100, email ≤254, company ≤120, subject ≤150 (one line each),
+   message 10–5000, consent required, unknown keys refused. Strings are
+   trimmed.
+2. It posts through a server function (`apps/client/src/lib/contact`,
+   same-origin only through the CSRF middleware), which calls
+   `POST ${STRAPI_INTERNAL_URL}/api/contact` with the visitor's IP in
+   `X-Forwarded-For` (see *Client IP* below) and maps the answer: field errors
+   onto the fields, 429 to "Too many messages, try again in N minutes", the
+   rest to a generic message.
+3. Strapi (`apps/strapi/src/api/contact-message`) validates again, applies
+   the spam defences and rate limits below, stores the message, answers 200,
+   then emails the team. A failed email is logged; the message is already
+   stored. Logs carry the document id and the outcome only, never names,
+   emails or messages.
+
+`POST /api/contact` is the only Content API route of contact messages
+(`auth: false`, so signed-in visitors post the same way and a stale token
+cannot turn a message into a 401); there is no find, findOne, update or
+delete, and the type is left out of GraphQL. Bodies over 16 KB are refused
+before they are parsed (`global::contact-body-limit`).
+
+### Spam defences
+
+| Defence | What happens |
+| --- | --- |
+| Honeypot | An off-screen `website` field, `aria-hidden`, out of the tab order, `autocomplete="off"`. Filled in: stored as `spam` (reason `honeypot`), not emailed, answered 200 like any message. |
+| Fill time | The form sends the milliseconds from its first render (hydration) to submission. Under `CONTACT_MIN_FILL_SECONDS` (3 s), or missing: `spam` (`too-fast`, `no-timing`). A duration, not a timestamp, so the visitor's clock does not matter. |
+| Links | More than `CONTACT_MAX_LINKS` (3) `http(s)://` or `www.` in the subject and message: `spam` (`too-many-links`). |
+| Turnstile (optional) | With `TURNSTILE_SECRET_KEY` on Strapi and `PUBLIC_TURNSTILE_SITE_KEY` on the client, the form shows Cloudflare Turnstile and Strapi verifies its token (with the visitor's IP) before anything else; a missing or bad token is a 400. Off by default. |
+
+Spam is stored, not dropped, so a false positive can still be read (filter on
+status `spam`), and it counts toward the rate limits. Only the team is ever
+emailed, never an address from the form, except the optional acknowledgement
+(`CONTACT_SEND_ACK=true`), which is fixed text with nothing from the form in
+it, so the site cannot be used to send someone a spammer's words.
+
+### Rate limits
+
+| Limit | Default | Counted on |
+| --- | --- | --- |
+| Per IP | 5 per 10 minutes | stored messages with the same IP hash (database) |
+| Per sender email | 3 per hour | stored messages with the same email, case-insensitive (database) |
+| Attempts per IP | 20 per 10 minutes | every request, valid or not, in this replica's memory |
+
+The database limits are sliding windows over the `contact_messages` rows, so
+every Strapi replica sees the same counts and a restart forgets nothing. The
+in-memory line turns floods of invalid requests away before they cost a parse
+or a query. Over a limit Strapi answers 429 with `Retry-After` (seconds until
+the oldest counted message leaves the window) and "Too many messages. Please
+try again in N minutes." IPv6 visitors are counted per /64. Two requests
+racing on two replicas can both pass at the edge of a limit; that is
+accepted for a contact form.
+
+### Configuration
+
+Strapi (`apps/strapi/config/contact.ts`, all optional):
+
+| Variable | Default | |
+| --- | --- | --- |
+| `CONTACT_TO_EMAIL` | unset (no email) | Team addresses, comma-separated. Needs SMTP (see `SMTP_HOST`). |
+| `CONTACT_SEND_ACK` | `false` | `true`: a fixed acknowledgement to the sender. |
+| `CONTACT_RATE_LIMIT_IP_MAX` / `_IP_WINDOW` | `5` / `600` s | Messages per IP per window; `0` turns the limit off. |
+| `CONTACT_RATE_LIMIT_EMAIL_MAX` / `_EMAIL_WINDOW` | `3` / `3600` s | Messages per sender email per window. |
+| `CONTACT_RATE_LIMIT_ATTEMPTS_MAX` | `20` | Requests per IP per IP window, per replica. |
+| `CONTACT_MIN_FILL_SECONDS` | `3` | `0` turns the fill-time check off. |
+| `CONTACT_MAX_LINKS` | `3` | |
+| `CONTACT_MAX_BODY_BYTES` | `16384` | |
+| `CONTACT_IP_SALT` | `APP_KEYS` | Key of the IP hash (HMAC-SHA256). Same on every replica; changing it resets the per-IP counts. |
+| `TURNSTILE_SECRET_KEY` | unset | Cloudflare Turnstile secret. |
+
+Client: `PUBLIC_TURNSTILE_SITE_KEY` (runtime, served in `/app-config`), with
+Strapi's `TURNSTILE_SECRET_KEY`. To change a limit, set the variable and
+restart Strapi; to change the rules themselves, edit
+`apps/strapi/src/utils/contact.ts` (defaults, spam signals) or the shared
+schema in `packages/strapi-schemas/src/contact` (then `pnpm cms-types`).
+
+### Client IP
+
+Strapi limits by `ctx.request.ip`. With `IS_PROXIED=true` and
+`PROXY_MAX_IPS_COUNT=1` (docker compose and the platform), Koa takes the **last**
+`X-Forwarded-For` entry, the one the nearest proxy wrote, so a forged entry
+earlier in the header is ignored. The client's server function sends one
+entry: the last `X-Forwarded-For` entry it received itself (the gateway's),
+else its socket peer. Both hops therefore trust exactly one proxy:
+
+- Strapi must only be reachable through a proxy that sets or appends
+  `X-Forwarded-For` (the compose nginx sets it to the resolved client IP; the
+  the platform gateway appends the peer) or from the client's server on the
+  internal network. Anything else that can reach Strapi directly can choose
+  its own IP.
+- With another proxy in front (a CDN, a host nginx), resolve the visitor's IP
+  there (`real_ip`, `CF-Connecting-IP`) so the last hop still writes the
+  visitor, or raise `PROXY_MAX_IPS_COUNT`.
+- Without `IS_PROXIED` (local `pnpm dev`) Strapi ignores the header and every
+  message counts against the client server's IP.
+
+Existing databases: Strapi gives its default **Editor** role the content
+types that exist when the roles are first created, so a database older than
+this feature needs Settings > Administration panel > Roles > Editor > Contact
+message (Read, Update) for editors to see messages.
+
 ## 🔐 Admin SSO (OIDC)
 
 The Strapi admin can sign in through any OpenID Connect provider (Microsoft
@@ -542,6 +659,7 @@ export function BlockManager({ sections }: BlockManagerProps) {
 - `sections.rich-text` - Rich text content
 - `sections.pricing` - Pricing plans
 - `sections.lead-form` - Email capture form
+- `sections.contact-form` - Contact form (see [Contact form](#️-contact-form))
 
 ### Elements (Reusable)
 - `elements.feature` - Simple feature

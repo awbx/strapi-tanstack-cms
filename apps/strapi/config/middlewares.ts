@@ -26,6 +26,8 @@ export default ({ env }) => {
     'strapi::cors',
     'strapi::poweredBy',
     'strapi::query',
+    // POST /api/contact: a 16 KB body at most, refused before it is parsed.
+    'global::contact-body-limit',
     'strapi::body',
     'strapi::session',
     'strapi::favicon',

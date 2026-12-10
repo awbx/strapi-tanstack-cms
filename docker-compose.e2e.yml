@@ -69,6 +69,8 @@ services:
       SMTP_PORT: "1025"
       SMTP_SECURE: "false"
       EMAIL_FROM: "CMS E2E <no-reply@example.com>"
+      # The contact form's notifications (apps/e2e/tests/contact.spec.ts).
+      CONTACT_TO_EMAIL: team@example.com
       OIDC_ENABLED: "false"
       STRAPI_TELEMETRY_DISABLED: "true"
     healthcheck:

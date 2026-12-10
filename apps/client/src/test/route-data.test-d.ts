@@ -88,6 +88,7 @@ describe('block manager', () => {
       switch (section.__component) {
         case 'sections.articles-section':
         case 'sections.bottom-actions':
+        case 'sections.contact-form':
         case 'sections.events-section':
         case 'sections.feature-columns-group':
         case 'sections.feature-rows-group':

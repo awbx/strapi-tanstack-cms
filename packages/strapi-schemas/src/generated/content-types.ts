@@ -135,6 +135,18 @@ export const sectionsBottomActionsSchema = z.object({
 });
 export type SectionsBottomActionsInput = z.input<typeof sectionsBottomActionsSchema>;
 
+/** `sections.contact-form` */
+export const sectionsContactFormSchema = z.object({
+  title: z.string().optional(),
+  description: z.string().optional(),
+  successMessage: z.string().optional(),
+  consentLabel: z.string().optional(),
+  privacyLinkLabel: z.string().optional(),
+  privacyPath: z.string().regex(new RegExp("^/[^\\s]*$")).optional(),
+  submitLabel: z.string().optional(),
+});
+export type SectionsContactFormInput = z.input<typeof sectionsContactFormSchema>;
+
 /** `sections.events-section` */
 export const sectionsEventsSectionSchema = z.object({
   title: z.string().optional(),
@@ -233,6 +245,23 @@ export const categorySchema = z.object({
 });
 export type CategoryInput = z.input<typeof categorySchema>;
 
+/** `api::contact-message.contact-message` */
+export const contactMessageSchema = z.object({
+  name: z.string().min(1).max(100),
+  email: z.email().max(254),
+  company: z.string().max(120).optional(),
+  subject: z.string().max(150).optional(),
+  message: z.string().min(1).max(5000),
+  consent: z.boolean().default(false),
+  status: z.enum(["new", "read", "answered", "spam"]).default("new"),
+  pagePath: z.string().max(300).optional(),
+  pageLocale: z.string().max(20).optional(),
+  spamReason: z.string().optional(),
+  ipHash: z.string().optional(),
+  userAgent: z.string().max(300).optional(),
+});
+export type ContactMessageInput = z.input<typeof contactMessageSchema>;
+
 /** `api::event.event` */
 export const eventSchema = z.object({
   title: z.string().min(1),
@@ -287,6 +316,7 @@ export const pageSchema = z.object({
       sectionsLeadFormSchema.extend({ __component: z.literal("sections.lead-form") }),
       sectionsArticlesSectionSchema.extend({ __component: z.literal("sections.articles-section") }),
       sectionsEventsSectionSchema.extend({ __component: z.literal("sections.events-section") }),
+      sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
     ])).optional(),
   slug: z.string().regex(new RegExp("^$|^[a-zA-Z/-]+$")).optional(),
 });

@@ -1,0 +1,70 @@
+{
+  "kind": "collectionType",
+  "collectionName": "contact_messages",
+  "info": {
+    "singularName": "contact-message",
+    "pluralName": "contact-messages",
+    "displayName": "Contact message",
+    "description": "Messages sent with the site's contact form (POST /api/contact)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "maxLength": 100
+    },
+    "email": {
+      "type": "email",
+      "required": true,
+      "maxLength": 254
+    },
+    "company": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 150
+    },
+    "message": {
+      "type": "text",
+      "required": true,
+      "maxLength": 5000
+    },
+    "consent": {
+      "type": "boolean",
+      "required": true,
+      "default": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["new", "read", "answered", "spam"],
+      "default": "new",
+      "required": true
+    },
+    "pagePath": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "pageLocale": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "spamReason": {
+      "type": "string",
+      "private": true
+    },
+    "ipHash": {
+      "type": "string",
+      "private": true
+    },
+    "userAgent": {
+      "type": "string",
+      "private": true,
+      "maxLength": 300
+    }
+  }
+}
