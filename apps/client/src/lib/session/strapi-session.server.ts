@@ -144,15 +144,33 @@ export function createStrapiSession({
 
     if (response.status !== 401 || !fresh.jwt) return { response, change }
 
+    /*
+     * The session is over (rejected, and no refresh token or the refresh was
+     * refused): a read is answered as a visitor's, so a dead session never
+     * hides public content; the cookies are cleared with it. Writes keep the
+     * 401, never replayed without the user.
+     */
+    const asVisitor = async () => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (!replayable || (method !== 'GET' && method !== 'HEAD')) return response
+      await response.body?.cancel()
+      try {
+        return await attempt(undefined)
+      } catch (error) {
+        throw new StrapiUnavailableError('Strapi request failed', { cause: error })
+      }
+    }
+
     // A token that was just issued and is still rejected is not a token problem.
     if (fresh.refreshed) return { response, change }
     // Rejected, and nothing to refresh it with: the session is over.
-    if (!cookies.refreshToken) return { response, change: null }
+    if (!cookies.refreshToken) return { response: await asVisitor(), change: null }
 
     // Refresh once and retry.
     const tokens = await refresh(cookies.refreshToken)
     change = tokens
-    if (!tokens || !replayable) return { response, change }
+    if (!tokens) return { response: await asVisitor(), change }
+    if (!replayable) return { response, change }
 
     await response.body?.cancel()
     try {

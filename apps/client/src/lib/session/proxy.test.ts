@@ -158,14 +158,15 @@ describe('BFF proxy: refresh', () => {
     expect(cookieValue(missing, ACCESS_COOKIE)).toBe(NEW)
   })
 
-  it('clears the cookies when the refresh is rejected', async () => {
+  it('clears the cookies when the refresh is rejected, and answers a read as a visitor', async () => {
     const { proxy, calls } = setup(strapi({ refreshStatus: 401 }))
-    const response = await proxy(browserRequest('users/me', { cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' } }))
+    const response = await proxy(browserRequest('articles', { cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' } }))
 
-    expect(response.status).toBe(401)
+    // A dead session never hides public content: the read is retried without a token.
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: { path: '/api/articles', auth: false } })
     expect(calls('/api/auth/refresh')).toHaveLength(1)
-    // No retry after a failed refresh.
-    expect(calls('/api/users/me')).toHaveLength(1)
+    expect(calls('/api/articles').map(([, init]) => bearer(init as RequestInit))).toEqual([`Bearer ${OLD}`, null])
     const cleared = setCookies(response)
     expect(cleared).toHaveLength(2)
     expect(cleared).toEqual(
@@ -173,11 +174,27 @@ describe('BFF proxy: refresh', () => {
     )
   })
 
-  it('clears the cookies when a rejected token has no refresh token', async () => {
+  it('clears the cookies when a rejected token has no refresh token, and answers a read as a visitor', async () => {
     const { proxy, calls } = setup(strapi())
-    const response = await proxy(browserRequest('users/me', { cookies: { [ACCESS_COOKIE]: OLD } }))
-    expect(response.status).toBe(401)
+    const response = await proxy(browserRequest('articles', { cookies: { [ACCESS_COOKIE]: OLD } }))
+    expect(response.status).toBe(200)
     expect(calls('/api/auth/refresh')).toHaveLength(0)
+    expect(calls('/api/articles')).toHaveLength(2)
+    expect(cookieValue(response, ACCESS_COOKIE)).toBe('')
+  })
+
+  it('never replays a write without the user when the session is over', async () => {
+    const { proxy, calls } = setup(strapi({ refreshStatus: 401 }))
+    const response = await proxy(
+      browserRequest('lead-form-submissions', {
+        method: 'POST',
+        body: '{}',
+        headers: { 'content-type': 'application/json' },
+        cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' },
+      }),
+    )
+    expect(response.status).toBe(401)
+    expect(calls('/api/lead-form-submissions')).toHaveLength(1)
     expect(cookieValue(response, ACCESS_COOKIE)).toBe('')
   })
 
