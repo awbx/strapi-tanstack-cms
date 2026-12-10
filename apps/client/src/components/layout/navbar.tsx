@@ -1,12 +1,13 @@
-import { useState } from 'react'
-import { Menu, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Menu } from 'lucide-react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { ContentContainer } from './content-container'
+import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
-import { Image } from '@/components/generic/image'
 import { ButtonLink } from '@/components/links/button-link'
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { NavigationItem } from '@/lib/strapi/navigation'
 import type { ButtonLinkData as LinksButtonLink, Media as StrapiMedia } from '@/lib/strapi/types'
 
@@ -16,11 +17,29 @@ interface NavbarProps {
   button?: LinksButtonLink | null
 }
 
-function NavLink({ item, onClick }: { item: NavigationItem; onClick?: () => void }) {
-  const className = 'text-sm font-medium hover:text-primary transition-colors'
+const focusRing =
+  'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+
+// The router marks the current page's link data-status="active" (and aria-current).
+const linkStyles = {
+  bar: cn(
+    'relative py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
+    'after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-primary motion-safe:after:transition-transform',
+    'data-[status=active]:text-primary data-[status=active]:after:scale-x-100',
+    focusRing,
+  ),
+  sheet: cn(
+    'flex items-center justify-between border-b border-border/70 py-4 font-display text-2xl font-medium tracking-tight transition-colors hover:text-primary',
+    'data-[status=active]:text-primary',
+    focusRing,
+  ),
+}
+
+function NavLink({ item, variant, onClick }: { item: NavigationItem; variant: keyof typeof linkStyles; onClick?: () => void }) {
+  const className = linkStyles[variant]
 
   if (item.type === 'WRAPPER') {
-    return <span className="text-sm font-medium text-muted-foreground">{item.title}</span>
+    return <span className={cn(className, 'pointer-events-none text-muted-foreground')}>{item.title}</span>
   }
 
   if (item.external || item.type === 'EXTERNAL') {
@@ -32,14 +51,28 @@ function NavLink({ item, onClick }: { item: NavigationItem; onClick?: () => void
   }
 
   return (
-    <TanStackLink to={item.path} className={className} activeProps={{ className: 'text-primary text-sm font-medium' }} onClick={onClick}>
+    // The home link is active on "/" only, not on every page under it.
+    <TanStackLink to={item.path} activeOptions={{ exact: item.path === '/' }} className={className} onClick={onClick}>
       {item.title}
     </TanStackLink>
   )
 }
 
+/** Whether the page has scrolled past the top: the bar gets its paper and border. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return scrolled
+}
+
 export function Navbar({ items, logo, button }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const scrolled = useScrolled()
   const close = () => setIsOpen(false)
   const visibleItems = items.filter((i) => i.menuAttached !== false)
   // A CMS "Sign up" button (/auth/...) only for signed-out visitors, with auth on.
@@ -47,53 +80,72 @@ export function Navbar({ items, logo, button }: NavbarProps) {
   const headerButton = buttonVisible ? button : null
 
   return (
-    <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header
+      className={cn(
+        'sticky top-0 z-50 border-b motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-300',
+        scrolled
+          ? 'border-border bg-background/90 shadow-sm shadow-foreground/[0.03] backdrop-blur-md'
+          : 'border-transparent bg-background',
+      )}
+    >
       <ContentContainer>
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-8">
-            {logo && (
-              <TanStackLink to="/" className="flex items-center">
-                <Image media={logo} className="h-8 w-auto" aspectRatio="auto" />
-              </TanStackLink>
-            )}
+        <div className="flex h-16 items-center justify-between gap-6 md:h-[4.5rem]">
+          <div className="flex items-center gap-10">
+            <TanStackLink to="/" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label="Home">
+              <BrandMark logo={logo} />
+            </TanStackLink>
             {visibleItems.length > 0 && (
-              <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
+              <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
                 {visibleItems.map((item) => (
-                  <NavLink key={item.id} item={item} />
+                  <NavLink key={item.id} item={item} variant="bar" />
                 ))}
               </nav>
             )}
           </div>
 
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden items-center gap-2 md:flex">
             <AccountLink />
-            {headerButton && <ButtonLink {...headerButton} />}
+            {headerButton && <ButtonLink {...headerButton} size="sm" />}
           </div>
 
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon" aria-label="Toggle menu">
-                {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              <Button variant="ghost" size="icon" aria-label="Open menu" className="-mr-2">
+                <Menu className="!size-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-[300px] sm:w-[400px]">
-              <nav className="flex flex-col gap-4 mt-8" aria-label="Mobile navigation">
+            <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-sm">
+              <div className="flex h-16 items-center border-b px-6">
+                <SheetTitle asChild>
+                  <TanStackLink to="/" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label="Home">
+                    <BrandMark logo={logo} />
+                  </TanStackLink>
+                </SheetTitle>
+              </div>
+              <nav className="flex flex-1 flex-col overflow-y-auto px-6 pt-2" aria-label="Mobile navigation">
                 {visibleItems.map((item) => (
-                  <NavLink key={item.id} item={item} onClick={close} />
+                  <NavLink key={item.id} item={item} variant="sheet" onClick={close} />
                 ))}
+              </nav>
+              <div className="flex flex-col gap-3 border-t bg-muted/60 px-6 py-6">
                 <div onClick={close}>
-                  <AccountLink />
+                  <AccountLink
+                    className={cn(
+                      focusRing,
+                      'flex h-12 w-full items-center justify-center rounded-full border border-foreground/15 bg-background text-base font-semibold transition-colors hover:bg-accent hover:text-accent-foreground',
+                    )}
+                  />
                 </div>
                 {headerButton && (
-                  <div className="mt-4 pt-4 border-t" onClick={close}>
-                    <ButtonLink {...headerButton} className="w-full" />
+                  <div onClick={close}>
+                    <ButtonLink {...headerButton} size="lg" className="w-full" />
                   </div>
                 )}
-              </nav>
+              </div>
             </SheetContent>
           </Sheet>
         </div>
       </ContentContainer>
-    </nav>
+    </header>
   )
 }

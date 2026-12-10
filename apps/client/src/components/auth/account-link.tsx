@@ -12,7 +12,9 @@ export function AccountLink({ className }: { className?: string }) {
 
 function SessionLink({ className }: { className?: string }) {
   const { data: session } = authClient.useSession()
-  const classes = className ?? 'text-sm font-medium hover:text-primary transition-colors'
+  const classes =
+    className ??
+    'inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
   return session ? (
     <Link to="/account" className={classes}>
       Account
