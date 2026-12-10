@@ -59,6 +59,8 @@ services:
       TRANSFER_TOKEN_SALT: e2e-transfer-token-salt
       ENCRYPTION_KEY: e2e-encryption-key
       JWT_SECRET: e2e-jwt-secret
+      # Preview links to the client (CLIENT_URL), signed with this.
+      PREVIEW_SECRET: e2e-preview-secret
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURE: "false"
@@ -92,6 +94,8 @@ services:
       HOST: 0.0.0.0
       PORT: "3000"
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Checks Strapi's preview links (no STRAPI_PREVIEW_TOKEN: drafts are not loaded).
+      PREVIEW_SECRET: e2e-preview-secret
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
       interval: 5s

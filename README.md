@@ -268,6 +268,9 @@ What each service reads there:
     bucket, the local provider (compose).
   - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
     set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`, `POD_NAME`.
+- **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
+  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (Vault), see
+  [Preview](#️-preview-draft-pages-in-the-admin).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
@@ -279,6 +282,55 @@ What each service reads there:
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
   through the Gateway, with `X-Forwarded-For`, gets 404).
+
+## 👁️ Preview (draft pages in the admin)
+
+Strapi's [Preview](https://docs.strapi.io/cms/features/preview) is set up for
+pages, articles and events: in the Content Manager, **Open preview** shows the
+document rendered by the client, draft or published, in the edited locale,
+inside the admin's preview pane.
+
+How it works:
+
+1. Strapi's preview handler (`apps/strapi/src/utils/preview.ts`, wired in
+   `config/admin.ts`) resolves the document's slug to its client path (`/`,
+   `/<slug>`, `/articles/<slug>`, `/events/<slug>`) and returns
+   `${CLIENT_URL}/api/preview?path=…&status=…&locale=…&expires=…&signature=…`,
+   an HMAC-SHA256 of those fields with `PREVIEW_SECRET`, valid one hour. The
+   secret itself never leaves the two servers.
+2. The client's `/api/preview` checks the signature (constant time), only
+   accepts a local path, sets the `cms_preview` cookie (httpOnly, signed, one
+   hour; `SameSite=None; Secure; Partitioned` on https so it works in the
+   admin's cross-site iframe, `SameSite=Lax` on plain-http localhost) and
+   redirects to the page. `/api/preview/exit?path=…` (the banner's link)
+   clears it.
+3. In preview mode the page, article and event loaders fetch the document on
+   the server with `STRAPI_PREVIEW_TOKEN` (a **Read-only** Strapi API token)
+   and `status=draft|published`, `locale=…`. Their React Query keys start with
+   `['preview', status, locale]`, so they never answer a public query; the
+   HTML is sent with `Cache-Control: private, no-store` and
+   `X-Robots-Tag: noindex`. A banner shows the mode and an exit link.
+4. Drafts are not public: Strapi 5 serves `?status=draft` (and GraphQL
+   `status: DRAFT`) to anyone allowed to `find`, the Public role included, so
+   a document-service middleware refuses draft reads on the Content API to
+   anything but an API token (403).
+5. Framing: the client sends `Content-Security-Policy: frame-ancestors
+   <Strapi's origin>` (`STRAPI_PUBLIC_URL`, else `VITE_STRAPI_URL`) on its
+   pages; Strapi adds `CLIENT_URL`'s origin to its admin's `frame-src`.
+
+Setup (local dev, compose or any deployment):
+
+| Where | Variable | Value |
+| --- | --- | --- |
+| Strapi | `CLIENT_URL` | the client's public URL (already used by auth) |
+| Strapi | `PREVIEW_SECRET` | `openssl rand -base64 32` |
+| client | `PREVIEW_SECRET` | the same value |
+| client | `STRAPI_PREVIEW_TOKEN` | Strapi admin, Settings > API Tokens > Create, type **Read-only**, duration unlimited |
+| client | `STRAPI_PUBLIC_URL` | optional: Strapi's public URL when it differs from the one baked into the build (`VITE_STRAPI_URL`) |
+
+Preview stays off in Strapi (no button) until `CLIENT_URL` and
+`PREVIEW_SECRET` are both set. Restart both apps after setting them; the
+client reads them at runtime (in dev, from `apps/client/.env`).
 
 ## 🔐 Admin SSO (OIDC)
 
