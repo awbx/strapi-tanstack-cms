@@ -1,10 +1,11 @@
-import { AUTH_FEATURES } from '@cms/shared'
+import { AUTH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { LogOut, ShieldCheck, ShieldMinus } from 'lucide-react'
 
 import { accountQueries, IdentitiesSection, SessionsSection, SettingsCard } from '@/components/auth/account-sections'
 import { Can } from '@/components/auth/can'
+import { RequestsAccountCard } from '@/features/workflow-example/components/links'
 import { ChangePasswordForm } from '@/components/auth/password-forms'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/_protected/account')({
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', shown: true },
+  { id: 'requests', label: 'Your requests', shown: WORKFLOW_EXAMPLE_FEATURES.enabled },
   { id: 'sign-in-methods', label: 'Sign-in methods', shown: true },
   { id: 'password', label: 'Password', shown: AUTH_FEATURES.password },
   { id: 'devices', label: 'Devices', shown: true },
@@ -120,6 +122,8 @@ function AccountPage() {
                 </div>
               )}
             </SettingsCard>
+
+            <RequestsAccountCard />
 
             <IdentitiesSection />
 

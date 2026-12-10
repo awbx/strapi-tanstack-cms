@@ -15,6 +15,7 @@ import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AppConfigRouteImport } from './routes/app-config'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
+import { Route as ProtectedRequestsRouteRouteImport } from './routes/_protected/requests/route'
 import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
 import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
@@ -24,11 +25,15 @@ import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
 import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
+import { Route as ProtectedRequestsIndexRouteImport } from './routes/_protected/requests/index'
+import { Route as ProtectedRequestsDocumentIdRouteImport } from './routes/_protected/requests/$documentId'
+import { Route as ProtectedRequestsNewRouteImport } from './routes/_protected/requests/new'
 import { Route as ApiPreviewIndexRouteImport } from './routes/api/preview/index'
 import { Route as ApiPreviewExitRouteImport } from './routes/api/preview/exit'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
 import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback.$provider'
 import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
+import { Route as ProtectedRequestsDocumentIdEditRouteImport } from './routes/_protected/requests/$documentId_.edit'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +63,11 @@ const AuthRouteRoute = AuthRouteRouteImport.update({
 const ProtectedAccountRoute = ProtectedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedRequestsRouteRoute = ProtectedRequestsRouteRouteImport.update({
+  id: '/requests',
+  path: '/requests',
   getParentRoute: () => ProtectedRoute,
 } as any)
 const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
@@ -105,6 +115,22 @@ const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
   path: '/events/$eventSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProtectedRequestsIndexRoute = ProtectedRequestsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProtectedRequestsRouteRoute,
+} as any)
+const ProtectedRequestsDocumentIdRoute =
+  ProtectedRequestsDocumentIdRouteImport.update({
+    id: '/$documentId',
+    path: '/$documentId',
+    getParentRoute: () => ProtectedRequestsRouteRoute,
+  } as any)
+const ProtectedRequestsNewRoute = ProtectedRequestsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => ProtectedRequestsRouteRoute,
+} as any)
 const ApiPreviewIndexRoute = ApiPreviewIndexRouteImport.update({
   id: '/api/preview/',
   path: '/api/preview/',
@@ -130,6 +156,12 @@ const AuthSocialProviderRoute = AuthSocialProviderRouteImport.update({
   path: '/social/$provider',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const ProtectedRequestsDocumentIdEditRoute =
+  ProtectedRequestsDocumentIdEditRouteImport.update({
+    id: '/$documentId_/edit',
+    path: '/$documentId/edit',
+    getParentRoute: () => ProtectedRequestsRouteRoute,
+  } as any)
 const ApiOauthProviderCallbackRoute =
   ApiOauthProviderCallbackRouteImport.update({
     id: '/api/oauth/$provider/callback',
@@ -142,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
   '/$slug': typeof SlugRoute
   '/app-config': typeof AppConfigRoute
+  '/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -152,11 +185,15 @@ export interface FileRoutesByFullPath {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
+  '/requests/new': typeof ProtectedRequestsNewRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
+  '/requests/$documentId/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -174,11 +211,15 @@ export interface FileRoutesByTo {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles': typeof ArticlesIndexRoute
   '/events': typeof EventsIndexRoute
+  '/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
+  '/requests/new': typeof ProtectedRequestsNewRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/requests': typeof ProtectedRequestsIndexRoute
   '/api/preview': typeof ApiPreviewIndexRoute
+  '/requests/$documentId/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesById {
@@ -188,6 +229,7 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
+  '/_protected/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/_protected/account': typeof ProtectedAccountRoute
   '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -198,11 +240,15 @@ export interface FileRoutesById {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/_protected/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
+  '/_protected/requests/new': typeof ProtectedRequestsNewRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/_protected/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
+  '/_protected/requests/$documentId_/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRouteTypes {
@@ -212,6 +258,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/$slug'
     | '/app-config'
+    | '/requests'
     | '/account'
     | '/articles/$articleSlug'
     | '/auth/forgot-password'
@@ -222,11 +269,15 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
+    | '/requests/$documentId'
+    | '/requests/new'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/requests/'
     | '/api/preview/'
+    | '/requests/$documentId/edit'
     | '/api/oauth/$provider/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -244,11 +295,15 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles'
     | '/events'
+    | '/requests/$documentId'
+    | '/requests/new'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/requests'
     | '/api/preview'
+    | '/requests/$documentId/edit'
     | '/api/oauth/$provider/callback'
   id:
     | '__root__'
@@ -257,6 +312,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/_protected'
     | '/app-config'
+    | '/_protected/requests'
     | '/_protected/account'
     | '/articles/$articleSlug'
     | '/auth/forgot-password'
@@ -267,11 +323,15 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
+    | '/_protected/requests/$documentId'
+    | '/_protected/requests/new'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/_protected/requests/'
     | '/api/preview/'
+    | '/_protected/requests/$documentId_/edit'
     | '/api/oauth/$provider/callback'
   fileRoutesById: FileRoutesById
 }
@@ -333,6 +393,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof ProtectedAccountRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/requests': {
+      id: '/_protected/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof ProtectedRequestsRouteRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/articles/': {
@@ -398,6 +465,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsEventSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_protected/requests/': {
+      id: '/_protected/requests/'
+      path: '/'
+      fullPath: '/requests/'
+      preLoaderRoute: typeof ProtectedRequestsIndexRouteImport
+      parentRoute: typeof ProtectedRequestsRouteRoute
+    }
+    '/_protected/requests/$documentId': {
+      id: '/_protected/requests/$documentId'
+      path: '/$documentId'
+      fullPath: '/requests/$documentId'
+      preLoaderRoute: typeof ProtectedRequestsDocumentIdRouteImport
+      parentRoute: typeof ProtectedRequestsRouteRoute
+    }
+    '/_protected/requests/new': {
+      id: '/_protected/requests/new'
+      path: '/new'
+      fullPath: '/requests/new'
+      preLoaderRoute: typeof ProtectedRequestsNewRouteImport
+      parentRoute: typeof ProtectedRequestsRouteRoute
+    }
     '/api/preview/': {
       id: '/api/preview/'
       path: '/api/preview'
@@ -433,6 +521,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSocialProviderRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_protected/requests/$documentId_/edit': {
+      id: '/_protected/requests/$documentId_/edit'
+      path: '/$documentId/edit'
+      fullPath: '/requests/$documentId/edit'
+      preLoaderRoute: typeof ProtectedRequestsDocumentIdEditRouteImport
+      parentRoute: typeof ProtectedRequestsRouteRoute
+    }
     '/api/oauth/$provider/callback': {
       id: '/api/oauth/$provider/callback'
       path: '/api/oauth/$provider/callback'
@@ -467,11 +562,33 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
   AuthRouteRouteChildren,
 )
 
+interface ProtectedRequestsRouteRouteChildren {
+  ProtectedRequestsDocumentIdRoute: typeof ProtectedRequestsDocumentIdRoute
+  ProtectedRequestsNewRoute: typeof ProtectedRequestsNewRoute
+  ProtectedRequestsIndexRoute: typeof ProtectedRequestsIndexRoute
+  ProtectedRequestsDocumentIdEditRoute: typeof ProtectedRequestsDocumentIdEditRoute
+}
+
+const ProtectedRequestsRouteRouteChildren: ProtectedRequestsRouteRouteChildren =
+  {
+    ProtectedRequestsDocumentIdRoute: ProtectedRequestsDocumentIdRoute,
+    ProtectedRequestsNewRoute: ProtectedRequestsNewRoute,
+    ProtectedRequestsIndexRoute: ProtectedRequestsIndexRoute,
+    ProtectedRequestsDocumentIdEditRoute: ProtectedRequestsDocumentIdEditRoute,
+  }
+
+const ProtectedRequestsRouteRouteWithChildren =
+  ProtectedRequestsRouteRoute._addFileChildren(
+    ProtectedRequestsRouteRouteChildren,
+  )
+
 interface ProtectedRouteChildren {
+  ProtectedRequestsRouteRoute: typeof ProtectedRequestsRouteRouteWithChildren
   ProtectedAccountRoute: typeof ProtectedAccountRoute
 }
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
+  ProtectedRequestsRouteRoute: ProtectedRequestsRouteRouteWithChildren,
   ProtectedAccountRoute: ProtectedAccountRoute,
 }
 
