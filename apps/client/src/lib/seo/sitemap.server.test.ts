@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@tanstack/react-start/server-only', () => ({}))
+vi.mock('@/lib/session/session.server', () => ({ strapiInternalUrl: () => 'http://strapi.internal:1337/' }))
+vi.mock('@/lib/i18n/locales.server', () => ({
+  loadLocaleConfig: async () => ({ defaultLocale: 'en', locales: [{ code: 'en', name: 'English' }, { code: 'fr', name: 'French' }] }),
+}))
+
+const { loadSitemapContent, resetSitemapCache } = await import('./sitemap.server')
+
+/** A Strapi that has two pages of articles in English, one of everything else. */
+function strapi() {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    const type = url.pathname.split('/').pop()!
+    const locale = url.searchParams.get('locale')!
+    const page = Number(url.searchParams.get('pagination[page]'))
+    const pageCount = type === 'articles' && locale === 'en' ? 2 : 1
+    const data = [{ id: page, documentId: `${type}-${page}`, slug: `${type}-${locale}-${page}`, locale, updatedAt: '2026-12-01T00:00:00.000Z' }]
+    return Response.json({ data, meta: { pagination: { page, pageSize: 100, pageCount, total: pageCount } } })
+  })
+}
+
+afterEach(() => {
+  resetSitemapCache()
+  vi.restoreAllMocks()
+})
+
+describe('loadSitemapContent', () => {
+  it('reads published fields only, per type and language, every page, without populate or a session', async () => {
+    const fetchImpl = strapi()
+    const content = await loadSitemapContent({ fetchImpl, now: 0 })
+    expect(content.articles.map((a) => a.slug)).toEqual(['articles-en-1', 'articles-en-2', 'articles-fr-1'])
+    expect(content.pages).toHaveLength(2)
+    expect(content.events).toHaveLength(2)
+    // 3 types × 2 languages, plus the second page of English articles.
+    expect(fetchImpl).toHaveBeenCalledTimes(7)
+    const request = fetchImpl.mock.calls[0]![0] as Request
+    const url = new URL(request.url)
+    expect(url.origin + url.pathname).toMatch(/^http:\/\/strapi\.internal:1337\/api\/(pages|articles|events)$/)
+    expect([...url.searchParams.keys()].some((key) => key.startsWith('populate'))).toBe(false)
+    expect(url.searchParams.getAll('fields[0]').concat(url.searchParams.getAll('fields[1]'), url.searchParams.getAll('fields[2]'))).toEqual(['slug', 'locale', 'updatedAt'])
+    expect(url.searchParams.get('pagination[pageSize]')).toBe('100')
+    expect(url.searchParams.has('status')).toBe(false)
+    expect(request.headers.has('authorization')).toBe(false)
+  })
+
+  it('is cached for minutes, and one request is shared', async () => {
+    const fetchImpl = strapi()
+    await Promise.all([loadSitemapContent({ fetchImpl, now: 0 }), loadSitemapContent({ fetchImpl, now: 0 })])
+    await loadSitemapContent({ fetchImpl, now: 4 * 60 * 1000 })
+    expect(fetchImpl).toHaveBeenCalledTimes(7)
+    await loadSitemapContent({ fetchImpl, now: 6 * 60 * 1000 })
+    expect(fetchImpl).toHaveBeenCalledTimes(14)
+  })
+
+  it('keeps the last content when Strapi fails, and fails with none', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const down = vi.fn(async () => new Response('{}', { status: 502 }))
+    await expect(loadSitemapContent({ fetchImpl: down, now: 0 })).rejects.toThrow(/answered 502/)
+
+    const first = await loadSitemapContent({ fetchImpl: strapi(), now: 0 })
+    const stale = await loadSitemapContent({ fetchImpl: down, now: 10 * 60 * 1000 })
+    expect(stale).toBe(first)
+  })
+})

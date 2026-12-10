@@ -27,6 +27,7 @@ import { normalizeStrapiUrl } from "@/lib/utils/url";
 import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, useLocale } from "@/lib/i18n/queries";
 import { localizeHref, resolveLocale, setLocaleConfig } from "@/lib/i18n/locales";
 import { readSiteOrigin } from "@/lib/i18n/seo";
+import { readSiteIndexing, siteRobotsMeta } from "@/lib/seo/site-indexing";
 
 import appCss from "../styles.css?url";
 import { globalQueries, navigationQueries } from "./-queries";
@@ -110,6 +111,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: loaderData?.metaTitle ?? "Acme" },
       { name: "description", content: loaderData?.metaDescription ?? "" },
+      // Off outside production (SITE_INDEXING): noindex on every page.
+      ...siteRobotsMeta(readSiteIndexing()),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
