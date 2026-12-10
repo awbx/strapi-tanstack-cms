@@ -1,4 +1,4 @@
-import { QueryClient, queryOptions } from '@tanstack/react-query'
+import { QueryClient, type FetchQueryOptions } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
 import { isFallback, withLocaleFallback } from './fallback'
@@ -11,15 +11,15 @@ function fakeDetail(store: Record<string, unknown>) {
     if (value instanceof Error) throw value
     return { data: [value] }
   })
-  const make = (locale: string) =>
-    queryOptions({
-      queryKey: ['get', '/pages', { locale }] as const,
-      queryFn: ({ queryKey }) => fetch(queryKey[2].locale),
-    })
+  const make = (locale: string) => ({
+    queryKey: ['get', '/pages', { locale }] as const,
+    queryFn: ({ queryKey }: { queryKey: readonly unknown[] }) => fetch((queryKey[2] as { locale: string }).locale),
+  })
   return { make, fetch }
 }
 
-const run = (options: ReturnType<ReturnType<typeof fakeDetail>['make']>) => new QueryClient().fetchQuery(options)
+const run = (options: ReturnType<ReturnType<typeof fakeDetail>['make']>) =>
+  new QueryClient().fetchQuery(options as unknown as FetchQueryOptions)
 
 describe('withLocaleFallback', () => {
   it('is the plain query in the default locale', () => {
