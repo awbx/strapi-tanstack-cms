@@ -78,12 +78,16 @@ export const FEATURES = {
  *   third-party secret (password, magic link, phone OTP) and access control.
  *   OAuth providers and `emailConfirmation` stay as in `FEATURES`.
  * - `CMS_FEATURES_AUTH=0`: end-user auth off.
+ * - `CMS_FEATURES_AUTH=password,magic-link,access-control`: end-user auth on
+ *   with exactly the listed methods (`password`, `magic-link`, `phone-otp`)
+ *   and access control when listed. For a deployment: `phone-otp` needs a
+ *   real SMS gateway in production (src/auth.ts), which `1` would require.
  *
  * Strapi reads it at boot; the client inlines it when it is built
  * (`define` in apps/client/vite.config.ts), like every other UI switch, so
  * the same value must reach both. Used by `pnpm e2e` (docker-compose.e2e.yml).
  */
-export function authFeaturesOverride(): boolean | undefined {
+export function authFeaturesOverride(): AuthOverride | undefined {
   let value: string | undefined;
   try {
     // Keep this expression literal: the client build replaces it.
@@ -92,9 +96,34 @@ export function authFeaturesOverride(): boolean | undefined {
     // A browser bundle built without the define has no `process`: no override.
     return undefined;
   }
-  if (value === '1' || value === 'true') return true;
-  if (value === '0' || value === 'false') return false;
-  return undefined;
+  return parseAuthOverride(value);
+}
+
+/** What `CMS_FEATURES_AUTH` turns on, when set. */
+export interface AuthOverride {
+  enabled: boolean;
+  password: boolean;
+  magicLink: boolean;
+  phoneOtp: boolean;
+  accessControl: boolean;
+}
+
+const AUTH_OVERRIDE_ITEMS = { password: 'password', 'magic-link': 'magicLink', 'phone-otp': 'phoneOtp', 'access-control': 'accessControl' } as const;
+
+/** `1`/`true`, `0`/`false`, or a comma-separated list of AUTH_OVERRIDE_ITEMS (an unknown item throws); unset or empty is no override. */
+export function parseAuthOverride(value: string | undefined): AuthOverride | undefined {
+  const all = (on: boolean): AuthOverride => ({ enabled: on, password: on, magicLink: on, phoneOtp: on, accessControl: on });
+  const raw = value?.trim();
+  if (!raw) return undefined;
+  if (raw === '1' || raw === 'true') return all(true);
+  if (raw === '0' || raw === 'false') return all(false);
+  const override = { ...all(false), enabled: true };
+  for (const item of raw.split(',').map((part) => part.trim()).filter(Boolean)) {
+    const key = AUTH_OVERRIDE_ITEMS[item as keyof typeof AUTH_OVERRIDE_ITEMS];
+    if (!key) throw new Error(`CMS_FEATURES_AUTH: unknown item "${item}" (use 1, 0, or a list of ${Object.keys(AUTH_OVERRIDE_ITEMS).join(', ')})`);
+    override[key] = true;
+  }
+  return override;
 }
 
 // workflow-example:begin
@@ -142,11 +171,11 @@ export const SEARCH_FEATURES = {
 
 const override = authFeaturesOverride();
 const auth = {
-  enabled: override ?? FEATURES.auth.enabled,
-  password: override ?? FEATURES.auth.methods.password,
-  magicLink: override ?? FEATURES.auth.methods.magicLink,
-  phoneOtp: override ?? FEATURES.auth.methods.phoneOtp,
-  accessControl: override ?? FEATURES.auth.accessControl,
+  enabled: override?.enabled ?? FEATURES.auth.enabled,
+  password: override?.password ?? FEATURES.auth.methods.password,
+  magicLink: override?.magicLink ?? FEATURES.auth.methods.magicLink,
+  phoneOtp: override?.phoneOtp ?? FEATURES.auth.methods.phoneOtp,
+  accessControl: override?.accessControl ?? FEATURES.auth.accessControl,
 };
 
 /**
