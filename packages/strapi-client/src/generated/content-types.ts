@@ -71,6 +71,42 @@ export interface ContentTypes {
       localizations: { type: 'relation'; target: 'api::category.category'; many: true; required: false };
     };
   };
+  'api::contact-message.contact-message': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      name: string;
+      email: string;
+      company: string | null;
+      subject: string | null;
+      message: string;
+      consent: boolean;
+      status: 'new' | 'read' | 'answered' | 'spam';
+      pagePath: string | null;
+      pageLocale: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      name: 'string';
+      email: 'string';
+      company: 'string';
+      subject: 'string';
+      message: 'string';
+      consent: 'boolean';
+      status: 'enum';
+      pagePath: 'string';
+      pageLocale: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+    };
+    relations: {};
+  };
   'api::event.event': {
     kind: 'collectionType';
     fields: {
@@ -195,7 +231,7 @@ export interface ContentTypes {
     };
     relations: {
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: true };
-      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section'; many: true; required: false };
+      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::page.page'; many: true; required: false };
     };
   };
@@ -458,6 +494,30 @@ export interface ContentTypes {
       buttons: { type: 'component'; target: 'links.button-link'; many: true; required: false };
     };
   };
+  'sections.contact-form': {
+    kind: 'component';
+    fields: {
+      id: number;
+      title: string | null;
+      description: string | null;
+      successMessage: string | null;
+      consentLabel: string | null;
+      privacyLinkLabel: string | null;
+      privacyPath: string | null;
+      submitLabel: string | null;
+    };
+    filters: {
+      id: 'number';
+      title: 'string';
+      description: 'string';
+      successMessage: 'string';
+      consentLabel: 'string';
+      privacyLinkLabel: 'string';
+      privacyPath: 'string';
+      submitLabel: 'string';
+    };
+    relations: {};
+  };
   'sections.events-section': {
     kind: 'component';
     fields: {
@@ -664,5 +724,5 @@ export interface ContentTypePaths {
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
 }
 
-export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::page.page';
-export type ComponentUID = 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';
+export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::contact-message.contact-message' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::page.page';
+export type ComponentUID = 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';
