@@ -19374,6 +19374,7 @@
                 "properties": {
                   "phoneNumber": {
                     "type": "string",
+                    "minLength": 1,
                     "pattern": "^\\+[1-9]\\d{6,14}$"
                   }
                 },
@@ -19588,6 +19589,7 @@
                 "properties": {
                   "phoneNumber": {
                     "type": "string",
+                    "minLength": 1,
                     "pattern": "^\\+[1-9]\\d{6,14}$"
                   },
                   "code": {
@@ -19804,6 +19806,7 @@
                 "properties": {
                   "phoneNumber": {
                     "type": "string",
+                    "minLength": 1,
                     "pattern": "^\\+[1-9]\\d{6,14}$"
                   },
                   "code": {
