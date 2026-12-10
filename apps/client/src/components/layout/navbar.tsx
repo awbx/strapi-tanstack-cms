@@ -5,6 +5,7 @@ import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
 import { LanguageSwitch } from '@/components/i18n/language-switch'
+import { SiteSearch } from '@/components/search/search-dialog'
 import { RequestsLink } from '@/features/workflow-example/components/links' // workflow-example
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -111,12 +112,15 @@ export function Navbar({ items, logo, button }: NavbarProps) {
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
+            {/* Site search (FEATURES.search): the button, and ⌘K / Ctrl+K at every width. */}
+            <SiteSearch />
             <LanguageSwitch />
             <RequestsLink />
             <AccountLink />
             {headerButton && <ButtonLink {...headerButton} size="sm" />}
           </div>
 
+          <SiteSearch className="-mr-3 ml-auto md:hidden" shortcut={false} />
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild className="md:hidden">
               <Button variant="ghost" size="icon" aria-label="Open menu" className="-mr-2">

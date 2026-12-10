@@ -9,6 +9,7 @@
     "cms-sync": "pnpm -F @cms/sync-tool run cli",
     "cms-types": "turbo run build --filter=@cms/shared --filter=@cms/strapi-schemas --output-logs=errors-only && pnpm -F @cms/sync-tool run cms-types",
     "cms-types:check": "bash scripts/cms-types-check.sh",
+    "search:reindex": "pnpm -F strapi run search:reindex",
     "workflow-example:remove": "bash scripts/remove-workflow-example.sh",
     "build": "NODE_ENV=production turbo run build",
     "test": "turbo run test",

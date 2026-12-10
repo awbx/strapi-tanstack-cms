@@ -12,6 +12,7 @@
     "sourceMap": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "outDir": "dist/esm",
     "types": [

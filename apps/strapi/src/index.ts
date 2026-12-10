@@ -1,6 +1,7 @@
 // import type { Core } from '@strapi/strapi';
 import { bootstrap } from './bootstrap';
 import { registerE2ERoutes } from './e2e';
+import { bootstrapSearch, destroySearch } from './search/sync';
 import { guardDrafts } from './utils/preview';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
@@ -26,5 +27,10 @@ export default {
     await describeRelatedArticlesField(strapi);
     await bootstrap();
     if (revalidator) await startRevalidation(strapi, revalidator);
+    // Site search (FEATURES.search): after the seed, so a fresh site is indexed once.
+    await bootstrapSearch(strapi);
+  },
+  destroy() {
+    destroySearch();
   },
 };

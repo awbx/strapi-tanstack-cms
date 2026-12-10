@@ -69,6 +69,11 @@ packageExtensions:
     peerDependenciesMeta:
       '@strapi/sdk-plugin':
         optional: true
+  # Same for the Meilisearch plugin (site search, README "Search").
+  strapi-plugin-meilisearch:
+    peerDependenciesMeta:
+      '@strapi/sdk-plugin':
+        optional: true
 
 audit:
   ignore:

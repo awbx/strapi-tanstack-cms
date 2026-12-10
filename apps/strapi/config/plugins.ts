@@ -1,8 +1,9 @@
 import path from 'path';
 
-import { AUTH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
+import { AUTH_FEATURES, SEARCH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 import { authConfig } from '../src/auth';
+import { searchPluginConfig } from '../src/search/config';
 import { emailConfig } from '../src/utils/email';
 import { sentryConfig } from '../src/utils/sentry';
 import { uploadConfig } from '../src/utils/upload';
@@ -83,6 +84,11 @@ export default ({ env }: { env: any }) => {
       enabled: true,
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'publish-schedule'),
     },
+    // Site search (README "Search"): the official Meilisearch plugin indexes
+    // published pages, articles and events (src/search). Off unless
+    // FEATURES.search (@cms/shared, on by default; CMS_FEATURES_SEARCH=0 turns
+    // it off): no plugin and no Meilisearch needed then.
+    meilisearch: SEARCH_FEATURES.enabled ? { enabled: true, config: searchPluginConfig(env) } : { enabled: false },
     sentry: sentryConfig(process.env),
     // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
     // stored as Tiptap JSON. A field picks its preset in schema.json

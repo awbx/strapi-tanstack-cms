@@ -1116,6 +1116,118 @@ export function BlockManager({ sections }: BlockManagerProps) {
 ### Meta
 - `meta.metadata` - SEO metadata
 
+## 🔎 Search
+
+Site search over pages, articles and events, on
+[Meilisearch](https://www.meilisearch.com/): `/search?q=&type=&page=` (and
+`/fr/search`), and a search button in the header that opens instant results
+(⌘K / Ctrl+K anywhere). **On by default** (`FEATURES.search` in
+`packages/shared/src/features.ts`); `CMS_FEATURES_SEARCH=0` turns it off in
+Strapi and the client (`1` forces it on). The client reads it at build time,
+so set it as a build arg too (the Dockerfiles take `CMS_FEATURES_SEARCH`).
+
+### How it works
+
+- **Indexing (Strapi)**: the official
+  [`strapi-plugin-meilisearch`](https://github.com/meilisearch/strapi-plugin-meilisearch)
+  (0.16.x). Its Document Service middleware keeps the index in step with
+  publish, unpublish, discard draft and delete, one language version at a
+  time, and drafts are never indexed. On top of it (`apps/strapi/src/search/`):
+  the three types are registered at boot (no click in the admin), the
+  document shape and the text extraction, an index check at boot and every
+  10 minutes (an empty index with published content is rebuilt), and a full
+  rebuild command.
+- **One index** (`MEILISEARCH_INDEX`, default `content`), one document per
+  published language version: `id` `<type>-<documentId>-<locale>`, `type`,
+  `locale`, `title`, `excerpt`, `body` (plain text from the rich text, and for
+  a page from its sections, by `@cms/shared/search`), `url` (the site path,
+  default locale unprefixed, `/fr/...` otherwise), `category`,
+  `categoryName`, `publishedAt`, `image`.
+- **Settings**: searchable title, then excerpt, then body; filterable `type`,
+  `locale`, `category`; sortable `publishedAt` (newer wins a tie); typo
+  tolerance; English and French stop words.
+- **Querying (client)**: a server function (`apps/client/src/lib/site-search/`)
+  with the **search-only key**, never sent to the browser (the browser talks
+  to the client's server only). Input checked with zod (query up to 200
+  characters, up to 20 results a page); always filtered by the page's
+  language; highlights and a cropped body snippet; counts per type for the
+  tabs. When Meilisearch is down or unset, the page and the dialog say
+  "Search is unavailable right now", not a 500. `/search` is `noindex`.
+- **Failure modes**: Strapi boots and saves edits when Meilisearch is down
+  (a warning in the log); the index catches up by the 10-minute check if it
+  was empty, otherwise run `pnpm search:reindex`. In production
+  (`NODE_ENV=production`) Strapi refuses to boot with search on and no
+  `MEILISEARCH_HOST` / `MEILISEARCH_ADMIN_KEY`.
+- UI labels of the search page and dialog are English, like the rest of the
+  client's UI strings: translating them is out of scope (see
+  [Languages](#-languages)); the results themselves are in the page's language.
+
+### Keys and variables
+
+Meilisearch has a master key; Strapi and the client each get a key made from
+it, never the master key itself. `scripts/meilisearch-keys.sh` creates both
+(idempotent) and prints them; the `meilisearch-keys` service runs it in
+compose (`docker compose logs meilisearch-keys`).
+
+| Variable | Who | What |
+| --- | --- | --- |
+| `MEILISEARCH_MASTER_KEY` | meilisearch only | the master key (`openssl rand -base64 32`) |
+| `MEILISEARCH_HOST` | Strapi, client | e.g. `http://meilisearch:7700` |
+| `MEILISEARCH_ADMIN_KEY` | Strapi | documents, settings, indexes, tasks; not keys |
+| `MEILISEARCH_SEARCH_KEY` | client (server side) | `search` on the index only |
+| `MEILISEARCH_INDEX` | Strapi, client | default `content` |
+| `CMS_FEATURES_SEARCH` | Strapi, client (build) | `0` off, `1` on, unset: `FEATURES` |
+
+The keys have fixed uids, so a master key always gives the same two keys
+(HMAC-SHA256 of the uid with the master key). The `.env.example` files hold
+the ones the dev master key gives, so a fresh checkout works as is. With
+another master key:
+
+```bash
+MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh scripts/meilisearch-keys.sh
+```
+
+### Running it
+
+- **Docker** (`make up`): the `meilisearch` service (pinned by digest, data on
+  the `meilisearch` volume) and `meilisearch-keys` start with the rest. A new
+  site is indexed at Strapi's first boot.
+- **`pnpm dev`**: start Meilisearch alone, `docker compose up -d meilisearch
+  meilisearch-keys` (published on `127.0.0.1:${MEILISEARCH_PORT:-7700}`); the
+  apps' `.env.example` values point at it.
+- **Rebuild the index**: `pnpm search:reindex` (deletes and refills the index
+  with every published version, then applies the settings). In Docker:
+  `docker compose exec strapi node scripts/search-reindex.mjs` (no pnpm in the image).
+- **Tests**: `apps/strapi/tests/search.test.ts` runs against a real
+  Meilisearch, a throwaway container (or `MEILISEARCH_TEST_HOST` /
+  `MEILISEARCH_TEST_KEY`), and is skipped without Docker;
+  `apps/e2e/tests/search.spec.ts` on the e2e stack.
+
+### Deploying
+
+- **the platform** (`deploy/the platform/cms.yaml`): a `meilisearch`
+  service (port 7700, the same pinned image, non-root, 512Mi) and the search
+  variables on Strapi and the client. The project spec has no volumes, so the
+  index lives in the pod: after a restart it is rebuilt by Strapi's check
+  within 10 minutes (or `pnpm search:reindex`). Secrets, before deploying:
+
+  ```bash
+  P=cms/production
+  the platform CLI secret set $P/meilisearch MEILISEARCH_MASTER_KEY=<master key>
+  # Keys made from it (fixed uids, so they can be computed before Meilisearch runs):
+  printf %s 2f6a1c3e-9b7d-4e21-8c55-0d3e7a9b1c01 | openssl dgst -sha256 -hmac '<master key>'  # admin
+  printf %s 7c4e2a91-3f5b-4d8e-a6c2-5b1d9e0f2a02 | openssl dgst -sha256 -hmac '<master key>'  # search
+  the platform CLI secret set $P/app MEILISEARCH_ADMIN_KEY=<admin key>
+  the platform CLI secret set $P/client MEILISEARCH_SEARCH_KEY=<search key>
+  ```
+
+  The keys must also exist in Meilisearch: once it runs, create them with
+  `scripts/meilisearch-keys.sh` (e.g. from a port-forward to the service), and
+  again after each restart since its data is not kept.
+- **the platform**: give Strapi and the client the same variables (a Meilisearch
+  service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
+  client's build arg; without either, production Strapi stops at boot.
+
 ## 🛠️ Available Scripts
 
 ### Root
@@ -1124,6 +1236,7 @@ export function BlockManager({ sections }: BlockManagerProps) {
 - `pnpm cms-sync scaffold <content-type> [--form] [--dry-run]` - Routes (and a form) for a content type
 - `pnpm cms-types` - Generate `@cms/strapi-client` types, presets and zod schemas
 - `pnpm build` - Build all apps for production
+- `pnpm search:reindex` - Rebuild the Meilisearch index (see [Search](#-search))
 
 ### Strapi
 - `pnpm --filter strapi dev` - Start Strapi dev server

@@ -44,6 +44,8 @@ const config = defineConfig(({ mode }) => {
     define: {
       'process.env.CMS_FEATURES_AUTH': JSON.stringify(env.CMS_FEATURES_AUTH ?? ''),
       'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''), // workflow-example
+      // Site search on or off (FEATURES.search), the same value as Strapi's.
+      'process.env.CMS_FEATURES_SEARCH': JSON.stringify(env.CMS_FEATURES_SEARCH ?? ''),
     },
     plugins: <PluginOption[]>[
       devtools(),

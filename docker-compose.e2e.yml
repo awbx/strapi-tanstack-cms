@@ -30,6 +30,36 @@ services:
       timeout: 5s
       retries: 20
 
+  # Site search: as in docker-compose.yml, with a throwaway master key (the
+  # admin and search keys below are the ones meilisearch-keys makes from it).
+  meilisearch:
+    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+    logging: *logging
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: e2e-meilisearch-master-key-0123456789
+      MEILI_NO_ANALYTICS: "true"
+    tmpfs:
+      - /meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  meilisearch-keys:
+    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+    logging: *logging
+    entrypoint: ["sh", "/meilisearch-keys.sh"]
+    environment:
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_MASTER_KEY: e2e-meilisearch-master-key-0123456789
+    volumes:
+      - ./scripts/meilisearch-keys.sh:/meilisearch-keys.sh:ro
+    depends_on:
+      meilisearch:
+        condition: service_healthy
+
   strapi:
     build:
       context: .
@@ -82,6 +112,9 @@ services:
       CONTACT_TO_EMAIL: team@example.com
       OIDC_ENABLED: "false"
       STRAPI_TELEMETRY_DISABLED: "true"
+      # Site search: the seed is indexed by the check at boot (apps/e2e/tests/search.spec.ts).
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_ADMIN_KEY: 012f8c74de91f15390c17d5176428229a6127c9a238dcc650db18c41c5b2db07
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:1337/_health"]
       interval: 5s
@@ -91,6 +124,8 @@ services:
     depends_on:
       mailpit:
         condition: service_healthy
+      meilisearch-keys:
+        condition: service_completed_successfully
 
   client:
     build:
@@ -117,6 +152,9 @@ services:
       SITE_INDEXING: "true"
       # Strapi's purge on publish (POST /api/revalidate).
       REVALIDATE_SECRET: e2e-revalidate-secret
+      # Site search with the search-only key.
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_SEARCH_KEY: 7ce0bacebcaf4dc69788182e7a1c9b17b34fe0a4640e4e3e15b995efacb63a62
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
       interval: 5s

@@ -68,6 +68,9 @@ export default () => ({
       rateLimit: { window: 60, maxPerIdentifier: 3, maxPerIp: 50 },
     }),
   },
+  // Site search only in its own tests (tests/search.test.ts, against a real
+  // Meilisearch); the others, and `pnpm cms-types`, boot without it.
+  meilisearch: { enabled: process.env.SEARCH_TESTS === '1' },
   // workflow-example:begin
   // The example workflow, whatever its switch: its tests run, and `pnpm
   // cms-types` (which boots with NODE_ENV=test) always documents its routes.
