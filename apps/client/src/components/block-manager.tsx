@@ -9,6 +9,7 @@ import type { Section } from '@/lib/strapi/types'
 
 import { ArticlesSection } from './sections/articles-section'
 import { BottomActions } from './sections/bottom-actions'
+import { ContactForm } from './sections/contact-form'
 import { EventsSection } from './sections/events-section'
 import { FeatureColumnsGroup } from './sections/feature-columns-group'
 import { FeatureRowsGroup } from './sections/feature-rows-group'
@@ -25,6 +26,8 @@ export function renderSection(section: Section, key: string) {
       return <ArticlesSection key={key} {...section} />
     case 'sections.bottom-actions':
       return <BottomActions key={key} {...section} />
+    case 'sections.contact-form':
+      return <ContactForm key={key} {...section} />
     case 'sections.events-section':
       return <EventsSection key={key} {...section} />
     case 'sections.feature-columns-group':
