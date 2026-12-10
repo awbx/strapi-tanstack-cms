@@ -74,8 +74,10 @@ function routeShape(text: string) {
 const read = (file: string) => fs.readFile(path.join(CLIENT_SRC, file), 'utf-8')
 
 describe('golden: scaffolded article and event routes vs the hand-written ones', () => {
-  /** In the hand-written routes, not generated: view helpers. */
-  const HAND_EXTRAS = ['eventStatusColors']
+  /** In the hand-written routes, not generated: view helpers, related articles. */
+  const HAND_EXTRAS = ['eventStatusColors', 'RELATED_ARTICLES_LIMIT']
+  /** Extra queries the hand-written detail loaders ensure: an article's related articles. */
+  const HAND_DETAIL_ENSURES: Record<string, number> = { article: 1 }
   /**
    * In the generated -queries only: the filter options factory. The hand-written
    * lists share `categoryQueries.list()` from routes/-queries.ts instead.
@@ -99,8 +101,11 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
         const hand = queriesShape(await read(`routes/${plural}/-queries.ts`))
         const gen = queriesShape(files.get(`routes/${plural}/-queries.ts`)!)
         expect(gen.exports).toEqual(hand.exports.filter((e) => !HAND_EXTRAS.includes(e)))
-        expect(gen.factories).toEqual([...hand.factories, ...GENERATED_EXTRAS.factories].sort())
-        expect(gen.paths).toEqual([...hand.paths, ...GENERATED_EXTRAS.paths].sort())
+        // An article's related articles are hand-written, not scaffolded.
+        const handFactories = hand.factories.filter((f) => f !== 'related')
+        const handPaths = hand.paths.filter((p) => !p.endsWith('/related'))
+        expect(gen.factories).toEqual([...handFactories, ...GENERATED_EXTRAS.factories].sort())
+        expect(gen.paths).toEqual([...handPaths, ...GENERATED_EXTRAS.paths].sort())
         expect(gen.search).toEqual(hand.search)
         expect(gen.listParams).toEqual(hand.listParams)
         expect(hand.preset).toBeDefined()
@@ -120,7 +125,7 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
       it('detail route: same id, options, notFound, suspense query', async () => {
         const hand = routeShape(await read(`routes/${LOC}/${plural}.$${param}.tsx`))
         const gen = routeShape(files.get(`routes/${LOC}/${plural}.$${param}.tsx`)!)
-        expect(gen).toEqual(hand)
+        expect(gen).toEqual({ ...hand, ensures: hand.ensures - (HAND_DETAIL_ENSURES[name] ?? 0) })
       })
 
       it('list query: same populate and filters as the hand-written one', async () => {
