@@ -566,6 +566,11 @@ export function cleanWordHtml(html: string, options: CleanWordHtmlOptions = {}):
   markHeaderRows(body);
   collapseBreaks(body);
   removeBlankBlocks(body);
+  // The editor's image is a block: a paragraph holding only images would
+  // leave an empty paragraph next to each.
+  for (const p of elements(body, 'p')) {
+    if (p.querySelector('img') && normalizeText(p.textContent ?? '') === '') p.replaceWith(...elements(p, 'img'));
+  }
   shiftHeadings(body, options.headingLevels);
 
   return { html: body.innerHTML.replace(/\n\s*\n/g, '\n').trim(), droppedImages };

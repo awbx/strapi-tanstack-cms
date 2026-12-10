@@ -123,6 +123,8 @@ describe('cleanWordHtml', () => {
       ['https://cdn.example.org/uploads/logo.png', 'Logo'],
     ]);
     assert.equal(images[0].attributes.length, 2);
+    // A block image, not one inside an otherwise empty paragraph.
+    assert.equal(images[0].parentElement?.localName, 'body');
   });
 
   it('keeps table structure, a bold first row as header, and spans', () => {
