@@ -180,9 +180,16 @@ function ReviewStep(props: StepComponentProps<Review, ProfileForm, ProfileStepId
                   </dd>
                 ))}
               </div>
-              <Button type="button" variant="ghost" size="sm" className="text-primary shrink-0" onClick={() => edit(step.id)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-primary shrink-0"
+                aria-label={`Edit ${step.label.toLowerCase()}`}
+                onClick={() => edit(step.id)}
+              >
                 <Pencil aria-hidden />
-                Edit<span className="sr-only"> {step.label.toLowerCase()}</span>
+                Edit
               </Button>
             </div>
           ))}
