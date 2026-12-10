@@ -68,6 +68,7 @@ export default () => ({
       rateLimit: { window: 60, maxPerIdentifier: 3, maxPerIp: 50 },
     }),
   },
+  // workflow-example:begin
   // The example workflow, whatever its switch: its tests run, and `pnpm
   // cms-types` (which boots with NODE_ENV=test) always documents its routes.
   // Fast SSE fallback poll for the cross-replica test.
@@ -75,4 +76,5 @@ export default () => ({
     enabled: true,
     config: { pollInterval: 200, heartbeatInterval: 25000, seed: true },
   },
+  // workflow-example:end
 });

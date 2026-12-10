@@ -36,15 +36,14 @@ const config = defineConfig(({ mode }) => {
     // The `@/` alias and the other tsconfig.json paths, resolved by Vite.
     resolve: { tsconfigPaths: true },
     /*
-     * @cms/shared's E2E overrides of the switches (CMS_FEATURES_AUTH and
-     * CMS_FEATURES_WORKFLOW_EXAMPLE, see
+     * @cms/shared's E2E overrides of the switches (CMS_FEATURES_AUTH, see
      * packages/shared/src/features.ts), inlined at build time into the browser
      * and server bundles alike. Empty (no override) unless the build or
      * apps/client/.env sets it (local auth testing: match apps/strapi/.env).
      */
     define: {
       'process.env.CMS_FEATURES_AUTH': JSON.stringify(env.CMS_FEATURES_AUTH ?? ''),
-      'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''),
+      'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''), // workflow-example
     },
     plugins: <PluginOption[]>[
       devtools(),

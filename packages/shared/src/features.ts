@@ -48,6 +48,7 @@ export const FEATURES = {
     /** Typed statements and roles (`@cms/shared/auth-access`), enforced by `plugin::auth-extras.can`. */
     accessControl: false,
   },
+  // workflow-example:begin
   /**
    * The example request approval workflow (the `workflow-example` Strapi
    * plugin and the client's `features/workflow-example`). Needs `auth`.
@@ -56,6 +57,7 @@ export const FEATURES = {
   workflowExample: {
     enabled: false,
   },
+  // workflow-example:end
 } as const;
 
 /**
@@ -83,6 +85,7 @@ export function authFeaturesOverride(): boolean | undefined {
   return parseOverride(value);
 }
 
+// workflow-example:begin
 /**
  * `CMS_FEATURES_WORKFLOW_EXAMPLE=1|0`: the example workflow on or off, like
  * `CMS_FEATURES_AUTH` (same rules: Strapi at boot and admin build, the client
@@ -98,6 +101,7 @@ export function workflowExampleOverride(): boolean | undefined {
   }
   return parseOverride(value);
 }
+// workflow-example:end
 
 function parseOverride(value: string | undefined): boolean | undefined {
   if (value === '1' || value === 'true') return true;
@@ -128,6 +132,7 @@ export const AUTH_FEATURES = {
   accessControl: auth.enabled && auth.accessControl,
 };
 
+// workflow-example:begin
 /**
  * The example workflow, resolved: its switch (and override) and end-user auth,
  * which it needs (requests belong to signed-in users).
@@ -135,3 +140,4 @@ export const AUTH_FEATURES = {
 export const WORKFLOW_EXAMPLE_FEATURES = {
   enabled: AUTH_FEATURES.enabled && (workflowExampleOverride() ?? FEATURES.workflowExample.enabled),
 };
+// workflow-example:end

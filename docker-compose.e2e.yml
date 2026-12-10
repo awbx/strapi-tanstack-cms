@@ -36,6 +36,9 @@ services:
       dockerfile: apps/strapi/Dockerfile
       args:
         PUBLIC_URL: http://strapi:1337
+        # @cms/shared's switches: plugins' admin sides are bundled at build time.
+        CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
     image: cms-strapi:${E2E_TAG:-e2e}
     init: true
     # The SQLite database (DATABASE_FILENAME .tmp/e2e.db): the image's app
@@ -48,6 +51,7 @@ services:
       NODE_ENV: development
       # @cms/shared: end-user auth on, every method without a third-party secret.
       CMS_FEATURES_AUTH: "1"
+      CMS_FEATURES_WORKFLOW_EXAMPLE: "1" # the example workflow (apps/strapi/src/plugins/workflow-example)
       AUTH_DEV_OTP: "true"
       # GET /api/e2e/review-queue, guarded by plugin::auth-extras.can (src/e2e.ts).
       E2E_ROUTES: "true"
@@ -92,6 +96,7 @@ services:
         VITE_STRAPI_URL: http://strapi:1337
         # Inlined into the bundle: the UI's auth switches match Strapi's.
         CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
     image: cms-client:${E2E_TAG:-e2e}
     init: true
     logging: *logging

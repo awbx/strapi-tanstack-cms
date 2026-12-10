@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
-import { AUTH_FEATURES, FEATURES, WORKFLOW_EXAMPLE_FEATURES } from './features.ts';
+import { AUTH_FEATURES, FEATURES, WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 /** AUTH_FEATURES as a fresh process sees it with CMS_FEATURES_AUTH set to `value`. */
 const resolvedWith = (value: string | undefined) => {
@@ -43,6 +43,7 @@ describe('AUTH_FEATURES', () => {
   });
 });
 
+// workflow-example:begin
 /** WORKFLOW_EXAMPLE_FEATURES as a fresh process sees it with both overrides. */
 const workflowWith = (auth: string | undefined, workflow: string | undefined) => {
   const env = { ...process.env };
@@ -76,3 +77,4 @@ describe('WORKFLOW_EXAMPLE_FEATURES', () => {
     assert.equal(workflowWith('1', '0').enabled, false);
   });
 });
+// workflow-example:end
