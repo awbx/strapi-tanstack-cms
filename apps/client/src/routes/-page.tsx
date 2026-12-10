@@ -5,14 +5,16 @@ import { useSuspenseQuery, type QueryClient } from '@tanstack/react-query'
 import { notFound } from '@tanstack/react-router'
 
 import { BlockManager } from '@/components/block-manager'
+import { usePreview } from '@/lib/preview/queries'
+import type { PreviewState } from '@/lib/preview/preview'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 
 import { pageQueries } from './-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
 /** Loader: the page into the cache, 404 when Strapi has none; returns what `head()` needs. */
-export async function loadPage(queryClient: QueryClient, slug: string) {
-  const { data } = await queryClient.ensureQueryData(pageQueries.bySlug(slug))
+export async function loadPage(queryClient: QueryClient, slug: string, preview: PreviewState | null) {
+  const { data } = await queryClient.ensureQueryData(pageQueries.bySlug(slug, preview))
   const page = data[0]
   if (!page) throw notFound()
   return { metadata: page.metadata, shortName: page.shortName }
@@ -26,7 +28,7 @@ export function pageHead(loaderData: Awaited<ReturnType<typeof loadPage>> | unde
 }
 
 export function PageContent({ slug }: { slug: string }) {
-  const page = useSuspenseQuery(pageQueries.bySlug(slug)).data.data[0]
+  const page = useSuspenseQuery(pageQueries.bySlug(slug, usePreview())).data.data[0]
   if (!page) return null
 
   if (page.contentSections.length === 0) {

@@ -111,6 +111,10 @@ services:
       PORT: "3000"
       # SSR talks to Strapi directly over the Docker network (no proxy, no prefix).
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Preview (optional): the secret Strapi signs preview links with, and a
+      # read-only Strapi API token for drafts. Server-side only.
+      PREVIEW_SECRET: ${PREVIEW_SECRET:-}
+      STRAPI_PREVIEW_TOKEN: ${STRAPI_PREVIEW_TOKEN:-}
     networks:
       - frontend
     read_only: true

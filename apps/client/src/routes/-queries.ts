@@ -3,9 +3,12 @@
  * Loaders `ensureQueryData` them; components read the same keys with
  * `useSuspenseQuery`, so SSR data is reused on hydration.
  */
-import { globalPopulate, pagePopulate } from '@cms/strapi-client/presets'
+import { globalPopulate } from '@cms/strapi-client/presets'
 
 import { $api } from '@/lib/api'
+import { inPreview } from '@/lib/preview/queries'
+import type { PreviewState } from '@/lib/preview/preview'
+import { documentQueries } from '@/lib/strapi/documents'
 
 export { navigationQueries } from '@/lib/strapi/navigation'
 
@@ -18,16 +21,9 @@ export const globalQueries = {
 export const HOME_SLUG = ''
 
 export const pageQueries = {
-  bySlug: (slug: string) =>
-    $api.queryOptions('get', '/pages', {
-      params: {
-        query: {
-          filters: { slug: { $eq: slug } },
-          populate: pagePopulate,
-          pagination: { page: 1, pageSize: 1 },
-        },
-      },
-    }),
+  /** In preview mode (`preview`), the draft or published version in the editor's locale. */
+  bySlug: (slug: string, preview: PreviewState | null = null) =>
+    inPreview($api.queryOptions('get', '/pages', { params: { query: documentQueries.page(slug) } }), 'page', slug, preview),
 }
 
 export const categoryQueries = {

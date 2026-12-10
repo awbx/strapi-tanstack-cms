@@ -13,6 +13,8 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { authClient } from "@/lib/auth/client";
+import { PreviewBanner } from "@/components/preview-banner";
+import { previewQueries } from "@/lib/preview/queries";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -24,19 +26,27 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   /*
-   * The session, once per navigation, into the query cache: the server
-   * renders the signed-in UI (useSession, <Can>) and hands the session to the
-   * browser with the page, so it does not render signed out first and flip
-   * after an /auth/me round trip. Stale data is used at once and refreshed
-   * in the background. Guards read it from the context.
+   * Per navigation, into the query cache, for the server render and every
+   * loader:
+   * - the session: the server renders the signed-in UI (useSession, <Can>)
+   *   and hands it to the browser with the page, so it does not render signed
+   *   out first and flip after an /auth/me round trip. Stale data is used at
+   *   once and refreshed in the background. Guards read it from the context.
+   * - preview mode (Strapi's "Open preview"): the page, article and event
+   *   routes then load the editor's version.
    */
-  beforeLoad: async ({ context: { queryClient } }) => ({
-    session: AUTH_FEATURES.enabled
-      ? await queryClient
-          .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
-          .catch(() => null)
-      : null,
-  }),
+  beforeLoad: async ({ context: { queryClient } }) => {
+    const [session, preview] = await Promise.all([
+      AUTH_FEATURES.enabled
+        ? queryClient
+            .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
+            .catch(() => null)
+        : null,
+      queryClient.ensureQueryData(previewQueries.state()),
+    ]);
+    return { session, preview };
+  },
+
   /*
    * The layout's data. Not fatal when Strapi has no global entry yet (fresh
    * database, SKIP_SEED): the QueryCache reports the error and the layout
@@ -90,6 +100,8 @@ function RootComponent() {
       </head>
       <body>
         <NuqsAdapter>
+          <PreviewBanner />
+
           {global?.notificationBanner?.text && (
             <div className="bg-blue-600 text-white text-center py-2 text-sm">
               <div
