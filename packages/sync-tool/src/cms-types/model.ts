@@ -49,6 +49,26 @@ export interface Model {
   attributes: Record<string, Attribute>;
 }
 
+/**
+ * Custom fields (`"type": "customField"`) the generators know, by the type
+ * they are read as. The Tiptap editor stores its JSON document as a string
+ * in a text column: a rich-text string, like Strapi's `richtext`.
+ * An unknown custom field stays `customField` (typed `unknown`).
+ */
+export const CUSTOM_FIELD_TYPES: Record<string, string> = {
+  "plugin::tiptap-editor.RichText": "richtext",
+};
+
+/** `attributes` with known custom fields read as their type (the `customField` uid is kept). */
+function resolveCustomFields(attributes: Record<string, Attribute>): Record<string, Attribute> {
+  return Object.fromEntries(
+    Object.entries(attributes).map(([name, attr]) => {
+      const type = attr.type === "customField" && typeof attr.customField === "string" ? CUSTOM_FIELD_TYPES[attr.customField] : undefined;
+      return [name, type ? { ...attr, type } : attr];
+    }),
+  );
+}
+
 /** The content type whose dynamic zone the client's BlockManager renders. */
 export const PAGE_UID = "api::page.page";
 
@@ -70,7 +90,7 @@ export async function readModels(strapiDir: string = STRAPI_DIR): Promise<Model[
       ...info(json),
       localized: Boolean(json.pluginOptions?.i18n?.localized),
       draftAndPublish: Boolean(json.options?.draftAndPublish),
-      attributes: json.attributes,
+      attributes: resolveCustomFields(json.attributes),
     });
   }
 
@@ -87,7 +107,7 @@ export async function readModels(strapiDir: string = STRAPI_DIR): Promise<Model[
       ...info(json),
       localized: false,
       draftAndPublish: false,
-      attributes: json.attributes,
+      attributes: resolveCustomFields(json.attributes),
     });
   }
 
