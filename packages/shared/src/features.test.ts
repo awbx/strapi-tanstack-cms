@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
-import { AUTH_FEATURES, FEATURES, parseAuthOverride, WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
+import { AUTH_FEATURES, FEATURES, NEWSLETTER_FEATURES, parseAuthOverride, WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 /** AUTH_FEATURES as a fresh process sees it with CMS_FEATURES_AUTH set to `value`. */
 const resolvedWith = (value: string | undefined) => {
@@ -60,6 +60,34 @@ describe('parseAuthOverride', () => {
   it('is no override when unset or empty', () => {
     assert.equal(parseAuthOverride(undefined), undefined);
     assert.equal(parseAuthOverride(' '), undefined);
+  });
+});
+
+/** NEWSLETTER_FEATURES as a fresh process sees it with CMS_FEATURES_NEWSLETTER set to `value`. */
+const newsletterWith = (value: string | undefined) => {
+  const env = { ...process.env };
+  delete env.CMS_FEATURES_NEWSLETTER;
+  if (value !== undefined) env.CMS_FEATURES_NEWSLETTER = value;
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `const m = await import(${module}); console.log(JSON.stringify(m.NEWSLETTER_FEATURES))`],
+    { env, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as typeof NEWSLETTER_FEATURES;
+};
+
+describe('NEWSLETTER_FEATURES', () => {
+  it('is on by default and follows FEATURES when CMS_FEATURES_NEWSLETTER is unset', () => {
+    assert.equal(FEATURES.newsletter.enabled, true);
+    assert.equal(newsletterWith(undefined).enabled, FEATURES.newsletter.enabled);
+    assert.equal(newsletterWith('').enabled, FEATURES.newsletter.enabled);
+  });
+
+  it('CMS_FEATURES_NEWSLETTER=0 turns it off, =1 on', () => {
+    assert.equal(newsletterWith('0').enabled, false);
+    assert.equal(newsletterWith('false').enabled, false);
+    assert.equal(newsletterWith('1').enabled, true);
   });
 });
 

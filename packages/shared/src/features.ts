@@ -48,6 +48,14 @@ export const FEATURES = {
     /** Typed statements and roles (`@cms/shared/auth-access`), enforced by `plugin::auth-extras.can`. */
     accessControl: false,
   },
+  /**
+   * The newsletter: sign-up with double opt-in (footer, `newsletter-signup`
+   * section), one-click unsubscribe and provider sync (README "Newsletter").
+   * On by default; `CMS_FEATURES_NEWSLETTER=0` turns it off.
+   */
+  newsletter: {
+    enabled: true,
+  },
   // workflow-example:begin
   /**
    * The example request approval workflow (the `workflow-example` Strapi
@@ -126,6 +134,23 @@ export function parseAuthOverride(value: string | undefined): AuthOverride | und
   return override;
 }
 
+/**
+ * `CMS_FEATURES_NEWSLETTER=1|0`: the newsletter on or off, like
+ * `CMS_FEATURES_AUTH` (Strapi at boot, the client at build).
+ */
+export function newsletterOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_NEWSLETTER;
+  } catch {
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+
 // workflow-example:begin
 /**
  * `CMS_FEATURES_WORKFLOW_EXAMPLE=1|0`: the example workflow on or off, like
@@ -190,6 +215,11 @@ export const AUTH_FEATURES = {
   oauth: (auth.enabled ? FEATURES.auth.methods.oauth : []) as readonly OAuthProvider[],
   emailConfirmation: auth.enabled && FEATURES.auth.emailConfirmation,
   accessControl: auth.enabled && auth.accessControl,
+};
+
+/** The newsletter, resolved: its switch and override. Needs no auth (signed-in users get the profile switch too). */
+export const NEWSLETTER_FEATURES = {
+  enabled: newsletterOverride() ?? FEATURES.newsletter.enabled,
 };
 
 // workflow-example:begin
