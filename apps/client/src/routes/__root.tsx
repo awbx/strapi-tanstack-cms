@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { AUTH_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
+import { NotificationBanner } from "@/components/elements/notification-banner";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { authClient } from "@/lib/auth/client";
@@ -102,15 +103,7 @@ function RootComponent() {
         <NuqsAdapter>
           <PreviewBanner />
 
-          {global?.notificationBanner?.text && (
-            <div className="bg-blue-600 text-white text-center py-2 text-sm">
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: global.notificationBanner.text,
-                }}
-              />
-            </div>
-          )}
+          {global?.notificationBanner?.text && <NotificationBanner {...global.notificationBanner} />}
 
           <Navbar
             items={mainNav}
