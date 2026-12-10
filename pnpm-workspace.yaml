@@ -12,8 +12,6 @@ allowBuilds:
   core-js-pure: false
   # Only warns about version schemes of dependents.
   '@apollo/protobufjs': false
-  # Downloads the sentry-cli binary the Vite plugin uploads source maps with.
-  '@sentry/cli': true
   # Native SQLite binding (prebuilt download, falls back to node-gyp). Dev only:
   # the Strapi integration tests and `pnpm cms-types` boot Strapi on throwaway SQLite.
   better-sqlite3: true
@@ -24,35 +22,15 @@ minimumReleaseAgeExclude:
 # Security fixes for transitive dependencies whose parents have not picked up
 # the patched release yet (pnpm audit). Each entry only rewrites versions below
 # the patched one and stays on the same major unless noted. Drop an entry once
-# the parent ships the fix.
+# the parent ships the fix (checked 2026-12-10 against Strapi 5.66.0: dompurify,
+# handlebars, hono, qs, sharp, undici, vite, ... no longer need one).
 overrides:
-  # Strapi / Apollo / webpack toolchain
-  'brace-expansion@<1.1.21': ^1.1.21
-  'brace-expansion@>=2 <2.1.7': ^2.1.7
-  'brace-expansion@>=5 <5.0.12': ^5.0.12
-  'dompurify@<3.4.17': ^3.4.17
-  'fast-uri@<3.1.9': ^3.1.9
-  'follow-redirects@<1.16.1': ^1.16.1
-  'handlebars@<4.7.10': ^4.7.10
-  'hono@<4.13.11': ^4.13.11
-  'markdown-it@<14.3.3': ^14.3.3
-  # @strapi/cloud-cli: quadratic compile time for long wildcards (GHSA-cf2h-pxjq-68xw).
-  'minimatch@>=11 <11.0.7': ^11.0.7
-  'qs@<6.16.0': ^6.16.0
-  'sharp@<0.35.5': ^0.35.5
-  'shell-quote@<1.11.0': ^1.11.0
-  'source-map-js@<1.2.2': ^1.2.2
-  'undici@>=6 <6.29.1': ^6.29.1
-  'undici@>=8 <8.12.2': ^8.12.2
-  '@strapi/strapi>vite': ^6.4.5
-  'zod@>=4 <4.6.6': ^4.6.6
-  # Client devtools: solid-js 1.9.17 moves to the patched seroval 1.6 line.
-  'solid-js@<1.9.17': ^1.9.17
-  'launch-editor@<2.14.2': ^2.14.2
+  # @strapi/data-transfer: tar 7.5.24 fixes GHSA-ph3c-p786-j4rp; the other tar
+  # advisories are fixed only in tar 8 (see auditConfig below).
+  'tar@>=7 <7.5.24': ^7.5.24
+  # @strapi/cloud-cli (GHSA-3924-r96c-gp9w).
+  'minimatch@>=11 <11.0.10': ^11.0.10
   # Majors, checked against how the parent uses them:
-  # The sendmail provider only calls createTransport/sendMail; nodemailer 10
-  # is the same API (TypeScript rewrite, Node >= 20).
-  '@strapi/provider-email-sendmail>nodemailer': ^10.2.1
   # uuid 11 keeps the CommonJS v1/v4 API the navigation plugin and Apollo use.
   'uuid@<11.1.1': ^11.1.1
   # Apollo Server 4 is end-of-life; 5 drops express (proxy-addr, body-parser,
@@ -62,15 +40,18 @@ overrides:
   '@graphql-tools/utils@<12.0.2': ^12.1.0
   '@graphql-tools/schema@<10.1.5': ^10.1.5
   '@graphql-tools/merge@<9.2.8': ^9.2.8
-  # Only used by `strapi develop --bundler=webpack` (deprecated; this project
-  # uses the default vite bundler).
-  '@strapi/strapi>webpack-dev-middleware': ^7.4.6
   # The Tiptap editor plugin pins its own react-intl and design system. A second
   # react-intl has no <IntlProvider> above the editor ("Could not find required
-  # `intl` object", notum-cz/strapi-plugin-tiptap-editor#20): use the admin's.
+  # `intl` object", notum-cz/strapi-plugin-tiptap-editor#20): use the admin's
+  # (Strapi 5.66: react-intl 6.6.2, design system and icons 2.5.0).
   '@notum-cz/strapi-plugin-tiptap-editor>react-intl': 6.6.2
-  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/design-system': 2.3.1
-  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/icons': 2.3.1
+  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/design-system': 2.5.0
+  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/icons': 2.5.0
+  # Not a security fix: recharts 3 accepts Redux Toolkit 1 or 2 and react-redux
+  # 8 or 9; without these pnpm reuses Strapi admin's RTK 1.9 and react-redux 8,
+  # which do not support React 19 (the client's React).
+  'recharts>@reduxjs/toolkit': ^2.16.0
+  'recharts>react-redux': ^9.3.1
 
 packageExtensions:
   # The navigation plugin and its utils declare the plugin SDK (the plugin
@@ -89,13 +70,51 @@ packageExtensions:
       '@strapi/sdk-plugin':
         optional: true
 
-auditConfig:
-  ignoreGhsas:
-    # stream-json 1.9.1 (@strapi/data-transfer, used by `strapi transfer`,
-    # `import` and `export`). The fixes are only in 3.x, which is ESM-only with
-    # renamed modules, so @strapi/data-transfer cannot load it. Strapi loads
-    # only jsonl/Parser (JSON.parse per line) and jsonl/Stringer; none of the
-    # affected code (filters, the JSONC parser, Assembler) is reached.
-    - GHSA-528h-pc64-c93x
-    - GHSA-hqr4-qq8f-hg3x
-    - GHSA-mjw6-4jj6-33hc
+audit:
+  ignore:
+    # Advisories `pnpm audit` cannot clear yet, reviewed 2026-12-10 (Strapi 5.66.0).
+    # Remove each entry once the parent ships the fixed release.
+    #
+    # tar 7.5.24 (@strapi/data-transfer, @strapi/cloud-cli). Fixed only in
+    # tar 8, a new streaming API (no Node.js stream Parser with 'entry' events,
+    # no callbacks) that @strapi/data-transfer cannot use. data-transfer only
+    # parses (tar.Parser, nothing written to disk) the archives an operator
+    # passes to `strapi import`; cloud-cli only packs the project for
+    # `strapi deploy` (Strapi Cloud, not used here). The server never reads a
+    # tar archive from a request.
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-343g-5v7x-x325
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-6wwr-g865-f46r
+    - GHSA-72fp-85cc-g945
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-9239-v992-p74f
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9
+    # react-router 6.30.6: fixed only in 7.18. Strapi 5's admin requires
+    # react-router-dom ^6 (peer), and runs it in the admin's browser tab, on
+    # the admin's own URLs. The client only gets it as nuqs's optional peer
+    # (resolved from the workspace) and never loads it: it uses nuqs's
+    # TanStack Router adapter.
+    - GHSA-x8j4-g9rr-8j87
+    - GHSA-wrjc-x8rr-h8h6
+    - GHSA-337j-9hxr-rhxg
+    - GHSA-7m2v-44vx-v55w
+    # zod 3.25.76 (koa-session 7.0.2 and koa-body 6.0.1, Strapi core). No zod 3
+    # release has the fix, and koa-session's schemas (z.function().args())
+    # do not exist in zod 4. Both validate only the middleware options Strapi
+    # passes at startup, never request data.
+    - GHSA-mrhx-c7xc-m3w5

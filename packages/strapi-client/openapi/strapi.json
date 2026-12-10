@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "x-powered-by": "strapi",
-  "x-strapi-version": "5.65.0",
+  "x-strapi-version": "5.66.0",
   "info": {
     "title": "strapi",
     "description": "API documentation for strapi v0.1.0",
@@ -872,8 +872,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -919,9 +919,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -1439,8 +1439,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -2669,111 +2669,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "title": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "slug": {
-                          "description": "A UID field",
-                          "type": "string"
-                        },
-                        "excerpt": {
-                          "description": "A text field",
-                          "type": "string"
-                        },
-                        "content": {
-                          "description": "A text field",
-                          "type": "string"
-                        },
-                        "author": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "readingTime": {
-                          "description": "An integer field",
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "coverImage": {
-                          "description": "A media field",
-                          "$ref": "#/components/schemas/PluginUploadFileDocument"
-                        },
-                        "category": {
-                          "description": "A relational field",
-                          "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
-                        },
-                        "metadata": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/MetaMetadataEntry"
-                        },
-                        "localizations": {
-                          "readOnly": true,
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
-                          }
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id",
-                        "title"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -2900,8 +2797,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -2947,9 +2844,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -3320,8 +3217,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -4287,99 +4184,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "name": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "slug": {
-                          "description": "A UID field",
-                          "type": "string"
-                        },
-                        "description": {
-                          "description": "A text field",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "articles": {
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
-                          }
-                        },
-                        "events": {
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiEventEventDocument"
-                          }
-                        },
-                        "localizations": {
-                          "readOnly": true,
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
-                          }
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id",
-                        "name"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -4686,8 +4492,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -4733,9 +4539,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -5310,8 +5116,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -6740,143 +6546,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "title": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "slug": {
-                          "description": "A UID field",
-                          "type": "string"
-                        },
-                        "excerpt": {
-                          "description": "A text field",
-                          "type": "string"
-                        },
-                        "description": {
-                          "description": "A text field",
-                          "type": "string"
-                        },
-                        "startDate": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "endDate": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "location": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "registrationUrl": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "isFeatured": {
-                          "default": false,
-                          "description": "A boolean field",
-                          "type": [
-                            "boolean",
-                            "null"
-                          ]
-                        },
-                        "eventStatus": {
-                          "default": "upcoming",
-                          "description": "An enum field",
-                          "type": "string",
-                          "enum": [
-                            "upcoming",
-                            "ongoing",
-                            "past",
-                            "cancelled"
-                          ]
-                        },
-                        "organizer": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "coverImage": {
-                          "description": "A media field",
-                          "$ref": "#/components/schemas/PluginUploadFileDocument"
-                        },
-                        "category": {
-                          "description": "A relational field",
-                          "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
-                        },
-                        "metadata": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/MetaMetadataEntry"
-                        },
-                        "localizations": {
-                          "readOnly": true,
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiEventEventDocument"
-                          }
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id",
-                        "title",
-                        "startDate",
-                        "isFeatured",
-                        "eventStatus"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -7557,100 +7228,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "metaTitleSuffix": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "metadata": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/MetaMetadataEntry"
-                        },
-                        "favicon": {
-                          "description": "A media field",
-                          "$ref": "#/components/schemas/PluginUploadFileDocument"
-                        },
-                        "notificationBanner": {
-                          "description": "A component field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
-                          }
-                        },
-                        "navbar": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/LayoutNavbarEntry"
-                        },
-                        "footer": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/LayoutFooterEntry"
-                        },
-                        "localizations": {
-                          "readOnly": true,
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiGlobalGlobalDocument"
-                          }
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id",
-                        "metaTitleSuffix"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -7775,8 +7354,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -7822,9 +7401,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -8126,8 +7705,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -8927,77 +8506,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "email": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "status": {
-                          "description": "An enum field",
-                          "type": "string",
-                          "enum": [
-                            "seen",
-                            "contacted",
-                            "ignored"
-                          ]
-                        },
-                        "location": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -9122,8 +8632,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -9169,9 +8679,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -9644,8 +9154,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -10729,90 +10239,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "documentId": {
-                          "type": "string",
-                          "description": "The document ID"
-                        },
-                        "id": {
-                          "type": [
-                            "string",
-                            "number"
-                          ]
-                        },
-                        "shortName": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "slug": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "publishedAt": {
-                          "description": "A datetime field",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
-                        "metadata": {
-                          "description": "A component field",
-                          "$ref": "#/components/schemas/MetaMetadataEntry"
-                        },
-                        "contentSections": {
-                          "description": "A dynamic zone field",
-                          "type": "array",
-                          "items": {}
-                        },
-                        "localizations": {
-                          "readOnly": true,
-                          "description": "A relational field",
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/ApiPagePageDocument"
-                          }
-                        }
-                      },
-                      "required": [
-                        "documentId",
-                        "id",
-                        "metadata"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {},
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad request",
@@ -10877,7 +10305,7 @@
           {
             "name": "kind",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
@@ -11360,8 +10788,7 @@
             "required": true,
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "type": "string",
-              "pattern": "^((strapi|admin)::[\\w-]+|(api|plugin)::[\\w-]+\\.[\\w-]+)$"
+              "type": "string"
             }
           }
         ],
@@ -12248,8 +11675,7 @@
             "required": true,
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "type": "string",
-              "pattern": "^[\\w-]+\\.[\\w-]+$"
+              "type": "string"
             }
           }
         ],
@@ -12741,19 +12167,349 @@
                 "type": "object",
                 "properties": {
                   "from": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
                   },
                   "to": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "address": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "address"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "email": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "email"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   },
                   "cc": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "address": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "address"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "email": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "email"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   },
                   "bcc": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "address": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "address"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "email": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "email"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   },
                   "replyTo": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "address": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "address"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "email": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "email"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   },
                   "subject": {
                     "type": "string"
@@ -12766,9 +12522,7 @@
                   }
                 },
                 "required": [
-                  "to",
-                  "subject",
-                  "text"
+                  "to"
                 ],
                 "additionalProperties": {}
               }
@@ -13215,8 +12969,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -13262,9 +13016,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -13581,8 +13335,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -13628,9 +13382,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -14429,8 +14183,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -14476,9 +14230,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -16860,8 +16614,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Include total count in response",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Include total count in response"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -16907,9 +16661,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "exclusiveMinimum": 0,
+              "minimum": -1,
               "maximum": 9007199254740991,
-              "description": "Maximum number of entries to return"
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
             },
             "x-strapi-serialize": "querystring"
           },
@@ -17092,8 +16846,8 @@
         "operationId": "users-permissions/post/users",
         "parameters": [],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -18615,7 +18369,10 @@
                     "type": "string"
                   },
                   "description": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "type": {
                     "type": "string"
@@ -18629,8 +18386,7 @@
                   }
                 },
                 "required": [
-                  "name",
-                  "type"
+                  "name"
                 ],
                 "additionalProperties": false
               }
@@ -18739,7 +18495,10 @@
                     "type": "string"
                   },
                   "description": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "type": {
                     "type": "string"

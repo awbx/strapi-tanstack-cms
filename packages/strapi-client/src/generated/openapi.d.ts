@@ -1517,8 +1517,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1884,49 +1884,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            title: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            excerpt?: string;
-                            /** @description A text field */
-                            content?: string;
-                            /** @description A string field */
-                            author?: string;
-                            /** @description An integer field */
-                            readingTime?: number;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A media field */
-                            coverImage?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A relational field */
-                            category?: components["schemas"]["ApiCategoryCategoryDocument"];
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -2119,8 +2082,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2445,41 +2408,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            name: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            description?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A relational field */
-                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
-                            /** @description A relational field */
-                            events?: components["schemas"]["ApiEventEventDocument"][];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -2816,8 +2750,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3251,66 +3185,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            title: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            excerpt?: string;
-                            /** @description A text field */
-                            description?: string;
-                            /** @description A datetime field */
-                            startDate: string;
-                            /** @description A datetime field */
-                            endDate?: string;
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A string field */
-                            registrationUrl?: string;
-                            /**
-                             * @description A boolean field
-                             * @default false
-                             */
-                            isFeatured: boolean | null;
-                            /**
-                             * @description An enum field
-                             * @default upcoming
-                             * @enum {string}
-                             */
-                            eventStatus: "upcoming" | "ongoing" | "past" | "cancelled";
-                            /** @description A string field */
-                            organizer?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A media field */
-                            coverImage?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A relational field */
-                            category?: components["schemas"]["ApiCategoryCategoryDocument"];
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -3594,43 +3474,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            metaTitleSuffix: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A media field */
-                            favicon?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
-                            /** @description A component field */
-                            navbar?: components["schemas"]["LayoutNavbarEntry"];
-                            /** @description A component field */
-                            footer?: components["schemas"]["LayoutFooterEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiGlobalGlobalDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -3813,8 +3662,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4118,36 +3967,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            status?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -4342,8 +4167,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4669,39 +4494,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            shortName?: string;
-                            /** @description A string field */
-                            slug?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A component field */
-                            metadata: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A dynamic zone field */
-                            contentSections?: unknown[];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -4752,8 +4550,8 @@ export interface operations {
     };
     "content-type-builder/get/content_type_builder_content_types": {
         parameters: {
-            query: {
-                kind: "collectionType" | "singleType";
+            query?: {
+                kind?: "collectionType" | "singleType";
             };
             header?: never;
             path?: never;
@@ -5446,13 +5244,103 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    from?: string;
-                    to: string;
-                    cc?: string;
-                    bcc?: string;
-                    replyTo?: string;
-                    subject: string;
-                    text: string;
+                    from?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    });
+                    to: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    cc?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    bcc?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    replyTo?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    subject?: string;
+                    text?: string;
                     html?: string;
                 } & {
                     [key: string]: unknown;
@@ -7509,8 +7397,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8148,8 +8036,8 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    description?: string;
-                    type: string;
+                    description?: string | null;
+                    type?: string;
                     permissions?: {
                         [key: string]: unknown;
                     };
@@ -8228,7 +8116,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    description?: string;
+                    description?: string | null;
                     type?: string;
                     permissions?: {
                         [key: string]: unknown;
