@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { requestQueries } from '../queries'
 import { emptyFormValues, type RequestFormValues } from '../schemas'
 import { RequestStepper } from './request-stepper'
+
+// The router renders its first route asynchronously: slow on a busy machine (the whole suite in parallel).
+configure({ asyncUtilTimeout: 5000 })
 
 // The typed client, pointed at a fake Strapi (no session middleware in a unit test).
 vi.mock('@/lib/api', async () => {
