@@ -1,29 +1,44 @@
 /**
  * Events Section component
- * Renders a preview of upcoming events embedded in a page dynamic zone.
- * Event data is fetched by the parent route — this section renders
- * the CMS-configured title, description, and a link to the full listing.
+ * Renders a preview of events embedded in a page dynamic zone: the
+ * CMS-configured title and description, the next events (or all, when
+ * `upcomingOnly` is off) as date-first rows, and a link to the full listing.
  */
+import { useQuery } from '@tanstack/react-query'
 
+import { EventCard, isPastEvent } from '@/components/content/event-card'
+import { ContentHeading, PreviewSkeleton } from '@/components/content/section-preview'
+import { ContentContainer } from '@/components/layout/content-container'
 import type { SectionOf } from '@/lib/strapi/types'
-import { Link } from "@/components/links/link";
+import { eventQueries } from '@/routes/events/-queries'
 
 export function EventsSection(data: SectionOf<'sections.events-section'>) {
+  // Not prefetched by the page loader: loads after the page, behind a skeleton.
+  const { data: result, isPending } = useQuery(eventQueries.list({ page: 1, category: null }))
+  const count = data.eventsCount ?? 3
+  const events = (result?.data ?? []).filter((event) => !data.upcomingOnly || !isPastEvent(event)).slice(0, count)
+  if (!isPending && events.length === 0 && !data.title) return null
+
   return (
-    <section className="py-16 bg-gray-50">
-      <div className="container mx-auto">
-        {data.title && (
-          <h2 className="text-3xl font-bold mb-4">{data.title}</h2>
+    <section className="bg-muted/50 py-20 sm:py-28">
+      <ContentContainer>
+        <ContentHeading title={data.title} description={data.description} link={data.viewAllLink} />
+        {isPending ? (
+          <PreviewSkeleton count={Math.min(count, 3)} className="gap-4" itemClassName="h-32" />
+        ) : events.length > 0 ? (
+          <ul className="grid gap-4">
+            {events.map((event) => (
+              <li key={event.documentId}>
+                <EventCard event={event} headingLevel="h3" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground">
+            {data.upcomingOnly ? 'No upcoming events right now. New dates are announced here first.' : 'New events will appear here.'}
+          </p>
         )}
-        {data.description && (
-          <p className="text-gray-600 mb-8 max-w-2xl">{data.description}</p>
-        )}
-        <p className="text-gray-400 italic mb-6">
-          {data.upcomingOnly ? "Upcoming events" : "Events"} will appear here
-          (up to {data.eventsCount ?? 3}).
-        </p>
-        {data.viewAllLink && <Link {...data.viewAllLink} />}
-      </div>
+      </ContentContainer>
     </section>
-  );
+  )
 }
