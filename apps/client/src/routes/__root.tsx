@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth/client";
 import { PreviewBanner } from "@/components/preview-banner";
 import { previewQueries } from "@/lib/preview/queries";
 import { TopLoader } from "@/components/layout/top-loader";
+import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -123,6 +124,9 @@ function RootComponent() {
             smallText={global?.footer?.smallText ?? null}
           />
         </NuqsAdapter>
+
+        {/* Toasts (sonner): confirmations that outlive a navigation. */}
+        <Toaster position="top-center" richColors closeButton />
 
         <TanStackDevtools
           config={{ position: "bottom-right" }}
