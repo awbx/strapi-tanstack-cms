@@ -2,7 +2,7 @@ import { AUTH_FEATURES } from '@cms/shared'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 
 import { requireFeature } from '@/lib/auth/features'
-import { profileRedirect, profileSkippedFor } from '@/lib/auth/profile'
+import { profileRedirect } from '@/lib/auth/profile'
 
 /*
  * Pages for signed-in users go under _protected/. Without a session the
@@ -12,14 +12,14 @@ import { profileRedirect, profileSkippedFor } from '@/lib/auth/profile'
  * Not found at all while end-user auth is off.
  */
 export const Route = createFileRoute('/_protected')({
-  // The root's session (already in the query cache, server-rendered).
-  beforeLoad: async ({ location, context: { session } }) => {
+  // The root's session and skip flag (read by the server, in the query cache).
+  beforeLoad: ({ location, context: { session, profileSkippedFor } }) => {
     requireFeature(AUTH_FEATURES.enabled)
     const user = session?.user
     if (!user) {
       throw redirect({ to: '/auth/sign-in', search: { nextUrl: location.href } })
     }
-    const profile = profileRedirect(user, location.href, await profileSkippedFor())
+    const profile = profileRedirect(user, location.href, profileSkippedFor)
     if (profile) throw redirect(profile)
     return { user }
   },
