@@ -35,6 +35,7 @@
 
     // Do not include admin files in the server compilation
     "src/admin/",
+    "src/plugins/*/admin/",
     // Do not include test files
     "**/*.test.*",
     // Integration test harness (runs with node --test, not compiled)
