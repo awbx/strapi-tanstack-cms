@@ -14,6 +14,7 @@ import { Route as AppConfigRouteImport } from './routes/app-config'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as ProtectedRequestsRouteRouteImport } from './routes/_protected/requests/route'
+import { Route as ApiRevalidateRouteImport } from './routes/api/revalidate'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthMagicLinkRouteImport } from './routes/auth/magic-link'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
@@ -62,6 +63,11 @@ const ProtectedRequestsRouteRoute = ProtectedRequestsRouteRouteImport.update({
   id: '/requests',
   path: '/requests',
   getParentRoute: () => ProtectedRoute,
+} as any)
+const ApiRevalidateRoute = ApiRevalidateRouteImport.update({
+  id: '/api/revalidate',
+  path: '/api/revalidate',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/forgot-password',
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
   '/requests': typeof ProtectedRequestsRouteRouteWithChildren
+  '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
   '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
+  '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
   '/_protected/requests': typeof ProtectedRequestsRouteRouteWithChildren
+  '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -286,6 +295,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app-config'
     | '/requests'
+    | '/api/revalidate'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/'
     | '/app-config'
+    | '/api/revalidate'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/_protected'
     | '/app-config'
     | '/_protected/requests'
+    | '/api/revalidate'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -374,6 +386,7 @@ export interface RootRouteChildren {
   Char123LocaleChar125RouteRoute: typeof Char123LocaleChar125RouteRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AppConfigRoute: typeof AppConfigRoute
+  ApiRevalidateRoute: typeof ApiRevalidateRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
   ApiPreviewIndexRoute: typeof ApiPreviewIndexRoute
@@ -416,6 +429,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/requests'
       preLoaderRoute: typeof ProtectedRequestsRouteRouteImport
       parentRoute: typeof ProtectedRoute
+    }
+    '/api/revalidate': {
+      id: '/api/revalidate'
+      path: '/api/revalidate'
+      fullPath: '/api/revalidate'
+      preLoaderRoute: typeof ApiRevalidateRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
@@ -673,6 +693,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char123LocaleChar125RouteRoute: Char123LocaleChar125RouteRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
   AppConfigRoute: AppConfigRoute,
+  ApiRevalidateRoute: ApiRevalidateRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
   ApiPreviewIndexRoute: ApiPreviewIndexRoute,
