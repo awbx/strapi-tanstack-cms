@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { signInWithPhone } from './helpers/auth'
+import { signInWithPhone, skipCompleteProfile } from './helpers/auth'
 import { uniqueEmail } from './helpers/data'
 import { staffComment, transitionRequest } from './helpers/strapi'
 
@@ -16,6 +16,9 @@ test('file a request, follow staff decisions live, resubmit after changes', asyn
   // Signed out: sign in first, then back here. Hydrated before the tabs are used (slow dev servers).
   await page.goto('/requests', { waitUntil: 'networkidle' })
   await signInWithPhone(page)
+  // A new account is asked to complete its profile first: skip it.
+  await expect(page).toHaveURL((url) => url.pathname === '/account/complete-profile' && url.searchParams.get('nextUrl') === '/requests')
+  await skipCompleteProfile(page)
   await expect(page).toHaveURL(/\/requests$/)
   await expect(page.getByRole('heading', { name: 'No requests yet' })).toBeVisible()
   await page.getByRole('link', { name: 'File a request' }).first().click()
