@@ -1,10 +1,12 @@
 /**
  * Event query factories and the list's URL state (`/events`, `/events/$eventSlug`).
  */
-import { eventPopulate } from '@cms/strapi-client/presets'
 import { parseAsInteger, parseAsString } from 'nuqs'
 
 import { $api } from '@/lib/api'
+import { inPreview } from '@/lib/preview/queries'
+import type { PreviewState } from '@/lib/preview/preview'
+import { documentQueries } from '@/lib/strapi/documents'
 
 export const EVENTS_PAGE_SIZE = 12
 
@@ -34,16 +36,9 @@ export const eventQueries = {
       },
     }),
 
-  bySlug: (slug: string) =>
-    $api.queryOptions('get', '/events', {
-      params: {
-        query: {
-          filters: { slug: { $eq: slug } },
-          populate: eventPopulate,
-          pagination: { page: 1, pageSize: 1 },
-        },
-      },
-    }),
+  /** In preview mode (`preview`), the draft or published version in the editor's locale. */
+  bySlug: (slug: string, preview: PreviewState | null = null) =>
+    inPreview($api.queryOptions('get', '/events', { params: { query: documentQueries.event(slug) } }), 'event', slug, preview),
 }
 
 export const eventStatusColors: Record<string, string> = {

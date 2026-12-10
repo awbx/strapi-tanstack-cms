@@ -11,6 +11,8 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { PreviewBanner } from "@/components/preview-banner";
+import { previewQueries } from "@/lib/preview/queries";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -21,6 +23,14 @@ export interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  /*
+   * Preview mode (Strapi's "Open preview"), for every route's loader: the
+   * page, article and event routes then load the editor's version.
+   */
+  beforeLoad: async ({ context: { queryClient } }) => ({
+    preview: await queryClient.ensureQueryData(previewQueries.state()),
+  }),
+
   /*
    * The layout's data. Not fatal when Strapi has no global entry yet (fresh
    * database, SKIP_SEED): the QueryCache reports the error and the layout
@@ -74,6 +84,8 @@ function RootComponent() {
       </head>
       <body>
         <NuqsAdapter>
+          <PreviewBanner />
+
           {global?.notificationBanner?.text && (
             <div className="bg-blue-600 text-white text-center py-2 text-sm">
               <div

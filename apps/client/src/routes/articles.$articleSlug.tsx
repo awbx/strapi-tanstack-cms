@@ -4,6 +4,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import { usePreview } from '@/lib/preview/queries'
 import { formatDate } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
@@ -11,8 +12,8 @@ import { normalizeStrapiUrl } from '@/lib/utils/url'
 import { articleQueries } from './articles/-queries'
 
 export const Route = createFileRoute('/articles/$articleSlug')({
-  loader: async ({ context: { queryClient }, params }) => {
-    const article = (await queryClient.ensureQueryData(articleQueries.bySlug(params.articleSlug))).data[0]
+  loader: async ({ context: { queryClient, preview }, params }) => {
+    const article = (await queryClient.ensureQueryData(articleQueries.bySlug(params.articleSlug, preview))).data[0]
     if (!article) throw notFound()
     return { metadata: article.metadata, title: article.title, excerpt: article.excerpt }
   },
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/articles/$articleSlug')({
 
 function ArticleDetailPage() {
   const { articleSlug } = Route.useParams()
-  const article = useSuspenseQuery(articleQueries.bySlug(articleSlug)).data.data[0]
+  const article = useSuspenseQuery(articleQueries.bySlug(articleSlug, usePreview())).data.data[0]
   if (!article) return null
 
   return (

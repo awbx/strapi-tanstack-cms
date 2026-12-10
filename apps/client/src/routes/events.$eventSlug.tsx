@@ -4,6 +4,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import { usePreview } from '@/lib/preview/queries'
 import { formatDateTime } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
@@ -11,8 +12,8 @@ import { normalizeStrapiUrl } from '@/lib/utils/url'
 import { eventQueries, eventStatusColors } from './events/-queries'
 
 export const Route = createFileRoute('/events/$eventSlug')({
-  loader: async ({ context: { queryClient }, params }) => {
-    const event = (await queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug))).data[0]
+  loader: async ({ context: { queryClient, preview }, params }) => {
+    const event = (await queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug, preview))).data[0]
     if (!event) throw notFound()
     return { metadata: event.metadata, title: event.title, excerpt: event.excerpt }
   },
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/events/$eventSlug')({
 
 function EventDetailPage() {
   const { eventSlug } = Route.useParams()
-  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug)).data.data[0]
+  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, usePreview())).data.data[0]
   if (!event) return null
 
   return (

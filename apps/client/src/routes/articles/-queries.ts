@@ -1,10 +1,12 @@
 /**
  * Article query factories and the list's URL state (`/articles`, `/articles/$articleSlug`).
  */
-import { articlePopulate } from '@cms/strapi-client/presets'
 import { parseAsInteger, parseAsString } from 'nuqs'
 
 import { $api } from '@/lib/api'
+import { inPreview } from '@/lib/preview/queries'
+import type { PreviewState } from '@/lib/preview/preview'
+import { documentQueries } from '@/lib/strapi/documents'
 
 export const ARTICLES_PAGE_SIZE = 12
 
@@ -34,14 +36,7 @@ export const articleQueries = {
       },
     }),
 
-  bySlug: (slug: string) =>
-    $api.queryOptions('get', '/articles', {
-      params: {
-        query: {
-          filters: { slug: { $eq: slug } },
-          populate: articlePopulate,
-          pagination: { page: 1, pageSize: 1 },
-        },
-      },
-    }),
+  /** In preview mode (`preview`), the draft or published version in the editor's locale. */
+  bySlug: (slug: string, preview: PreviewState | null = null) =>
+    inPreview($api.queryOptions('get', '/articles', { params: { query: documentQueries.article(slug) } }), 'article', slug, preview),
 }

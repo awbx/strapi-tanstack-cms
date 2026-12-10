@@ -7,7 +7,7 @@ import { loadPage, PageContent, pageHead } from './-page'
 import { HOME_SLUG } from './-queries'
 
 export const Route = createFileRoute('/')({
-  loader: ({ context: { queryClient } }) => loadPage(queryClient, HOME_SLUG),
+  loader: ({ context: { queryClient, preview } }) => loadPage(queryClient, HOME_SLUG, preview),
   head: ({ loaderData }) => pageHead(loaderData),
   component: HomePage,
   notFoundComponent: NoHomePage,
