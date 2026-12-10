@@ -10,6 +10,7 @@ Playwright end-to-end tests of the site with end-user auth switched on:
 | `protected-redirect.spec.ts` | `_protected` pages redirect to `/auth/sign-in?nextUrl=...` and come back after sign-in |
 | `roles.spec.ts` | Access control: `<Can>` on the account page and the `plugin::auth-extras.can` policy (401 signed out, 403 for a member, 200 once an admin makes the user a reviewer) |
 | `content.spec.ts` | Home, an article and an event render on the server, hydrate, and navigate on the client with no console errors (browser locale and time zone differ from the server's on purpose) |
+| `contact.spec.ts` | The contact form on `/contact`: browser-side validation, a message sent, the success message focused, and the team's email (with Reply-To the sender) in Mailpit |
 
 OAuth is not covered here; the Strapi integration tests cover it with a mocked provider.
 
