@@ -40,10 +40,8 @@ export interface SearchDocument {
   /** Category slug (articles, events), for the `category` filter. */
   category: string | null;
   categoryName: string | null;
-  /** ISO date; Meilisearch sorts it as a string, which orders ISO dates. */
+  /** ISO date (UTC, fixed width): sorted as a string, it sorts by date. */
   publishedAt: string | null;
-  /** Unix seconds of `publishedAt`, the sortable form. */
-  publishedAtTimestamp: number | null;
   /** The cover or share image's URL (as Strapi serves it: a path or absolute) and alt text. */
   image: { url: string; alt: string | null } | null;
 }
