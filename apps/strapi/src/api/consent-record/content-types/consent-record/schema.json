@@ -1,0 +1,51 @@
+{
+  "kind": "collectionType",
+  "collectionName": "consent_records",
+  "info": {
+    "singularName": "consent-record",
+    "pluralName": "consent-records",
+    "displayName": "Consent record",
+    "description": "Proof of the choices made in the cookie banner (POST /api/consent, only with CONSENT_LOG=true)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "consentId": {
+      "type": "string",
+      "required": true,
+      "maxLength": 64
+    },
+    "policyVersion": {
+      "type": "integer",
+      "required": true
+    },
+    "preferences": {
+      "type": "boolean",
+      "required": true,
+      "default": false
+    },
+    "analytics": {
+      "type": "boolean",
+      "required": true,
+      "default": false
+    },
+    "marketing": {
+      "type": "boolean",
+      "required": true,
+      "default": false
+    },
+    "gpc": {
+      "type": "boolean",
+      "default": false
+    },
+    "locale": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "ipHash": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

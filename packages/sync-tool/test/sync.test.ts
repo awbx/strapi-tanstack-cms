@@ -71,7 +71,7 @@ describe('schema.json model', async () => {
   it('groups components by category', () => {
     const counts: Record<string, number> = {}
     for (const c of componentSchemas(models)) counts[c.category] = (counts[c.category] ?? 0) + 1
-    expect(counts).toEqual({ elements: 8, layout: 2, links: 3, meta: 1, sections: 12 })
+    expect(counts).toEqual({ elements: 9, layout: 2, links: 3, meta: 1, sections: 12 })
   })
 })
 

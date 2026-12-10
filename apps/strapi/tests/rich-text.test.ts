@@ -30,6 +30,7 @@ describe('rich-text fields', () => {
     const columns = richTextColumns(app.strapi).map(({ uid, table, column }) => `${uid} ${table}.${column}`).sort();
     assert.deepEqual(columns, [
       'api::article.article articles.content',
+      'api::cookie-consent.cookie-consent cookie_consents.text',
       'api::event.event events.description',
       'elements.notification-banner components_elements_notification_banners.text',
       'sections.hero components_slices_heroes.small_text_with_link',
@@ -39,7 +40,7 @@ describe('rich-text fields', () => {
 
   it('presets are the ones the schemas name', () => {
     const presets = app.strapi.config.get('plugin::tiptap-editor.presets');
-    for (const uid of ['api::article.article', 'api::event.event', 'sections.rich-text', 'sections.hero', 'elements.notification-banner']) {
+    for (const uid of ['api::article.article', 'api::event.event', 'api::cookie-consent.cookie-consent', 'sections.rich-text', 'sections.hero', 'elements.notification-banner']) {
       for (const attr of Object.values(getSchema(uid).attributes) as Array<{ customField?: string; options?: { preset?: string } }>) {
         if (attr.customField === TIPTAP_FIELD) assert.ok(presets[attr.options!.preset!], `${uid}: preset ${attr.options?.preset}`);
       }

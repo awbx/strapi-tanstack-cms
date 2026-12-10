@@ -8,7 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { AUTH_FEATURES } from "@cms/shared";
+import { AUTH_FEATURES, CONSENT_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { useMemo } from "react";
 import { NotificationBanner } from "@/components/elements/notification-banner";
@@ -23,6 +23,8 @@ import { SiteHeadContent } from "@/components/meta/site-head-content";
 import { ogLocale, seoSiteOf, siteNameOf } from "@/lib/utils/meta";
 import { siteJsonLd } from "@/lib/utils/json-ld";
 import { TopLoader } from "@/components/layout/top-loader";
+import { SiteConsent } from "@/components/consent/site-consent";
+import { readConsentRequest } from "@/lib/consent/cookie";
 import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, useLocale } from "@/lib/i18n/queries";
@@ -31,7 +33,7 @@ import { readSiteOrigin } from "@/lib/i18n/seo";
 import { readSiteIndexing, siteRobotsMeta } from "@/lib/seo/site-indexing";
 
 import appCss from "../styles.css?url";
-import { globalQueries, navigationQueries } from "./-queries";
+import { consentQueries, globalQueries, navigationQueries } from "./-queries";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -97,12 +99,18 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       queryClient.ensureQueryData(navigationQueries.menu("main-nav", locale, lang.defaultLocale)),
       queryClient.ensureQueryData(navigationQueries.menu("footer-nav", locale, lang.defaultLocale)),
     ]);
+    // Cookie consent (lib/consent): the banner's texts, and the visitor's
+    // answer (cms_consent) and GPC, so the server renders the right state.
+    const [consentRequest] = CONSENT_FEATURES.enabled
+      ? await Promise.all([readConsentRequest(), queryClient.ensureQueryData(consentQueries.settings(lang)).catch(() => null)])
+      : [null];
     const settings = global?.data ?? null;
     return {
       metaTitle: settings?.metadata?.metaTitle ?? null,
       metaDescription: settings?.metadata?.metaDescription ?? null,
       faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
       bannerCookie,
+      consentRequest,
       // Site name, logo, origin: og:site_name and the Organization/WebSite JSON-LD.
       site: settings ? seoSiteOf(settings, { siteOrigin, locale, localeConfig }) : null,
     };
@@ -142,7 +150,7 @@ function RootComponent() {
   const mainNav = useQuery(navigationQueries.menu("main-nav", locale, lang.defaultLocale)).data ?? [];
   const footerNav = useQuery(navigationQueries.menu("footer-nav", locale, lang.defaultLocale)).data ?? [];
   const announcements = visibleAnnouncements(global?.notificationBanner);
-  const { bannerCookie } = Route.useLoaderData();
+  const { bannerCookie, consentRequest } = Route.useLoaderData();
   const localize = useMemo(() => localizerFor(locale, config), [locale, config]);
 
   return (
@@ -154,6 +162,7 @@ function RootComponent() {
         <TopLoader />
         <LocalizeHrefContext.Provider value={localize}>
         <NuqsAdapter>
+        <SiteConsent lang={lang} request={consentRequest}>
           <PreviewBanner />
 
           {announcements.length > 0 && (
@@ -175,6 +184,7 @@ function RootComponent() {
             logo={global?.footer?.logo ?? null}
             smallText={global?.footer?.smallText ?? null}
           />
+        </SiteConsent>
         </NuqsAdapter>
         </LocalizeHrefContext.Provider>
 

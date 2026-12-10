@@ -7,7 +7,7 @@
  * context). Detail queries fall back to the default locale's version when the
  * document has none in it (lib/i18n/fallback.ts).
  */
-import { globalPopulate } from '@cms/strapi-client/presets'
+import { cookieConsentPopulate, globalPopulate } from '@cms/strapi-client/presets'
 
 import { $api } from '@/lib/api'
 import { withLocaleFallback } from '@/lib/i18n/fallback'
@@ -28,6 +28,16 @@ export const globalQueries = {
   settings: ({ locale, defaultLocale }: Lang) =>
     withLocaleFallback(
       (l) => $api.queryOptions('get', '/global', { params: { query: { populate: globalPopulate, locale: l } } }),
+      locale,
+      defaultLocale,
+    ),
+}
+
+export const consentQueries = {
+  /** The cookie banner's texts and policy version (Cookie consent single type), the default locale's when it has no version in `locale`. */
+  settings: ({ locale, defaultLocale }: Lang) =>
+    withLocaleFallback(
+      (l) => $api.queryOptions('get', '/cookie-consent', { params: { query: { populate: cookieConsentPopulate, locale: l } } }),
       locale,
       defaultLocale,
     ),

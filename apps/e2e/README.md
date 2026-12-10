@@ -12,6 +12,7 @@ Playwright end-to-end tests of the site with end-user auth switched on:
 | `roles.spec.ts` | Access control: `<Can>` on the account page and the `plugin::auth-extras.can` policy (401 signed out, 403 for a member, 200 once an admin makes the user a reviewer) |
 | `content.spec.ts` | Home, an article and an event render on the server, hydrate, and navigate on the client with no console errors (browser locale and time zone differ from the server's on purpose) |
 | `contact.spec.ts` | The contact form on `/contact`: browser-side validation, a message sent, the success message focused, and the team's email (with Reply-To the sender) in Mailpit |
+| `consent.spec.ts` | Cookie banner on a first visit (server-rendered, no analytics script), Reject all persists across a reload, Customize → Analytics loads the provider at once (Playwright answers its script) and withdrawing removes it, the footer's Cookie settings reopens the dialog, a YouTube embed waits for marketing consent, `Sec-GPC: 1` shows no banner, French texts. The other specs start with a stored answer (`playwright.config.ts`) |
 
 OAuth is not covered here; the Strapi integration tests cover it with a mocked provider.
 

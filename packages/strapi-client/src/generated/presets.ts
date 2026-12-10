@@ -25,6 +25,16 @@ export const categoryPopulate = {
   events: true,
 } as const satisfies Populate<'api::category.category'>;
 
+/** Deep populate for `api::cookie-consent.cookie-consent`. */
+export const cookieConsentPopulate = {
+  privacyLink: {
+    populate: '*',
+  },
+  categories: {
+    populate: '*',
+  },
+} as const satisfies Populate<'api::cookie-consent.cookie-consent'>;
+
 /** Deep populate for `api::event.event`. */
 export const eventPopulate = {
   coverImage: {

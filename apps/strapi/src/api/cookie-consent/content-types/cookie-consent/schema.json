@@ -1,0 +1,115 @@
+{
+  "kind": "singleType",
+  "collectionName": "cookie_consents",
+  "info": {
+    "singularName": "cookie-consent",
+    "pluralName": "cookie-consents",
+    "displayName": "Cookie consent",
+    "description": "The site's cookie banner and settings dialog. Raise the policy version to ask every visitor again."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": true
+    }
+  },
+  "attributes": {
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "required": true,
+      "pluginOptions": { "i18n": { "localized": false } }
+    },
+    "policyVersion": {
+      "type": "integer",
+      "default": 1,
+      "min": 1,
+      "required": true,
+      "pluginOptions": { "i18n": { "localized": false } }
+    },
+    "title": {
+      "type": "string",
+      "required": true,
+      "maxLength": 120,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "text": {
+      "type": "customField",
+      "customField": "plugin::tiptap-editor.RichText",
+      "options": { "preset": "inline" },
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "privacyLink": {
+      "type": "component",
+      "repeatable": false,
+      "component": "links.link",
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "categories": {
+      "type": "component",
+      "repeatable": true,
+      "component": "elements.consent-category",
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "acceptAllLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "rejectAllLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "customizeLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "saveLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "settingsTitle": {
+      "type": "string",
+      "required": true,
+      "maxLength": 120,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "settingsLinkLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "alwaysOnLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "gpcNotice": {
+      "type": "text",
+      "maxLength": 300,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "videoNotice": {
+      "type": "text",
+      "maxLength": 300,
+      "pluginOptions": { "i18n": { "localized": true } }
+    },
+    "loadVideoLabel": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60,
+      "pluginOptions": { "i18n": { "localized": true } }
+    }
+  }
+}

@@ -150,6 +150,11 @@ services:
       # Indexing on, so the e2e checks robots.txt's Sitemap line (seo.spec.ts).
       SITE_URL: http://localhost:3000
       SITE_INDEXING: "true"
+      # Consent-gated analytics (consent.spec.ts): Plausible from a host that
+      # does not exist; Playwright answers its requests.
+      ANALYTICS_PROVIDER: plausible
+      ANALYTICS_DOMAIN: localhost
+      ANALYTICS_SCRIPT_URL: https://analytics.e2e.test/js/script.manual.js
       # Strapi's purge on publish (POST /api/revalidate).
       REVALIDATE_SECRET: e2e-revalidate-secret
       # Site search with the search-only key.

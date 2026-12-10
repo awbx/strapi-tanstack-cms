@@ -83,6 +83,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["consent-record/post/consent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contact": {
         parameters: {
             query?: never;
@@ -94,6 +110,22 @@ export interface paths {
         put?: never;
         post: operations["contact-message/post/contact"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cookie-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cookie-consent/get/cookie_consent"];
+        put: operations["cookie-consent/put/cookie_consent"];
+        post?: never;
+        delete: operations["cookie-consent/delete/cookie_consent"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1238,6 +1270,81 @@ export interface components {
             /** @description A relational field */
             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
         };
+        LinksLinkEntry: {
+            /** @description A string field */
+            url: string;
+            /**
+             * @description A boolean field
+             * @default false
+             */
+            newTab: boolean | null;
+            /** @description A string field */
+            text: string;
+        };
+        ElementsConsentCategoryEntry: {
+            /**
+             * @description An enum field
+             * @enum {string}
+             */
+            category: "necessary" | "preferences" | "analytics" | "marketing";
+            /** @description A string field */
+            title: string;
+            /** @description A text field */
+            description?: string;
+        };
+        ApiCookieConsentCookieConsentDocument: {
+            /** @description The document ID */
+            documentId: string;
+            id: string | number;
+            /**
+             * @description A boolean field
+             * @default true
+             */
+            enabled: boolean | null;
+            /**
+             * @description An integer field
+             * @default 1
+             */
+            policyVersion: number;
+            /** @description A string field */
+            title: string;
+            /** @description A text field */
+            text?: string;
+            /** @description A string field */
+            acceptAllLabel: string;
+            /** @description A string field */
+            rejectAllLabel: string;
+            /** @description A string field */
+            customizeLabel: string;
+            /** @description A string field */
+            saveLabel: string;
+            /** @description A string field */
+            settingsTitle: string;
+            /** @description A string field */
+            settingsLinkLabel: string;
+            /** @description A string field */
+            alwaysOnLabel: string;
+            /** @description A text field */
+            gpcNotice?: string;
+            /** @description A text field */
+            videoNotice?: string;
+            /** @description A string field */
+            loadVideoLabel: string;
+            /** @description A datetime field */
+            createdAt?: string;
+            /** @description A datetime field */
+            updatedAt?: string;
+            /** @description A datetime field */
+            publishedAt?: string;
+            /** @description A string field */
+            locale?: string;
+            /** @description A component field */
+            privacyLink?: components["schemas"]["LinksLinkEntry"];
+            /** @description A component field */
+            categories?: components["schemas"]["ElementsConsentCategoryEntry"][];
+            /** @description A relational field */
+            readonly localizations?: components["schemas"]["ApiCookieConsentCookieConsentDocument"][];
+        };
         ElementsNotificationBannerEntry: {
             /** @description A text field */
             text?: string;
@@ -1254,17 +1361,6 @@ export interface components {
             button?: components["schemas"]["LinksButtonLinkEntry"];
             /** @description A media field */
             logo: components["schemas"]["PluginUploadFileDocument"];
-        };
-        LinksLinkEntry: {
-            /** @description A string field */
-            url: string;
-            /**
-             * @description A boolean field
-             * @default false
-             */
-            newTab: boolean | null;
-            /** @description A string field */
-            text: string;
         };
         LinksButtonLinkEntry: {
             /** @description A string field */
@@ -2595,6 +2691,62 @@ export interface operations {
             };
         };
     };
+    "consent-record/post/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
     "contact-message/post/contact": {
         parameters: {
             query?: never;
@@ -2635,6 +2787,373 @@ export interface operations {
                         };
                     };
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "cookie-consent/get/cookie_consent": {
+        parameters: {
+            query?: {
+                fields?: ("enabled" | "policyVersion" | "title" | "text" | "acceptAllLabel" | "rejectAllLabel" | "customizeLabel" | "saveLabel" | "settingsTitle" | "settingsLinkLabel" | "alwaysOnLabel" | "gpcNotice" | "videoNotice" | "loadVideoLabel" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("privacyLink" | "categories" | "localizations") | ("privacyLink" | "categories" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /**
+                             * @description A boolean field
+                             * @default true
+                             */
+                            enabled: boolean | null;
+                            /**
+                             * @description An integer field
+                             * @default 1
+                             */
+                            policyVersion: number;
+                            /** @description A string field */
+                            title: string;
+                            /** @description A text field */
+                            text?: string;
+                            /** @description A string field */
+                            acceptAllLabel: string;
+                            /** @description A string field */
+                            rejectAllLabel: string;
+                            /** @description A string field */
+                            customizeLabel: string;
+                            /** @description A string field */
+                            saveLabel: string;
+                            /** @description A string field */
+                            settingsTitle: string;
+                            /** @description A string field */
+                            settingsLinkLabel: string;
+                            /** @description A string field */
+                            alwaysOnLabel: string;
+                            /** @description A text field */
+                            gpcNotice?: string;
+                            /** @description A text field */
+                            videoNotice?: string;
+                            /** @description A string field */
+                            loadVideoLabel: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A component field */
+                            privacyLink?: components["schemas"]["LinksLinkEntry"];
+                            /** @description A component field */
+                            categories?: components["schemas"]["ElementsConsentCategoryEntry"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiCookieConsentCookieConsentDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "cookie-consent/put/cookie_consent": {
+        parameters: {
+            query?: {
+                fields?: ("enabled" | "policyVersion" | "title" | "text" | "acceptAllLabel" | "rejectAllLabel" | "customizeLabel" | "saveLabel" | "settingsTitle" | "settingsLinkLabel" | "alwaysOnLabel" | "gpcNotice" | "videoNotice" | "loadVideoLabel" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("privacyLink" | "categories" | "localizations") | ("privacyLink" | "categories" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /**
+                         * @description A boolean field
+                         * @default true
+                         */
+                        enabled?: boolean | null;
+                        /**
+                         * @description A float field
+                         * @default 1
+                         */
+                        policyVersion?: number;
+                        /** @description A string field */
+                        title?: string;
+                        /** @description A text field */
+                        text?: string;
+                        /** @description A string field */
+                        acceptAllLabel?: string;
+                        /** @description A string field */
+                        rejectAllLabel?: string;
+                        /** @description A string field */
+                        customizeLabel?: string;
+                        /** @description A string field */
+                        saveLabel?: string;
+                        /** @description A string field */
+                        settingsTitle?: string;
+                        /** @description A string field */
+                        settingsLinkLabel?: string;
+                        /** @description A string field */
+                        alwaysOnLabel?: string;
+                        /** @description A text field */
+                        gpcNotice?: string;
+                        /** @description A text field */
+                        videoNotice?: string;
+                        /** @description A string field */
+                        loadVideoLabel?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A component field */
+                        privacyLink?: unknown;
+                        /** @description A component field */
+                        categories?: unknown[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /**
+                             * @description A boolean field
+                             * @default true
+                             */
+                            enabled: boolean | null;
+                            /**
+                             * @description An integer field
+                             * @default 1
+                             */
+                            policyVersion: number;
+                            /** @description A string field */
+                            title: string;
+                            /** @description A text field */
+                            text?: string;
+                            /** @description A string field */
+                            acceptAllLabel: string;
+                            /** @description A string field */
+                            rejectAllLabel: string;
+                            /** @description A string field */
+                            customizeLabel: string;
+                            /** @description A string field */
+                            saveLabel: string;
+                            /** @description A string field */
+                            settingsTitle: string;
+                            /** @description A string field */
+                            settingsLinkLabel: string;
+                            /** @description A string field */
+                            alwaysOnLabel: string;
+                            /** @description A text field */
+                            gpcNotice?: string;
+                            /** @description A text field */
+                            videoNotice?: string;
+                            /** @description A string field */
+                            loadVideoLabel: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A component field */
+                            privacyLink?: components["schemas"]["LinksLinkEntry"];
+                            /** @description A component field */
+                            categories?: components["schemas"]["ElementsConsentCategoryEntry"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiCookieConsentCookieConsentDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "cookie-consent/delete/cookie_consent": {
+        parameters: {
+            query?: {
+                fields?: ("enabled" | "policyVersion" | "title" | "text" | "acceptAllLabel" | "rejectAllLabel" | "customizeLabel" | "saveLabel" | "settingsTitle" | "settingsLinkLabel" | "alwaysOnLabel" | "gpcNotice" | "videoNotice" | "loadVideoLabel" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("privacyLink" | "categories" | "localizations") | ("privacyLink" | "categories" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {

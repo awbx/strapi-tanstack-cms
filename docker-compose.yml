@@ -149,6 +149,13 @@ services:
       MEILISEARCH_HOST: http://meilisearch:7700
       MEILISEARCH_SEARCH_KEY: ${MEILISEARCH_SEARCH_KEY:-}
       MEILISEARCH_INDEX: ${MEILISEARCH_INDEX:-content}
+      # Analytics after consent (README "Cookie consent and analytics"); none by default.
+      ANALYTICS_PROVIDER: ${ANALYTICS_PROVIDER:-none}
+      ANALYTICS_DOMAIN: ${ANALYTICS_DOMAIN:-}
+      ANALYTICS_SITE_ID: ${ANALYTICS_SITE_ID:-}
+      ANALYTICS_SCRIPT_URL: ${ANALYTICS_SCRIPT_URL:-}
+      ANALYTICS_REQUIRES_CONSENT: ${ANALYTICS_REQUIRES_CONSENT:-true}
+      CONSENT_LOG: ${CONSENT_LOG:-false}
     networks:
       - frontend
     read_only: true

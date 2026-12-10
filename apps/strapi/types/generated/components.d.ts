@@ -1,5 +1,30 @@
 import type { Schema, Struct } from '@strapi/strapi';
 
+export interface ElementsConsentCategory extends Struct.ComponentSchema {
+  collectionName: 'components_elements_consent_categories';
+  info: {
+    description: 'A cookie category in the consent dialog';
+    displayName: 'Consent category';
+    icon: 'shield';
+    name: 'ConsentCategory';
+  };
+  attributes: {
+    category: Schema.Attribute.Enumeration<
+      ['necessary', 'preferences', 'analytics', 'marketing']
+    > &
+      Schema.Attribute.Required;
+    description: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 600;
+      }>;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+  };
+}
+
 export interface ElementsFeature extends Struct.ComponentSchema {
   collectionName: 'components_elements_features';
   info: {
@@ -409,6 +434,7 @@ export interface SectionsTestimonialsGroup extends Struct.ComponentSchema {
 declare module '@strapi/strapi' {
   export namespace Public {
     export interface ComponentSchemas {
+      'elements.consent-category': ElementsConsentCategory;
       'elements.feature': ElementsFeature;
       'elements.feature-column': ElementsFeatureColumn;
       'elements.feature-row': ElementsFeatureRow;

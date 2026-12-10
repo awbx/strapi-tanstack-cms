@@ -1,6 +1,7 @@
 import { Link as TanStackLink } from '@tanstack/react-router'
 
 import { useAuthLinkVisible } from '@/components/auth/account-link'
+import { CookieSettingsButton } from '@/components/consent/consent-banner'
 import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { cn } from '@/lib/utils'
@@ -93,15 +94,17 @@ export function Footer({ items, logo, smallText, tagline }: FooterProps) {
         {/* Legal line, with the top-level leaf links (privacy, terms...) */}
         <div className="mt-16 flex flex-col gap-4 border-t border-secondary-foreground/15 pt-8 text-sm text-secondary-foreground/60 sm:flex-row sm:items-center sm:justify-between">
           <p>{smallText || `© ${new Date().getFullYear()} All rights reserved.`}</p>
-          {flatLinks.length > 0 && (
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
-              {flatLinks.map((item) => (
-                <li key={item.id}>
-                  <FooterLink item={item} />
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+            {flatLinks.map((item) => (
+              <li key={item.id}>
+                <FooterLink item={item} />
+              </li>
+            ))}
+            {/* Reopens the cookie dialog (lib/consent); nothing when consent is off. */}
+            <li className="empty:hidden">
+              <CookieSettingsButton className={linkClass} />
+            </li>
+          </ul>
         </div>
       </ContentContainer>
     </footer>

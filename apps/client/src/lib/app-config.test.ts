@@ -19,6 +19,17 @@ describe('app config', () => {
     })
   })
 
+  it('gives the browser the analytics provider, consent required unless turned off', () => {
+    expect(publicConfig({ ANALYTICS_PROVIDER: 'none', ANALYTICS_SITE_ID: 'x' })).toEqual({})
+    expect(
+      publicConfig({ ANALYTICS_PROVIDER: 'Plausible', ANALYTICS_DOMAIN: 'acme.test', ANALYTICS_SCRIPT_URL: 'https://p.acme.test/js/script.manual.js' }),
+    ).toEqual({ ANALYTICS_PROVIDER: 'plausible', ANALYTICS_DOMAIN: 'acme.test', ANALYTICS_SCRIPT_URL: 'https://p.acme.test/js/script.manual.js' })
+    expect(publicConfig({ ANALYTICS_PROVIDER: 'ga4', ANALYTICS_SITE_ID: 'G-1', ANALYTICS_REQUIRES_CONSENT: 'false' })).toMatchObject({
+      ANALYTICS_REQUIRES_CONSENT: false,
+    })
+    expect(publicConfig({ CONSENT_LOG: 'true' })).toEqual({ CONSENT_LOG: true })
+  })
+
   it('cannot close its script tag', () => {
     expect(appConfigScript({ PUBLIC_SENTRY_ENVIRONMENT: '</script><script>x' })).not.toContain('</script>')
   })

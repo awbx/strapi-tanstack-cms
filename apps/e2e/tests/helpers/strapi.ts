@@ -99,3 +99,28 @@ export async function setUserRole(email: string, roleType: string) {
   })
   if (updated.status !== 200) throw new Error(`role update failed: ${updated.status} ${JSON.stringify(updated.body)}`)
 }
+
+const ARTICLE_UID = 'api::article.article'
+
+/**
+ * A published article whose body is `content` (Tiptap JSON), created through
+ * the admin panel's API as an editor would (once: kept when it exists).
+ */
+export async function publishArticle(title: string, slug: string, content: unknown) {
+  const token = await admin()
+  const base = `/content-manager/collection-types/${ARTICLE_UID}`
+  const existing = await call<{ results?: Array<{ documentId: string }> }>(
+    'GET',
+    `${base}?filters[$and][0][slug][$eq]=${encodeURIComponent(slug)}`,
+    { token },
+  )
+  if (existing.body.results?.length) return
+  const created = await call<{ data?: { documentId: string } }>('POST', base, {
+    token,
+    body: { title, slug, excerpt: title, content: JSON.stringify(content) },
+  })
+  const documentId = created.body.data?.documentId
+  if (!documentId) throw new Error(`article create failed: ${created.status} ${JSON.stringify(created.body)}`)
+  const published = await call('POST', `${base}/${documentId}/actions/publish`, { token, body: {} })
+  if (published.status !== 200) throw new Error(`article publish failed: ${published.status} ${JSON.stringify(published.body)}`)
+}
