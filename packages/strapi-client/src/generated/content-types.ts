@@ -72,6 +72,38 @@ export interface ContentTypes {
       localizations: { type: 'relation'; target: 'api::category.category'; many: true; required: false };
     };
   };
+  'api::consent-record.consent-record': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      consentId: string;
+      policyVersion: number;
+      preferences: boolean;
+      analytics: boolean;
+      marketing: boolean;
+      gpc: boolean;
+      locale: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      consentId: 'string';
+      policyVersion: 'number';
+      preferences: 'boolean';
+      analytics: 'boolean';
+      marketing: 'boolean';
+      gpc: 'boolean';
+      locale: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+    };
+    relations: {};
+  };
   'api::contact-message.contact-message': {
     kind: 'collectionType';
     fields: {
@@ -107,6 +139,58 @@ export interface ContentTypes {
       publishedAt: 'date';
     };
     relations: {};
+  };
+  'api::cookie-consent.cookie-consent': {
+    kind: 'singleType';
+    fields: {
+      id: number;
+      documentId: string;
+      enabled: boolean;
+      policyVersion: number;
+      title: string;
+      text: string | null;
+      acceptAllLabel: string;
+      rejectAllLabel: string;
+      customizeLabel: string;
+      saveLabel: string;
+      settingsTitle: string;
+      settingsLinkLabel: string;
+      alwaysOnLabel: string;
+      gpcNotice: string | null;
+      videoNotice: string | null;
+      loadVideoLabel: string;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+      locale: string;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      enabled: 'boolean';
+      policyVersion: 'number';
+      title: 'string';
+      text: 'string';
+      acceptAllLabel: 'string';
+      rejectAllLabel: 'string';
+      customizeLabel: 'string';
+      saveLabel: 'string';
+      settingsTitle: 'string';
+      settingsLinkLabel: 'string';
+      alwaysOnLabel: 'string';
+      gpcNotice: 'string';
+      videoNotice: 'string';
+      loadVideoLabel: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+      locale: 'string';
+    };
+    relations: {
+      privacyLink: { type: 'component'; target: 'links.link'; many: false; required: false };
+      categories: { type: 'component'; target: 'elements.consent-category'; many: true; required: false };
+      localizations: { type: 'relation'; target: 'api::cookie-consent.cookie-consent'; many: true; required: false };
+    };
   };
   'api::event.event': {
     kind: 'collectionType';
@@ -235,6 +319,22 @@ export interface ContentTypes {
       contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::page.page'; many: true; required: false };
     };
+  };
+  'elements.consent-category': {
+    kind: 'component';
+    fields: {
+      id: number;
+      category: 'necessary' | 'preferences' | 'analytics' | 'marketing';
+      title: string;
+      description: string | null;
+    };
+    filters: {
+      id: 'number';
+      category: 'enum';
+      title: 'string';
+      description: 'string';
+    };
+    relations: {};
   };
   'elements.feature-column': {
     kind: 'component';
@@ -720,6 +820,7 @@ export interface ContentTypePaths {
   '/articles/{id}': { uid: 'api::article.article'; kind: 'detail' };
   '/categories': { uid: 'api::category.category'; kind: 'list' };
   '/categories/{id}': { uid: 'api::category.category'; kind: 'detail' };
+  '/cookie-consent': { uid: 'api::cookie-consent.cookie-consent'; kind: 'single' };
   '/events': { uid: 'api::event.event'; kind: 'list' };
   '/events/{id}': { uid: 'api::event.event'; kind: 'detail' };
   '/global': { uid: 'api::global.global'; kind: 'single' };
@@ -729,5 +830,5 @@ export interface ContentTypePaths {
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
 }
 
-export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::contact-message.contact-message' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::page.page';
-export type ComponentUID = 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';
+export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::page.page';
+export type ComponentUID = 'elements.consent-category' | 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';

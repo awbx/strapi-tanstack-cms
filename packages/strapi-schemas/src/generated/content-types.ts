@@ -3,6 +3,14 @@
  */
 import { z } from "zod";
 
+/** `elements.consent-category` */
+export const elementsConsentCategorySchema = z.object({
+  category: z.enum(["necessary", "preferences", "analytics", "marketing"]),
+  title: z.string().min(1).max(80),
+  description: z.string().max(600).optional(),
+});
+export type ElementsConsentCategoryInput = z.input<typeof elementsConsentCategorySchema>;
+
 /** `elements.feature-column` */
 export const elementsFeatureColumnSchema = z.object({
   title: z.string().min(1),
@@ -248,6 +256,19 @@ export const categorySchema = z.object({
 });
 export type CategoryInput = z.input<typeof categorySchema>;
 
+/** `api::consent-record.consent-record` */
+export const consentRecordSchema = z.object({
+  consentId: z.string().min(1).max(64),
+  policyVersion: z.number().int(),
+  preferences: z.boolean().default(false),
+  analytics: z.boolean().default(false),
+  marketing: z.boolean().default(false),
+  gpc: z.boolean().default(false),
+  locale: z.string().max(20).optional(),
+  ipHash: z.string().optional(),
+});
+export type ConsentRecordInput = z.input<typeof consentRecordSchema>;
+
 /** `api::contact-message.contact-message` */
 export const contactMessageSchema = z.object({
   name: z.string().min(1).max(100),
@@ -264,6 +285,27 @@ export const contactMessageSchema = z.object({
   userAgent: z.string().max(300).optional(),
 });
 export type ContactMessageInput = z.input<typeof contactMessageSchema>;
+
+/** `api::cookie-consent.cookie-consent` */
+export const cookieConsentSchema = z.object({
+  enabled: z.boolean().default(true),
+  policyVersion: z.number().int().min(1).default(1),
+  title: z.string().min(1).max(120),
+  text: z.string().optional(),
+  privacyLink: linksLinkSchema.optional(),
+  categories: z.array(elementsConsentCategorySchema).optional(),
+  acceptAllLabel: z.string().min(1).max(60),
+  rejectAllLabel: z.string().min(1).max(60),
+  customizeLabel: z.string().min(1).max(60),
+  saveLabel: z.string().min(1).max(60),
+  settingsTitle: z.string().min(1).max(120),
+  settingsLinkLabel: z.string().min(1).max(60),
+  alwaysOnLabel: z.string().min(1).max(60),
+  gpcNotice: z.string().max(300).optional(),
+  videoNotice: z.string().max(300).optional(),
+  loadVideoLabel: z.string().min(1).max(60),
+});
+export type CookieConsentInput = z.input<typeof cookieConsentSchema>;
 
 /** `api::event.event` */
 export const eventSchema = z.object({
