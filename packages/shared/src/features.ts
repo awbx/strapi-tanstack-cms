@@ -48,6 +48,15 @@ export const FEATURES = {
     /** Typed statements and roles (`@cms/shared/auth-access`), enforced by `plugin::auth-extras.can`. */
     accessControl: false,
   },
+  /**
+   * Cookie consent: the banner, the settings dialog and the consent gates
+   * (apps/client/src/lib/consent), texts from Strapi's Cookie consent single
+   * type. Off: no banner, embeds load at once, and analytics loads whenever a
+   * provider is configured (ANALYTICS_PROVIDER).
+   */
+  consent: {
+    enabled: true,
+  },
   // workflow-example:begin
   /**
    * The example request approval workflow (the `workflow-example` Strapi
@@ -125,6 +134,28 @@ export function parseAuthOverride(value: string | undefined): AuthOverride | und
   }
   return override;
 }
+
+/**
+ * `CMS_FEATURES_CONSENT=1|0`: cookie consent on or off, like
+ * `CMS_FEATURES_AUTH` (the client inlines it at build time).
+ */
+export function consentFeaturesOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_CONSENT;
+  } catch {
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+
+/** Cookie consent, resolved against its override. */
+export const CONSENT_FEATURES = {
+  enabled: consentFeaturesOverride() ?? FEATURES.consent.enabled,
+};
 
 // workflow-example:begin
 /**

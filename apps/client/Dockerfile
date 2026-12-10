@@ -54,6 +54,8 @@ ARG CMS_FEATURES_AUTH=
 ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
 # Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search (inlined).
 ARG CMS_FEATURES_SEARCH=
+# Cookie consent off (CMS_FEATURES_CONSENT=0) without editing FEATURES.
+ARG CMS_FEATURES_CONSENT=
 COPY --from=pruner /app/out/full/ .
 # Source maps are uploaded (and deleted) by the build; never served.
 RUN --mount=type=secret,id=sentry_auth_token \
@@ -62,6 +64,7 @@ RUN --mount=type=secret,id=sentry_auth_token \
      CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
      CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
      CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
+     CMS_FEATURES_CONSENT="$CMS_FEATURES_CONSENT" \
      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
      pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete
