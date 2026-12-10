@@ -36,9 +36,11 @@ services:
       dockerfile: apps/strapi/Dockerfile
       args:
         PUBLIC_URL: http://strapi:1337
-        # @cms/shared's switches: plugins' admin sides are bundled at build time.
+        # workflow-example:begin
+        # The example workflow's admin page is bundled at build time.
         CMS_FEATURES_AUTH: "1"
         CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
+        # workflow-example:end
     image: cms-strapi:${E2E_TAG:-e2e}
     init: true
     # The SQLite database (DATABASE_FILENAME .tmp/e2e.db): the image's app

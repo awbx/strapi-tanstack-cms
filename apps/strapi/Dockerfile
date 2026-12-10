@@ -35,11 +35,13 @@ ARG PUBLIC_URL=http://localhost/strapi
 # Plugins are only bundled into the admin panel when enabled at build time, so
 # the SSO login button needs this at build as well as at runtime.
 ARG OIDC_ENABLED=false
+# workflow-example:begin
 # End-to-end test builds only (docker-compose.e2e.yml): @cms/shared's switch
-# overrides, as at runtime (a plugin's admin side is only bundled when it is on
-# at build time). Empty in production: FEATURES decides.
+# overrides, as at runtime (the example workflow's admin page is only bundled
+# when it is on at build time). Empty in production: FEATURES decides.
 ARG CMS_FEATURES_AUTH=
 ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
+# workflow-example:end
 
 # Loading config during the build requires these to be set. They are throwaway
 # values scoped to this RUN (not persisted as ENV); real secrets come from

@@ -5,7 +5,7 @@
 # run the tests, commit.
 #
 # Registrations are marked in the code, so this script finds them:
-#   // workflow-example:begin ... // workflow-example:end   a block (also <!-- --> in Markdown)
+#   // workflow-example:begin ... // workflow-example:end   a block (also <!-- --> and #), with the blank line before it
 #   ... // workflow-example                                  a line
 #   ... // workflow-example: drop NAME                       a line keeping everything but `, NAME`
 #   CMS_FEATURES_WORKFLOW_EXAMPLE                            a line (Dockerfiles, compose, .env examples)
@@ -37,7 +37,8 @@ for file in $files; do
   [ -f "$file" ] || continue
   case "$file" in *.json) continue ;; esac # edited below
   perl -0pi -e '
-    s{^[ \t]*(?://|<!--) workflow-example:begin.*?(?://|<!--) workflow-example:end[^\n]*\n}{}gms;
+    s{(?:^[ \t]*\n)?^[ \t]*(?://|<!--|\#) workflow-example:begin.*?(?://|<!--|\#) workflow-example:end[^\n]*\n}{}gms;
+    s{^[ \t]*CMS_FEATURES_AUTH="\$CMS_FEATURES_AUTH" \\\n}{}gm if $ARGV =~ m{^apps/strapi/Dockerfile};
     s{^([^\n]*?), (\w+)([^\n]*?) // workflow-example: drop \2[ \t]*$}{$1$3}gm;
     s{^[^\n]*// workflow-example[ \t]*\n}{}gm;
     s{^[^\n]*(CMS_FEATURES_WORKFLOW_EXAMPLE|example request approval workflow)[^\n]*\n}{}gm;
@@ -58,8 +59,8 @@ node -e '
     p.description = p.description.replace(", contact and workflow-example routes", " and contact routes");
   });
   edit("package.json", (p) => delete p.scripts["workflow-example:remove"]);
-  edit("turbo.json", (t) => (t.globalEnv = t.globalEnv.filter((name) => name !== "CMS_FEATURES_WORKFLOW_EXAMPLE")));
 '
+perl -pi -e 's/, "CMS_FEATURES_WORKFLOW_EXAMPLE"//' turbo.json
 sed -i.bak '/src\/workflow-example/d' packages/strapi-schemas/src/index.ts && rm packages/strapi-schemas/src/index.ts.bak
 
 # The admin UI's dependencies (no other admin code uses them).

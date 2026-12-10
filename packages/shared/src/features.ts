@@ -82,7 +82,9 @@ export function authFeaturesOverride(): boolean | undefined {
     // A browser bundle built without the define has no `process`: no override.
     return undefined;
   }
-  return parseOverride(value);
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
 }
 
 // workflow-example:begin
@@ -99,15 +101,11 @@ export function workflowExampleOverride(): boolean | undefined {
   } catch {
     return undefined;
   }
-  return parseOverride(value);
-}
-// workflow-example:end
-
-function parseOverride(value: string | undefined): boolean | undefined {
   if (value === '1' || value === 'true') return true;
   if (value === '0' || value === 'false') return false;
   return undefined;
 }
+// workflow-example:end
 
 const override = authFeaturesOverride();
 const auth = {
