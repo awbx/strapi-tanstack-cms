@@ -18,6 +18,7 @@ import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
 import { bannerHash, visibleAnnouncements, writeBannerCookie } from '@/lib/banner-dismissal'
+import { useConsent } from '@/lib/consent/context'
 import type { Entity } from '@cms/strapi-client'
 import { toRichTextDoc, type RichTextNode } from '@cms/shared/rich-text'
 
@@ -192,6 +193,7 @@ function useOverflows(frame: React.RefObject<HTMLElement | null>, content: React
 export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationBannerProps>(
   ({ items, dismissed = false, className, dismissible = true, onDismiss }, ref) => {
     const [isDismissed, setIsDismissed] = React.useState(false)
+    const consent = useConsent()
     const shown = visibleAnnouncements(items)
     const frame = React.useRef<HTMLDivElement>(null)
     const single = React.useRef<HTMLUListElement>(null)
@@ -202,7 +204,8 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
 
     const handleDismiss = () => {
       setIsDismissed(true)
-      writeBannerCookie(bannerHash(shown))
+      // A preference cookie: kept only with consent, else hidden for this page view.
+      if (consent.has('preferences')) writeBannerCookie(bannerHash(shown))
       onDismiss?.()
     }
 

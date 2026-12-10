@@ -15,6 +15,18 @@ export interface AppConfig {
   PUBLIC_TURNSTILE_SITE_KEY?: string
   /** Search engines may index the site (lib/seo/indexing.ts); unset, every page carries `noindex`. */
   PUBLIC_SITE_INDEXING?: boolean
+  /** Analytics provider (lib/analytics): plausible, umami or ga4; unset or none, no analytics. */
+  ANALYTICS_PROVIDER?: string
+  /** The provider's script URL (self-hosted Plausible or Umami, or a first-party proxy). */
+  ANALYTICS_SCRIPT_URL?: string
+  /** Plausible's data-domain. */
+  ANALYTICS_DOMAIN?: string
+  /** Umami's website id, or GA4's measurement id. */
+  ANALYTICS_SITE_ID?: string
+  /** False only with ANALYTICS_REQUIRES_CONSENT=false: the provider loads without analytics consent. */
+  ANALYTICS_REQUIRES_CONSENT?: boolean
+  /** CONSENT_LOG=true: the browser sends each cookie choice to the consent log (lib/consent/log.ts). */
+  CONSENT_LOG?: boolean
 }
 
 type Env = Record<string, string | undefined>
@@ -27,6 +39,21 @@ export function publicConfig(env: Env): AppConfig {
     PUBLIC_SENTRY_RELEASE: env.APP_VERSION || undefined,
     PUBLIC_TURNSTILE_SITE_KEY: env.PUBLIC_TURNSTILE_SITE_KEY || undefined,
     PUBLIC_SITE_INDEXING: indexingEnabled(env) || undefined,
+    ...analyticsEnv(env),
+    CONSENT_LOG: env.CONSENT_LOG === 'true' || undefined,
+  }
+}
+
+function analyticsEnv(env: Env): Partial<AppConfig> {
+  const provider = env.ANALYTICS_PROVIDER?.trim().toLowerCase()
+  if (!provider || provider === 'none') return {}
+  return {
+    ANALYTICS_PROVIDER: provider,
+    ANALYTICS_SCRIPT_URL: env.ANALYTICS_SCRIPT_URL || undefined,
+    ANALYTICS_DOMAIN: env.ANALYTICS_DOMAIN || undefined,
+    ANALYTICS_SITE_ID: env.ANALYTICS_SITE_ID || undefined,
+    // On unless explicitly "false".
+    ANALYTICS_REQUIRES_CONSENT: env.ANALYTICS_REQUIRES_CONSENT?.trim().toLowerCase() === 'false' ? false : undefined,
   }
 }
 

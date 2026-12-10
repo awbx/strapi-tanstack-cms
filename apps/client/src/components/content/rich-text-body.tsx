@@ -6,7 +6,7 @@
  * Only known nodes and marks are rendered, from their text and a few checked
  * attributes: nothing is injected as HTML, links and images keep only
  * http(s), mail, phone or site URLs, a video only embeds
- * youtube-nocookie.com/embed/<id>. Unknown nodes are left out, unknown marks
+ * youtube-nocookie.com/embed/<id>, and only with marketing consent. Unknown nodes are left out, unknown marks
  * keep their text.
  */
 import * as React from 'react'
@@ -18,6 +18,7 @@ import {
   type RichTextMark,
   type RichTextNode,
 } from '@cms/shared/rich-text'
+import { YouTubeEmbed } from '@/components/consent/youtube-embed'
 import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
 import { isExternalUrl, normalizeStrapiUrl } from '@/lib/utils/url'
@@ -161,19 +162,8 @@ class Renderer {
       case YOUTUBE_NODE: {
         const id = youtubeVideoId(node.attrs?.url)
         if (!id) return null
-        return (
-          <div key={key} className={cn('aspect-video w-full overflow-hidden rounded-2xl bg-muted', c.video)}>
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${id}`}
-              title={str(node.attrs?.title) ?? 'YouTube video'}
-              className="size-full"
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-            />
-          </div>
-        )
+        // Behind marketing consent (lib/consent): a placeholder until then.
+        return <YouTubeEmbed key={key} id={id} title={str(node.attrs?.title)} className={c.video} />
       }
       default:
         return null

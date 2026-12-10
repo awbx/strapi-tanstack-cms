@@ -1,0 +1,41 @@
+/**
+ * Cookie consent for the whole site (FEATURES.consent): the store, the
+ * banner and dialog, and analytics. The root layout wraps the page in it,
+ * with the request's consent cookie and GPC from its loader. Feature off: no
+ * banner, everything allowed, analytics loads when a provider is configured.
+ */
+import * as React from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { CONSENT_FEATURES } from '@cms/shared'
+
+import { ConsentProvider } from '@/lib/consent/context'
+import type { ConsentRequest } from '@/lib/consent/cookie'
+import { consentSettingsFrom } from '@/lib/consent/texts'
+import { consentQueries, type Lang } from '@/routes/-queries'
+import { AnalyticsTracker } from './analytics-tracker'
+import { ConsentBanner, ConsentBannerSpacer } from './consent-banner'
+
+export interface SiteConsentProps {
+  lang: Lang
+  request: ConsentRequest | null | undefined
+  children: React.ReactNode
+}
+
+export function SiteConsent({ lang, request, children }: SiteConsentProps) {
+  const entry = useQuery({ ...consentQueries.settings(lang), enabled: CONSENT_FEATURES.enabled }).data?.data
+  const settings = React.useMemo(() => consentSettingsFrom(entry), [entry])
+  return (
+    <ConsentProvider
+      enabled={CONSENT_FEATURES.enabled}
+      settings={settings}
+      cookie={request?.cookie ?? null}
+      gpc={request?.gpc ?? false}
+      locale={lang.locale}
+    >
+      <ConsentBanner />
+      {children}
+      <ConsentBannerSpacer />
+      <AnalyticsTracker />
+    </ConsentProvider>
+  )
+}
