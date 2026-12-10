@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { createPreviewHandler, previewConfig, previewPath } from './preview.ts';
+import { createPreviewHandler, localizedPath, previewConfig, previewPath } from './preview.ts';
 
 describe('previewConfig', () => {
   it('is off without the client URL or the secret', () => {
@@ -43,13 +43,26 @@ describe('createPreviewHandler', () => {
         calls.push({ uid, ...params });
         return { slug: 'bonjour' };
       },
+      defaultLocale: async () => 'en',
     });
     const url = new URL((await handler('api::article.article', { documentId: 'd1', locale: 'fr', status: 'published' }))!);
     assert.deepEqual(calls, [{ uid: 'api::article.article', documentId: 'd1', locale: 'fr', status: 'published' }]);
-    assert.equal(url.searchParams.get('path'), '/articles/bonjour');
+    // The client's URL in that language.
+    assert.equal(url.searchParams.get('path'), '/fr/articles/bonjour');
     assert.equal(url.searchParams.get('locale'), 'fr');
     assert.equal(url.searchParams.get('status'), 'published');
     assert.equal(await handler('api::global.global', { documentId: 'g' }), null);
     assert.equal(calls.length, 1, 'no lookup for types without a page');
+  });
+});
+
+describe('localizedPath', () => {
+  it('prefixes every locale but the default one', () => {
+    assert.equal(localizedPath('/about', 'en', 'en'), '/about');
+    assert.equal(localizedPath('/about', 'fr', 'en'), '/fr/about');
+    assert.equal(localizedPath('/', 'fr', 'en'), '/fr');
+    assert.equal(localizedPath('/articles/x', 'pt-BR', 'en'), '/pt-BR/articles/x');
+    assert.equal(localizedPath('/about', undefined, 'en'), '/about');
+    assert.equal(localizedPath('/about', 'fr', undefined), '/about');
   });
 });
