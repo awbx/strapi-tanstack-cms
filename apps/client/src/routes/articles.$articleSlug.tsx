@@ -46,11 +46,13 @@ function ArticleDetailPage() {
   return (
     <article className="pb-24">
       <header className="mx-auto max-w-4xl px-4 pt-12 sm:px-6 sm:pt-16 lg:pt-24">
-        <BackLink to="/articles">All articles</BackLink>
+        <div>
+          <BackLink to="/articles">All articles</BackLink>
+        </div>
         {article.category && (
           <a
             href={`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`}
-            className="mt-10 inline-block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="mt-10 block w-fit rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <CategoryBadge>{article.category.name}</CategoryBadge>
           </a>
