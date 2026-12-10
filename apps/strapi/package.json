@@ -16,6 +16,8 @@
   "dependencies": {
     "@cms/shared": "workspace:*",
     "@cms/strapi-schemas": "workspace:*",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
     "@strapi/plugin-cloud": "5.65.0",
     "@strapi/plugin-graphql": "5.65.0",
     "@strapi/plugin-sentry": "5.65.0",

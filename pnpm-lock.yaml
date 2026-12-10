@@ -409,6 +409,12 @@ importers:
       '@cms/strapi-schemas':
         specifier: workspace:*
         version: link:../../packages/strapi-schemas
+      '@fontsource-variable/fraunces':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/instrument-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@strapi/plugin-cloud':
         specifier: 5.65.0
         version: 5.65.0(7270b579538d0b3ede7e2a93409bacd7)
