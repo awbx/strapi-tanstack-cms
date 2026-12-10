@@ -3,7 +3,6 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import {
   createRootRouteWithContext,
-  HeadContent,
   Outlet,
   redirect,
   Scripts,
@@ -20,6 +19,8 @@ import { authClient } from "@/lib/auth/client";
 import { profileSkipQueryOptions } from "@/lib/auth/profile-skip";
 import { PreviewBanner } from "@/components/preview-banner";
 import { previewQueries } from "@/lib/preview/queries";
+import { SiteHeadContent } from "@/components/meta/site-head-content";
+import { siteNameOf } from "@/lib/utils/meta";
 import { TopLoader } from "@/components/layout/top-loader";
 import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
@@ -138,7 +139,7 @@ function RootComponent() {
   return (
     <html lang={locale}>
       <head>
-        <HeadContent />
+        <SiteHeadContent siteName={siteNameOf(global?.metaTitleSuffix)} />
       </head>
       <body>
         <TopLoader />
