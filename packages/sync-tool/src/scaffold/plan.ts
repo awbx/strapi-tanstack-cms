@@ -77,6 +77,8 @@ export interface ScaffoldPlan {
    * takes the preview state and goes through the shared document query.
    */
   previewKind?: string
+  /** i18n on (`pluginOptions.i18n.localized`): queries in the page's language, the default one's as fallback */
+  localized: boolean
   /** `articleSchema` from @cms/strapi-schemas */
   zodSchema: string
   /** The list query's `fields`: what a card shows, no long text */
@@ -245,6 +247,7 @@ export function planScaffold(models: Model[], model: Model, { previewKinds = [] 
     coverField,
     metadataField,
     preset: presetName(model, models),
+    localized: model.localized,
     previewKind: slugField && previewKinds.includes(camelName) ? camelName : undefined,
     zodSchema: schemaName(model),
     cardFields,

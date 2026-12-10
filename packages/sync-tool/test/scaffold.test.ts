@@ -14,11 +14,13 @@ import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from '../src/
 import { planScaffold } from '../src/scaffold/plan.js'
 
 const CLIENT_SRC = path.join(ROOT, 'apps/client/src')
+/** The localized routes' directory (an optional language prefix). */
+const LOC = '{-$locale}'
 const models = await readModels()
 const previewKinds = await readPreviewKinds(CLIENT_SRC)
 /** lib/strapi/documents.ts: the preset each preview kind's shared query populates with. */
 const documentPresets = Object.fromEntries(
-  [...(await fs.readFile(path.join(CLIENT_SRC, 'lib/strapi/documents.ts'), 'utf-8')).matchAll(/^ {2}(\w+): \(slug: string\) => .*populate: (\w+Populate)/gm)].map(
+  [...(await fs.readFile(path.join(CLIENT_SRC, 'lib/strapi/documents.ts'), 'utf-8')).matchAll(/^ {2}(\w+): \(slug: string\b.*\bpopulate: \{ \.\.\.(\w+Populate)\b/gm)].map(
     (m) => [m[1], m[2]],
   ),
 )
@@ -45,7 +47,9 @@ function queriesShape(text: string) {
       /import \{ (\w+Populate) \} from '@cms\/strapi-client\/presets'/.exec(text)?.[1] ??
       documentPresets[/documentQueries\.(\w+)\(/.exec(text)?.[1] ?? ''],
     bySlug: /^ {2}bySlug: \(([^)]*)\) =>/m.exec(text)?.[1],
-    preview: /inPreview\((.*), '(\w+)', slug, preview\)/.exec(text)?.[2],
+    preview: /inPreview\((.*), '(\w+)', slug, l, preview\)/.exec(text)?.[2],
+    // The language: the page's, with the default one as fallback.
+    fallback: /withLocaleFallback\(/.test(text),
     // The list factory only (up to the blank line before the next factory).
     listQueryKeys: all(/^ {10}(\w+): /gm, block(text, '  list: ').split('\n\n')[0]),
   }
@@ -61,7 +65,9 @@ function routeShape(text: string) {
     suspense: /useSuspenseQuery\(/.test(text),
     nuqs: /useQueryStates\(/.test(text),
     notFound: /throw notFound\(\)/.test(text),
-    preview: (text.match(/usePreview\(\)|, preview\)/g) ?? []).length,
+    preview: (text.match(/usePreview\(\)|[ .]preview\)/g) ?? []).length,
+    // Language: the loader's and component's, the language versions and the list's shared path.
+    lang: (text.match(/langOf\(context\)|useLocale\(\)|localizedDocument\(|sharedPage\(|links: loaderData\?\.links/g) ?? []).sort(),
   }
 }
 
@@ -85,7 +91,7 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
 
       it('generates the same files', () => {
         expect([...files.keys()].sort()).toEqual(
-          [`routes/${plural}/-queries.ts`, `routes/${plural}.index.tsx`, `routes/${plural}.$${param}.tsx`].sort(),
+          [`routes/${plural}/-queries.ts`, `routes/${LOC}/${plural}.index.tsx`, `routes/${LOC}/${plural}.$${param}.tsx`].sort(),
         )
       })
 
@@ -101,18 +107,19 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
         expect(gen.preset).toBe(hand.preset)
         expect(gen.bySlug).toBe(hand.bySlug)
         expect(gen.preview).toBe(hand.preview)
+        expect(gen.fallback).toBe(hand.fallback)
         expect(gen.listQueryKeys).toEqual(hand.listQueryKeys)
       })
 
       it('list route: same id, options, loaderDeps, loader, nuqs', async () => {
-        const hand = routeShape(await read(`routes/${plural}.index.tsx`))
-        const gen = routeShape(files.get(`routes/${plural}.index.tsx`)!)
+        const hand = routeShape(await read(`routes/${LOC}/${plural}.index.tsx`))
+        const gen = routeShape(files.get(`routes/${LOC}/${plural}.index.tsx`)!)
         expect(gen).toEqual(hand)
       })
 
       it('detail route: same id, options, notFound, suspense query', async () => {
-        const hand = routeShape(await read(`routes/${plural}.$${param}.tsx`))
-        const gen = routeShape(files.get(`routes/${plural}.$${param}.tsx`)!)
+        const hand = routeShape(await read(`routes/${LOC}/${plural}.$${param}.tsx`))
+        const gen = routeShape(files.get(`routes/${LOC}/${plural}.$${param}.tsx`)!)
         expect(gen).toEqual(hand)
       })
 
@@ -159,7 +166,9 @@ describe('plan', () => {
     const plan = planFor(models, 'lead-form-submission')
     expect(plan).toMatchObject({ slugField: undefined, param: 'leadFormSubmissionId', preset: undefined })
     const files = scaffoldFiles(plan).map((f) => f.path)
-    expect(files).toContain('routes/lead-form-submissions.$leadFormSubmissionId.tsx')
+    expect(files).toContain(`routes/${LOC}/lead-form-submissions.$leadFormSubmissionId.tsx`)
+    // Not localized: no locale in its queries.
+    expect(scaffoldFiles(plan)[0].content).not.toContain('locale')
     expect(scaffoldFiles(plan)[0].content).toContain("$api.queryOptions('get', '/lead-form-submissions/{id}', {")
     expect(planFor(models, 'category').sort).toBe('name:asc')
   })
@@ -170,16 +179,18 @@ describe('plan', () => {
     expect(planFor(models, 'article').previewKind).toBeUndefined()
     // Not in PreviewKind/documentQueries: bySlug on its own query, with the preset.
     const category = scaffoldFiles(planFor(models, 'category', { previewKinds }))
-    expect(category[0].content).toContain('  bySlug: (slug: string) =>')
+    expect(category[0].content).toContain('  bySlug: (slug: string, { locale, defaultLocale }: Lang) =>')
+    expect(category[0].content).toContain("localizations: { fields: ['slug', 'locale'] } },")
     expect(category[0].content).not.toContain('inPreview')
     expect(category[2].content).not.toContain('usePreview')
   })
 
   it('single type: one route and a query factory, no list', () => {
     const files = scaffoldFiles(planFor(models, 'global'), { form: true })
-    expect(files.map((f) => f.path)).toEqual(['routes/global/-queries.ts', 'routes/global.tsx', 'components/forms/global-form.tsx'])
-    expect(files[0].content).toContain("get: () => $api.queryOptions('get', '/global', { params: { query: { populate: globalPopulate } } }),")
-    expect(files[1].content).toContain('const { data: entry } = await queryClient.ensureQueryData(globalQueries.get()).catch(rethrowNotFound)')
+    expect(files.map((f) => f.path)).toEqual(['routes/global/-queries.ts', `routes/${LOC}/global.tsx`, 'components/forms/global-form.tsx'])
+    expect(files[0].content).toContain("(l) => $api.queryOptions('get', '/global', { params: { query: { populate: globalPopulate, locale: l } } }),")
+    expect(files[1].content).toContain('.ensureQueryData(globalQueries.get(langOf(context)))')
+    expect(files[1].content).toContain('useSuspenseQuery(globalQueries.get({ locale, defaultLocale: config.defaultLocale }))')
     expect(files[2].content).toContain("$api.useMutation('put', '/global'")
   })
 })
@@ -256,8 +267,8 @@ describe('writing', () => {
     const results = await writeScaffold(scaffoldFiles(planFor(models, 'article'), { form: true }), CLIENT_SRC, { dryRun: true })
     expect(results).toEqual([
       { path: 'routes/articles/-queries.ts', status: 'skipped' },
-      { path: 'routes/articles.index.tsx', status: 'skipped' },
-      { path: 'routes/articles.$articleSlug.tsx', status: 'skipped' },
+      { path: `routes/${LOC}/articles.index.tsx`, status: 'skipped' },
+      { path: `routes/${LOC}/articles.$articleSlug.tsx`, status: 'skipped' },
       { path: 'components/forms/article-form.tsx', status: 'would-create' },
     ])
   })
@@ -267,9 +278,9 @@ describe('writing', () => {
     try {
       const files = scaffoldFiles(planFor(models, 'category'), { form: true })
       expect((await writeScaffold(files, dir)).map((r) => r.status)).toEqual(['created', 'created', 'created', 'created'])
-      await fs.writeFile(path.join(dir, 'routes/categories.index.tsx'), '// edited\n')
+      await fs.writeFile(path.join(dir, `routes/${LOC}/categories.index.tsx`), '// edited\n')
       expect((await writeScaffold(files, dir)).map((r) => r.status)).toEqual(['skipped', 'skipped', 'skipped', 'skipped'])
-      expect(await fs.readFile(path.join(dir, 'routes/categories.index.tsx'), 'utf-8')).toBe('// edited\n')
+      expect(await fs.readFile(path.join(dir, `routes/${LOC}/categories.index.tsx`), 'utf-8')).toBe('// edited\n')
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
     }

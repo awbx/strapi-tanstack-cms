@@ -14,7 +14,15 @@ import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from '../src/
 import { createTempClient, type TempClient } from './temp-client.js'
 
 const TYPES = ['article', 'event', 'category', 'lead-form-submission', 'global', 'page']
-const HAND_WRITTEN = ['articles', 'articles.index.tsx', 'articles.$articleSlug.tsx', 'events', 'events.index.tsx', 'events.$eventSlug.tsx']
+const LOC = '{-$locale}'
+const HAND_WRITTEN = [
+  'articles',
+  `${LOC}/articles.index.tsx`,
+  `${LOC}/articles.$articleSlug.tsx`,
+  'events',
+  `${LOC}/events.index.tsx`,
+  `${LOC}/events.$eventSlug.tsx`,
+]
 
 describe('scaffolded code in a temp client', () => {
   let client: TempClient
@@ -43,7 +51,7 @@ describe('scaffolded code in a temp client', () => {
   it('registers the new routes', async () => {
     const tree = await fs.readFile(path.join(client.src, 'routeTree.gen.ts'), 'utf-8')
     for (const id of ['/categories/', '/categories/$categorySlug', '/lead-form-submissions/$leadFormSubmissionId', '/global', '/pages/$pageSlug']) {
-      expect(tree).toContain(`'${id}'`)
+      expect(tree).toContain(`'/${LOC}${id}'`)
     }
   })
 
