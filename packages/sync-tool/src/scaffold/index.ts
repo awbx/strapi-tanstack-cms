@@ -8,7 +8,7 @@ import * as path from 'node:path'
 import type { Model } from '../cms-types/model.js'
 import { formFile, formFileName } from './form.js'
 import { findContentType, type PlanOptions, planScaffold, type ScaffoldPlan } from './plan.js'
-import { detailRouteFile, detailRouteFileName, indexRouteFile, queriesFile } from './routes.js'
+import { detailRouteFile, detailRouteFileName, indexRouteFile, LOCALE_DIR, queriesFile } from './routes.js'
 
 export interface ScaffoldFile {
   /** Relative to the client's src directory */
@@ -23,7 +23,9 @@ export interface ScaffoldOptions {
 export function scaffoldFiles(plan: ScaffoldPlan, options: ScaffoldOptions = {}): ScaffoldFile[] {
   const dir = plan.kind === 'single' ? plan.name : plan.plural
   const files: ScaffoldFile[] = [{ path: `routes/${dir}/-queries.ts`, content: queriesFile(plan) }]
-  if (plan.kind === 'collection') files.push({ path: `routes/${plan.plural}.index.tsx`, content: indexRouteFile(plan) })
+  if (plan.kind === 'collection') {
+    files.push({ path: `routes/${LOCALE_DIR}/${plan.plural}.index.tsx`, content: indexRouteFile(plan) })
+  }
   files.push({ path: `routes/${detailRouteFileName(plan)}`, content: detailRouteFile(plan) })
   if (options.form) files.push({ path: `components/forms/${formFileName(plan)}`, content: formFile(plan) })
   return files
@@ -52,7 +54,7 @@ export async function readPreviewKinds(clientSrcDir: string): Promise<string[]> 
   const union = /export type PreviewKind =([^\n]+)/.exec(preview)?.[1] ?? ''
   const kinds = [...union.matchAll(/'(\w+)'/g)].map((m) => m[1])
   const queries = documents.slice(documents.indexOf('export const documentQueries'))
-  return kinds.filter((kind) => new RegExp(`^ {2}${kind}: \\(slug: string\\)`, 'm').test(queries))
+  return kinds.filter((kind) => new RegExp(`^ {2}${kind}: \\(slug: string\\b`, 'm').test(queries))
 }
 
 export interface WriteResult {
