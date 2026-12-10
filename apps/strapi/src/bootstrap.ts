@@ -99,6 +99,8 @@ interface ArticleSeed extends SeedData {
   readingTime?: number;
   locale?: string;
   metadata?: MetadataSeed;
+  /** Slugs of the articles an editor picked as related (at most 3). */
+  related?: string[];
 }
 
 /** A translation of an article or event: `source` is its slug in the default locale. */
@@ -200,7 +202,8 @@ export async function ensureContentPermissions(): Promise<void> {
     global:                  ['find'],
     page:                    ['find', 'findOne'],
     'lead-form-submission':  ['create'],
-    article:                 ['find', 'findOne'],
+    // `related`: GET /api/articles/:slug/related (routes/related.ts).
+    article:                 ['find', 'findOne', 'related'],
     event:                   ['find', 'findOne'],
     category:                ['find', 'findOne'],
   };
@@ -446,9 +449,24 @@ async function categoryId(slug?: string): Promise<string | undefined> {
 }
 
 async function seedWithCover(model: 'article' | 'event', { category, cover, ...entry }: ArticleSeed | EventSeed): Promise<void> {
-  const data: SeedData = { ...entry, locale: 'en', category: await categoryId(category) };
+  const { related, ...fields } = entry as ArticleSeed;
+  const data: SeedData = { ...fields, locale: 'en', category: await categoryId(category) };
+  // The editor's picks, by slug, set when the article is created: an existing
+  // database keeps its own (or gets the automatic suggestions). Picks must be
+  // older articles (later in data/articles.json) to exist by then.
+  if (related?.length) data.relatedArticles = await articleIds(related);
   data.metadata ??= { metaTitle: entry.title, metaDescription: entry.excerpt, twitterCardType: 'summary_large_image' };
   await createIfNotExists(model, { slug: entry.slug }, data, cover ? { coverImage: fileData(cover) } : undefined);
+}
+
+/** English articles' documentIds by slug, in the order given. */
+async function articleIds(slugs: string[]): Promise<string[]> {
+  const found = (await strapi.db.query('api::article.article').findMany({
+    where: { slug: { $in: slugs }, locale: 'en' },
+    select: ['slug', 'documentId'],
+  })) as Array<DbEntity & { slug: string }>;
+  const bySlug = new Map(found.map((article) => [article.slug, article.documentId]));
+  return slugs.map((slug) => bySlug.get(slug)).filter((id): id is string => Boolean(id));
 }
 
 async function seedArticles(): Promise<void> {
