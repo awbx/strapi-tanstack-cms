@@ -9,12 +9,14 @@ import { useQuery } from '@tanstack/react-query'
 import { EventCard, isPastEvent } from '@/components/content/event-card'
 import { ContentHeading, PreviewSkeleton } from '@/components/content/section-preview'
 import { ContentContainer } from '@/components/layout/content-container'
+import { useLocale } from '@/lib/i18n/queries'
 import type { SectionOf } from '@/lib/strapi/types'
 import { eventQueries } from '@/routes/events/-queries'
 
 export function EventsSection(data: SectionOf<'sections.events-section'>) {
+  const { locale } = useLocale()
   // Not prefetched by the page loader: loads after the page, behind a skeleton.
-  const { data: result, isPending } = useQuery(eventQueries.list({ page: 1, category: null }))
+  const { data: result, isPending } = useQuery(eventQueries.list({ page: 1, category: null, locale }))
   const count = data.eventsCount ?? 3
   const events = (result?.data ?? []).filter((event) => !data.upcomingOnly || !isPastEvent(event)).slice(0, count)
   if (!isPending && events.length === 0 && !data.title) return null

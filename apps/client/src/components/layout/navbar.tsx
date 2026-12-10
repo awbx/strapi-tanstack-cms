@@ -8,6 +8,7 @@ import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import type { NavigationItem } from '@/lib/strapi/navigation'
 import type { ButtonLinkData as LinksButtonLink, Media as StrapiMedia } from '@/lib/strapi/types'
 
@@ -39,6 +40,8 @@ const linkStyles = {
 
 function NavLink({ item, variant, onClick }: { item: NavigationItem; variant: keyof typeof linkStyles; onClick?: () => void }) {
   const className = linkStyles[variant]
+  // Menu paths are unprefixed in Strapi: /about → /fr/about on a French page.
+  const localize = useLocalizeHref()
 
   if (item.type === 'WRAPPER') {
     return <span className={cn(className, 'pointer-events-none text-muted-foreground')}>{item.title}</span>
@@ -54,7 +57,7 @@ function NavLink({ item, variant, onClick }: { item: NavigationItem; variant: ke
 
   return (
     // The home link is active on "/" only, not on every page under it.
-    <TanStackLink to={item.path} activeOptions={{ exact: item.path === '/' }} className={className} onClick={onClick}>
+    <TanStackLink to={localize(item.path)} activeOptions={{ exact: item.path === '/' }} className={className} onClick={onClick}>
       {item.title}
     </TanStackLink>
   )
@@ -93,7 +96,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
       <ContentContainer>
         <div className="flex h-16 items-center justify-between gap-6 md:h-[4.5rem]">
           <div className="flex items-center gap-10">
-            <TanStackLink to="/" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label="Home">
+            <TanStackLink to="/{-$locale}" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label="Home">
               <BrandMark logo={logo} />
             </TanStackLink>
             {visibleItems.length > 0 && (
@@ -119,7 +122,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
             <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-sm">
               <div className="flex h-16 items-center border-b px-6">
                 <SheetTitle asChild>
-                  <TanStackLink to="/" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label="Home">
+                  <TanStackLink to="/{-$locale}" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label="Home">
                     <BrandMark logo={logo} />
                   </TanStackLink>
                 </SheetTitle>

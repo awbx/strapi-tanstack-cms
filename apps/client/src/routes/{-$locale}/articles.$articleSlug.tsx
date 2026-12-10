@@ -15,14 +15,19 @@ import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 
-import { articleQueries } from './articles/-queries'
+import { FallbackNotice, useContentLang } from '@/components/i18n/fallback-notice'
+import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
+import { localizedDocument } from '@/lib/i18n/routing'
+
+import { langOf } from '../-page'
+import { articlePath, articleQueries } from '../articles/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
-export const Route = createFileRoute('/articles/$articleSlug')({
-  loader: async ({ context: { queryClient, preview }, params }) => {
-    const article = (await queryClient.ensureQueryData(articleQueries.bySlug(params.articleSlug, preview))).data[0]
+export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
+  loader: async ({ context, params }) => {
+    const article = (await context.queryClient.ensureQueryData(articleQueries.bySlug(params.articleSlug, langOf(context), context.preview))).data[0]
     if (!article) throw notFound()
-    return { metadata: article.metadata, title: article.title, excerpt: article.excerpt }
+    return { metadata: article.metadata, title: article.title, excerpt: article.excerpt, ...localizedDocument(article, articlePath, context) }
   },
   head: ({ loaderData }) => ({
     meta: loaderData
@@ -31,27 +36,33 @@ export const Route = createFileRoute('/articles/$articleSlug')({
           defaultDescription: loaderData.excerpt ?? undefined,
         })
       : [{ title: 'Article Not Found' }],
+    links: loaderData?.links,
   }),
   component: ArticleDetailPage,
   notFoundComponent: () => (
-    <NotFoundPage title="Article not found" description="This article does not exist or was removed." back={{ to: '/articles', label: 'All articles' }} />
+    <NotFoundPage title="Article not found" description="This article does not exist or was removed." back={{ to: '/{-$locale}/articles', label: 'All articles' }} />
   ),
 })
 
 function ArticleDetailPage() {
   const { articleSlug } = Route.useParams()
-  const article = useSuspenseQuery(articleQueries.bySlug(articleSlug, usePreview())).data.data[0]
+  const { locale, config } = useLocale()
+  const article = useSuspenseQuery(articleQueries.bySlug(articleSlug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
+  const lang = useContentLang(article)
+  const localize = useLocalizeHref()
   if (!article) return null
 
   return (
-    <article className="pb-24">
+    <>
+    <FallbackNotice document={article} kind="article" />
+    <article lang={lang} className="pb-24">
       <header className="mx-auto max-w-4xl px-4 pt-12 sm:px-6 sm:pt-16 lg:pt-24">
         <div>
-          <BackLink to="/articles">All articles</BackLink>
+          <BackLink to="/{-$locale}/articles">All articles</BackLink>
         </div>
         {article.category && (
           <a
-            href={`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`}
+            href={localize(`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`)}
             className="mt-10 block w-fit rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <CategoryBadge>{article.category.name}</CategoryBadge>
@@ -89,10 +100,10 @@ function ArticleDetailPage() {
           <p className="max-w-prose text-lg text-muted-foreground">The full text of this article is not available yet.</p>
         )}
         <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
-          <BackLink to="/articles">Back to all articles</BackLink>
+          <BackLink to="/{-$locale}/articles">Back to all articles</BackLink>
           {article.category && (
             <a
-              href={`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`}
+              href={localize(`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`)}
               className="text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline"
             >
               More in {article.category.name}
@@ -101,6 +112,7 @@ function ArticleDetailPage() {
         </footer>
       </div>
     </article>
+    </>
   )
 }
 

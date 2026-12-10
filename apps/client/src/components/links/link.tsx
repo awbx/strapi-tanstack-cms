@@ -13,6 +13,7 @@
 import * as React from 'react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { isExternalUrl } from '@/lib/utils/url'
 import type { LinkData as LinksLink } from '@/lib/strapi/types'
 
@@ -33,6 +34,8 @@ export interface LinkProps extends LinksLink {
 
 export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
   ({ id: _id, text, url, newTab, className, children, variant = 'default', ...props }, ref) => {
+    // A site path from the CMS keeps the page's language (/about → /fr/about); not /api, /auth, /account, /uploads.
+    const localize = useLocalizeHref()
     if (!url) return null
 
     const displayText = children ?? text
@@ -59,7 +62,7 @@ export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
     return (
       <TanStackLink
         ref={ref as any}
-        to={url}
+        to={localize(url)}
         className={cn(variantClass, className)}
         {...props}
       >

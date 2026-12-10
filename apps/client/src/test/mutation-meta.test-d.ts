@@ -14,7 +14,7 @@ describe('meta.invalidates', () => {
       meta: {
         invalidates: [
           ['get', '/articles'],
-          articleQueries.bySlug('a').queryKey,
+          articleQueries.bySlug('a', { locale: 'en', defaultLocale: 'en' }).queryKey,
           $api.queryOptions('get', '/upload/files').queryKey,
         ],
       },

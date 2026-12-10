@@ -9,20 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AppConfigRouteImport } from './routes/app-config'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
-import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
-import { Route as ArticlesArticleSlugRouteImport } from './routes/articles.$articleSlug'
+import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthMagicLinkRouteImport } from './routes/auth/magic-link'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
-import { Route as EventsIndexRouteImport } from './routes/events.index'
-import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
+import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
+import { Route as Char123LocaleChar125SlugRouteImport } from './routes/{-$locale}/$slug'
 import { Route as ProtectedAccountIndexRouteImport } from './routes/_protected/account/index'
 import { Route as ProtectedAccountCompleteProfileRouteImport } from './routes/_protected/account/complete-profile'
 import { Route as ApiPreviewIndexRouteImport } from './routes/api/preview/index'
@@ -30,18 +27,12 @@ import { Route as ApiPreviewExitRouteImport } from './routes/api/preview/exit'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
 import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback.$provider'
 import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
+import { Route as Char123LocaleChar125ArticlesIndexRouteImport } from './routes/{-$locale}/articles.index'
+import { Route as Char123LocaleChar125ArticlesArticleSlugRouteImport } from './routes/{-$locale}/articles.$articleSlug'
+import { Route as Char123LocaleChar125EventsIndexRouteImport } from './routes/{-$locale}/events.index'
+import { Route as Char123LocaleChar125EventsEventSlugRouteImport } from './routes/{-$locale}/events.$eventSlug'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SlugRoute = SlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ProtectedRoute = ProtectedRouteImport.update({
   id: '/_protected',
   getParentRoute: () => rootRouteImport,
@@ -56,16 +47,12 @@ const AuthRouteRoute = AuthRouteRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
-  id: '/articles/',
-  path: '/articles/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ArticlesArticleSlugRoute = ArticlesArticleSlugRouteImport.update({
-  id: '/articles/$articleSlug',
-  path: '/articles/$articleSlug',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const Char123LocaleChar125RouteRoute =
+  Char123LocaleChar125RouteRouteImport.update({
+    id: '/{-$locale}',
+    path: '/{-$locale}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -91,16 +78,18 @@ const AuthSignUpRoute = AuthSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => AuthRouteRoute,
 } as any)
-const EventsIndexRoute = EventsIndexRouteImport.update({
-  id: '/events/',
-  path: '/events/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
-  id: '/events/$eventSlug',
-  path: '/events/$eventSlug',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const Char123LocaleChar125IndexRoute =
+  Char123LocaleChar125IndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125SlugRoute =
+  Char123LocaleChar125SlugRouteImport.update({
+    id: '/$slug',
+    path: '/$slug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ProtectedAccountIndexRoute = ProtectedAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
@@ -137,6 +126,30 @@ const AuthSocialProviderRoute = AuthSocialProviderRouteImport.update({
   path: '/social/$provider',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const Char123LocaleChar125ArticlesIndexRoute =
+  Char123LocaleChar125ArticlesIndexRouteImport.update({
+    id: '/articles/',
+    path: '/articles/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125ArticlesArticleSlugRoute =
+  Char123LocaleChar125ArticlesArticleSlugRouteImport.update({
+    id: '/articles/$articleSlug',
+    path: '/articles/$articleSlug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125EventsIndexRoute =
+  Char123LocaleChar125EventsIndexRouteImport.update({
+    id: '/events/',
+    path: '/events/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125EventsEventSlugRoute =
+  Char123LocaleChar125EventsEventSlugRouteImport.update({
+    id: '/events/$eventSlug',
+    path: '/events/$eventSlug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ApiOauthProviderCallbackRoute =
   ApiOauthProviderCallbackRouteImport.update({
     id: '/api/oauth/$provider/callback',
@@ -145,159 +158,162 @@ const ApiOauthProviderCallbackRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
-  '/$slug': typeof SlugRoute
+  '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
+  '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
-  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
-  '/events/$eventSlug': typeof EventsEventSlugRoute
-  '/articles/': typeof ArticlesIndexRoute
-  '/events/': typeof EventsIndexRoute
+  '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/account/': typeof ProtectedAccountIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
+  '/{-$locale}/articles/': typeof Char123LocaleChar125ArticlesIndexRoute
+  '/{-$locale}/events/': typeof Char123LocaleChar125EventsIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
-  '/$slug': typeof SlugRoute
+  '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
-  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
-  '/events/$eventSlug': typeof EventsEventSlugRoute
-  '/articles': typeof ArticlesIndexRoute
-  '/events': typeof EventsIndexRoute
+  '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/account': typeof ProtectedAccountIndexRoute
   '/api/preview': typeof ApiPreviewIndexRoute
+  '/{-$locale}/articles': typeof Char123LocaleChar125ArticlesIndexRoute
+  '/{-$locale}/events': typeof Char123LocaleChar125EventsIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
-  '/$slug': typeof SlugRoute
+  '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
-  '/articles/$articleSlug': typeof ArticlesArticleSlugRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
-  '/events/$eventSlug': typeof EventsEventSlugRoute
-  '/articles/': typeof ArticlesIndexRoute
-  '/events/': typeof EventsIndexRoute
+  '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/_protected/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/_protected/account/': typeof ProtectedAccountIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
+  '/{-$locale}/articles/': typeof Char123LocaleChar125ArticlesIndexRoute
+  '/{-$locale}/events/': typeof Char123LocaleChar125EventsIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
     | '/auth'
-    | '/$slug'
+    | '/{-$locale}'
+    | '/'
     | '/app-config'
-    | '/articles/$articleSlug'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
-    | '/events/$eventSlug'
-    | '/articles/'
-    | '/events/'
+    | '/{-$locale}/$slug'
+    | '/{-$locale}/'
     | '/account/complete-profile'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/events/$eventSlug'
     | '/account/'
     | '/api/preview/'
+    | '/{-$locale}/articles/'
+    | '/{-$locale}/events/'
     | '/api/oauth/$provider/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/auth'
-    | '/$slug'
+    | '/'
     | '/app-config'
-    | '/articles/$articleSlug'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
-    | '/events/$eventSlug'
-    | '/articles'
-    | '/events'
+    | '/{-$locale}/$slug'
+    | '/{-$locale}'
     | '/account/complete-profile'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/events/$eventSlug'
     | '/account'
     | '/api/preview'
+    | '/{-$locale}/articles'
+    | '/{-$locale}/events'
     | '/api/oauth/$provider/callback'
   id:
     | '__root__'
-    | '/'
     | '/auth'
-    | '/$slug'
+    | '/{-$locale}'
     | '/_protected'
     | '/app-config'
-    | '/articles/$articleSlug'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
-    | '/events/$eventSlug'
-    | '/articles/'
-    | '/events/'
+    | '/{-$locale}/$slug'
+    | '/{-$locale}/'
     | '/_protected/account/complete-profile'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/events/$eventSlug'
     | '/_protected/account/'
     | '/api/preview/'
+    | '/{-$locale}/articles/'
+    | '/{-$locale}/events/'
     | '/api/oauth/$provider/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
-  SlugRoute: typeof SlugRoute
+  Char123LocaleChar125RouteRoute: typeof Char123LocaleChar125RouteRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AppConfigRoute: typeof AppConfigRoute
-  ArticlesArticleSlugRoute: typeof ArticlesArticleSlugRoute
-  EventsEventSlugRoute: typeof EventsEventSlugRoute
-  ArticlesIndexRoute: typeof ArticlesIndexRoute
-  EventsIndexRoute: typeof EventsIndexRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
   ApiPreviewIndexRoute: typeof ApiPreviewIndexRoute
@@ -306,20 +322,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/$slug': {
-      id: '/$slug'
-      path: '/$slug'
-      fullPath: '/$slug'
-      preLoaderRoute: typeof SlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_protected': {
       id: '/_protected'
       path: ''
@@ -341,18 +343,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/articles/': {
-      id: '/articles/'
-      path: '/articles'
-      fullPath: '/articles/'
-      preLoaderRoute: typeof ArticlesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/articles/$articleSlug': {
-      id: '/articles/$articleSlug'
-      path: '/articles/$articleSlug'
-      fullPath: '/articles/$articleSlug'
-      preLoaderRoute: typeof ArticlesArticleSlugRouteImport
+    '/{-$locale}': {
+      id: '/{-$locale}'
+      path: '/{-$locale}'
+      fullPath: '/{-$locale}'
+      preLoaderRoute: typeof Char123LocaleChar125RouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/forgot-password': {
@@ -390,19 +385,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignUpRouteImport
       parentRoute: typeof AuthRouteRoute
     }
-    '/events/': {
-      id: '/events/'
-      path: '/events'
-      fullPath: '/events/'
-      preLoaderRoute: typeof EventsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/{-$locale}/': {
+      id: '/{-$locale}/'
+      path: '/'
+      fullPath: '/{-$locale}/'
+      preLoaderRoute: typeof Char123LocaleChar125IndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
     }
-    '/events/$eventSlug': {
-      id: '/events/$eventSlug'
-      path: '/events/$eventSlug'
-      fullPath: '/events/$eventSlug'
-      preLoaderRoute: typeof EventsEventSlugRouteImport
-      parentRoute: typeof rootRouteImport
+    '/{-$locale}/$slug': {
+      id: '/{-$locale}/$slug'
+      path: '/$slug'
+      fullPath: '/{-$locale}/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125SlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/_protected/account/': {
       id: '/_protected/account/'
@@ -453,6 +448,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSocialProviderRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/{-$locale}/articles/': {
+      id: '/{-$locale}/articles/'
+      path: '/articles'
+      fullPath: '/{-$locale}/articles/'
+      preLoaderRoute: typeof Char123LocaleChar125ArticlesIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/articles/$articleSlug': {
+      id: '/{-$locale}/articles/$articleSlug'
+      path: '/articles/$articleSlug'
+      fullPath: '/{-$locale}/articles/$articleSlug'
+      preLoaderRoute: typeof Char123LocaleChar125ArticlesArticleSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/events/': {
+      id: '/{-$locale}/events/'
+      path: '/events'
+      fullPath: '/{-$locale}/events/'
+      preLoaderRoute: typeof Char123LocaleChar125EventsIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/events/$eventSlug': {
+      id: '/{-$locale}/events/$eventSlug'
+      path: '/events/$eventSlug'
+      fullPath: '/{-$locale}/events/$eventSlug'
+      preLoaderRoute: typeof Char123LocaleChar125EventsEventSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/api/oauth/$provider/callback': {
       id: '/api/oauth/$provider/callback'
       path: '/api/oauth/$provider/callback'
@@ -487,6 +510,33 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
   AuthRouteRouteChildren,
 )
 
+interface Char123LocaleChar125RouteRouteChildren {
+  Char123LocaleChar125SlugRoute: typeof Char123LocaleChar125SlugRoute
+  Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
+  Char123LocaleChar125ArticlesArticleSlugRoute: typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  Char123LocaleChar125EventsEventSlugRoute: typeof Char123LocaleChar125EventsEventSlugRoute
+  Char123LocaleChar125ArticlesIndexRoute: typeof Char123LocaleChar125ArticlesIndexRoute
+  Char123LocaleChar125EventsIndexRoute: typeof Char123LocaleChar125EventsIndexRoute
+}
+
+const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChildren =
+  {
+    Char123LocaleChar125SlugRoute: Char123LocaleChar125SlugRoute,
+    Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
+    Char123LocaleChar125ArticlesArticleSlugRoute:
+      Char123LocaleChar125ArticlesArticleSlugRoute,
+    Char123LocaleChar125EventsEventSlugRoute:
+      Char123LocaleChar125EventsEventSlugRoute,
+    Char123LocaleChar125ArticlesIndexRoute:
+      Char123LocaleChar125ArticlesIndexRoute,
+    Char123LocaleChar125EventsIndexRoute: Char123LocaleChar125EventsIndexRoute,
+  }
+
+const Char123LocaleChar125RouteRouteWithChildren =
+  Char123LocaleChar125RouteRoute._addFileChildren(
+    Char123LocaleChar125RouteRouteChildren,
+  )
+
 interface ProtectedRouteChildren {
   ProtectedAccountCompleteProfileRoute: typeof ProtectedAccountCompleteProfileRoute
   ProtectedAccountIndexRoute: typeof ProtectedAccountIndexRoute
@@ -502,15 +552,10 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
 )
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   AuthRouteRoute: AuthRouteRouteWithChildren,
-  SlugRoute: SlugRoute,
+  Char123LocaleChar125RouteRoute: Char123LocaleChar125RouteRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
   AppConfigRoute: AppConfigRoute,
-  ArticlesArticleSlugRoute: ArticlesArticleSlugRoute,
-  EventsEventSlugRoute: EventsEventSlugRoute,
-  ArticlesIndexRoute: ArticlesIndexRoute,
-  EventsIndexRoute: EventsIndexRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
   ApiPreviewIndexRoute: ApiPreviewIndexRoute,

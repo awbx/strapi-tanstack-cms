@@ -47,7 +47,7 @@ export function ArticleCard({ article, headingLevel = 'h2' }: { article: Article
         {article.category && <CategoryBadge className="mb-3 self-start">{article.category.name}</CategoryBadge>}
         <Heading className="text-2xl leading-snug font-semibold">
           <Link
-            to="/articles/$articleSlug"
+            to="/{-$locale}/articles/$articleSlug"
             params={{ articleSlug: article.slug ?? '' }}
             className="decoration-primary decoration-2 underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0"
           >
@@ -79,7 +79,7 @@ export function FeaturedArticle({ article }: { article: ArticleSummary }) {
         {article.category && <CategoryBadge className="mb-4">{article.category.name}</CategoryBadge>}
         <h2 className="text-3xl leading-[1.1] font-semibold sm:text-4xl lg:text-5xl">
           <Link
-            to="/articles/$articleSlug"
+            to="/{-$locale}/articles/$articleSlug"
             params={{ articleSlug: article.slug ?? '' }}
             className="decoration-primary decoration-2 underline-offset-[6px] outline-none group-hover:underline after:absolute after:inset-0"
           >

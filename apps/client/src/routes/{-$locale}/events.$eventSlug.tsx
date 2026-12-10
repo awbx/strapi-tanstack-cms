@@ -19,14 +19,19 @@ import { Button } from '@/components/ui/button'
 import { formatDate, formatDateTime } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 
-import { eventQueries } from './events/-queries'
+import { FallbackNotice, useContentLang } from '@/components/i18n/fallback-notice'
+import { useLocale } from '@/lib/i18n/queries'
+import { localizedDocument } from '@/lib/i18n/routing'
+
+import { langOf } from '../-page'
+import { eventPath, eventQueries } from '../events/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
-export const Route = createFileRoute('/events/$eventSlug')({
-  loader: async ({ context: { queryClient, preview }, params }) => {
-    const event = (await queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug, preview))).data[0]
+export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
+  loader: async ({ context, params }) => {
+    const event = (await context.queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug, langOf(context), context.preview))).data[0]
     if (!event) throw notFound()
-    return { metadata: event.metadata, title: event.title, excerpt: event.excerpt }
+    return { metadata: event.metadata, title: event.title, excerpt: event.excerpt, ...localizedDocument(event, eventPath, context) }
   },
   head: ({ loaderData }) => ({
     meta: loaderData
@@ -35,23 +40,28 @@ export const Route = createFileRoute('/events/$eventSlug')({
           defaultDescription: loaderData.excerpt ?? undefined,
         })
       : [{ title: 'Event Not Found' }],
+    links: loaderData?.links,
   }),
   component: EventDetailPage,
   notFoundComponent: () => (
-    <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/events', label: 'All events' }} />
+    <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/{-$locale}/events', label: 'All events' }} />
   ),
 })
 
 function EventDetailPage() {
   const { eventSlug } = Route.useParams()
-  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, usePreview())).data.data[0]
+  const { locale, config } = useLocale()
+  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
+  const lang = useContentLang(event)
   if (!event) return null
   const past = isPastEvent(event)
 
   return (
-    <article className="pb-24">
+    <>
+    <FallbackNotice document={event} kind="event" />
+    <article lang={lang} className="pb-24">
       <ContentContainer className="pt-12 sm:pt-16 lg:pt-24">
-        <BackLink to="/events">All events</BackLink>
+        <BackLink to="/{-$locale}/events">All events</BackLink>
         <header className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
           <DateTile date={event.startDate} size="lg" muted={past} />
           <div className="min-w-0 max-w-4xl">
@@ -110,6 +120,7 @@ function EventDetailPage() {
         </div>
       </ContentContainer>
     </article>
+    </>
   )
 }
 

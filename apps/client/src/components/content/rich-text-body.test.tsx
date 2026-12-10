@@ -2,6 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { LocalizeHrefContext, localizerFor } from '@/lib/i18n/queries'
+
 import { RichTextBody, RichTextInline } from './rich-text-body'
 
 afterEach(cleanup)
@@ -50,6 +52,26 @@ describe('RichTextBody (Tiptap JSON)', () => {
     expect(container.querySelector('br')).toBeTruthy()
     expect(screen.getByText('colored').tagName).toBe('P') // unknown mark: text only
     expect(container.innerHTML).not.toContain('tomato')
+  })
+
+  it("keeps site links in the page's language, but not /api, /auth, /account or /uploads", () => {
+    const config = { defaultLocale: 'en', locales: [{ code: 'en', name: 'English' }, { code: 'fr', name: 'French' }] }
+    const link = (name: string, href: string) => text(name, [{ type: 'link', attrs: { href } }])
+    render(
+      <LocalizeHrefContext.Provider value={localizerFor('fr', config)}>
+        <RichTextBody
+          value={doc(p(link('about', '/about'), link('home', '/'), link('signin', '/auth/sign-in'), link('file', '/uploads/a.pdf'), link('ext', 'https://example.com/a')))}
+        />
+        <RichTextInline value={doc(p(link('inline', '/pricing')))} />
+      </LocalizeHrefContext.Provider>,
+    )
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
+    expect(href('about')).toBe('/fr/about')
+    expect(href('home')).toBe('/fr')
+    expect(href('inline')).toBe('/fr/pricing')
+    expect(href('signin')).toBe('/auth/sign-in')
+    expect(href('file')).toBe('/uploads/a.pdf')
+    expect(href('ext')).toBe('https://example.com/a')
   })
 
   it('renders links: site links as is, external ones in a new tab, unsafe URLs as text', () => {

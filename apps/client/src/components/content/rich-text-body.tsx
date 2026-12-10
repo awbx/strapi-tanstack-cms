@@ -18,6 +18,7 @@ import {
   type RichTextMark,
   type RichTextNode,
 } from '@cms/shared/rich-text'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
 import { isExternalUrl, normalizeStrapiUrl } from '@/lib/utils/url'
 
@@ -45,7 +46,11 @@ const textOf = (node: RichTextNode): string =>
   node.type === 'text' ? (node.text ?? '') : node.type === 'hardBreak' ? '\n' : (node.content ?? []).map(textOf).join('')
 
 class Renderer {
-  constructor(private readonly classes: RichTextClasses) {}
+  constructor(
+    private readonly classes: RichTextClasses,
+    /** Site paths in the page's language (/about → /fr/about). */
+    private readonly localizeHref: (href: string) => string = (href) => href,
+  ) {}
 
   blocks(nodes: RichTextNode[] | undefined, key: string, depth: number): React.ReactNode[] {
     if (depth > MAX_DEPTH) return []
@@ -97,8 +102,9 @@ class Renderer {
       case 'subscript':
         return <sub key={key}>{children}</sub>
       case 'link': {
-        const href = safeUrl(mark.attrs?.href)
-        if (!href) return children
+        const safe = safeUrl(mark.attrs?.href)
+        if (!safe) return children
+        const href = this.localizeHref(safe)
         const external = isExternalUrl(href)
         return (
           <a key={key} href={href} className={c.a} {...(external && { target: '_blank', rel: 'noopener noreferrer' })}>
@@ -235,9 +241,10 @@ class Renderer {
 
 /** A rich-text field's blocks (Tiptap JSON, or Markdown not migrated yet). Nothing when empty. */
 export function RichTextBody({ value, classes = {} }: { value: unknown; classes?: RichTextClasses }) {
+  const localize = useLocalizeHref()
   const doc = toRichTextDoc(value)
   if (!doc) return null
-  return <>{new Renderer(classes).blocks(doc.content, 'b', 0)}</>
+  return <>{new Renderer(classes, localize).blocks(doc.content, 'b', 0)}</>
 }
 
 /**
@@ -246,9 +253,10 @@ export function RichTextBody({ value, classes = {} }: { value: unknown; classes?
  * left out.
  */
 export function RichTextInline({ value, classes = {} }: { value: unknown; classes?: RichTextClasses }) {
+  const localize = useLocalizeHref()
   const doc = toRichTextDoc(value)
   if (!doc) return null
-  const renderer = new Renderer(classes)
+  const renderer = new Renderer(classes, localize)
   const paragraphs = doc.content.filter((node) => (node.type === 'paragraph' || node.type === 'heading') && node.content?.length)
   return (
     <>

@@ -14,27 +14,33 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { searchValidator } from '@/lib/search'
 
-import { categoryQueries } from './-queries'
-import { eventQueries, eventsSearch } from './events/-queries'
+import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
+import { sharedPage } from '@/lib/i18n/routing'
+
+import { categoryQueries } from '../-queries'
+import { eventQueries, eventsSearch } from '../events/-queries'
 
 const serialize = createSerializer(eventsSearch)
 // Wrapped in an arrow below: passed directly, the generic call leaves the
 // route's search type as {} (inference inside createFileRoute's options).
 const validate = searchValidator(eventsSearch)
 
-export const Route = createFileRoute('/events/')({
+export const Route = createFileRoute('/{-$locale}/events/')({
   validateSearch: (search: Record<string, unknown>) => validate(search),
   loaderDeps: ({ search }) => ({
     page: search.page ?? eventsSearch.page.defaultValue,
     category: search.category ?? null,
   }),
-  loader: async ({ context: { queryClient }, deps }) => {
+  loader: async ({ context, deps }) => {
+    const { queryClient, locale } = context
     await Promise.all([
-      queryClient.ensureQueryData(eventQueries.list(deps)),
-      queryClient.ensureQueryData(categoryQueries.list()),
+      queryClient.ensureQueryData(eventQueries.list({ ...deps, locale })),
+      queryClient.ensureQueryData(categoryQueries.list(locale)),
     ])
+    return sharedPage('/events', context)
   },
-  head: () => ({
+  head: ({ loaderData }) => ({
+    links: loaderData?.links,
     meta: [{ title: 'Events' }, { name: 'description', content: 'Browse all upcoming events.' }],
   }),
   component: EventsPage,
@@ -42,15 +48,17 @@ export const Route = createFileRoute('/events/')({
 
 function EventsPage() {
   const [{ page, category }, setSearch] = useQueryStates(eventsSearch, { history: 'push' })
+  const { locale } = useLocale()
+  const localize = useLocalizeHref()
   // Query with deferred params: React keeps the current list on screen while
   // the next one loads, instead of suspending to the route's fallback.
   const deferredPage = useDeferredValue(page)
   const deferredCategory = useDeferredValue(category)
   const stale = page !== deferredPage || category !== deferredCategory
   const { data: events, meta } = useSuspenseQuery(
-    eventQueries.list({ page: deferredPage, category: deferredCategory }),
+    eventQueries.list({ page: deferredPage, category: deferredCategory, locale }),
   ).data
-  const categories = useSuspenseQuery(categoryQueries.list()).data.data
+  const categories = useSuspenseQuery(categoryQueries.list(locale)).data.data
 
   const categoryName = categories.find((c) => c.slug === deferredCategory)?.name
   const upcoming = events.filter((event) => !isPastEvent(event))
@@ -63,7 +71,7 @@ function EventsPage() {
         <CategoryFilter
           categories={categories}
           value={category}
-          hrefFor={(c) => serialize('/events', { category: c })}
+          hrefFor={(c) => localize(serialize('/events', { category: c }))}
           onSelect={(c) => void setSearch({ category: c, page: null })}
         />
       </div>
@@ -76,7 +84,7 @@ function EventsPage() {
           >
             <Button asChild size="lg">
               <a
-                href={serialize('/events', {})}
+                href={localize(serialize('/events', {}))}
                 onClick={(event) => {
                   event.preventDefault()
                   void setSearch({ category: null, page: null })
@@ -96,7 +104,7 @@ function EventsPage() {
         <ListPagination
           page={deferredPage}
           pageCount={meta.pagination.pageCount}
-          hrefFor={(p) => serialize('/events', { page: p, category })}
+          hrefFor={(p) => localize(serialize('/events', { page: p, category }))}
           onSelect={(p) => void setSearch({ page: p }, { scroll: true })}
         />
       </div>
