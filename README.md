@@ -617,6 +617,125 @@ an editor picks, per language. Local plugin `apps/strapi/src/plugins/publish-sch
   failures, and the same middleware calls, events and webhooks as a manual
   publish).
 
+## 🍪 Cookie consent and analytics
+
+A cookie banner asks visitors before anything optional is stored or loaded,
+and analytics only loads with their consent. On by default
+(`FEATURES.consent` in `packages/shared/src/features.ts`); build the client
+with `CMS_FEATURES_CONSENT=0` to turn it off (no banner, embeds load at once,
+and analytics loads whenever a provider is configured). Editors can also
+switch the banner off in Strapi (Cookie consent, `enabled`), with the same
+effect.
+
+### Cookie inventory
+
+What the site itself stores, and the consent category each falls in.
+Strictly necessary cookies need no consent and cannot be switched off.
+
+| Name | Set by | Purpose | Lifetime | Category |
+| --- | --- | --- | --- | --- |
+| `cms_access`, `cms_refresh` | Client server (auth on) | The signed-in session (httpOnly) | Token lifetime, 30 days | Strictly necessary |
+| `cms_oauth_next`, `cms_oauth_sess`, `cms_oauth_sess_sig` | Client server (OAuth) | Return path and Strapi's OAuth state during a sign-in | 10 minutes | Strictly necessary |
+| `cms_profile_skip` | Client server (auth on) | "Skip for now" on the complete-profile step | Session | Strictly necessary |
+| `cms_preview` | Client server | Strapi preview mode for editors (httpOnly) | 1 hour | Strictly necessary |
+| `cms_locale` | Browser | The language the visitor picked in the switch | 1 year | Strictly necessary (a choice the visitor made) |
+| `cms_consent` | Browser | The visitor's cookie choices (policy version, time, choices, a random id) | 6 months | Strictly necessary |
+| `cms_banner_dismissed` | Browser | Announcement bar dismissed | 1 year | Preferences: written only with consent, deleted on withdrawal; without it a dismissal lasts for the page view |
+| `sessionStorage` (forms) | Browser | Multi-step form progress (complete profile, the example workflow) | Tab | Strictly necessary |
+| Analytics provider | Plausible, Umami | Visit counts. Plausible and Umami set no cookies | n/a | Analytics |
+| `_ga`, `_ga_<id>` | GA4 | Visit counts | 2 years (Google) | Analytics (ad signals follow Marketing) |
+| YouTube player | youtube-nocookie.com | Embedded videos store identifiers once the player loads | Google's | Marketing: a placeholder with "Load video (sets cookies)" until then |
+
+Error tracking (GlitchTip, `@sentry/react`, only with `PUBLIC_SENTRY_DSN`)
+stores nothing in the browser: no Session Replay, and the session
+integration is removed (`lib/error-tracking/client.ts`). Adding Replay would
+need analytics consent first. Cloudflare Turnstile on the contact form (when
+configured) is a security measure for that form.
+
+### How it works
+
+- **Strapi:** the Cookie consent single type (localized) holds the banner's
+  title and text, the privacy link, the button labels, one title and
+  description per category, `enabled` and `policyVersion` (both shared by
+  every locale). Raising `policyVersion` asks every visitor again. English
+  and French defaults are seeded, also into an existing database that has no
+  entry yet; public read is granted at boot.
+- **Cookie:** `cms_consent` = `1.<policyVersion>.<unix time>.<granted>.<id>`,
+  granted being `p` (preferences), `a` (analytics), `m` (marketing) or `-`.
+  SameSite=Lax, 6 months, not httpOnly. The root loader reads it with the
+  `Sec-GPC` header, so the server render already shows (or not) the banner
+  and gated content; the browser reads both again after hydration.
+- **Banner:** a bar at the bottom with Accept all, Reject all (same weight)
+  and Customize; a dialog with a switch per category. "Cookie settings" in the
+  footer reopens it. The bar is not modal and comes first in the document;
+  the dialog traps focus and returns it.
+- **Global Privacy Control:** `Sec-GPC: 1` or `navigator.globalPrivacyControl`
+  counts as "Reject all": no banner, analytics and marketing off. A choice the
+  visitor then makes in the dialog stands.
+- **Code:** `useConsent()` (choices, `has(category)`, `openSettings()`…) and
+  `<ConsentGate category="marketing" fallback={…}>` in `lib/consent/context.tsx`.
+  Changes apply without a reload; withdrawing deletes the category's cookies
+  where the site can (its own, and GA's `_ga*`).
+- **Page cache:** `cms_consent` is part of the cache key as policy version
+  and choices only (and `Sec-GPC` when there is no answer yet), so visitors
+  who answered still get cached pages.
+
+### Analytics
+
+`lib/analytics` sends a pageview on every route change (the router's
+`onResolved` event) and exposes `track(event, props)`. A provider is loaded
+only once analytics is allowed, and unloaded when it is withdrawn; before
+that nothing is queued, sent or injected (no script tag in the HTML). The
+client reads its settings at runtime (served by `/app-config`):
+
+| Variable | Meaning |
+| --- | --- |
+| `ANALYTICS_PROVIDER` | `plausible`, `umami`, `ga4` or `none` (default) |
+| `ANALYTICS_DOMAIN` | Plausible: the site's domain as registered (`data-domain`) |
+| `ANALYTICS_SITE_ID` | Umami: the website id; GA4: the measurement id (`G-XXXXXXX`) |
+| `ANALYTICS_SCRIPT_URL` | Plausible: a self-hosted or proxied `script.manual.js` (default `https://plausible.io/js/script.manual.js`); Umami: the instance's `script.js` (required); GA4: a gtag proxy (optional) |
+| `ANALYTICS_REQUIRES_CONSENT` | `true` (default): load only with analytics consent. `false`: load at once |
+
+- **Plausible** in manual mode, **Umami** with `data-auto-track="false"`:
+  both cookieless and self-hostable.
+- **GA4** with Consent Mode v2: every signal `denied` by default, then
+  `analytics_storage` from Analytics and the ad signals from Marketing;
+  gtag.js is only fetched after analytics consent. Withdrawing denies again,
+  sets `ga-disable-<id>`, removes the script and deletes `_ga` cookies.
+- Another provider: implement `AnalyticsProvider` (`lib/analytics/types.ts`)
+  and add it to `createProvider`. The page's Content Security Policy, if you
+  add one, must allow the provider's script and endpoint.
+
+### Proof of consent (optional)
+
+With `CONSENT_LOG=true` on both apps, every choice is also posted (through
+the client's server, with the visitor's IP for rate limiting) to Strapi's
+`POST /api/consent` and stored as a Consent record: the random id from the
+cookie, the policy version, the choices, GPC, locale and time. No IP unless
+`CONSENT_LOG_IP=hash` (a keyed hash, `CONTACT_IP_SALT` or `APP_KEYS`).
+Records older than `CONSENT_LOG_RETENTION_DAYS` (395, about 13 months) are
+deleted as new ones arrive; 0 keeps them. 20 requests per 10 minutes per IP
+(`CONSENT_LOG_RATE_LIMIT_MAX`, `CONSENT_LOG_RATE_LIMIT_WINDOW`). Read them in
+the admin (Content Manager, Consent record). Off, the route answers 404.
+
+### Legal notes (not legal advice)
+
+- Under the ePrivacy Directive and the GDPR as read by the CNIL and the EDPB,
+  storing or reading anything on a visitor's device that is not strictly
+  necessary needs prior, free, informed consent, as easy to refuse as to give
+  and as easy to withdraw. The banner follows that: no pre-ticked box,
+  "Reject all" beside "Accept all", "Cookie settings" on every page, and a
+  six-month answer (the CNIL suggests asking again after about six months
+  and keeping a choice no longer than 13).
+- Cookieless analytics such as Plausible or Umami may be exempt from consent
+  in some jurisdictions (the CNIL exempts audience measurement that meets
+  strict conditions). The template still gates them by default; set
+  `ANALYTICS_REQUIRES_CONSENT=false` only if your own assessment allows it.
+- Update the privacy page (seeded at `/privacy`) to list the cookies and
+  providers you actually use, and raise `policyVersion` when you add one.
+- Outside the EU (California CPRA and others), honouring Global Privacy
+  Control is expected for "sale or sharing"; the site treats it as a refusal.
+
 ## ✉️ Contact form
 
 Editors add a **Contact form** section (`sections.contact-form`: title,
