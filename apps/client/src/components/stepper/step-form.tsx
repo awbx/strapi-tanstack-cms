@@ -29,8 +29,13 @@ interface StepFormProps<T extends FieldValues, TValues extends object, TId exten
   isFirst?: boolean
   submitLabel?: string
   labels?: StepFooterLabels
-  /** Async gate after the schema passes, before the flow advances; false stays on the step. */
+  /** Async gate before validation (a confirmation, say); false stays on the step. */
   onBeforeSubmit?: () => Promise<boolean>
+  /**
+   * Async gate after the schema passes, before the flow advances: save a draft,
+   * check with the server. False stays on the step (set the errors on `form`).
+   */
+  onValid?: (values: T, form: UseFormReturn<T, object, T>) => Promise<boolean>
   /** A Skip control that advances with the step's defaults, bypassing validation. */
   skippable?: boolean
   children: (form: UseFormReturn<T, object, T>) => ReactNode
@@ -57,6 +62,7 @@ export function StepForm<T extends FieldValues, TValues extends object, TId exte
   submitLabel,
   labels,
   onBeforeSubmit,
+  onValid,
   skippable = false,
   children,
 }: StepFormProps<T, TValues, TId>) {
@@ -100,7 +106,8 @@ export function StepForm<T extends FieldValues, TValues extends object, TId exte
     <SuperForm
       form={form}
       onBeforeSubmit={onBeforeSubmit}
-      onSubmit={(values) => {
+      onSubmit={async (values) => {
+        if (onValid && !(await onValid(values, form))) return
         if (edit && reviewId) jump(reviewId, values)
         else next(values)
       }}
