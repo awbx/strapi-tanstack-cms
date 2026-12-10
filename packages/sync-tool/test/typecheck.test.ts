@@ -1,6 +1,7 @@
 /**
  * Scaffolded code typechecks in the client: a temp copy of apps/client with
- * the hand-written article and event routes replaced by scaffolded ones, and
+ * the hand-written article and event routes replaced by scaffolded ones (with
+ * preview mode, like the hand-written ones), and
  * every other content type scaffolded with --form (category, lead form
  * submission: no slug, global: single type, page: required component), route
  * tree regenerated, then the client's tsc. Zero errors, no `any`.
@@ -9,7 +10,7 @@ import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readModels } from '../src/cms-types/model.js'
-import { planFor, scaffoldFiles, writeScaffold } from '../src/scaffold/index.js'
+import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from '../src/scaffold/index.js'
 import { createTempClient, type TempClient } from './temp-client.js'
 
 const TYPES = ['article', 'event', 'category', 'lead-form-submission', 'global', 'page']
@@ -23,8 +24,10 @@ describe('scaffolded code in a temp client', () => {
     client = await createTempClient()
     for (const entry of HAND_WRITTEN) await fs.rm(path.join(client.src, 'routes', entry), { recursive: true })
     const models = await readModels()
+    // article, event and page are wired into preview mode: their bySlug takes the preview state.
+    const previewKinds = await readPreviewKinds(client.src)
     for (const type of TYPES) {
-      const results = await writeScaffold(scaffoldFiles(planFor(models, type), { form: true }), client.src)
+      const results = await writeScaffold(scaffoldFiles(planFor(models, type, { previewKinds }), { form: true }), client.src)
       for (const r of results) {
         expect(r.status, r.path).toBe('created')
         written.push(r.path)

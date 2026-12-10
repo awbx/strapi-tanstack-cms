@@ -71,6 +71,12 @@ export interface ScaffoldPlan {
   metadataField?: string
   /** `articlePopulate` from @cms/strapi-client/presets, if the type has one */
   preset?: string
+  /**
+   * The client's preview kind (`article`) when preview mode is wired for the
+   * type (`PreviewKind` and `documentQueries` in apps/client): `bySlug` then
+   * takes the preview state and goes through the shared document query.
+   */
+  previewKind?: string
   /** `articleSchema` from @cms/strapi-schemas */
   zodSchema: string
   /** The list query's `fields`: what a card shows, no long text */
@@ -149,7 +155,12 @@ export function presetName(model: Model, models: Model[]): string | undefined {
   return Object.keys(populateOf(model, byUid, 0)).length ? `${camel(model.name)}Populate` : undefined
 }
 
-export function planScaffold(models: Model[], model: Model): ScaffoldPlan {
+export interface PlanOptions {
+  /** Content types the client's preview mode loads (see readPreviewKinds) */
+  previewKinds?: readonly string[]
+}
+
+export function planScaffold(models: Model[], model: Model, { previewKinds = [] }: PlanOptions = {}): ScaffoldPlan {
   if (model.kind === 'component') throw new Error(`${model.uid} is a component, not a content type`)
   const byUid = new Map(models.map((m) => [m.uid, m]))
   const attrs = Object.entries(model.attributes).filter(([, a]) => !a.private)
@@ -234,6 +245,7 @@ export function planScaffold(models: Model[], model: Model): ScaffoldPlan {
     coverField,
     metadataField,
     preset: presetName(model, models),
+    previewKind: slugField && previewKinds.includes(camelName) ? camelName : undefined,
     zodSchema: schemaName(model),
     cardFields,
     listPopulate,

@@ -47,7 +47,7 @@ function filtersExpression(plan: ScaffoldPlan): string {
 }
 
 function collectionQueriesFile(plan: ScaffoldPlan): string {
-  const { camel, pascal, pluralCamel, constPrefix, label, routePath, apiPath, preset, filters } = plan
+  const { camel, pascal, pluralCamel, constPrefix, label, routePath, apiPath, preset, filters, previewKind } = plan
   const params = ['page', ...filters.map((f) => f.attr)]
   const detailRoute = `${routePath}/$${plan.param}`
   const out: string[] = []
@@ -58,10 +58,20 @@ function collectionQueriesFile(plan: ScaffoldPlan): string {
   out.push(
     importBlock([
       [
-        ...(preset ? [`import { ${preset} } from '@cms/strapi-client/presets'`] : []),
+        // With preview, the preset comes through documentQueries.
+        ...(preset && !previewKind ? [`import { ${preset} } from '@cms/strapi-client/presets'`] : []),
         `import { ${filters.length ? 'parseAsInteger, parseAsString' : 'parseAsInteger'} } from 'nuqs'`,
       ],
-      [`import { $api } from '@/lib/api'`],
+      [
+        `import { $api } from '@/lib/api'`,
+        ...(previewKind
+          ? [
+              `import { inPreview } from '@/lib/preview/queries'`,
+              `import type { PreviewState } from '@/lib/preview/preview'`,
+              `import { documentQueries } from '@/lib/strapi/documents'`,
+            ]
+          : []),
+      ],
     ]),
   )
   out.push('')
@@ -99,7 +109,14 @@ function collectionQueriesFile(plan: ScaffoldPlan): string {
   out.push('      },')
   out.push('    }),')
   out.push('')
-  if (plan.slugField) {
+  if (plan.slugField && previewKind) {
+    // The query of lib/strapi/documents.ts, shared with the preview's server-side fetch.
+    out.push(`  /** In preview mode (\`preview\`), the draft or published version in the editor's locale. */`)
+    out.push('  bySlug: (slug: string, preview: PreviewState | null = null) =>')
+    out.push(
+      `    inPreview($api.queryOptions('get', '${apiPath}', { params: { query: documentQueries.${previewKind}(slug) } }), '${previewKind}', slug, preview),`,
+    )
+  } else if (plan.slugField) {
     out.push('  bySlug: (slug: string) =>')
     out.push(`    $api.queryOptions('get', '${apiPath}', {`)
     out.push('      params: {')
@@ -310,8 +327,17 @@ export function detailRouteFile(plan: ScaffoldPlan): string {
   const single = plan.kind === 'single'
   const bySlug = !single && Boolean(plan.slugField)
   const routeId = single ? routePath : `${routePath}/$${plan.param}`
-  const queryCall = single ? `${queries}.get()` : bySlug ? `${queries}.bySlug(${plan.param})` : `${queries}.byId(${plan.param})`
-  const loaderCall = single ? `${queries}.get()` : bySlug ? `${queries}.bySlug(params.${plan.param})` : `${queries}.byId(params.${plan.param})`
+  const preview = bySlug && Boolean(plan.previewKind)
+  const queryCall = single
+    ? `${queries}.get()`
+    : bySlug
+      ? `${queries}.bySlug(${plan.param}${preview ? ', usePreview()' : ''})`
+      : `${queries}.byId(${plan.param})`
+  const loaderCall = single
+    ? `${queries}.get()`
+    : bySlug
+      ? `${queries}.bySlug(params.${plan.param}${preview ? ', preview' : ''})`
+      : `${queries}.byId(params.${plan.param})`
   const component = single ? `${pascal}Page` : `${pascal}DetailPage`
   const usesDate = plan.detailFields.some((f) => f.type === 'date' || f.type === 'datetime' || f.type === 'timestamp')
   const out: string[] = []
@@ -327,6 +353,7 @@ export function detailRouteFile(plan: ScaffoldPlan): string {
         `import { createFileRoute, notFound } from '@tanstack/react-router'`,
       ],
       [
+        ...(preview ? [`import { usePreview } from '@/lib/preview/queries'`] : []),
         ...(usesDate ? [`import { formatDate } from '@/lib/utils/date'`] : []),
         ...(metadataField ? [`import { strapiMetadataToMeta } from '@/lib/utils/meta'`] : []),
         ...(plan.coverField ? [`import { normalizeStrapiUrl } from '@/lib/utils/url'`] : []),
@@ -336,7 +363,7 @@ export function detailRouteFile(plan: ScaffoldPlan): string {
   )
   out.push('')
   out.push(`export const Route = createFileRoute('${routeId}')({`)
-  out.push(`  loader: async ({ context: { queryClient }${single ? '' : ', params'} }) => {`)
+  out.push(`  loader: async ({ context: { queryClient${preview ? ', preview' : ''} }${single ? '' : ', params'} }) => {`)
   if (bySlug) {
     const line = `    const ${v} = (await queryClient.ensureQueryData(${loaderCall})).data[0]`
     if (line.length <= 120) out.push(line)

@@ -10,11 +10,18 @@ import { describe, expect, it } from 'vitest'
 import { type Model, readModels } from '../src/cms-types/model.js'
 import { ROOT } from '../src/cms-types/paths.js'
 import { formFile } from '../src/scaffold/form.js'
-import { planFor, scaffoldFiles, writeScaffold } from '../src/scaffold/index.js'
+import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from '../src/scaffold/index.js'
 import { planScaffold } from '../src/scaffold/plan.js'
 
 const CLIENT_SRC = path.join(ROOT, 'apps/client/src')
 const models = await readModels()
+const previewKinds = await readPreviewKinds(CLIENT_SRC)
+/** lib/strapi/documents.ts: the preset each preview kind's shared query populates with. */
+const documentPresets = Object.fromEntries(
+  [...(await fs.readFile(path.join(CLIENT_SRC, 'lib/strapi/documents.ts'), 'utf-8')).matchAll(/^ {2}(\w+): \(slug: string\) => .*populate: (\w+Populate)/gm)].map(
+    (m) => [m[1], m[2]],
+  ),
+)
 
 // ─── structure of a route module ──────────────────────────────────────────────
 
@@ -33,7 +40,12 @@ function queriesShape(text: string) {
     paths: [...new Set(all(/\$api\.queryOptions\('get', '([^']+)'/g, text))],
     search: all(/^ {2}(\w+): parseAs/gm, text),
     listParams: all(/^ {2}(\w+): /gm, block(text, 'ListParams {')),
-    preset: /import \{ (\w+Populate) \} from '@cms\/strapi-client\/presets'/.exec(text)?.[1],
+    // Imported, or through the shared document query (lib/strapi/documents.ts).
+    preset:
+      /import \{ (\w+Populate) \} from '@cms\/strapi-client\/presets'/.exec(text)?.[1] ??
+      documentPresets[/documentQueries\.(\w+)\(/.exec(text)?.[1] ?? ''],
+    bySlug: /^ {2}bySlug: \(([^)]*)\) =>/m.exec(text)?.[1],
+    preview: /inPreview\((.*), '(\w+)', slug, preview\)/.exec(text)?.[2],
     // The list factory only (up to the blank line before the next factory).
     listQueryKeys: all(/^ {10}(\w+): /gm, block(text, '  list: ').split('\n\n')[0]),
   }
@@ -49,6 +61,7 @@ function routeShape(text: string) {
     suspense: /useSuspenseQuery\(/.test(text),
     nuqs: /useQueryStates\(/.test(text),
     notFound: /throw notFound\(\)/.test(text),
+    preview: (text.match(/usePreview\(\)|, preview\)/g) ?? []).length,
   }
 }
 
@@ -68,7 +81,7 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
     ['event', 'events', 'eventSlug'],
   ] as const) {
     describe(name, () => {
-      const files = new Map(scaffoldFiles(planFor(models, name)).map((f) => [f.path, f.content]))
+      const files = new Map(scaffoldFiles(planFor(models, name, { previewKinds })).map((f) => [f.path, f.content]))
 
       it('generates the same files', () => {
         expect([...files.keys()].sort()).toEqual(
@@ -84,7 +97,10 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
         expect(gen.paths).toEqual([...hand.paths, ...GENERATED_EXTRAS.paths].sort())
         expect(gen.search).toEqual(hand.search)
         expect(gen.listParams).toEqual(hand.listParams)
+        expect(hand.preset).toBeDefined()
         expect(gen.preset).toBe(hand.preset)
+        expect(gen.bySlug).toBe(hand.bySlug)
+        expect(gen.preview).toBe(hand.preview)
         expect(gen.listQueryKeys).toEqual(hand.listQueryKeys)
       })
 
@@ -146,6 +162,17 @@ describe('plan', () => {
     expect(files).toContain('routes/lead-form-submissions.$leadFormSubmissionId.tsx')
     expect(scaffoldFiles(plan)[0].content).toContain("$api.queryOptions('get', '/lead-form-submissions/{id}', {")
     expect(planFor(models, 'category').sort).toBe('name:asc')
+  })
+
+  it('preview: only the types the client wires into preview mode', () => {
+    expect(previewKinds).toEqual(['page', 'article', 'event'])
+    expect(planFor(models, 'article', { previewKinds }).previewKind).toBe('article')
+    expect(planFor(models, 'article').previewKind).toBeUndefined()
+    // Not in PreviewKind/documentQueries: bySlug on its own query, with the preset.
+    const category = scaffoldFiles(planFor(models, 'category', { previewKinds }))
+    expect(category[0].content).toContain('  bySlug: (slug: string) =>')
+    expect(category[0].content).not.toContain('inPreview')
+    expect(category[2].content).not.toContain('usePreview')
   })
 
   it('single type: one route and a query factory, no list', () => {

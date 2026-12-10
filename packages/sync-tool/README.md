@@ -65,7 +65,12 @@ Writes new files only: a file that exists is skipped (and reported), never overw
   `<name>Queries` on `$api.queryOptions`: `list` asks only card fields (scalars, no rich text; `publishedAt` with
   draft & publish), populates the cover and the relations' label and slug, filters on the relation slugs;
   `bySlug` (or `byId`) uses the `<name>Populate` preset; `<relation>Options` lists a relation's labels and slugs
-  for the filter.
+  for the filter. For a type the client already wires into preview mode (in `PreviewKind`,
+  `lib/preview/preview.ts`, and `documentQueries`, `lib/strapi/documents.ts`: page, article, event), `bySlug(slug,
+  preview)` runs the shared `documentQueries.<name>(slug)` (which carries the preset) through `inPreview`, and the
+  detail route passes the root context's `preview` (loader) and `usePreview()` (component), like the hand-written
+  routes. Wiring a new type into preview edits those shared files and Strapi's `PREVIEW_PATHS`, which the scaffold
+  never does.
 - **List route**: `validateSearch` through `searchValidator`, `loaderDeps`, loader `ensureQueryData`, component
   `useQueryStates` + `useSuspenseQuery`, `CategoryFilter` per relation filter and `ListPagination` with real links.
 - **Detail route**: loader `ensureQueryData`, `notFound()` when empty (a Strapi 404 for `byId` and single types),
