@@ -2,6 +2,7 @@ import { keepPreviousData, matchQuery, MutationCache, QueryCache, QueryClient } 
 import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 
+import { NotFoundPage } from './components/status/error-page'
 import { RouteError } from './components/status/route-error'
 import { reportRequestError } from './lib/error-tracking'
 
@@ -55,6 +56,7 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     // Reports what a route's loader or render throws (GlitchTip).
     defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: () => <NotFoundPage />,
   })
 
   setupRouterSsrQueryIntegration({ router, queryClient })

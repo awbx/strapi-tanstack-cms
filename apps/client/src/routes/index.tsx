@@ -5,6 +5,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { loadPage, PageContent, pageHead } from './-page'
 import { HOME_SLUG } from './-queries'
+import { ErrorPage } from '@/components/status/error-page'
 
 export const Route = createFileRoute('/')({
   loader: ({ context: { queryClient } }) => loadPage(queryClient, HOME_SLUG),
@@ -19,11 +20,11 @@ function HomePage() {
 
 function NoHomePage() {
   return (
-    <div className="container mx-auto py-16 text-center">
-      <h1 className="text-4xl font-bold mb-4">Welcome</h1>
-      <p className="text-gray-600">
-        No home page in Strapi yet. Create a page with an empty slug to get started.
-      </p>
-    </div>
+    <ErrorPage
+      title="Welcome to Acme"
+      description="There is no home page yet. In Strapi, create a page with an empty slug and publish it."
+    >
+      {null}
+    </ErrorPage>
   )
 }

@@ -8,6 +8,7 @@ import { BlockManager } from '@/components/block-manager'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
 
 import { pageQueries } from './-queries'
+import { NotFoundPage } from '@/components/status/error-page'
 
 /** Loader: the page into the cache, 404 when Strapi has none; returns what `head()` needs. */
 export async function loadPage(queryClient: QueryClient, slug: string) {
@@ -41,13 +42,5 @@ export function PageContent({ slug }: { slug: string }) {
 }
 
 export function PageNotFound() {
-  return (
-    <div className="container mx-auto py-16 text-center">
-      <h1 className="text-4xl font-bold mb-4">Page Not Found</h1>
-      <p className="text-gray-600 mb-8">There is no page at this address.</p>
-      <a href="/" className="text-blue-600 hover:underline">
-        Go back home
-      </a>
-    </div>
-  )
+  return <NotFoundPage />
 }

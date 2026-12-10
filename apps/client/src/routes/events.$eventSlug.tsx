@@ -9,6 +9,7 @@ import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { eventQueries, eventStatusColors } from './events/-queries'
+import { NotFoundPage } from '@/components/status/error-page'
 
 export const Route = createFileRoute('/events/$eventSlug')({
   loader: async ({ context: { queryClient }, params }) => {
@@ -26,12 +27,7 @@ export const Route = createFileRoute('/events/$eventSlug')({
   }),
   component: EventDetailPage,
   notFoundComponent: () => (
-    <div className="container mx-auto py-16 text-center">
-      <h1 className="text-4xl font-bold mb-4">Event Not Found</h1>
-      <a href="/events" className="text-blue-600 hover:underline">
-        Back to Events
-      </a>
-    </div>
+    <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/events', label: 'All events' }} />
   ),
 })
 

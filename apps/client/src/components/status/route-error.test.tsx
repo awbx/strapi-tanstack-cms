@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { errorStatus, RouteError } from './route-error'
+import { errorStatus, isStaleChunkError, RouteError } from './route-error'
 
 const reported = vi.hoisted(() => [] as unknown[])
 vi.mock('@/lib/error-tracking', () => ({ reportError: (error: unknown) => reported.push(error) }))
@@ -48,6 +48,16 @@ describe('errorStatus', () => {
   })
 })
 
+describe('isStaleChunkError', () => {
+  it('recognises failed chunk loads in Chromium, Firefox and Safari', () => {
+    expect(isStaleChunkError(new TypeError('Failed to fetch dynamically imported module: /assets/a.js'))).toBe(true)
+    expect(isStaleChunkError(new TypeError('error loading dynamically imported module: /assets/a.js'))).toBe(true)
+    expect(isStaleChunkError(new TypeError('Importing a module script failed.'))).toBe(true)
+    expect(isStaleChunkError(new Error('database is down'))).toBe(false)
+    expect(isStaleChunkError({ error: { status: 500 } })).toBe(false)
+  })
+})
+
 describe('RouteError', () => {
   it('says what a 403 means, instead of "Forbidden", and does not report it', async () => {
     renderFailingPage(strapiError(403, 'ForbiddenError', 'Forbidden'))
@@ -65,6 +75,13 @@ describe('RouteError', () => {
   it('a 401 asks to sign in', async () => {
     renderFailingPage(strapiError(401, 'UnauthorizedError'))
     expect(await screen.findByText('Sign in to continue')).toBeTruthy()
+  })
+
+  it('a page chunk that failed to load (redeploy, dev re-bundle) offers a reload, unreported', async () => {
+    renderFailingPage(new TypeError('Failed to fetch dynamically imported module: http://dev.test/src/routes/index.tsx?tsr-split=component'))
+    expect(await screen.findByText('A new version of the site is available')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeTruthy()
+    expect(reported).toEqual([])
   })
 
   it('anything else offers a retry, and is reported', async () => {

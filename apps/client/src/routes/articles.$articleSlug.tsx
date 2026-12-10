@@ -9,6 +9,7 @@ import { strapiMetadataToMeta } from '@/lib/utils/meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { articleQueries } from './articles/-queries'
+import { NotFoundPage } from '@/components/status/error-page'
 
 export const Route = createFileRoute('/articles/$articleSlug')({
   loader: async ({ context: { queryClient }, params }) => {
@@ -26,12 +27,7 @@ export const Route = createFileRoute('/articles/$articleSlug')({
   }),
   component: ArticleDetailPage,
   notFoundComponent: () => (
-    <div className="container mx-auto py-16 text-center">
-      <h1 className="text-4xl font-bold mb-4">Article Not Found</h1>
-      <a href="/articles" className="text-blue-600 hover:underline">
-        Back to Articles
-      </a>
-    </div>
+    <NotFoundPage title="Article not found" description="This article does not exist or was removed." back={{ to: '/articles', label: 'All articles' }} />
   ),
 })
 
