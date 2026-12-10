@@ -3,7 +3,6 @@ import { defineConfig, loadEnv, type PluginOption } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
-import viteTsConfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 
@@ -34,6 +33,8 @@ const config = defineConfig(({ mode }) => {
     // `pnpm dev:serve`'s gateway (nginx.dev.conf) sends Host: dev.test; Vite
     // only answers localhost by default.
     server: { allowedHosts: ['dev.test'] },
+    // The `@/` alias and the other tsconfig.json paths, resolved by Vite.
+    resolve: { tsconfigPaths: true },
     /*
      * @cms/shared's E2E override of the auth switches (CMS_FEATURES_AUTH, see
      * packages/shared/src/features.ts), inlined at build time into the browser
@@ -46,10 +47,6 @@ const config = defineConfig(({ mode }) => {
     plugins: <PluginOption[]>[
       devtools(),
       nitro(),
-      // this is the plugin that enables path aliases
-      viteTsConfigPaths({
-        projects: ['./tsconfig.json'],
-      }),
       tailwindcss(),
       tanstackStart(),
       viteReact(),
