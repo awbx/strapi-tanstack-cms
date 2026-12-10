@@ -288,6 +288,10 @@ What each service reads there:
 - **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
   `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (Vault), see
   [Preview](#️-preview-draft-pages-in-the-admin).
+- **Purge on publish**: Strapi `CLIENT_REVALIDATE_URL` (spec) and
+  `REVALIDATE_SECRET` (Vault, `app` secret); client `REVALIDATE_SECRET`
+  (Vault, `client` secret, same value), `PAGE_CACHE_TTL` (spec); see
+  [Caching](#-caching).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
@@ -350,6 +354,77 @@ Setup (local dev, compose or any deployment):
 Preview stays off in Strapi (no button) until `CLIENT_URL` and
 `PREVIEW_SECRET` are both set. Restart both apps after setting them; the
 client reads them at runtime (in dev, from `apps/client/.env`).
+
+## ⚡ Caching
+
+Public pages are not rendered, and Strapi is not called, on every request.
+There is no CDN or proxy cache in front (the platform routes through its Gateway,
+compose through nginx without `proxy_cache`), so the client caches in its own
+process (`apps/client/src/lib/cache`):
+
+- **Pages:** the server-rendered HTML of a visitor who is not signed in, for
+  `PAGE_CACHE_TTL` seconds (60), keyed on the URL (locale prefix and query
+  string included), the public origin, and the two cookies that only change
+  what a visitor sees: `cms_locale` (the language switch, for `/`) and
+  `cms_banner_dismissed`. Concurrent misses of a page render it once.
+- **Strapi reads:** GETs made without credentials, by the server render and
+  by the BFF proxy (`/api/strapi/*`, client-side navigation of visitors), for
+  the same TTL. Signed-in reads and the `auth`/`users` routes are never kept.
+- Both are LRUs bounded by `PAGE_CACHE_MAX_ENTRIES` (500) and
+  `PAGE_CACHE_MAX_MB` (64) each. Off in `pnpm dev` unless `PAGE_CACHE_TTL` is
+  set.
+
+Never cached, and sent with `Cache-Control: private, no-store`: any request
+with another `cms_*` cookie (the session, preview mode, the profile skip, the
+OAuth return path, and any cookie added later with that prefix), an
+`Authorization` header, `/auth/*` and `/account`, any response that sets a
+cookie. A page is stored only if it is a 200 HTML response with no
+`Set-Cookie` and no `Cache-Control` of its own (preview mode sets one).
+Cookies the app does not read (analytics) do not matter.
+
+Headers:
+
+| Response | `Cache-Control` |
+| --- | --- |
+| A visitor's page | `public, max-age=0, s-maxage=60, stale-while-revalidate=300`, `Vary: Cookie` |
+| Signed-in, preview, sign-in and account pages; anything setting a cookie | `private, no-store` |
+| `/assets/*` (hashed build files) | `public, max-age=31536000, immutable` (Nitro) |
+| Uploads (`/strapi/uploads/`, compose nginx) | `public, max-age=86400` |
+
+`X-Cache: HIT | MISS | SKIP | BYPASS` says what the page cache did.
+
+**Purge on publish.** Strapi calls the client's `POST /api/revalidate`
+(`Authorization: Bearer <REVALIDATE_SECRET>`), which drops every cached page
+and Strapi read. Everything rather than the changed type: a page embeds the
+navigation, the global settings and related entries. Strapi calls it
+(`apps/strapi/src/utils/revalidate.ts`) on publish, unpublish and delete of
+any content type except the contact and lead inboxes, on create and update of
+types without draft & publish (Global, Category), and on any write of the
+navigation plugin's menus. Saving a draft purges nothing. The call is made
+after the write commits and the admin's save waits for it (3 s at most), so
+the site shows the change as soon as the admin says it is saved; bursts are
+coalesced, and a failure only logs a warning (the TTL is the backstop). A
+render that started before a purge is not stored.
+
+| Where | Variable | Value |
+| --- | --- | --- |
+| Strapi | `CLIENT_REVALIDATE_URL` | the client's route from Strapi: `http://client:3000/api/revalidate` (compose, the platform), `http://localhost:3000/api/revalidate` (dev) |
+| Strapi and client | `REVALIDATE_SECRET` | the same value, `openssl rand -base64 32`; unset, the route answers 404 and Strapi sends nothing |
+| Strapi | `CLIENT_REVALIDATE_FANOUT` | `true` to call every address of the URL's host (below) |
+| client | `PAGE_CACHE_TTL` | seconds, `0` turns the cache off (default 60 in production, 0 otherwise) |
+
+**Several client replicas.** Each replica has its own cache, and a purge must
+reach all of them. With `CLIENT_REVALIDATE_FANOUT=true`, Strapi resolves the
+URL's host and calls each address: compose does this (Docker's DNS returns
+every replica of `client`). On Kubernetes that needs a headless Service
+(`clusterIP: None`) for the client, which the platform CLI does not create; through
+the normal Service only one replica is purged, and the others serve the old
+page until their TTL (60 s) runs out. The the platform deployment runs one client
+replica. Before scaling it, either accept that delay, add a headless Service,
+or move the cache to Redis (`redis: true` in the spec gives `REDIS_URL`; not
+implemented here: a shared store, or a pub/sub purge channel, is the next
+step). A CDN in front would honour `s-maxage` but is not purged: changes
+would show up to `PAGE_CACHE_TTL` late there.
 
 ## 🌍 Languages
 
