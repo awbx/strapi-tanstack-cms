@@ -176,13 +176,13 @@ export type ProfileInterest = (typeof PROFILE_INTERESTS)[number];
 
 const personName = (label: string) =>
   z
-    .string()
+    .string(`Enter your ${label.toLowerCase()}`)
     .max(60, `${label} is at most 60 characters`)
     .regex(/\S/, `Enter your ${label.toLowerCase()}`);
 
 /** Same bounds as sign-up; uniqueness is checked by the server. */
 export const profileUsernameSchema = z
-  .string()
+  .string('Choose a username')
   .min(3, 'At least 3 characters')
   .max(100, 'At most 100 characters')
   .regex(/^\S(.*\S)?$/, 'No spaces at the start or end');
