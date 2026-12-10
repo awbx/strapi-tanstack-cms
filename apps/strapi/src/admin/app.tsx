@@ -9,6 +9,7 @@ import '@fontsource-variable/instrument-sans/wght.css';
 import '@fontsource-variable/fraunces/opsz.css';
 import './extensions/acme.css';
 import mark from './extensions/acme-mark.svg';
+import { DroppedImagesNotice, wordPaste } from './extensions/word-paste';
 import { theme } from './theme';
 
 const BRAND = 'Acme';
@@ -53,8 +54,16 @@ export default {
   },
   register(_app: StrapiApp) {
     registerRichTextComponent(youtube);
+    // Cleans pastes from Word, LibreOffice and Google Docs (./extensions/word-paste.tsx).
+    registerRichTextComponent(wordPaste);
   },
-  bootstrap(_app: StrapiApp) {
+  bootstrap(app: StrapiApp) {
+    // The notice for images a Word paste left out.
+    app.getPlugin('content-manager').injectComponent('editView', 'right-links', {
+      name: 'rich-text-dropped-images',
+      Component: DroppedImagesNotice,
+    });
+
     // `tutorials: false` no longer reaches Strapi 5's guided tour, which keeps
     // its state per browser. Start it switched off; the profile page can
     // still restart it.
