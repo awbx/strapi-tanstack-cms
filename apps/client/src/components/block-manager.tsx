@@ -16,6 +16,7 @@ import { FeatureRowsGroup } from './sections/feature-rows-group'
 import { Hero } from './sections/hero'
 import { LargeVideo } from './sections/large-video'
 import { LeadForm } from './sections/lead-form'
+import { NewsletterSignup } from './sections/newsletter-signup'
 import { Pricing } from './sections/pricing'
 import { RichText } from './sections/rich-text'
 import { TestimonialsGroup } from './sections/testimonials-group'
@@ -40,6 +41,8 @@ export function renderSection(section: Section, key: string) {
       return <LargeVideo key={key} {...section} />
     case 'sections.lead-form':
       return <LeadForm key={key} {...section} />
+    case 'sections.newsletter-signup':
+      return <NewsletterSignup key={key} {...section} />
     case 'sections.pricing':
       return <Pricing key={key} {...section} />
     case 'sections.rich-text':

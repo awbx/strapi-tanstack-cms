@@ -174,6 +174,7 @@ function RootComponent() {
             items={footerNav}
             logo={global?.footer?.logo ?? null}
             smallText={global?.footer?.smallText ?? null}
+            newsletter={global?.footer ? { enabled: global.footer.newsletterEnabled, title: global.footer.newsletterTitle, text: global.footer.newsletterText } : null}
           />
         </NuqsAdapter>
         </LocalizeHrefContext.Provider>
