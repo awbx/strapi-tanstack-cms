@@ -16,8 +16,11 @@ import { searchValidator } from '@/lib/search'
 
 import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
 import { sharedPage } from '@/lib/i18n/routing'
+import { breadcrumbJsonLd, jsonLd } from '@/lib/utils/json-ld'
+import { seoHead } from '@/lib/utils/meta'
 
 import { categoryQueries } from '../-queries'
+import { homeCrumb, loadSeoSite } from '../-seo'
 import { eventQueries, eventsSearch } from '../events/-queries'
 
 const serialize = createSerializer(eventsSearch)
@@ -33,16 +36,24 @@ export const Route = createFileRoute('/{-$locale}/events/')({
   }),
   loader: async ({ context, deps }) => {
     const { queryClient, locale } = context
-    await Promise.all([
+    const [site] = await Promise.all([
+      loadSeoSite(context),
       queryClient.ensureQueryData(eventQueries.list({ ...deps, locale })),
       queryClient.ensureQueryData(categoryQueries.list(locale)),
     ])
-    return sharedPage('/events', context)
+    return { site, ...sharedPage('/events', context) }
   },
-  head: ({ loaderData }) => ({
-    links: loaderData?.links,
-    meta: [{ title: 'Events' }, { name: 'description', content: 'Browse all upcoming events.' }],
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [{ title: 'Events' }] }
+    const { site, links } = loaderData
+    return seoHead({
+      title: 'Events',
+      description: 'Browse all upcoming events.',
+      languages: { links },
+      site,
+      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site), { name: 'Events', path: url }], site.origin))],
+    })
+  },
   component: EventsPage,
 })
 

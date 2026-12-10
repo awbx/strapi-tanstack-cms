@@ -451,6 +451,8 @@ export interface ContentTypes {
       metaDescription: string;
       twitterCardType: 'summary' | 'summary_large_image' | 'app' | 'player';
       twitterUsername: string | null;
+      noindex: boolean;
+      canonicalUrl: string | null;
     };
     filters: {
       id: 'number';
@@ -458,6 +460,8 @@ export interface ContentTypes {
       metaDescription: 'string';
       twitterCardType: 'enum';
       twitterUsername: 'string';
+      noindex: 'boolean';
+      canonicalUrl: 'string';
     };
     relations: {
       shareImage: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };

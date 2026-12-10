@@ -422,6 +422,35 @@ and `robots[.]txt.ts`).
   (`deploy/the platform/cms.yaml` does). `NODE_ENV` does not decide
   it: every image runs with `NODE_ENV=production`.
 
+## 🔎 Structured data and share tags
+
+Every public page renders schema.org JSON-LD and OpenGraph/Twitter tags on the
+server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
+
+- **JSON-LD**: `Organization` and `WebSite` on every page, from Global (site
+  name from the title suffix, navbar logo or favicon; no `SearchAction`, the
+  site has no search). `Article` on articles (headline, description, images,
+  dates, author as a `Person`, publisher, language, section), `Event` on
+  events (dates, status, a `Place`, or a `VirtualLocation` when the location
+  is a URL, organizer, registration as an `Offer`), and `BreadcrumbList` on
+  articles, events, pages and the lists. The router writes them as
+  `<script type="application/ld+json">` and escapes `<`, `>` and `&`.
+- **OpenGraph/Twitter**: `og:type` `article` (with `article:published_time`,
+  `modified_time`, `section`) on articles, `website` elsewhere; `og:url` is
+  the canonical URL; `og:site_name`, `og:locale` and `og:locale:alternate`.
+  The share image is the entry's share image, else its cover, else Global's,
+  with width, height and alt; `twitter:card` is `summary_large_image` when
+  there is one.
+- **Per entry** (the SEO metadata component): `noindex` adds
+  `<meta name="robots" content="noindex">`; `canonicalUrl` (an absolute URL
+  or a site path) replaces the canonical link and `og:url`.
+- URLs are absolute from `SITE_URL`: set it in production. Upload URLs are
+  absolute when the uploads live in a bucket, else on `VITE_STRAPI_URL`.
+- Check a page by hand: paste its public URL into Google's
+  [Rich Results Test](https://search.google.com/test/rich-results) or the
+  [Schema Markup Validator](https://validator.schema.org/). The unit tests
+  run the same required-property checks offline.
+
 ## 📰 Related articles
 
 Every article page ends with **Related articles**: three cards, server-rendered,

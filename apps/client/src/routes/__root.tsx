@@ -20,7 +20,8 @@ import { profileSkipQueryOptions } from "@/lib/auth/profile-skip";
 import { PreviewBanner } from "@/components/preview-banner";
 import { previewQueries } from "@/lib/preview/queries";
 import { SiteHeadContent } from "@/components/meta/site-head-content";
-import { siteNameOf } from "@/lib/utils/meta";
+import { ogLocale, seoSiteOf, siteNameOf } from "@/lib/utils/meta";
+import { siteJsonLd } from "@/lib/utils/json-ld";
 import { TopLoader } from "@/components/layout/top-loader";
 import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
@@ -87,7 +88,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    * database, SKIP_SEED): the QueryCache reports the error and the layout
    * renders without it, so the rest of the app still works.
    */
-  loader: async ({ context: { queryClient, locale, localeConfig } }) => {
+  loader: async ({ context: { queryClient, locale, localeConfig, siteOrigin } }) => {
     const lang = { locale, defaultLocale: localeConfig.defaultLocale };
     const [global, bannerCookie] = await Promise.all([
       queryClient.ensureQueryData(globalQueries.settings(lang)).catch(() => null),
@@ -102,6 +103,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       metaDescription: settings?.metadata?.metaDescription ?? null,
       faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
       bannerCookie,
+      // Site name, logo, origin: og:site_name and the Organization/WebSite JSON-LD.
+      site: settings ? seoSiteOf(settings, { siteOrigin, locale, localeConfig }) : null,
     };
   },
 
@@ -113,6 +116,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "description", content: loaderData?.metaDescription ?? "" },
       // Off outside production (SITE_INDEXING): noindex on every page.
       ...siteRobotsMeta(readSiteIndexing()),
+      ...(loaderData?.site
+        ? [{ property: "og:site_name", content: loaderData.site.name }, { property: "og:locale", content: ogLocale(loaderData.site.locale) }, ...siteJsonLd(loaderData.site)]
+        : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },

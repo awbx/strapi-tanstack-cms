@@ -152,6 +152,18 @@
             "description": "A string field",
             "type": "string"
           },
+          "noindex": {
+            "default": false,
+            "description": "A boolean field",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "canonicalUrl": {
+            "description": "A string field",
+            "type": "string"
+          },
           "shareImage": {
             "description": "A media field",
             "$ref": "#/components/schemas/PluginUploadFileDocument"
@@ -160,7 +172,8 @@
         "required": [
           "metaTitle",
           "metaDescription",
-          "twitterCardType"
+          "twitterCardType",
+          "noindex"
         ],
         "additionalProperties": false
       },
