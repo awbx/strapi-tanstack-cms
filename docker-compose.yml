@@ -122,6 +122,9 @@ services:
       STRAPI_PREVIEW_TOKEN: ${STRAPI_PREVIEW_TOKEN:-}
       # Contact form: Cloudflare Turnstile site key (optional, with Strapi's secret).
       PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
+      # Search engines (robots.txt, sitemap, noindex): on only with both set.
+      SITE_URL: ${SITE_URL:-}
+      SITE_INDEXING: ${SITE_INDEXING:-false}
     networks:
       - frontend
     read_only: true
