@@ -84,6 +84,11 @@ export const globalPopulate = {
   },
 } as const satisfies Populate<'api::global.global'>;
 
+/** Deep populate for `api::newsletter-subscriber.newsletter-subscriber`. */
+export const newsletterSubscriberPopulate = {
+  user: true,
+} as const satisfies Populate<'api::newsletter-subscriber.newsletter-subscriber'>;
+
 /** Deep populate for `api::page.page`. */
 export const pagePopulate = {
   metadata: {
@@ -170,6 +175,9 @@ export const pagePopulate = {
             populate: '*',
           },
         },
+      },
+      'sections.newsletter-signup': {
+        populate: '*',
       },
       'sections.pricing': {
         populate: {

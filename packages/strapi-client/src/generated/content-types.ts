@@ -208,6 +208,50 @@ export interface ContentTypes {
     };
     relations: {};
   };
+  'api::newsletter-subscriber.newsletter-subscriber': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      email: string;
+      status: 'pending' | 'subscribed' | 'unsubscribed' | 'bounced';
+      source: 'footer' | 'section' | 'profile' | 'admin';
+      locale: string | null;
+      confirmedAt: string | null;
+      requestedAt: string | null;
+      unsubscribedAt: string | null;
+      consentText: string | null;
+      consentVersion: string | null;
+      providerId: string | null;
+      lastSyncedAt: string | null;
+      syncError: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      email: 'string';
+      status: 'enum';
+      source: 'enum';
+      locale: 'string';
+      confirmedAt: 'date';
+      requestedAt: 'date';
+      unsubscribedAt: 'date';
+      consentText: 'string';
+      consentVersion: 'string';
+      providerId: 'string';
+      lastSyncedAt: 'date';
+      syncError: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+    };
+    relations: {
+      user: { type: 'relation'; target: 'plugin::users-permissions.user'; many: false; required: false };
+    };
+  };
   'api::page.page': {
     kind: 'collectionType';
     fields: {
@@ -232,7 +276,7 @@ export interface ContentTypes {
     };
     relations: {
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: true };
-      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form'; many: true; required: false };
+      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::page.page'; many: true; required: false };
     };
   };
@@ -371,10 +415,16 @@ export interface ContentTypes {
     fields: {
       id: number;
       smallText: string | null;
+      newsletterEnabled: boolean;
+      newsletterTitle: string | null;
+      newsletterText: string | null;
     };
     filters: {
       id: 'number';
       smallText: 'string';
+      newsletterEnabled: 'boolean';
+      newsletterTitle: 'string';
+      newsletterText: 'string';
     };
     relations: {
       logo: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
@@ -623,6 +673,24 @@ export interface ContentTypes {
       submitButton: { type: 'component'; target: 'links.button'; many: false; required: false };
     };
   };
+  'sections.newsletter-signup': {
+    kind: 'component';
+    fields: {
+      id: number;
+      title: string | null;
+      text: string | null;
+      buttonLabel: string | null;
+      successText: string | null;
+    };
+    filters: {
+      id: 'number';
+      title: 'string';
+      text: 'string';
+      buttonLabel: 'string';
+      successText: 'string';
+    };
+    relations: {};
+  };
   'sections.pricing': {
     kind: 'component';
     fields: {
@@ -712,6 +780,18 @@ export interface ContentTypes {
     };
     relations: {};
   };
+  'plugin::users-permissions.user': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+    };
+    relations: {};
+  };
 }
 
 /** Content API GET routes and the content type each returns. */
@@ -729,5 +809,5 @@ export interface ContentTypePaths {
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
 }
 
-export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::contact-message.contact-message' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::page.page';
-export type ComponentUID = 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';
+export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::contact-message.contact-message' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page';
+export type ComponentUID = 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.newsletter-signup' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';
