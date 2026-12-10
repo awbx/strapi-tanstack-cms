@@ -51,6 +51,25 @@ async function admin(): Promise<string> {
   adminToken = res.body.data.token
   return adminToken
 }
+// workflow-example:begin
+
+/**
+ * Moves a workflow-example request as staff would in the admin panel
+ * (`POST /workflow-example/requests/:documentId/transition`, admin API).
+ */
+export async function transitionRequest(documentId: string, to: string, note?: string) {
+  const token = await admin()
+  const res = await call('POST', `/workflow-example/requests/${documentId}/transition`, { token, body: { to, ...(note && { note }) } })
+  if (res.status !== 200) throw new Error(`transition to ${to} failed: ${res.status} ${JSON.stringify(res.body)}`)
+}
+
+/** A staff comment on a workflow-example request (admin API). */
+export async function staffComment(documentId: string, body: string) {
+  const token = await admin()
+  const res = await call('POST', `/workflow-example/requests/${documentId}/comments`, { token, body: { body } })
+  if (res.status !== 201) throw new Error(`staff comment failed: ${res.status} ${JSON.stringify(res.body)}`)
+}
+// workflow-example:end
 
 const USER_UID = 'plugin::users-permissions.user'
 

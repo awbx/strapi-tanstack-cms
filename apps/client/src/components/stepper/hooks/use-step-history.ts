@@ -1,4 +1,5 @@
 import type { State } from '@formity/react'
+import type { ParserMap } from 'nuqs'
 import { useRouter } from '@tanstack/react-router'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
@@ -77,6 +78,10 @@ interface Options<TId extends string> {
   loopKeyOf?: (id: TId, state: State) => string | null
   /** Patches snapshots restored from session storage (new fields' defaults). */
   normalize?: (state: State) => State
+  /** The page's own URL state kept next to `step` and `at` (see useStepLocation). */
+  keep?: ParserMap
+  /** Values for `keep`'s keys, written with each new step entry (a draft id created on the way). */
+  keepValues?: Record<string, unknown>
 }
 
 const identity = (state: State) => state
@@ -94,8 +99,10 @@ export function useStepHistory<TId extends string>({
   storageKey,
   loopKeyOf,
   normalize = identity,
+  keep,
+  keepValues,
 }: Options<TId>) {
-  const [location, setLocation] = useStepLocation(stepIds)
+  const [location, setLocation] = useStepLocation(stepIds, keep)
 
   const snapshots = useRef<Map<string, State>>(new Map())
   const loopTokens = useRef<Map<string, string>>(new Map())
@@ -193,8 +200,8 @@ export function useStepHistory<TId extends string>({
     else firstToken.current ??= next
     steppingBack.current = false
 
-    void setLocation({ step: render.id, at: next }, { history: replace ? 'replace' : 'push' })
-  }, [render, setLocation, remember, storageKey, loopKeyOf])
+    void setLocation({ ...keepValues, step: render.id, at: next }, { history: replace ? 'replace' : 'push' })
+  }, [render, setLocation, remember, storageKey, loopKeyOf, keepValues])
 
   /** Revisits a loop iteration by pushing the history entry it owned. */
   const goToLoopStep = useCallback(

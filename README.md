@@ -575,6 +575,8 @@ moves a request as staff, for the Playwright tests.
 ```bash
 cd apps/strapi && node --test --test-concurrency=1 tests/workflow-example.test.ts   # or pnpm test
 pnpm -F @cms/strapi-schemas test
+cd apps/client && pnpm exec vitest run src/features/workflow-example   # schemas, stepper flow, SSE hook
+cd apps/e2e && pnpm exec playwright test workflow-example               # file, follow live, resubmit
 ```
 
 ### Removing it
@@ -596,7 +598,12 @@ lines ending in `// workflow-example`, lines naming
 - `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
   `docker-compose.e2e.yml`, the `.env.example` files and `apps/client/vite.config.ts`
 - `@strapi/design-system` and `@strapi/icons` from `apps/strapi/package.json`
-- the client's routes, feature folder and links
+- the client's feature folder and routes, the header link
+  (`components/layout/navbar.tsx`) and the account page card
+  (`routes/_protected/account.tsx`), then the route tree is regenerated; the
+  stepper's `onValid` gate and URL `keep` options stay (they are generic)
+- the Playwright spec `apps/e2e/tests/workflow-example.spec.ts` and its staff
+  helpers in `apps/e2e/tests/helpers/strapi.ts`
 - this README section and the `workflow-example:remove` script
 
 It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes

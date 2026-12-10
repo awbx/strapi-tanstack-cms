@@ -28,7 +28,12 @@ rm -rf \
 rm -rf \
   apps/client/src/features/workflow-example \
   apps/client/src/routes/_protected/requests
-# Client: further files of the client part go here.
+rm -f apps/e2e/tests/workflow-example.spec.ts
+rmdir apps/client/src/features 2>/dev/null || true
+# Client: the header link and the account page card (JSX, so not marked; their imports are).
+perl -0pi -e 's/\n *<RequestsLink \/>//; s/\n *<div onClick=\{close\}>\n *<RequestsLink\n.*?\/>\n *<\/div>//s' \
+  apps/client/src/components/layout/navbar.tsx
+perl -0pi -e 's/\n *<RequestsAccountCard \/>\n//' apps/client/src/routes/_protected/account.tsx
 
 # ─── Marked registrations ─────────────────────────────────────────────────────
 files=$(git grep -l -E 'workflow-example(:begin| *$|: drop )|CMS_FEATURES_WORKFLOW_EXAMPLE|example request approval workflow' -- \
@@ -69,6 +74,22 @@ pnpm --filter strapi remove @strapi/design-system @strapi/icons
 # ─── Regenerate ───────────────────────────────────────────────────────────────
 pnpm install
 pnpm cms-types
+# The client's route tree without the example's routes (what its router plugin does on dev
+# and build), keeping the footer TanStack Start appends.
+(
+  cd apps/client
+  node --input-type=module -e "
+    import { readFileSync } from 'node:fs'
+    import { createRequire } from 'node:module'
+    const plugin = createRequire(process.cwd() + '/package.json').resolve('@tanstack/router-plugin/package.json')
+    const { Generator, getConfig } = await import(createRequire(plugin).resolve('@tanstack/router-generator'))
+    const marker = '._addFileTypes<FileRouteTypes>()'
+    const current = readFileSync('src/routeTree.gen.ts', 'utf8')
+    const footer = [current.slice(current.indexOf(marker) + marker.length).trim()]
+    const config = getConfig({ target: 'react', autoCodeSplitting: true, routeTreeFileFooter: footer }, process.cwd())
+    await new Generator({ config, root: process.cwd() }).run()
+  "
+)
 
 rm -- "$0"
 echo
