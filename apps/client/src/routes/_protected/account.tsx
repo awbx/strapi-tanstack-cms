@@ -1,10 +1,12 @@
 import { AUTH_FEATURES } from '@cms/shared'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { LogOut, ShieldCheck, ShieldMinus } from 'lucide-react'
 
-import { accountQueries, IdentitiesSection, SessionsSection } from '@/components/auth/account-sections'
+import { accountQueries, IdentitiesSection, SessionsSection, SettingsCard } from '@/components/auth/account-sections'
 import { Can } from '@/components/auth/can'
 import { ChangePasswordForm } from '@/components/auth/password-forms'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
 import { useReloadSession } from '@/lib/auth/use-after-sign-in'
@@ -20,6 +22,14 @@ export const Route = createFileRoute('/_protected/account')({
   component: AccountPage,
 })
 
+const SECTIONS = [
+  { id: 'profile', label: 'Profile', shown: true },
+  { id: 'sign-in-methods', label: 'Sign-in methods', shown: true },
+  { id: 'password', label: 'Password', shown: AUTH_FEATURES.password },
+  { id: 'devices', label: 'Devices', shown: true },
+  { id: 'sign-out', label: 'Sign out', shown: true },
+].filter((section) => section.shown)
+
 function AccountPage() {
   const { user } = Route.useRouteContext()
   const { data: session } = authClient.useSession()
@@ -34,50 +44,127 @@ function AccountPage() {
     },
   })
   const current = session?.user ?? user
+  const phoneNumber = session?.user.phoneNumber
 
   return (
-    <section className="container mx-auto max-w-xl space-y-6 px-4 py-16">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Account</h1>
-        <p className="text-muted-foreground">
-          Signed in as {current.username} ({current.email}
-          {session?.user.phoneNumber ? `, ${session.user.phoneNumber}` : ''})
-        </p>
-      </div>
-
-      {AUTH_FEATURES.accessControl && (
-        <section className="space-y-2 border-t pt-6">
-          <h2 className="text-lg font-semibold">Role</h2>
-          <p className="text-sm" data-testid="account-role">
-            {session?.user.role?.name ?? '…'}
+    <div className="relative isolate">
+      <div aria-hidden className="bg-primary/10 absolute -top-24 right-0 -z-10 size-[26rem] rounded-full blur-3xl" />
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <header className="space-y-3 border-b pb-8 sm:pb-10">
+          <p className="text-primary flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase">
+            <span aria-hidden className="bg-primary h-px w-6" />
+            Settings
           </p>
-          {/* UI only: Strapi's `can` policy decides (@cms/shared/auth-access). */}
-          <Can
-            resource="leadSubmission"
-            action="review"
-            fallback={<p className="text-muted-foreground text-sm">Your role cannot review lead submissions.</p>}
-          >
-            <p className="text-sm">You can review lead submissions.</p>
-          </Can>
-        </section>
-      )}
+          <h1 className="text-4xl font-semibold sm:text-5xl">Account</h1>
+          <p className="text-muted-foreground max-w-prose text-pretty">
+            Signed in as {current.username}. Manage how you sign in and where.
+          </p>
+        </header>
 
-      <IdentitiesSection />
+        <div className="grid gap-10 pt-8 sm:pt-10 lg:grid-cols-[13rem_1fr] lg:gap-16">
+          <nav aria-label="Account sections" className="hidden lg:block">
+            <ul className="sticky top-24 -mx-3 space-y-1 text-sm">
+              {SECTIONS.map((section) => (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring block rounded-md px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {section.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-      {AUTH_FEATURES.password && (
-        <section className="space-y-3 border-t pt-6">
-          <h2 className="text-lg font-semibold">Password</h2>
-          <ChangePasswordForm />
-        </section>
-      )}
+          <div className="min-w-0 space-y-6">
+            <SettingsCard id="profile" title="Profile" description="Who you are signed in as.">
+              <div className="flex items-center gap-4 sm:gap-5">
+                <span
+                  aria-hidden
+                  className="bg-secondary text-secondary-foreground font-display flex size-14 shrink-0 items-center justify-center rounded-full text-2xl font-medium uppercase sm:size-16"
+                >
+                  {current.username.charAt(0)}
+                </span>
+                <dl className="grid min-w-0 flex-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                  <ProfileField label="Username" value={current.username} />
+                  <ProfileField label="Email" value={current.email} />
+                  {phoneNumber && <ProfileField label="Phone" value={phoneNumber} />}
+                </dl>
+              </div>
 
-      <SessionsSection />
+              {AUTH_FEATURES.accessControl && (
+                <div className="bg-muted/60 flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3 text-sm">
+                    <span className="text-muted-foreground">Role</span>
+                    <Badge variant="secondary" className="hover:bg-secondary" data-testid="account-role">
+                      {session?.user.role?.name ?? '…'}
+                    </Badge>
+                  </div>
+                  {/* UI only: Strapi's `can` policy decides (@cms/shared/auth-access). */}
+                  <Can
+                    resource="leadSubmission"
+                    action="review"
+                    fallback={
+                      <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                        <ShieldMinus aria-hidden className="size-4 shrink-0" />
+                        Your role cannot review lead submissions.
+                      </p>
+                    }
+                  >
+                    <p className="flex items-center gap-2 text-sm">
+                      <ShieldCheck aria-hidden className="text-primary size-4 shrink-0" />
+                      You can review lead submissions.
+                    </p>
+                  </Can>
+                </div>
+              )}
+            </SettingsCard>
 
-      <div className="border-t pt-6">
-        <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          Sign out
-        </Button>
+            <IdentitiesSection />
+
+            {AUTH_FEATURES.password && (
+              <SettingsCard
+                id="password"
+                title="Password"
+                description="Choose a new password. Other devices are signed out once it changes."
+              >
+                <div className="max-w-md">
+                  <ChangePasswordForm />
+                </div>
+              </SettingsCard>
+            )}
+
+            <SessionsSection />
+
+            <SettingsCard
+              id="sign-out"
+              title="Sign out"
+              description="End your session on this device. You can sign back in at any time."
+              tone="destructive"
+            >
+              <Button
+                variant="outline"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/40 w-full sm:w-auto"
+                disabled={signOut.isPending}
+                onClick={() => signOut.mutate()}
+              >
+                <LogOut aria-hidden />
+                Sign out
+              </Button>
+            </SettingsCard>
+          </div>
+        </div>
       </div>
-    </section>
+    </div>
+  )
+}
+
+function ProfileField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</dt>
+      <dd className="truncate font-medium">{value}</dd>
+    </div>
   )
 }
