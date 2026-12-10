@@ -16,7 +16,11 @@ function strapi() {
     const locale = url.searchParams.get('locale')!
     const page = Number(url.searchParams.get('pagination[page]'))
     const pageCount = type === 'articles' && locale === 'en' ? 2 : 1
-    const data = [{ id: page, documentId: `${type}-${page}`, slug: `${type}-${locale}-${page}`, locale, updatedAt: '2026-12-01T00:00:00.000Z' }]
+    const data = [
+      { id: page, documentId: `${type}-${page}`, slug: `${type}-${locale}-${page}`, locale, updatedAt: '2026-12-01T00:00:00.000Z', metadata: { noindex: false } },
+      // Marked noindex by its editor: left out.
+      { id: 100 + page, documentId: `${type}-hidden-${page}`, slug: `${type}-${locale}-hidden`, locale, updatedAt: '2026-12-01T00:00:00.000Z', metadata: { noindex: true } },
+    ]
     return Response.json({ data, meta: { pagination: { page, pageSize: 100, pageCount, total: pageCount } } })
   })
 }
@@ -27,7 +31,7 @@ afterEach(() => {
 })
 
 describe('loadSitemapContent', () => {
-  it('reads published fields only, per type and language, every page, without populate or a session', async () => {
+  it('reads published fields and the noindex flag only, per type and language, every page, without a session', async () => {
     const fetchImpl = strapi()
     const content = await loadSitemapContent({ fetchImpl, now: 0 })
     expect(content.articles.map((a) => a.slug)).toEqual(['articles-en-1', 'articles-en-2', 'articles-fr-1'])
@@ -38,7 +42,9 @@ describe('loadSitemapContent', () => {
     const request = fetchImpl.mock.calls[0]![0] as Request
     const url = new URL(request.url)
     expect(url.origin + url.pathname).toMatch(/^http:\/\/strapi\.internal:1337\/api\/(pages|articles|events)$/)
-    expect([...url.searchParams.keys()].some((key) => key.startsWith('populate'))).toBe(false)
+    expect([...url.searchParams.keys()].filter((key) => key.startsWith('populate'))).toEqual(['populate[metadata][fields][0]'])
+    expect(url.searchParams.get('populate[metadata][fields][0]')).toBe('noindex')
+    expect(content.articles.every((a) => !('metadata' in a))).toBe(true)
     expect(url.searchParams.getAll('fields[0]').concat(url.searchParams.getAll('fields[1]'), url.searchParams.getAll('fields[2]'))).toEqual(['slug', 'locale', 'updatedAt'])
     expect(url.searchParams.get('pagination[pageSize]')).toBe('100')
     expect(url.searchParams.has('status')).toBe(false)

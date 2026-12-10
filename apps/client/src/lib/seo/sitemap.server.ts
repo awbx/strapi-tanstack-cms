@@ -11,7 +11,8 @@ import type { SitemapContent, SitemapVersion } from './sitemap'
  * What the sitemap lists, read from Strapi and cached in memory for a few
  * minutes, so crawlers do not reach Strapi on every fetch. Published
  * versions only (REST's default status), as a visitor (no session), with
- * `fields` only and no populate: per content type and language, pages of
+ * `fields` only, plus the metadata's `noindex` flag (entries marked noindex are
+ * left out): per content type and language, pages of
  * 100 `{ documentId, slug, locale, updatedAt }`. A document's language
  * versions share its documentId, which is how they are grouped into
  * alternates (no `localizations` join needed). When Strapi cannot answer,
@@ -54,15 +55,26 @@ async function readAll(type: string, readPage: (page: number) => Promise<Page>):
   return versions
 }
 
-function pageOf(type: string, result: { data?: { data: SitemapVersion[]; meta?: { pagination?: { pageCount?: number } } }; error?: unknown; response: Response }): Page {
+/** A version with its SEO metadata's `noindex` flag (populated for this alone). */
+type IndexedVersion = SitemapVersion & { metadata?: { noindex?: boolean | null } | null }
+
+function pageOf(type: string, result: { data?: { data: IndexedVersion[]; meta?: { pagination?: { pageCount?: number } } }; error?: unknown; response: Response }): Page {
   if (!result.data) throw new Error(`GET /api/${type} answered ${result.response.status}`)
-  return { data: result.data.data, pageCount: result.data.meta?.pagination?.pageCount ?? 1 }
+  // An entry its editor marked noindex stays out of the sitemap.
+  const data = result.data.data.filter((v) => v.metadata?.noindex !== true).map(({ metadata: _, ...version }) => version)
+  return { data, pageCount: result.data.meta?.pagination?.pageCount ?? 1 }
 }
 
 async function fetchContent(fetchImpl: typeof fetch): Promise<SitemapContent> {
   const config = await loadLocaleConfig()
   const client = strapiApi(fetchImpl)
-  const query = (locale: string, page: number) => ({ fields: [...fields], locale, pagination: { page, pageSize: PAGE_SIZE } })
+  const query = (locale: string, page: number) => ({
+    fields: [...fields],
+    // Only the noindex flag of the SEO metadata, to leave those entries out.
+    populate: { metadata: { fields: ['noindex'] as const } },
+    locale,
+    pagination: { page, pageSize: PAGE_SIZE },
+  })
   const perLocale = (read: (locale: string) => Promise<SitemapVersion[]>) =>
     Promise.all(config.locales.map((l) => read(l.code))).then((lists) => lists.flat())
 
