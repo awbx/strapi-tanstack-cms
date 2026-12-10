@@ -282,3 +282,36 @@ function inline(text: string, marks: RichTextMark[] = []): RichTextNode[] {
 
   return out;
 }
+
+// ─── YouTube ──────────────────────────────────────────────────────────────────
+
+/** The `youtube` node (a custom component registered in apps/strapi/src/admin/app.tsx). */
+export const YOUTUBE_NODE = 'youtube';
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com']);
+
+/**
+ * The video id of a YouTube URL (watch?v=, youtu.be/, /embed/, /shorts/,
+ * /live/), or undefined for anything else: the site only ever embeds
+ * youtube-nocookie.com/embed/<id>, never the URL an editor typed.
+ */
+export function youtubeVideoId(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
+  const host = parsed.hostname.toLowerCase();
+  let id: string | null | undefined;
+  if (host === 'youtu.be') id = parsed.pathname.split('/')[1];
+  else if (YOUTUBE_HOSTS.has(host)) {
+    const [, kind, value] = parsed.pathname.split('/');
+    if (kind === 'watch') id = parsed.searchParams.get('v');
+    else if (['embed', 'shorts', 'live', 'v'].includes(kind ?? '')) id = value;
+  }
+  return id && YOUTUBE_ID.test(id) ? id : undefined;
+}

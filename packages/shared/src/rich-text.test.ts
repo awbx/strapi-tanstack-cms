@@ -8,6 +8,7 @@ import {
   richTextToPlainText,
   safeUrl,
   toRichTextDoc,
+  youtubeVideoId,
   type RichTextDoc,
 } from './rich-text.ts';
 
@@ -139,5 +140,34 @@ describe('richTextToPlainText', () => {
   it('joins blocks with spaces', () => {
     assert.equal(richTextToPlainText(markdownToRichText('# A\n\nB **c**\nd\n\n- e')), 'A B c d e');
     assert.equal(richTextToPlainText(null), '');
+  });
+});
+
+describe('youtubeVideoId', () => {
+  it('reads the id of YouTube URLs', () => {
+    for (const url of [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
+      'https://youtu.be/dQw4w9WgXcQ?si=x',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+      'https://m.youtube.com/shorts/dQw4w9WgXcQ',
+    ]) {
+      assert.equal(youtubeVideoId(url), 'dQw4w9WgXcQ', url);
+    }
+  });
+
+  it('refuses other hosts, schemes and ids', () => {
+    for (const url of [
+      'https://evil.com/watch?v=dQw4w9WgXcQ',
+      'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ',
+      'javascript:alert(1)//youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://www.youtube.com/watch?v=short',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ"><script>',
+      'not a url',
+      null,
+    ]) {
+      assert.equal(youtubeVideoId(url), undefined, String(url));
+    }
   });
 });
