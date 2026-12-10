@@ -67,7 +67,10 @@ function routeShape(text: string) {
     notFound: /throw notFound\(\)/.test(text),
     preview: (text.match(/usePreview\(\)|[ .]preview\)/g) ?? []).length,
     // Language: the loader's and component's, the language versions and the list's shared path.
-    lang: (text.match(/langOf\(context\)|useLocale\(\)|localizedDocument\(|sharedPage\(|links: loaderData\?\.links/g) ?? []).sort(),
+    // Head links: straight from the loader, or through seoHead (lib/utils/meta) in the hand-written ones.
+    lang: (text.match(/langOf\(context\)|useLocale\(\)|localizedDocument\(|sharedPage\(|links: loaderData\?\.links|languages: \{ links \}/g) ?? [])
+      .map((m) => (m === 'languages: { links }' ? 'links: loaderData?.links' : m))
+      .sort(),
   }
 }
 

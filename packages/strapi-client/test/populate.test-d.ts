@@ -98,6 +98,8 @@ describe("populate", () => {
       metaDescription: string;
       twitterCardType: "summary" | "summary_large_image" | "app" | "player";
       twitterUsername: string | null;
+      noindex: boolean;
+      canonicalUrl: string | null;
     } | null>();
     // @ts-expect-error metadata.shareImage is one level deeper
     article.metadata?.shareImage;
