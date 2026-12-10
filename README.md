@@ -291,7 +291,8 @@ What each service reads there:
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
-  served.
+  served. `SITE_URL` and `SITE_INDEXING=true` on production only, see
+  [Sitemap and robots](#️-sitemap-and-robots).
 - Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
   the registry, under the image's accessories, and uploaded to Dependency-Track
   (project `dev-team/cms-<app>`, version the environment):
@@ -394,6 +395,32 @@ admin and it shows up in the language switch within five minutes.
   behind a proxy).
 - UI strings (buttons, labels) are English: the client has no string
   translation system.
+
+## 🗺️ Sitemap and robots
+
+The client serves both (`apps/client/src/lib/seo`, routes `sitemap[.]xml.ts`
+and `robots[.]txt.ts`).
+
+- **`/sitemap.xml`**: one file (not an index; a site this size stays far below
+  the 50,000 URLs and 50 MB per file, and past 50,000 the list is cut with a
+  warning in the log). It lists every published language version of the pages
+  (home at `/`), articles and events, plus `/articles` and `/events` in each
+  locale, at the same URLs as the pages' canonicals: default locale unprefixed,
+  others under `/fr/...`. Each URL has `<lastmod>` (its `updatedAt`; a list's is
+  its newest item's) and `xhtml:link rel="alternate" hreflang` for each
+  translation plus `x-default`. Drafts, pages under `/auth`, `/account`,
+  `/requests`, `/api` and slugs the page route cannot serve are left out. Strapi
+  is read as a visitor with `fields` only (`slug`, `locale`, `updatedAt`), 100
+  per request, per type and locale, and kept in memory for 5 minutes (stale
+  content is served if Strapi is down; 503 before any).
+- **`/robots.txt`**: with `SITE_INDEXING=true` and `SITE_URL` set (client,
+  runtime), it allows all but `/auth`, `/account`, `/requests` and `/api`
+  (which includes preview) and ends with `Sitemap: ${SITE_URL}/sitemap.xml`.
+  Otherwise (staging, dev, the default) it is `Disallow: /` and every page
+  carries `<meta name="robots" content="noindex">`, so a linked staging site is
+  not indexed either. Set it on the production deployment only
+  (`deploy/the platform/cms.yaml` does). `NODE_ENV` does not decide
+  it: every image runs with `NODE_ENV=production`.
 
 ## 📰 Related articles
 
