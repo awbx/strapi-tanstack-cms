@@ -77,6 +77,12 @@ export default ({ env }: { env: any }) => {
       enabled: true,
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'dashboard-stats'),
     },
+    // Scheduled publish / unpublish per entry and locale (edit-view panel),
+    // run by Strapi cron (server.cron.enabled), once across replicas.
+    'publish-schedule': {
+      enabled: true,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'publish-schedule'),
+    },
     sentry: sentryConfig(process.env),
     // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
     // stored as Tiptap JSON. A field picks its preset in schema.json

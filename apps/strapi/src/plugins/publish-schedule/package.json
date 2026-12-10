@@ -1,0 +1,17 @@
+{
+  "name": "publish-schedule",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Scheduled publish and unpublish per entry and locale, run by Strapi cron once across replicas",
+  "exports": {
+    "./strapi-admin": {
+      "import": "./admin/src/index.ts"
+    }
+  },
+  "strapi": {
+    "name": "publish-schedule",
+    "displayName": "Scheduled publishing",
+    "description": "Publish at / Unpublish at on the edit view, per locale",
+    "kind": "plugin"
+  }
+}
