@@ -819,7 +819,8 @@ job every minute retries what is due, with exponential backoff (1 min,
 doubling, capped at 6 h, 10 % jitter) up to `NEWSLETTER_SYNC_MAX_ATTEMPTS`
 (8). The last error is kept in **syncError**, `lastSyncedAt` and the
 provider's id once it works. A 4xx other than 429 is not retried. The cron
-runs on every replica; the calls are idempotent.
+runs on every replica (the calls are idempotent); `NEWSLETTER_CRON=false` or
+`CRON_ENABLED=false` stops it on a process.
 
 **Webhooks.** Point the provider's unsubscribe and bounce notifications at
 `${PUBLIC_URL}/api/newsletter/webhooks/<provider>?secret=<NEWSLETTER_WEBHOOK_SECRET>`
