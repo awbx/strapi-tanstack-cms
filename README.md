@@ -701,6 +701,27 @@ commit. Existing databases keep the `workflow_example_*` tables: drop them
 once the data is no longer needed.
 <!-- workflow-example:end -->
 
+## 🤖 MCP server
+
+Strapi's [MCP server](https://docs.strapi.io/cms/features/strapi-mcp-server)
+lets AI clients (Claude Code, Cursor, Claude Desktop) list, read, create and
+edit content and media. It is off unless `STRAPI_MCP_ENABLED=true` in
+Strapi's env (`config/server.ts`; timeouts `STRAPI_MCP_CONNECT_TIMEOUT_MS`,
+`STRAPI_MCP_REQUEST_TIMEOUT_MS`).
+
+1. In the admin, Settings → Admin tokens: make a token per AI client, with
+   the fewest permissions that do the job (read-only if it only reads). The
+   client sees only the tools its token allows.
+2. Point the client at `POST <strapi url>/mcp` with that token:
+
+   ```sh
+   claude mcp add strapi --transport http http://localhost:1337/mcp \
+     -H "Authorization: Bearer <admin token>"
+   ```
+
+Media deletes through MCP are permanent (they dry-run unless told not to).
+Writes land in Content History under the token's owner.
+
 ## 🔐 Admin SSO (OIDC)
 
 The Strapi admin can sign in through any OpenID Connect provider (Microsoft
