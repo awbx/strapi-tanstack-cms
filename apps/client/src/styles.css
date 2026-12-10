@@ -26,6 +26,7 @@ code {
    * palette values, so a project rebrands by editing :root and .dark only.
    */
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-progress: var(--progress);
   --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -124,6 +125,8 @@ code {
   --sidebar-accent-foreground: oklch(0.42 0.13 33);
   --sidebar-border: oklch(0.9 0.012 80);
   --sidebar-ring: oklch(0.6 0.2 33);
+  /* The top loading bar: amber, apart from the brand vermilion. */
+  --progress: oklch(0.8 0.16 80);
 }
 
 .dark {
@@ -158,6 +161,7 @@ code {
   --sidebar-accent-foreground: oklch(0.92 0.04 45);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.68 0.19 35);
+  --progress: oklch(0.83 0.15 85);
 }
 
 @layer base {

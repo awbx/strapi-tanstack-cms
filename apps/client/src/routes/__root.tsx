@@ -16,6 +16,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { authClient } from "@/lib/auth/client";
 import { PreviewBanner } from "@/components/preview-banner";
 import { previewQueries } from "@/lib/preview/queries";
+import { TopLoader } from "@/components/layout/top-loader";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -100,6 +101,7 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
+        <TopLoader />
         <NuqsAdapter>
           <PreviewBanner />
 
