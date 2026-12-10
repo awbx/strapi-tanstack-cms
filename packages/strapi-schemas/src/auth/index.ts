@@ -150,6 +150,118 @@ export const phoneLinkSchema = z.object({
 });
 export type PhoneLink = z.infer<typeof phoneLinkSchema>;
 
+// ─── Profile (`PUT /auth/profile`, the complete-your-profile flow) ────────────
+
+/**
+ * The user's profile: the fields `PUT /auth/profile` (auth-extras) takes, the
+ * steps of the client's "complete your profile" flow, and what must hold for
+ * the profile to count as complete. Strapi's user schema extension reads the
+ * option lists from here too, so the three never disagree.
+ *
+ * Forms hold `''` for an empty optional text or select; the server stores it
+ * as null (no transforms here, see the top of this file).
+ */
+
+/** The site's locales (Strapi i18n): the language the user reads Acme in. */
+export const PROFILE_LANGUAGES = ['en', 'fr', 'uk'] as const;
+export type ProfileLanguage = (typeof PROFILE_LANGUAGES)[number];
+
+/** Team sizes. Identifiers, not ranges: Strapi enumerations become GraphQL enums. */
+export const TEAM_SIZES = ['solo', 'small', 'medium', 'large', 'enterprise'] as const;
+export type TeamSize = (typeof TEAM_SIZES)[number];
+
+/** Interests: the slugs of the article and event categories. */
+export const PROFILE_INTERESTS = ['technology', 'business', 'community'] as const;
+export type ProfileInterest = (typeof PROFILE_INTERESTS)[number];
+
+const personName = (label: string) =>
+  z
+    .string()
+    .max(60, `${label} is at most 60 characters`)
+    .regex(/\S/, `Enter your ${label.toLowerCase()}`);
+
+/** Same bounds as sign-up; uniqueness is checked by the server. */
+export const profileUsernameSchema = z
+  .string()
+  .min(3, 'At least 3 characters')
+  .max(100, 'At most 100 characters')
+  .regex(/^\S(.*\S)?$/, 'No spaces at the start or end');
+
+const optionalText = (max: number) => z.string().max(max, `At most ${max} characters`);
+
+/** Step 1, required: who you are. */
+export const profileAboutSchema = z.object({
+  firstName: personName('First name'),
+  lastName: personName('Last name'),
+  username: profileUsernameSchema,
+});
+export type ProfileAbout = z.infer<typeof profileAboutSchema>;
+
+/** Step 2, optional: where you work. */
+export const profileWorkSchema = z.object({
+  jobTitle: optionalText(100),
+  company: optionalText(100),
+  teamSize: z.union([z.enum(TEAM_SIZES), z.literal('')]),
+});
+export type ProfileWork = z.infer<typeof profileWorkSchema>;
+
+/** Step 3: language (required), newsletter and interests. */
+export const profilePreferencesSchema = z.object({
+  language: z.enum(PROFILE_LANGUAGES, 'Choose a language'),
+  newsletter: z.boolean(),
+  interests: z.array(z.enum(PROFILE_INTERESTS)).max(PROFILE_INTERESTS.length),
+});
+export type ProfilePreferences = z.infer<typeof profilePreferencesSchema>;
+
+/** Every step's fields, as the forms hold them. */
+export const profileFormSchema = profileAboutSchema.extend(profileWorkSchema.shape).extend(profilePreferencesSchema.shape);
+export type ProfileForm = z.infer<typeof profileFormSchema>;
+
+/** What a complete profile has: the required fields of every step. */
+export const profileCompleteSchema = profileAboutSchema.extend({ language: profilePreferencesSchema.shape.language });
+
+/**
+ * `PUT /auth/profile` (signed in): any subset of the profile fields, nothing
+ * else (strict: role, email, confirmed, blocked, provider… are refused, not
+ * ignored). `complete: true` asks the server to mark the profile complete;
+ * it does only when the stored profile, with this update, passes
+ * `profileCompleteSchema`.
+ */
+export const profileUpdateSchema = z.strictObject({
+  firstName: profileAboutSchema.shape.firstName.optional(),
+  lastName: profileAboutSchema.shape.lastName.optional(),
+  username: profileUsernameSchema.optional(),
+  jobTitle: profileWorkSchema.shape.jobTitle.nullable().optional(),
+  company: profileWorkSchema.shape.company.nullable().optional(),
+  teamSize: profileWorkSchema.shape.teamSize.nullable().optional(),
+  language: profilePreferencesSchema.shape.language.optional(),
+  newsletter: z.boolean().optional(),
+  interests: profilePreferencesSchema.shape.interests.optional(),
+  complete: z.boolean().optional(),
+});
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+/**
+ * The profile as the session carries it (`GET /auth/me`, `PUT /auth/profile`).
+ * Private on the user model, so `/users/me` and relations never show them.
+ */
+export const profileFieldsSchema = z.object({
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  jobTitle: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  teamSize: z.enum(TEAM_SIZES).nullable().optional(),
+  language: z.enum(PROFILE_LANGUAGES).nullable().optional(),
+  newsletter: z.boolean().nullable().optional(),
+  interests: z.array(z.string()).nullable().optional(),
+  /** Set by the server when the last step is submitted with every required field. */
+  profileCompletedAt: z.string().nullable().optional(),
+});
+export type ProfileFields = z.infer<typeof profileFieldsSchema>;
+
+/** The profile attributes of the user, as stored (`profileCompletedAt` is server-set). */
+export const PROFILE_FIELDS = Object.keys(profileFieldsSchema.shape) as Array<keyof ProfileFields>;
+
 // ─── Responses ────────────────────────────────────────────────────────────────
 
 export const authRoleSchema = z.object({
@@ -200,9 +312,11 @@ export const sessionRoleSchema = z.object({
 export type SessionRole = z.infer<typeof sessionRoleSchema>;
 
 /** The signed-in user with its role (`GET /auth/me`), without granting `role.find`. */
-export const sessionUserSchema = authUserSchema.omit({ role: true }).extend({
-  role: sessionRoleSchema.nullable(),
-});
+export const sessionUserSchema = authUserSchema
+  .omit({ role: true })
+  .extend(profileFieldsSchema.shape)
+  .extend({ role: sessionRoleSchema.nullable() });
+export type SessionUserData = z.infer<typeof sessionUserSchema>;
 
 /** `GET /auth/me` (signed in): the session's user. */
 export const authMeResponseSchema = z.object({ user: sessionUserSchema });
