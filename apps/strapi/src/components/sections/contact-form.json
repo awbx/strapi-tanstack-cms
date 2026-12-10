@@ -1,0 +1,33 @@
+{
+  "collectionName": "components_sections_contact_forms",
+  "info": {
+    "displayName": "Contact form",
+    "icon": "envelop",
+    "description": "A form visitors send a message with; messages land in Contact messages"
+  },
+  "options": {},
+  "attributes": {
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "text"
+    },
+    "successMessage": {
+      "type": "text"
+    },
+    "consentLabel": {
+      "type": "string"
+    },
+    "privacyLinkLabel": {
+      "type": "string"
+    },
+    "privacyPath": {
+      "type": "string",
+      "regex": "^/[^\\s]*$"
+    },
+    "submitLabel": {
+      "type": "string"
+    }
+  }
+}

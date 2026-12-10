@@ -359,6 +359,16 @@
           "content": "# Get in touch\n\nWhether you have a question about plans, need a hand getting started or want to see Acme with your own team, write to us. A real person answers within one working day.\n\n## Write to us\n\n* Sales: [sales@acme.example](mailto:sales@acme.example)\n* Support: [support@acme.example](mailto:support@acme.example)\n* Press: [press@acme.example](mailto:press@acme.example)\n\n## Visit us\n\nAcme, Inc.\n12 rue de l'Exemple\n__92210__ **Saint-Cloud**, *France*\n\nOur studio is open Monday to Friday, 9:00 to 18:00. Drop by for a coffee, just let us know you are coming."
         },
         {
+          "__component": "sections.contact-form",
+          "title": "Send us a message",
+          "description": "Tell us a little about what you need and we will get back to you within one working day.",
+          "successMessage": "Thank you, your message is on its way. We will answer within one working day.",
+          "consentLabel": "I agree that Acme keeps my message and contact details to answer me.",
+          "privacyLinkLabel": "Read our privacy notice",
+          "privacyPath": "/privacy",
+          "submitLabel": "Send message"
+        },
+        {
           "__component": "sections.bottom-actions",
           "title": "Prefer to talk it through?",
           "buttons": [
@@ -375,6 +385,25 @@
               "type": "secondary"
             }
           ]
+        }
+      ]
+    },
+    {
+      "slug": "privacy",
+      "locale": "en",
+      "shortName": "Privacy",
+      "publishedAt": "2021-10-22T08:11:55.490Z",
+      "metadata": {
+        "metaTitle": "Privacy",
+        "metaDescription": "How Acme handles the details you send us.",
+        "twitterCardType": "summary",
+        "twitterUsername": null,
+        "shareImage": null
+      },
+      "contentSections": [
+        {
+          "__component": "sections.rich-text",
+          "content": "# Privacy\n\nThis page explains what Acme does with the details you send us.\n\n## The contact form\n\nWhen you write to us, we keep your name, email address, company, subject and message so we can answer you, along with the page you wrote from. To protect the form from abuse we also keep a one-way fingerprint of your IP address (never the address itself) and the name of your browser. We do not use any of it for marketing.\n\nWe keep messages as long as we need them to follow up on your request, then delete them. To see, correct or delete what we hold about you, write to [privacy@acme.example](mailto:privacy@acme.example)."
         }
       ]
     }

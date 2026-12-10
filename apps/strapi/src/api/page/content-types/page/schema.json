@@ -48,7 +48,8 @@
         "sections.pricing",
         "sections.lead-form",
         "sections.articles-section",
-        "sections.events-section"
+        "sections.events-section",
+        "sections.contact-form"
       ],
       "pluginOptions": {
         "i18n": {
