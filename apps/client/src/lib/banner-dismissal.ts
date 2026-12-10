@@ -15,9 +15,13 @@ export interface BannerContent {
   type?: string | null
 }
 
-/** The announcements worth showing: those with some text. */
-export function visibleAnnouncements<T extends BannerContent>(items: readonly T[] | null | undefined): T[] {
-  return (items ?? []).filter((item) => !!item.text?.trim())
+/**
+ * The announcements worth showing: those with some text. A single object (a
+ * Strapi still on the schema before the list, e.g. mid-deploy) counts as one.
+ */
+export function visibleAnnouncements<T extends BannerContent>(items: readonly T[] | T | null | undefined): T[] {
+  const list: readonly T[] = Array.isArray(items) ? items : items ? [items as T] : []
+  return list.filter((item) => !!item.text?.trim())
 }
 
 /** FNV-1a (32-bit) of the shown announcements' types and texts (links included), base 36. */

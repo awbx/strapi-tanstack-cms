@@ -11,6 +11,8 @@ describe('visibleAnnouncements', () => {
   it('skips announcements without text', () => {
     expect(visibleAnnouncements([{ text: '', type: 'info' }, { text: '  \n ', type: 'alert' }, { text: null, type: 'info' }, items[0]])).toEqual([items[0]])
     expect(visibleAnnouncements(null)).toEqual([])
+    // The single component of the schema before the list.
+    expect(visibleAnnouncements(items[0])).toEqual([items[0]])
   })
 })
 
