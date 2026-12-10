@@ -24,7 +24,7 @@ const hasDocument = (body: unknown) => {
 }
 
 /** A 404 from Strapi (a single type without that locale). */
-const isNotFound = (error: unknown) => (error as { error?: { status?: number } } | null)?.error?.status === 404
+export const isStrapiNotFound = (error: unknown) => (error as { error?: { status?: number } } | null)?.error?.status === 404
 
 /**
  * `make(locale)`'s query, falling back to `make(defaultLocale)` when Strapi
@@ -42,7 +42,7 @@ export function withLocaleFallback<O extends DetailOptions>(make: (locale: strin
       const body = await run(primary, context)
       if (hasDocument(body)) return body
     } catch (error) {
-      if (!isNotFound(error)) throw error
+      if (!isStrapiNotFound(error)) throw error
     }
     return run(fallback, context)
   }
