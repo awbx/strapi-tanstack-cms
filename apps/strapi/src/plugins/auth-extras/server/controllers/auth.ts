@@ -5,12 +5,14 @@ import {
   phoneLinkSchema,
   phoneSendOtpSchema,
   phoneVerifySchema,
+  profileUpdateSchema,
   type MagicLinkLink,
   type MagicLinkSend,
   type MagicLinkVerify,
   type PhoneLink,
   type PhoneSendOtp,
   type PhoneVerify,
+  type ProfileUpdate,
 } from '@cms/strapi-schemas/auth';
 import { errors } from '@strapi/utils';
 
@@ -138,6 +140,18 @@ export default ({ strapi }: { strapi: any }) => {
     /** GET /auth/me (signed in) -> { user } with `role: { type, name } | null` */
     async me(ctx: Ctx) {
       const current = requireUser(ctx);
+      ctx.body = { user: await session().sessionUser(current.id, ctx) };
+    },
+
+    /**
+     * PUT /auth/profile (signed in) -> { user } like /auth/me. Only the
+     * caller's own profile fields: the body is parsed strictly, so role,
+     * email, confirmed, blocked, provider or an id are a 400.
+     */
+    async updateProfile(ctx: Ctx) {
+      const current = requireUser(ctx);
+      const body = parseBody<ProfileUpdate>(profileUpdateSchema, ctx.request.body);
+      await getService('profile').update(current.id, body);
       ctx.body = { user: await session().sessionUser(current.id, ctx) };
     },
 
