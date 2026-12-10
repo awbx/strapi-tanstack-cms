@@ -732,6 +732,142 @@ types that exist when the roles are first created, so a database older than
 this feature needs Settings > Administration panel > Roles > Editor > Contact
 message (Read, Update) for editors to see messages.
 
+## 📬 Newsletter
+
+Visitors subscribe with their email from a **Newsletter signup** section
+(`sections.newsletter-signup`: title, text, button label, success text; the
+seed puts one on the home page) or the compact form in the footer (Global >
+footer: `newsletterEnabled`, `newsletterTitle`, `newsletterText`; seeded on).
+The older **Lead form** section subscribes the same way. Signed-in users have
+the **Newsletter** switch of their profile. Subscribers live in Strapi as
+**Newsletter subscriber** entries (Content Manager, not localized), and can be
+copied to a newsletter provider that sends the newsletters. On by default:
+`FEATURES.newsletter` in `packages/shared/src/features.ts`, overridden by
+`CMS_FEATURES_NEWSLETTER=0|1` (Strapi at boot, the client at build).
+
+### The flow (double opt-in)
+
+1. The form (`apps/client/src/components/newsletter/newsletter-form.tsx`)
+   checks the address with the shared schema (`@cms/strapi-schemas/newsletter`)
+   and posts it with the typed `$api` mutation: `POST /api/newsletter/subscribe`
+   (through the BFF proxy) with the page's locale, the form's source and the
+   consent sentence it showed.
+2. Strapi applies the contact form's defences (honeypot, fill time, optional
+   Turnstile, rate limits, see below), stores or refreshes a **pending**
+   subscriber and emails a confirmation link (English or French, by the
+   page's locale). It answers the **same** 200 and message for a new, pending
+   or already subscribed address, so the form cannot reveal who is
+   subscribed. An address already subscribed gets nothing; a pending one at
+   most one email per `NEWSLETTER_EMAIL_COOLDOWN_SECONDS` (5 min).
+3. The link, `${CLIENT_URL}[/fr]/newsletter/confirm?token=…`, is valid 48 h
+   (`NEWSLETTER_CONFIRM_TTL_HOURS`) and only for the latest sign-up. The
+   site confirms it with `GET /api/newsletter/confirm` and redirects to
+   `/newsletter/confirmed`, or `/newsletter/error?reason=expired|invalid`.
+   The subscriber is **subscribed**, queued for the provider, and gets a
+   welcome email if `NEWSLETTER_SEND_WELCOME=true`.
+4. Every email Strapi sends for the newsletter carries
+   `List-Unsubscribe: <${CLIENT_URL}/api/newsletter/unsubscribe?token=…>` and
+   `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), plus an
+   unsubscribe link in the text.
+   - Mail clients' own unsubscribe button POSTs `List-Unsubscribe=One-Click`
+     to that URL; the site relays it to Strapi
+     (`POST /api/newsletter/unsubscribe?token=`). Done, no page.
+   - A person following the link in the email lands on
+     `/newsletter/unsubscribe?token=…`, which only shows a **button**: opening
+     the link (a mail scanner, a preview) changes nothing. The button posts
+     the token; then `/newsletter/unsubscribed`. A GET of the one-click URL
+     is sent there too.
+   - The unsubscribe token never expires; it dies with the subscriber.
+
+Signing up again after unsubscribing (or a bounce) goes through a new
+confirmation. Tokens are HMAC-SHA256 signatures of the subscriber's document
+id (`NEWSLETTER_TOKEN_SECRET`, else a key derived from `APP_KEYS`): nothing
+is stored, and changing the key breaks every link already sent. The
+newsletter pages are `noindex`, send no referrer, and are the same for every
+visitor (nothing personal in cached HTML; the form's state lives in the
+browser).
+
+**Signed-in users.** The profile switch (`PUT /auth/profile`) goes through
+the same service: on, an address the user already confirmed (sign-up
+confirmation, magic link, trusted OAuth) is subscribed at once, other
+addresses get the confirmation email; off, unsubscribed. The user's
+`newsletter` field follows the subscriber both ways: true while pending or
+subscribed, false once unsubscribed, bounced, deleted or purged (also when an
+editor changes the status). Phone-only accounts (no real address) keep the
+switch on their profile only. At boot, users with `newsletter: true` and no
+subscriber yet are migrated once: confirmed addresses become subscribed
+(consent version `migrated`), others pending without an email.
+
+### Providers
+
+`NEWSLETTER_PROVIDER` picks where confirmed subscribers are copied
+(`apps/strapi/src/utils/newsletter/providers.ts`, plain `fetch` on the
+official HTTP APIs, no SDK):
+
+| Provider | Variables | What sync does |
+| --- | --- | --- |
+| `none` (default) | | Nothing: subscribers stay in Strapi. Export them with **Export CSV** on the subscriber list. |
+| `brevo` | `NEWSLETTER_BREVO_API_KEY`, `NEWSLETTER_BREVO_LIST_ID` | `POST /v3/contacts` on the list (`updateEnabled`); unsubscribe unlinks the list; delete removes the contact. |
+| `listmonk` (self-hosted) | `NEWSLETTER_LISTMONK_URL`, `NEWSLETTER_LISTMONK_USER`, `NEWSLETTER_LISTMONK_TOKEN` (an API user), `NEWSLETTER_LISTMONK_LIST_ID` | Creates the subscriber preconfirmed on the list (or adds the list), unsubscribes from the list, deletes by id. |
+| `mailchimp` | `NEWSLETTER_MAILCHIMP_API_KEY` (`…-us21`), `NEWSLETTER_MAILCHIMP_LIST_ID` | `PUT /lists/{id}/members/{md5}` subscribed/unsubscribed; `delete-permanent`. |
+| `resend` | `NEWSLETTER_RESEND_API_KEY`, `NEWSLETTER_RESEND_AUDIENCE_ID` | Audience contact created, `unsubscribed` flag patched, deleted. |
+
+A missing variable for the chosen provider stops Strapi at boot. A confirm or
+unsubscribe queues the subscriber (`syncPending`) and tries at once; a cron
+job every minute retries what is due, with exponential backoff (1 min,
+doubling, capped at 6 h, 10 % jitter) up to `NEWSLETTER_SYNC_MAX_ATTEMPTS`
+(8). The last error is kept in **syncError**, `lastSyncedAt` and the
+provider's id once it works. A 4xx other than 429 is not retried. The cron
+runs on every replica; the calls are idempotent.
+
+**Webhooks.** Point the provider's unsubscribe and bounce notifications at
+`${PUBLIC_URL}/api/newsletter/webhooks/<provider>?secret=<NEWSLETTER_WEBHOOK_SECRET>`
+(the secret may also come as `X-Webhook-Secret` or `Authorization: Bearer`).
+Brevo and listmonk send `{ event, email }` (alone or in an array; `unsubscribe*`
+and `hard_bounce`/`spam`/`blocked` are read), Mailchimp its form post
+(`unsubscribe`, `cleaned`; it checks the URL with a GET first), Resend
+`contact.updated` and `email.bounced`/`email.complained`. The subscriber
+becomes unsubscribed or bounced, without syncing back. Without
+`NEWSLETTER_WEBHOOK_SECRET` webhooks are refused.
+
+### Spam and rate limits
+
+| | Default | |
+| --- | --- | --- |
+| Attempts per IP | 20 per 10 minutes (`NEWSLETTER_RATE_LIMIT_ATTEMPTS_MAX`) | every request, this replica's memory: 429 |
+| Sign-ups per IP | 5 per 10 minutes (`NEWSLETTER_RATE_LIMIT_IP_MAX`, `_IP_WINDOW`) | subscribers requested from that IP hash (database): 429 with `Retry-After` |
+| Per address | one confirmation per 5 minutes (`NEWSLETTER_EMAIL_COOLDOWN_SECONDS`) | silently skipped, same answer |
+| Honeypot, fill time | `website` field, `NEWSLETTER_MIN_FILL_SECONDS` (2) | dropped: nothing stored or sent, same answer |
+| Turnstile | `TURNSTILE_SECRET_KEY` / `PUBLIC_TURNSTILE_SITE_KEY` | as the contact form |
+
+The IP is hashed like the contact form's (`CONTACT_IP_SALT`, else
+`APP_KEYS`; see *Client IP* above). The subscribe body is limited to 16 KB.
+
+### GDPR: what is stored, for how long
+
+Per subscriber: the address (lowercase), status, source (`footer`,
+`section`, `profile`, `admin`), locale, the consent sentence shown and its
+version (`NEWSLETTER_CONSENT_VERSION`), requestedAt / confirmedAt /
+unsubscribedAt, a keyed hash of the IP of the last sign-up (never the IP),
+the linked user if any, and the provider's id with the sync state.
+
+- **Unconfirmed sign-ups** are deleted after 30 days
+  (`NEWSLETTER_PENDING_RETENTION_DAYS`, daily cron at 03:17).
+- **Unsubscribed and bounced** subscribers are kept as the record of the
+  opt-out (so they are not mailed again by mistake) until an editor deletes
+  them.
+- **Erasure**: deleting a subscriber in the Content Manager (one or in bulk)
+  also deletes the contact at the provider; a failure there is logged
+  (erase it by hand then).
+- **Export**: **Export CSV** on the subscriber list
+  (`GET /admin/newsletter-subscribers/export.csv`, admins who may read
+  subscribers), formulas neutralized for spreadsheets.
+
+No Content API route reads subscribers, and they are out of GraphQL. The
+Users widget of the admin homepage shows subscribed and pending counts.
+Existing databases: give editors Settings > Roles > Editor > Newsletter
+subscriber if they should see the list.
+
 <!-- workflow-example:begin -->
 ## 🧾 Example workflow (request approval)
 
