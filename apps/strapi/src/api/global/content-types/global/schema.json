@@ -47,7 +47,7 @@
     },
     "notificationBanner": {
       "type": "component",
-      "repeatable": false,
+      "repeatable": true,
       "component": "elements.notification-banner",
       "pluginOptions": {
         "i18n": {

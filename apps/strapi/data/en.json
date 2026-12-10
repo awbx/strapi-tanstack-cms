@@ -9,10 +9,20 @@
       "twitterUsername": "acme",
       "shareImage": null
     },
-    "notificationBanner": {
-      "text": "New: Acme events are live. Join us at a meetup near you this spring.",
-      "type": "info"
-    },
+    "notificationBanner": [
+      {
+        "text": "Acme events are live: join a spring meetup near you. [See the dates](/events)",
+        "type": "info"
+      },
+      {
+        "text": "New on the journal: how small teams plan a calmer quarter. [Read the articles](/articles)",
+        "type": "info"
+      },
+      {
+        "text": "Team plans are 20% off when billed yearly, until the end of the month. [Compare plans](/pricing)",
+        "type": "warning"
+      }
+    ],
     "navbar": {
       "links": [
         {

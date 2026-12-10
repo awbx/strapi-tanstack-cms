@@ -9,10 +9,20 @@
       "twitterUsername": "acme",
       "shareImage": null
     },
-    "notificationBanner": {
-      "text": "Nouveau : les événements Acme sont en ligne. Retrouvez-nous lors d’une rencontre près de chez vous ce printemps.",
-      "type": "info"
-    },
+    "notificationBanner": [
+      {
+        "text": "Les événements Acme sont en ligne : retrouvez-nous lors d’une rencontre près de chez vous ce printemps. [Voir les dates](/events)",
+        "type": "info"
+      },
+      {
+        "text": "Nouveau dans le journal : comment les petites équipes préparent un trimestre plus serein. [Lire les articles](/articles)",
+        "type": "info"
+      },
+      {
+        "text": "Les offres Équipe sont à -20 % en facturation annuelle, jusqu’à la fin du mois. [Comparer les offres](/pricing)",
+        "type": "warning"
+      }
+    ],
     "navbar": {
       "links": [
         {

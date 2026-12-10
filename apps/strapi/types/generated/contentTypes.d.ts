@@ -784,7 +784,7 @@ export interface ApiGlobalGlobal extends Struct.SingleTypeSchema {
       }>;
     notificationBanner: Schema.Attribute.Component<
       'elements.notification-banner',
-      false
+      true
     > &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

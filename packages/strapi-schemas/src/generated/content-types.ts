@@ -257,7 +257,7 @@ export const globalSchema = z.object({
   metadata: metaMetadataSchema.optional(),
   metaTitleSuffix: z.string().min(1),
   favicon: z.number().int().optional(),
-  notificationBanner: elementsNotificationBannerSchema.optional(),
+  notificationBanner: z.array(elementsNotificationBannerSchema).optional(),
   navbar: layoutNavbarSchema.optional(),
   footer: layoutFooterSchema.optional(),
 });
