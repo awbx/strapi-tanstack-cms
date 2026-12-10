@@ -16,7 +16,8 @@ async function registerAdminActions(strapi: Strapi) {
 /**
  * Editors get both actions once, the first time the plugin boots (Super Admin
  * has every action anyway). Not on later boots: a role edited in the admin
- * keeps its edits.
+ * keeps its edits. Runs after every bootstrap: on a new database the admin
+ * creates its default roles after the plugins bootstrap.
  */
 async function grantEditors(strapi: Strapi) {
   const store = strapi.store({ type: 'plugin', name: PLUGIN });
@@ -77,7 +78,7 @@ function registerE2ERoutes(strapi: Strapi) {
 
 export default async ({ strapi }: { strapi: Strapi }) => {
   await registerAdminActions(strapi);
-  await grantEditors(strapi);
+  strapi.hook('strapi::app.afterBootstrap').register(() => grantEditors(strapi));
   await grantRouteActions(strapi);
   if (getConfig().seed) await seed(strapi);
   registerE2ERoutes(strapi);

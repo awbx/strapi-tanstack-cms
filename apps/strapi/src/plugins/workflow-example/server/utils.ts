@@ -30,11 +30,22 @@ export interface FieldError {
   message: string;
 }
 
-/** 400 like Strapi's own validators: `details.errors[]` with `path` relative to `data`. */
-export const fieldErrors = (issues: ReadonlyArray<FieldError>, message = 'Invalid request') =>
-  new errors.ValidationError(message, {
-    errors: issues.map((issue) => ({ path: issue.path.map(String), message: issue.message, name: 'ValidationError' })),
+/**
+ * 400 like Strapi's own validators: `details.errors[]` with `path` relative to
+ * `data`, one (the first) message per field.
+ */
+export const fieldErrors = (issues: ReadonlyArray<FieldError>, message = 'Invalid request') => {
+  const seen = new Set<string>();
+  const unique = issues.filter((issue) => {
+    const key = issue.path.join('.');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
+  return new errors.ValidationError(message, {
+    errors: unique.map((issue) => ({ path: issue.path.map(String), message: issue.message, name: 'ValidationError' })),
+  });
+};
 
 /** zod parse of `{ data }`, issues reported relative to `data`. */
 export const parseData = <T>(

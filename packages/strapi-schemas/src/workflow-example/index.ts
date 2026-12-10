@@ -116,8 +116,8 @@ const description = z
 
 const neededOn = z
   .string()
-  .regex(ISO_DATE, { error: 'Pick a date' })
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), { error: 'Pick a valid date' })
+  .regex(ISO_DATE, { error: 'Pick a date', abort: true })
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), { error: 'Pick a valid date', abort: true })
   .refine((value) => value >= earliestNeededOn(), { error: 'The date must be today or later' });
 
 export const requestItemInputSchema = z.strictObject({
@@ -208,16 +208,18 @@ const requestFieldsSchema = z.strictObject({
  * requests at least one item (and no location is asked for).
  */
 function kindRules(value: { kind?: RequestKind; location?: string | null; items?: unknown[] }, ctx: z.RefinementCtx) {
+  if (!value || typeof value !== 'object') return;
   if ((value.kind === 'room' || value.kind === 'event') && !value.location) {
     ctx.addIssue({ code: 'custom', path: ['location'], message: 'Choose a location' });
   }
-  if (value.kind === 'equipment' && !value.items?.length) {
+  if (value.kind === 'equipment' && !(Array.isArray(value.items) && value.items.length)) {
     ctx.addIssue({ code: 'custom', path: ['items'], message: 'Add at least one item' });
   }
 }
 
 /** A complete request, as `POST /requests/:documentId/submit` checks it. */
-export const requestInputSchema = requestFieldsSchema.superRefine(kindRules);
+// `when`: also checked when a field fails, so the user sees every problem at once.
+export const requestInputSchema = requestFieldsSchema.superRefine(kindRules, { when: () => true });
 export type RequestInput = z.infer<typeof requestFieldsSchema>;
 
 /** A draft: every field optional, those present valid. `kind` is required to create one. */
