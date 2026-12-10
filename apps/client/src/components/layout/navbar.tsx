@@ -32,6 +32,8 @@ const linkStyles = {
     'flex items-center justify-between border-b border-border/70 py-4 font-display text-2xl font-medium tracking-tight transition-colors hover:text-primary',
     'data-[status=active]:text-primary',
     focusRing,
+    // Square ends for the row's hairline; the focus ring follows.
+    'rounded-none',
   ),
 }
 
