@@ -23,7 +23,9 @@
       "required": false
     },
     "smallTextWithLink": {
-      "type": "richtext"
+      "type": "customField",
+      "customField": "plugin::tiptap-editor.RichText",
+      "options": { "preset": "inline" }
     },
     "buttons": {
       "type": "component",

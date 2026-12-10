@@ -6,6 +6,7 @@ import fr from '../data/fr.json';
 import { leadFormSubmissions } from '../data/lead-form-submissions.json';
 import articles from '../data/articles.json';
 import events from '../data/events.json';
+import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -121,6 +122,13 @@ interface EventSeed extends SeedData {
 // ─── Bootstrap entry point ─────────────────────────────────────────────────────
 
 export async function bootstrap() {
+  // Markdown left from Strapi's richtext fields -> Tiptap JSON (once per value).
+  try {
+    await migrateRichText(strapi.db.connection, richTextColumns(strapi), (message) => console.log(`[rich-text] ${message}`));
+  } catch (error) {
+    console.error('[rich-text] Converting Markdown values failed:', error);
+  }
+
   // `pnpm cms-types` (openapi generate) and the integration tests boot Strapi without seeding.
   if (['1', 'true'].includes(process.env.SKIP_SEED ?? '')) {
     console.log('[seed] Skipped (SKIP_SEED).');
@@ -238,6 +246,11 @@ async function uploadFiles(entry: SeedData, files: FileMap): Promise<void> {
 
 // ─── Document helpers ──────────────────────────────────────────────────────────
 
+/** The seed's rich text is written in Markdown (readable diffs): stored as Tiptap JSON. */
+function seedRichText(uid: string, entry: SeedData): SeedData {
+  return convertRichTextData((model) => strapi.getModel(model as Parameters<typeof strapi.getModel>[0]), uid, entry);
+}
+
 /** Creates a document only if none matching `where` exists in the DB. Returns documentId. */
 async function createIfNotExists(
   model: string,
@@ -254,7 +267,7 @@ async function createIfNotExists(
     if (files) await uploadFiles(entry, files);
 
     // In Strapi v5, locale must be a top-level option, not inside data
-    const { locale, ...entryData } = entry;
+    const { locale, ...entryData } = seedRichText(uid, entry);
     // Seeded content is meant to be visible: publish it when the type has drafts.
     const draftAndPublish = Boolean(strapi.contentType(uid)?.options?.draftAndPublish);
     const created = await strapi.documents(uid).create({
@@ -286,7 +299,7 @@ async function addLocaleIfNotExists(
     const entry: SeedData = { ...data };
     if (files) await uploadFiles(entry, files);
 
-    const { locale: _locale, ...entryData } = entry;
+    const { locale: _locale, ...entryData } = seedRichText(uid, entry);
     await strapi.documents(uid).update({
       documentId,
       locale,
@@ -397,7 +410,8 @@ async function seedCategories(): Promise<void> {
 
 /*
  * Articles and events (data/articles.json, data/events.json): realistic
- * content to test the site with, in Markdown (Strapi's richtext). `category`
+ * content to test the site with, in Markdown (converted to Tiptap JSON as it
+ * is seeded, seedRichText). `category`
  * is a category slug, `cover` a file in data/uploads.
  */
 async function categoryId(slug?: string): Promise<string | undefined> {
