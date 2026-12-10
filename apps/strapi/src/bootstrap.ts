@@ -472,13 +472,15 @@ async function seedNavigations(): Promise<void> {
   await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
 
   // Footer navigation ─────────────────────────────────────────────────────────
+  // Column headers (WRAPPER) need an empty path, not none: the plugin prefixes
+  // each child's path with its parent's, and a missing one renders "/null/...".
   const footerNav = await ensureNavigation('Footer Navigation', 'footer-nav');
 
-  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Content', type: 'WRAPPER', uiRouterKey: 'content', menuAttached: false, order: 1 });
+  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Content', type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 1 });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
 
-  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', uiRouterKey: 'company', menuAttached: false, order: 2 });
+  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 2 });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
   await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
 }
