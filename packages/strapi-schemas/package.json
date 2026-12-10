@@ -2,7 +2,7 @@
   "name": "@cms/strapi-schemas",
   "version": "0.0.0",
   "private": true,
-  "description": "zod schemas for Strapi: generated content types and hand-written auth and contact routes",
+  "description": "zod schemas for Strapi: generated content types and hand-written auth, contact and workflow-example routes",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -17,6 +17,9 @@
       ],
       "generated": [
         "./dist/esm/generated/index.d.ts"
+      ],
+      "workflow-example": [
+        "./dist/esm/workflow-example/index.d.ts"
       ]
     }
   },
@@ -40,6 +43,11 @@
       "types": "./dist/esm/generated/index.d.ts",
       "import": "./dist/esm/generated/index.js",
       "require": "./dist/cjs/generated/index.js"
+    },
+    "./workflow-example": {
+      "types": "./dist/esm/workflow-example/index.d.ts",
+      "import": "./dist/esm/workflow-example/index.js",
+      "require": "./dist/cjs/workflow-example/index.js"
     },
     "./package.json": "./package.json"
   },
