@@ -88,12 +88,28 @@ test('switching to French and back, on the home page and on an article', async (
   expect(errors).toEqual([])
 })
 
+test("a French article's related articles are French ones, under the prefix", async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto(ARTICLE.fr.path)
+  const links = page.getByRole('region', { name: 'Related articles' }).getByRole('link')
+  await expect(links).toHaveCount(3)
+  // No picks in French (the seed's are the English version's): the same
+  // category's first, the French version of the case study.
+  await expect(links.first()).toHaveAttribute('href', '/fr/articles/larkspur-studio-etude-de-cas')
+  for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/fr\/articles\//)
+  expect(errors).toEqual([])
+})
+
 test('content missing in French shows the English version with a notice; unknown prefixes are 404', async ({ page }) => {
   const errors = collectErrors(page)
   const response = await page.goto('/fr/articles/introducing-scheduled-publishing')
   expect(response?.status()).toBe(200)
   await expect(page.getByRole('status').filter({ hasText: 'This article isn’t available in Français yet' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'Introducing scheduled publishing' })).toBeVisible()
+  // Its related articles are English ones too, under the French prefix.
+  const related = page.getByRole('region', { name: 'Related articles' })
+  await expect(related).toHaveAttribute('lang', 'en')
+  await expect(related.getByRole('link').first()).toHaveAttribute('href', /^\/fr\/articles\//)
 
   expect((await page.goto('/xx/about'))?.status()).toBe(404)
   // The default locale has no prefix.

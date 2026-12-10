@@ -1,7 +1,7 @@
 /**
  * Article detail.
  */
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import { usePreview } from '@/lib/preview/queries'
@@ -11,6 +11,7 @@ import { BackLink } from '@/components/content/back-link'
 import { CategoryBadge } from '@/components/content/category-badge'
 import { CoverImage } from '@/components/content/cover-image'
 import { Prose } from '@/components/content/prose'
+import { RelatedArticles } from '@/components/content/related-articles'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
@@ -27,6 +28,11 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
   loader: async ({ context, params }) => {
     const article = (await context.queryClient.ensureQueryData(articleQueries.bySlug(params.articleSlug, langOf(context), context.preview))).data[0]
     if (!article) throw notFound()
+    // Server-rendered with the article, in the served version's language (the
+    // default locale's on a fallback page). A failure only leaves the section out.
+    await context.queryClient
+      .ensureQueryData(articleQueries.related(article.slug ?? params.articleSlug, article.locale ?? context.locale))
+      .catch(() => undefined)
     return { metadata: article.metadata, title: article.title, excerpt: article.excerpt, ...localizedDocument(article, articlePath, context) }
   },
   head: ({ loaderData }) => ({
@@ -112,8 +118,15 @@ function ArticleDetailPage() {
         </footer>
       </div>
     </article>
+    <ArticleRelated slug={article.slug ?? articleSlug} locale={article.locale ?? locale} lang={lang} />
     </>
   )
+}
+
+/* From the loader's cache (server-rendered); left out while missing or on error. */
+function ArticleRelated({ slug, locale, lang }: { slug: string; locale: string; lang?: string }) {
+  const articles = useQuery(articleQueries.related(slug, locale)).data?.data ?? []
+  return <RelatedArticles articles={articles} lang={lang} />
 }
 
 function MetaItem({ label, children }: { label: string; children: React.ReactNode }) {

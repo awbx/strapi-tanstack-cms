@@ -4,7 +4,7 @@
 import { parseAsInteger, parseAsString } from 'nuqs'
 
 import { $api } from '@/lib/api'
-import { withLocaleFallback } from '@/lib/i18n/fallback'
+import { isStrapiNotFound, withLocaleFallback } from '@/lib/i18n/fallback'
 import { inPreview } from '@/lib/preview/queries'
 import type { PreviewState } from '@/lib/preview/preview'
 import { documentQueries } from '@/lib/strapi/documents'
@@ -12,6 +12,9 @@ import { documentQueries } from '@/lib/strapi/documents'
 import type { Lang } from '../-queries'
 
 export const ARTICLES_PAGE_SIZE = 12
+
+/** Cards under an article. */
+export const RELATED_ARTICLES_LIMIT = 3
 
 /** `/articles?page=2&category=news` */
 export const articlesSearch = {
@@ -52,4 +55,25 @@ export const articleQueries = {
       locale,
       defaultLocale,
     ),
+
+  /**
+   * The articles to read next (Strapi orders them: the editor's picks, the
+   * same category's, the newest), published ones in `locale`: the served
+   * version's language, so the default locale's on a fallback page. An
+   * article with no published version there (a draft in preview) has none.
+   */
+  related: (slug: string, locale: string) => {
+    const options = $api.queryOptions('get', '/articles/{slug}/related', {
+      params: { path: { slug }, query: { locale, limit: RELATED_ARTICLES_LIMIT } },
+    })
+    const queryFn: typeof options.queryFn = async (context) => {
+      try {
+        return await options.queryFn(context)
+      } catch (error) {
+        if (isStrapiNotFound(error)) return { data: [] }
+        throw error
+      }
+    }
+    return { ...options, queryFn }
+  },
 }

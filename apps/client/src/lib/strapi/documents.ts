@@ -17,11 +17,15 @@ const bySlug = (slug: string, locale: string | undefined) => ({
 
 const localizations = { localizations: { fields: ['slug', 'locale'] } } as const
 
+// The editor's picks are read through GET /api/articles/:slug/related (with
+// the automatic ones), not with the article.
+const { relatedArticles: _related, ...articleDocumentPopulate } = articlePopulate
+
 /** A page as the page routes load it (lib/strapi/types `Page`). */
 export const pageDocumentPopulate = { ...pagePopulate, ...localizations }
 
 export const documentQueries = {
   page: (slug: string, locale?: string) => ({ ...bySlug(slug, locale), populate: pageDocumentPopulate }),
-  article: (slug: string, locale?: string) => ({ ...bySlug(slug, locale), populate: { ...articlePopulate, ...localizations } }),
+  article: (slug: string, locale?: string) => ({ ...bySlug(slug, locale), populate: { ...articleDocumentPopulate, ...localizations } }),
   event: (slug: string, locale?: string) => ({ ...bySlug(slug, locale), populate: { ...eventPopulate, ...localizations } }),
 }

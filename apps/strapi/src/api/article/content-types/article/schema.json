@@ -13,6 +13,7 @@
     "author": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "readingTime": { "type": "integer", "pluginOptions": { "i18n": { "localized": false } } },
     "category": { "type": "relation", "relation": "manyToOne", "target": "api::category.category", "inversedBy": "articles" },
+    "relatedArticles": { "type": "relation", "relation": "manyToMany", "target": "api::article.article" },
     "metadata": { "type": "component", "repeatable": false, "component": "meta.metadata", "pluginOptions": { "i18n": { "localized": true } } }
   }
 }

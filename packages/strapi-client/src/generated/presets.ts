@@ -9,6 +9,7 @@ export const articlePopulate = {
     populate: '*',
   },
   category: true,
+  relatedArticles: true,
   metadata: {
     populate: {
       shareImage: {

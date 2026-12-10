@@ -231,6 +231,7 @@ export const articleSchema = z.object({
   author: z.string().optional(),
   readingTime: z.number().int().optional(),
   category: z.string().optional(),
+  relatedArticles: z.array(z.string()).optional(),
   metadata: metaMetadataSchema.optional(),
 });
 export type ArticleInput = z.input<typeof articleSchema>;
