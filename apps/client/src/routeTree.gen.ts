@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AppConfigRouteImport } from './routes/app-config'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as ProtectedRequestsRouteRouteImport } from './routes/_protected/requests/route'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
@@ -50,6 +52,16 @@ const AppConfigRoute = AppConfigRouteImport.update({
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LocaleChar125RouteRoute =
@@ -194,6 +206,8 @@ export interface FileRoutesByFullPath {
   '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
   '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
@@ -223,6 +237,8 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
   '/': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -253,6 +269,8 @@ export interface FileRoutesById {
   '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
   '/_protected': typeof ProtectedRouteWithChildren
   '/app-config': typeof AppConfigRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_protected/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
@@ -285,6 +303,8 @@ export interface FileRouteTypes {
     | '/{-$locale}'
     | '/'
     | '/app-config'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/requests'
     | '/auth/forgot-password'
     | '/auth/magic-link'
@@ -314,6 +334,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/'
     | '/app-config'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -343,6 +365,8 @@ export interface FileRouteTypes {
     | '/{-$locale}'
     | '/_protected'
     | '/app-config'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/_protected/requests'
     | '/auth/forgot-password'
     | '/auth/magic-link'
@@ -374,6 +398,8 @@ export interface RootRouteChildren {
   Char123LocaleChar125RouteRoute: typeof Char123LocaleChar125RouteRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AppConfigRoute: typeof AppConfigRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
   ApiPreviewIndexRoute: typeof ApiPreviewIndexRoute
@@ -401,6 +427,20 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$locale}': {
@@ -673,6 +713,8 @@ const rootRouteChildren: RootRouteChildren = {
   Char123LocaleChar125RouteRoute: Char123LocaleChar125RouteRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
   AppConfigRoute: AppConfigRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
   ApiPreviewIndexRoute: ApiPreviewIndexRoute,
