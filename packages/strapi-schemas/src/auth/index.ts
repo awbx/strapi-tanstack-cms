@@ -14,11 +14,16 @@ import { z } from 'zod';
 
 export const emailSchema = z.email().max(254);
 
-/** E.164 (`+212612345678`), checked against the numbering plan with libphonenumber-js. */
+/**
+ * E.164 (`+212612345678`), checked against the numbering plan with
+ * libphonenumber-js. The client's phone input produces E.164; Strapi parses
+ * the auth routes' bodies with this schema too.
+ */
 export const phoneNumberSchema = z
   .string()
-  .regex(/^\+[1-9]\d{6,14}$/, 'Phone number must be in E.164 format, e.g. +212612345678')
-  .refine((value) => isValidPhoneNumber(value), 'Invalid phone number');
+  .min(1, 'Enter your phone number')
+  .regex(/^\+[1-9]\d{6,14}$/, 'Enter the full number with its country code, e.g. +212612345678')
+  .refine((value) => isValidPhoneNumber(value), 'This is not a valid phone number for that country');
 
 /** bcrypt only reads the first 72 bytes, so users-permissions refuses longer passwords. */
 export const passwordSchema = z
