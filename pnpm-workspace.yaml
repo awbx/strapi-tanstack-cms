@@ -65,6 +65,12 @@ overrides:
   # Only used by `strapi develop --bundler=webpack` (deprecated; this project
   # uses the default vite bundler).
   '@strapi/strapi>webpack-dev-middleware': ^7.4.6
+  # The Tiptap editor plugin pins its own react-intl and design system. A second
+  # react-intl has no <IntlProvider> above the editor ("Could not find required
+  # `intl` object", notum-cz/strapi-plugin-tiptap-editor#20): use the admin's.
+  '@notum-cz/strapi-plugin-tiptap-editor>react-intl': 6.6.2
+  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/design-system': 2.3.1
+  '@notum-cz/strapi-plugin-tiptap-editor>@strapi/icons': 2.3.1
 
 packageExtensions:
   # The navigation plugin and its utils declare the plugin SDK (the plugin
@@ -74,6 +80,11 @@ packageExtensions:
       '@strapi/sdk-plugin':
         optional: true
   '@sensinum/strapi-utils':
+    peerDependenciesMeta:
+      '@strapi/sdk-plugin':
+        optional: true
+  # Same for the Tiptap editor plugin (its build tool, never loaded at run time).
+  '@notum-cz/strapi-plugin-tiptap-editor':
     peerDependenciesMeta:
       '@strapi/sdk-plugin':
         optional: true
