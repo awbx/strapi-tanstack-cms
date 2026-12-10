@@ -4,385 +4,297 @@ import {
   profilePreferencesSchema,
   profileWorkSchema,
   type ProfileAbout,
-  type ProfileForm,
+  type ProfileLanguage,
   type ProfilePreferences,
-  type ProfileUpdate,
   type ProfileWork,
 } from '@cms/strapi-schemas/auth'
-import { type Flow, type OnReturn, type s, type State, useFormity } from '@formity/react'
-import { useQueryClient } from '@tanstack/react-query'
+import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Pencil } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FieldValues, UseFormReturn } from 'react-hook-form'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import type { DefaultValues, FieldErrors, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
 
 import { setAuthError } from '@/components/auth/form-errors'
-import { clearHistoryMirror, useStepHistory } from '@/components/stepper/hooks/use-step-history'
-import { usePersistedState } from '@/components/stepper/hooks/use-persisted-state'
-import { localStepperStorage } from '@/components/stepper/persistence'
-import { defaultStepFooterLabels } from '@/components/stepper/step-footer'
-import { StepForm } from '@/components/stepper/step-form'
-import { type EntryState, reachableStep, type SidebarEntry, type StepDefinition } from '@/components/stepper/steps'
-import type { StepComponentProps, StepParams, StepperHandle, StepRender } from '@/components/stepper/types'
+import { SuperForm } from '@/components/forms/super-form'
+import { useTypedForm } from '@/components/forms/use-typed-form'
+import { defaultStepFooterLabels, StepFooter, type StepFooterLabels } from '@/components/stepper/step-footer'
+import { StepLayout } from '@/components/stepper/step-layout'
+import type { SidebarEntry } from '@/components/stepper/steps'
+import type { StepperHandle } from '@/components/stepper/types'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { authClient } from '@/lib/auth/client'
-
 import {
-  AboutFields,
-  browserLanguage,
-  FIELD_LABELS,
-  PreferencesFields,
-  profileFormValues,
-  profileSummary,
-  WorkFields,
-} from './profile-fields'
+  nextProfileStep,
+  previousProfileStep,
+  PROFILE_STEP_IDS,
+  reachableProfileStep,
+  savedSteps,
+  type ProfileStepId,
+  type ProfileStepInput,
+} from '@/lib/auth/profile'
+import type { WireAuthResult } from '@/lib/auth/server-fns'
+
+import { AboutFields, FIELD_LABELS, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
 
 /*
- * "Complete your profile": four steps on the Formity stepper (components/
- * stepper). Each step is saved to Strapi (`PUT /auth/profile`) when it is
- * submitted, so the answers survive a reload or another device; the flow's
- * position is kept as a local draft (and in the URL, `?step=`). Finishing
- * asks Strapi to mark the profile complete.
+ * "Complete your profile": four steps driven by the URL (`?step=`), rendered
+ * on the server from the profile saved in Strapi. Strapi is the draft: each
+ * step is saved when it is submitted (`saveProfileStepFn`, a server
+ * function), then the page moves to the next step's URL and its loader
+ * fetches the saved profile again. Finishing asks Strapi to mark the
+ * profile complete.
+ *
+ * Not on Formity: its state is built by walking the flow from the start,
+ * so a server render of an arbitrary step would need a synthesised history.
+ * Each step here is one form on the stepper's own parts (StepLayout,
+ * StepFooter, StepperProgress); the generic Formity stepper is unchanged.
  */
 
-export type ProfileStepId = 'about' | 'work' | 'preferences' | 'review'
-export const PROFILE_STEP_IDS = ['about', 'work', 'preferences', 'review'] as const
-
-/** Bump when the steps change: an older draft then starts over (its answers are in Strapi anyway). */
-const FLOW_VERSION = 1
-
-const reviewSchema = z.object({})
-type Review = z.infer<typeof reviewSchema>
-
-export const PROFILE_STEPS: StepDefinition<ProfileForm, ProfileStepId>[] = [
-  { id: 'about', label: 'About you', schema: profileAboutSchema },
-  { id: 'work', label: 'Work', schema: profileWorkSchema },
-  { id: 'preferences', label: 'Preferences', schema: profilePreferencesSchema },
-  { id: 'review', label: 'Review', schema: reviewSchema },
-]
-
-type Params = StepParams<ProfileForm, ProfileStepId> & {
-  /** The step the review sent the user to edit, or null. */
-  editing: ProfileStepId | null
-  setEditing: (id: ProfileStepId | null) => void
-  /** Saves a step to Strapi; field errors go on `form`. */
-  save: <T extends FieldValues>(patch: ProfileUpdate, form: UseFormReturn<T, object, T>) => Promise<boolean>
+export const PROFILE_STEP_LABELS: Record<ProfileStepId, string> = {
+  about: 'About you',
+  work: 'Work',
+  preferences: 'Preferences',
+  review: 'Review',
 }
 
-type ProfileSchema = {
-  render: StepRender<ProfileStepId>
-  struct: [
-    s.Jump<s.Form<ProfileAbout>>,
-    s.Jump<s.Form<ProfileWork>>,
-    s.Jump<s.Form<ProfilePreferences>>,
-    s.Jump<s.Form<Review>>,
-    s.Return<{ done: true }>,
-  ]
-  inputs: ProfileForm
-  params: Params
+/**
+ * The sidebar: the current step is active; steps the saved profile answers
+ * are done; the rest open once the required steps before them are saved.
+ */
+export function profileEntries(user: SessionUser, current: ProfileStepId): SidebarEntry<ProfileStepId>[] {
+  const saved = savedSteps(user)
+  const reachable = PROFILE_STEP_IDS.indexOf(reachableProfileStep(user))
+  return PROFILE_STEP_IDS.map((id, index) => ({
+    id,
+    label: PROFILE_STEP_LABELS[id],
+    state: id === current ? 'active' : index > reachable ? 'locked' : id !== 'review' && saved[id] ? 'done' : 'todo',
+  }))
 }
 
-const footerLabels = { ...defaultStepFooterLabels, skip: 'Skip this step', loading: 'Saving…' }
+const footerLabels: StepFooterLabels = { ...defaultStepFooterLabels, skip: 'Skip this step', loading: 'Saving…' }
 
-function AboutStep(props: StepComponentProps<ProfileAbout, ProfileForm, ProfileStepId>) {
-  const params = props.params as Params
-  return (
-    <StepForm
-      title="About you"
-      description="Your name, and the username others see. Only your username is public."
-      schema={profileAboutSchema}
-      defaultValues={props.fields}
-      isFirst
-      edit={params.editing === 'about'}
-      reviewId="review"
-      labels={footerLabels}
-      fieldLabels={FIELD_LABELS}
-      onStepSubmit={(values, form) => params.save(values, form)}
-      {...props}
-    >
-      {(form) => <AboutFields form={form} />}
-    </StepForm>
-  )
-}
+type SaveResult = WireAuthResult<{ user: SessionUser; step: ProfileStepId }>
 
-function WorkStep(props: StepComponentProps<ProfileWork, ProfileForm, ProfileStepId>) {
-  const params = props.params as Params
-  return (
-    <StepForm
-      title="Work"
-      description="Optional. It helps us pick what to show you first."
-      schema={profileWorkSchema}
-      defaultValues={props.fields}
-      edit={params.editing === 'work'}
-      reviewId="review"
-      labels={footerLabels}
-      fieldLabels={FIELD_LABELS}
-      skippable={params.editing !== 'work'}
-      onStepSubmit={(values, form) => params.save(values, form)}
-      {...props}
-    >
-      {(form) => <WorkFields form={form} />}
-    </StepForm>
-  )
-}
-
-function PreferencesStep(props: StepComponentProps<ProfilePreferences, ProfileForm, ProfileStepId>) {
-  const params = props.params as Params
-  return (
-    <StepForm
-      title="Preferences"
-      description="The language you read Acme in, what you care about, and whether we may write to you."
-      schema={profilePreferencesSchema}
-      defaultValues={props.fields}
-      edit={params.editing === 'preferences'}
-      reviewId="review"
-      labels={footerLabels}
-      fieldLabels={FIELD_LABELS}
-      onStepSubmit={(values, form) => params.save(values, form)}
-      {...props}
-    >
-      {(form) => <PreferencesFields form={form} />}
-    </StepForm>
-  )
-}
-
-function ReviewStep(props: StepComponentProps<Review, ProfileForm, ProfileStepId>) {
-  const params = props.params as Params
-  const { setEditing } = params
-  // Back on the review: whatever was being edited is done.
-  useEffect(() => setEditing(null), [setEditing])
-  const values = props.values
-  const edit = (id: ProfileStepId) => {
-    setEditing(id)
-    props.jump(id, {})
-  }
-  return (
-    <StepForm
-      title="Review"
-      description="Check your answers. You can change any of them later from your account."
-      schema={reviewSchema}
-      defaultValues={props.fields}
-      submitLabel="Finish"
-      labels={{ ...footerLabels, loading: 'Finishing…' }}
-      onStepSubmit={(_, form) => params.save({ complete: true }, form)}
-      {...props}
-    >
-      {() => (
-        <dl className="divide-y rounded-xl border md:col-span-2">
-          {PROFILE_STEPS.filter((step) => step.id !== 'review').map((step) => (
-            <div key={step.id} className="flex items-start gap-4 px-4 py-4 sm:px-5">
-              <div className="min-w-0 flex-1 space-y-1">
-                <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{step.label}</dt>
-                {profileSummary[step.id as Exclude<ProfileStepId, 'review'>](values).map((line, index) => (
-                  <dd key={index} className={index === 0 ? 'font-medium break-words' : 'text-muted-foreground text-sm break-words'}>
-                    {line}
-                  </dd>
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-primary shrink-0"
-                aria-label={`Edit ${step.label.toLowerCase()}`}
-                onClick={() => edit(step.id)}
-              >
-                <Pencil aria-hidden />
-                Edit
-              </Button>
-            </div>
-          ))}
-        </dl>
-      )}
-    </StepForm>
-  )
-}
-
-const pick = <K extends keyof ProfileForm>(values: ProfileForm, keys: readonly K[]) =>
-  Object.fromEntries(keys.map((key) => [key, [values[key], []]])) as { [P in K]: [ProfileForm[P], [] ] }
-
-const flow: Flow<ProfileSchema> = [
-  {
-    jump: {
-      id: 'about',
-      at: {
-        form: {
-          fields: (values) => pick(values, ['firstName', 'lastName', 'username'] as const),
-          render: (args) => ({ id: 'about', node: <AboutStep {...args} /> }),
-        },
-      },
-    },
-  },
-  {
-    jump: {
-      id: 'work',
-      at: {
-        form: {
-          fields: (values) => pick(values, ['jobTitle', 'company', 'teamSize'] as const),
-          render: (args) => ({ id: 'work', node: <WorkStep {...args} /> }),
-        },
-      },
-    },
-  },
-  {
-    jump: {
-      id: 'preferences',
-      at: {
-        form: {
-          fields: (values) => pick(values, ['language', 'newsletter', 'interests'] as const),
-          render: (args) => ({ id: 'preferences', node: <PreferencesStep {...args} /> }),
-        },
-      },
-    },
-  },
-  {
-    jump: {
-      id: 'review',
-      at: {
-        form: {
-          fields: () => ({}),
-          render: (args) => ({ id: 'review', node: <ReviewStep {...args} /> }),
-        },
-      },
-    },
-  },
-  // The values themselves are already in Strapi (saved per step); the page only needs to know it is done.
-  { return: () => ({ done: true as const }) },
-]
-
-/** The draft key: per user, so another account on this browser starts fresh. */
-export const profileDraftKey = (userId: number) => `profile:complete:${userId}`
-
-/** Step states: answered steps the user has been past are done; the rest open once the earlier ones validate. */
-export function profileEntries(values: ProfileForm, current: ProfileStepId, furthest: number): SidebarEntry<ProfileStepId>[] {
-  const active = PROFILE_STEP_IDS.indexOf(current)
-  const reachable = reachableStep(PROFILE_STEPS, values)
-  return PROFILE_STEPS.map((step, index) => {
-    let state: EntryState
-    if (index === active) state = 'active'
-    else if (index > reachable) state = 'locked'
-    else if (index <= furthest && step.schema.safeParse(values).success) state = 'done'
-    else state = 'todo'
-    return { id: step.id, label: step.label, state }
-  })
-}
-
-interface CompleteProfileProps {
+export interface CompleteProfileProps {
+  /** The user as Strapi has them now (the page's loader). */
   user: SessionUser
-  /** Called once the profile is complete (Strapi has set `profileCompletedAt`). */
+  /** The language a profile without one starts with (the server reads it from Accept-Language). */
+  language: ProfileLanguage
+  /** The step on screen (`?step=`, or the first incomplete one). */
+  step: ProfileStepId
+  /** The review sent the user here: submitting goes back to it. */
+  edit?: boolean
+  /** Goes to a step (the URL). */
+  goTo: (step: ProfileStepId, options?: { edit?: boolean }) => void | Promise<void>
+  /** Saves a step on the server. */
+  save: (input: ProfileStepInput) => Promise<SaveResult>
+  /** A step was saved: the page refreshes what it shows of the user. */
+  onSaved?: (user: SessionUser) => void | Promise<void>
+  /** The profile is complete (Strapi has set `profileCompletedAt`). */
   onComplete: (user: SessionUser) => void | Promise<void>
   /** Renders the step list where the page wants it (a sidebar), next to the form. */
-  renderProgress: (progress: { entries: SidebarEntry<ProfileStepId>[]; handle: React.RefObject<StepperHandle<ProfileStepId> | null> }) => React.ReactNode
+  renderProgress: (progress: { entries: SidebarEntry<ProfileStepId>[]; handle: RefObject<StepperHandle<ProfileStepId> | null> }) => ReactNode
 }
 
-export function CompleteProfile({ user, onComplete, renderProgress }: CompleteProfileProps) {
-  const storage = useMemo(() => localStepperStorage(FLOW_VERSION), [])
-  const key = profileDraftKey(user.id)
-  const { session, save, clear } = usePersistedState({ key, storage })
-  // The user as Strapi last answered a save, for onComplete.
-  const latest = useRef<SessionUser | null>(null)
-
-  if (!session) {
-    return (
-      <div aria-busy className="space-y-4 lg:col-span-2" data-testid="profile-loading">
-        <Skeleton className="h-10 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-2xl" />
-      </div>
-    )
-  }
-  return (
-    <ProfileFlow
-      key={session.id}
-      user={user}
-      draftKey={key}
-      resume={session.state}
-      onPersist={save}
-      renderProgress={renderProgress}
-      onSaved={(saved) => {
-        latest.current = saved
-      }}
-      onReturn={async () => {
-        clear()
-        clearHistoryMirror(key)
-        await onComplete(latest.current ?? user)
-      }}
-    />
-  )
-}
-
-function ProfileFlow({
-  user,
-  draftKey,
-  resume,
-  onPersist,
-  onReturn,
-  onSaved,
-  renderProgress,
-}: {
-  user: SessionUser
-  onSaved: (user: SessionUser) => void
-  draftKey: string
-  resume: State | null
-  onPersist: (state: State) => void
-  onReturn: OnReturn<ProfileSchema>
-  renderProgress: CompleteProfileProps['renderProgress']
-}) {
-  const queryClient = useQueryClient()
-  const handle = useRef<StepperHandle<ProfileStepId>>(null)
+export function CompleteProfile({ user, language, step, edit = false, goTo, save, onSaved, onComplete, renderProgress }: CompleteProfileProps) {
+  const values = useMemo(() => profileFormValues(user, language), [user, language])
+  // Every step after the first one on screen takes focus as it mounts (not on page load).
   const focusHeading = useRef(false)
-  const inputs = useMemo(() => profileFormValues(user, browserLanguage()), [user])
-  const [values, setValues] = useState<ProfileForm>(() => ({ ...inputs, ...(resume?.points.at(-1)?.values as Partial<ProfileForm>) }))
-  const [editing, setEditing] = useState<ProfileStepId | null>(null)
-  const onValuesChange = useCallback((patch: Partial<ProfileForm>) => setValues((previous) => ({ ...previous, ...patch })), [])
-  const historyRef = useRef<{ track: (state: State) => void; goBack: () => boolean } | null>(null)
-
-  const saveStep = useCallback<Params['save']>(
-    async (patch, form) => {
-      const { data, error } = await authClient.updateProfile(patch)
-      if (error) {
-        setAuthError(form, error)
-        return false
-      }
-      onSaved(data.user)
-      queryClient.setQueryData(authClient.sessionQueryKey, { user: data.user })
-      return true
-    },
-    [queryClient, onSaved],
-  )
-
-  const params = useMemo<Params>(
-    () => ({
-      onValuesChange,
-      onPersist: (state) => {
-        historyRef.current?.track(state)
-        onPersist(state)
-      },
-      goBack: () => historyRef.current?.goBack() ?? false,
-      handle,
-      focusHeading,
-      editing,
-      setEditing,
-      save: saveStep,
-    }),
-    [onValuesChange, onPersist, editing, saveStep],
-  )
-
-  const rendered = useFormity<ProfileSchema>({ flow, inputs, params, initialState: resume ?? undefined, onReturn })
-  const history = useStepHistory({ render: rendered, stepIds: PROFILE_STEP_IDS, handle, resume, storageKey: draftKey })
-  historyRef.current = history
-
-  // Once the first step is on screen, every later one takes focus as it mounts (not on page load).
   useEffect(() => {
     focusHeading.current = true
   }, [])
-  const [furthest, setFurthest] = useState(() => PROFILE_STEP_IDS.indexOf(rendered.id))
-  useEffect(() => setFurthest((previous) => Math.max(previous, PROFILE_STEP_IDS.indexOf(rendered.id))), [rendered.id])
+  const goToRef = useRef(goTo)
+  goToRef.current = goTo
+  const handle = useMemo<RefObject<StepperHandle<ProfileStepId>>>(
+    () => ({ current: { jump: (id) => void goToRef.current(id), restore: () => {} } }),
+    [],
+  )
+
+  /** Saves the step; on success, on to the next step (the review after an edit), or done. */
+  const submit = async <T extends FieldValues>(input: ProfileStepInput, form: UseFormReturn<T, object, T>) => {
+    const { data, error } = await save(input)
+    if (error) {
+      setAuthError(form, error)
+      return false
+    }
+    await onSaved?.(data.user)
+    if (input.step === 'review') await onComplete(data.user)
+    else await goTo(edit ? 'review' : nextProfileStep(input.step))
+    return true
+  }
+
+  const common = {
+    focusOnMount: focusHeading.current,
+    edit,
+    onBack: () => void goTo(previousProfileStep(step)),
+  }
+
+  let node: ReactNode
+  switch (step) {
+    case 'about':
+      node = (
+        <ProfileStepForm<ProfileAbout>
+          {...common}
+          title="About you"
+          description="Your name, and the username others see. Only your username is public."
+          schema={profileAboutSchema}
+          defaultValues={{ firstName: values.firstName, lastName: values.lastName, username: values.username }}
+          isFirst
+          onSubmit={(fields, form) => submit({ step: 'about', values: fields }, form)}
+        >
+          {(form) => <AboutFields form={form} />}
+        </ProfileStepForm>
+      )
+      break
+    case 'work':
+      node = (
+        <ProfileStepForm<ProfileWork>
+          {...common}
+          title="Work"
+          description="Optional. It helps us pick what to show you first."
+          schema={profileWorkSchema}
+          defaultValues={{ jobTitle: values.jobTitle, company: values.company, teamSize: values.teamSize }}
+          onSkip={edit ? undefined : () => void goTo('preferences')}
+          onSubmit={(fields, form) => submit({ step: 'work', values: fields }, form)}
+        >
+          {(form) => <WorkFields form={form} />}
+        </ProfileStepForm>
+      )
+      break
+    case 'preferences':
+      node = (
+        <ProfileStepForm<ProfilePreferences>
+          {...common}
+          title="Preferences"
+          description="The language you read Acme in, what you care about, and whether we may write to you."
+          schema={profilePreferencesSchema}
+          defaultValues={{ language: values.language, newsletter: values.newsletter, interests: values.interests }}
+          onSubmit={(fields, form) => submit({ step: 'preferences', values: fields }, form)}
+        >
+          {(form) => <PreferencesFields form={form} />}
+        </ProfileStepForm>
+      )
+      break
+    case 'review':
+      node = (
+        <ProfileStepForm<Record<string, never>>
+          {...common}
+          edit={false}
+          title="Review"
+          description="Check your answers. You can change any of them later from your account."
+          schema={z.object({}) as unknown as z.ZodType<Record<string, never>, Record<string, never>>}
+          defaultValues={{}}
+          submitLabel="Finish"
+          labels={{ ...footerLabels, loading: 'Finishing…' }}
+          onSubmit={(_, form) => submit({ step: 'review' }, form)}
+        >
+          {() => (
+            <dl className="divide-y rounded-xl border md:col-span-2">
+              {(['about', 'work', 'preferences'] as const).map((id) => (
+                <div key={id} className="flex items-start gap-4 px-4 py-4 sm:px-5">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{PROFILE_STEP_LABELS[id]}</dt>
+                    {profileSummary[id](values).map((line, index) => (
+                      <dd key={index} className={index === 0 ? 'font-medium break-words' : 'text-muted-foreground text-sm break-words'}>
+                        {line}
+                      </dd>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-primary shrink-0"
+                    aria-label={`Edit ${PROFILE_STEP_LABELS[id].toLowerCase()}`}
+                    onClick={() => void goTo(id, { edit: true })}
+                  >
+                    <Pencil aria-hidden />
+                    Edit
+                  </Button>
+                </div>
+              ))}
+            </dl>
+          )}
+        </ProfileStepForm>
+      )
+      break
+  }
 
   return (
     <>
-      {renderProgress({ entries: profileEntries(values, rendered.id, furthest), handle })}
-      <div className="min-w-0">{rendered.node}</div>
+      {renderProgress({ entries: profileEntries(user, step), handle })}
+      {/* One form per step: a new step mounts a new form with the saved values. */}
+      <div key={step} className="min-w-0">
+        {node}
+      </div>
     </>
+  )
+}
+
+interface ProfileStepFormProps<T extends FieldValues> {
+  title: string
+  description?: string
+  schema: z.ZodType<T, T>
+  defaultValues: T
+  isFirst?: boolean
+  edit: boolean
+  submitLabel?: string
+  labels?: StepFooterLabels
+  focusOnMount: boolean
+  onBack: () => void
+  onSkip?: () => void
+  /** After the schema passes: save the step. False stays on the step (the reason is on `form`). */
+  onSubmit: (values: T, form: UseFormReturn<T, object, T>) => Promise<boolean>
+  children: (form: UseFormReturn<T, object, T>) => ReactNode
+}
+
+/** One step: the form, its card (StepLayout) and footer (StepFooter), errors announced. */
+function ProfileStepForm<T extends FieldValues>({
+  title,
+  description,
+  schema,
+  defaultValues,
+  isFirst = false,
+  edit,
+  submitLabel,
+  labels = footerLabels,
+  focusOnMount,
+  onBack,
+  onSkip,
+  onSubmit,
+  children,
+}: ProfileStepFormProps<T>) {
+  // Announced to screen readers after a submit that did not pass (the first invalid field gets focus).
+  const [announcement, setAnnouncement] = useState('')
+  const announce = (errors: FieldErrors<T>) => {
+    const names = Object.keys(errors).filter((name) => name !== 'root')
+    const fieldNames = names.map((name) => FIELD_LABELS[name as keyof typeof FIELD_LABELS] ?? name)
+    setAnnouncement(fieldNames.length ? `Check ${fieldNames.length === 1 ? 'this field' : 'these fields'}: ${fieldNames.join(', ')}.` : '')
+  }
+  const form = useTypedForm<T, T>({
+    defaultValues: defaultValues as DefaultValues<T>,
+    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+  })
+
+  return (
+    <SuperForm
+      form={form}
+      onError={announce}
+      onSubmit={async (values) => {
+        setAnnouncement('')
+        if (!(await onSubmit(values, form))) announce(form.formState.errors)
+      }}
+    >
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      <StepLayout
+        title={title}
+        description={description}
+        focusOnMount={focusOnMount}
+        footer={<StepFooter edit={edit} isFirst={isFirst} submitLabel={submitLabel} labels={labels} onBack={onBack} onSkip={onSkip} />}
+      >
+        {children(form)}
+      </StepLayout>
+    </SuperForm>
   )
 }

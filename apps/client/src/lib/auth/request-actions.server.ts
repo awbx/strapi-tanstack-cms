@@ -22,6 +22,8 @@ import {
 
 import { createAuthActions } from './actions.server'
 import { createOAuthRelay, type OAuthRelay } from './oauth-relay.server'
+import { PROFILE_SKIP_COOKIE } from './profile'
+import { createProfileActions, skipCookieOptions } from './profile.server'
 
 let relay: OAuthRelay | undefined
 
@@ -33,6 +35,19 @@ export function oauthRelay() {
     providers: AUTH_FEATURES.oauth,
   })
   return relay
+}
+
+/* The complete-profile actions bound to the current request's cookies (for server functions and loaders). */
+export function requestProfileActions() {
+  return createProfileActions({
+    fetchAsUser: fetchStrapiAsUser,
+    hasSession: hasSessionCookies,
+    readSkipCookie: () => getCookie(PROFILE_SKIP_COOKIE) || undefined,
+    writeSkipCookie(userId) {
+      setCookie(PROFILE_SKIP_COOKIE, userId, skipCookieOptions(getRequestUrl()))
+    },
+    acceptLanguage: () => getRequestHeader('accept-language') || undefined,
+  })
 }
 
 /* The auth actions bound to the current request's cookies (for server functions). */

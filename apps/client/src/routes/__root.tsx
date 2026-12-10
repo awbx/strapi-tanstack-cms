@@ -15,6 +15,7 @@ import { isBannerDismissed, readBannerCookie, visibleAnnouncements } from "@/lib
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { authClient } from "@/lib/auth/client";
+import { profileSkipQueryOptions } from "@/lib/auth/profile-skip";
 import { PreviewBanner } from "@/components/preview-banner";
 import { previewQueries } from "@/lib/preview/queries";
 import { TopLoader } from "@/components/layout/top-loader";
@@ -40,15 +41,17 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    *   routes then load the editor's version.
    */
   beforeLoad: async ({ context: { queryClient } }) => {
-    const [session, preview] = await Promise.all([
+    const [session, profileSkippedFor, preview] = await Promise.all([
       AUTH_FEATURES.enabled
         ? queryClient
             .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
             .catch(() => null)
         : null,
+      // "Skip for now" (httpOnly cookie, read by the server): for the _protected guard.
+      AUTH_FEATURES.enabled ? queryClient.ensureQueryData(profileSkipQueryOptions()).catch(() => null) : null,
       queryClient.ensureQueryData(previewQueries.state()),
     ]);
-    return { session, preview };
+    return { session, profileSkippedFor, preview };
   },
 
   /*

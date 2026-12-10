@@ -1,5 +1,9 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import type { SessionUser } from '@cms/strapi-client/auth'
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { useServerFn } from '@tanstack/react-start'
 import { ArrowRight, CloudCheck } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { CompleteProfile } from '@/components/profile/complete-profile'
@@ -7,28 +11,63 @@ import { StepperProgress } from '@/components/stepper/stepper-progress'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
 import { DEFAULT_SIGNED_IN_PATH } from '@/lib/auth/features'
-import { skipProfileForSession } from '@/lib/auth/profile'
-import { nextUrlSchema, signInSearchSchema } from '@/lib/session/next-url'
+import { completeProfileSearchSchema, resolveProfileStep, type ProfileStepId } from '@/lib/auth/profile'
+import { PROFILE_SKIP_QUERY_KEY } from '@/lib/auth/profile-skip'
+import { profileStateFn, saveProfileStepFn, skipProfileFn } from '@/lib/auth/server-fns'
+import { nextUrlSchema } from '@/lib/session/next-url'
 
 /*
  * Where a signed-in user with an incomplete profile is sent (by the
  * `_protected` guard and after sign-in, lib/auth/profile.ts), with where they
- * were going as `nextUrl`. Finishing or "Skip for now" goes there.
+ * were going as `nextUrl`. Server-rendered: the loader fetches the saved
+ * profile from Strapi with the session (`profileStateFn`) and the step comes
+ * from `?step=` (without it, the first step the profile has not answered; a
+ * step not reachable yet falls back to it). Finishing or "Skip for now"
+ * (server functions) goes to `nextUrl`.
  */
 export const Route = createFileRoute('/_protected/account/complete-profile')({
-  validateSearch: signInSearchSchema,
+  validateSearch: completeProfileSearchSchema,
+  // A step change loads the saved profile again (a save has just changed it).
+  loaderDeps: ({ search: { step, edit } }) => ({ step, edit }),
+  loader: async ({ deps: { step }, location, context: { queryClient } }) => {
+    const state = await profileStateFn()
+    if (!state.user) throw redirect({ to: '/auth/sign-in', search: { nextUrl: location.href } })
+    // What the session shows (navbar, guards) is the user Strapi has now.
+    queryClient.setQueryData(authClient.sessionQueryKey, { user: state.user })
+    const current = resolveProfileStep(state.user, step)
+    if (step && step !== current) {
+      throw redirect({ to: '/account/complete-profile', search: (prev) => ({ ...prev, step: current, edit: undefined }), replace: true })
+    }
+    return { user: state.user, language: state.language, step: current }
+  },
   head: () => ({ meta: [{ title: 'Complete your profile' }, { name: 'robots', content: 'noindex' }] }),
   component: CompleteProfilePage,
 })
 
 function CompleteProfilePage() {
-  const { user: guardUser } = Route.useRouteContext()
-  const { data: session } = authClient.useSession()
-  const user = session?.user ?? guardUser
-  const { nextUrl } = Route.useSearch()
+  const { user, language, step } = Route.useLoaderData()
+  const { nextUrl, edit } = Route.useSearch()
   const router = useRouter()
+  const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
+  const saveStep = useServerFn(saveProfileStepFn)
+  const skipProfile = useServerFn(skipProfileFn)
+  const [skipping, setSkipping] = useState(false)
   const target = nextUrlSchema.parse(nextUrl) ?? DEFAULT_SIGNED_IN_PATH
   const firstVisit = !user.firstName
+
+  const goTo = useCallback(
+    (to: ProfileStepId, options?: { edit?: boolean }) =>
+      navigate({ search: (prev) => ({ ...prev, step: to, edit: options?.edit || undefined }) }),
+    [navigate],
+  )
+
+  const onSaved = useCallback(
+    (saved: SessionUser) => {
+      queryClient.setQueryData(authClient.sessionQueryKey, { user: saved })
+    },
+    [queryClient],
+  )
 
   return (
     <div className="relative isolate">
@@ -48,9 +87,21 @@ function CompleteProfilePage() {
           <Button
             variant="outline"
             className="self-start sm:self-auto"
+            disabled={skipping}
             onClick={async () => {
-              skipProfileForSession(user.id)
-              await router.navigate({ href: target, replace: true })
+              setSkipping(true)
+              try {
+                const { data, error } = await skipProfile({ data: { nextUrl: target } })
+                if (error) {
+                  toast.error('Could not skip this for now', { description: error.error.message })
+                  return
+                }
+                // The guard reads it from the cache (the cookie is httpOnly).
+                queryClient.setQueryData(PROFILE_SKIP_QUERY_KEY, data.skippedFor)
+                await router.navigate({ href: data.href, replace: true })
+              } finally {
+                setSkipping(false)
+              }
             }}
           >
             Skip for now
@@ -61,6 +112,12 @@ function CompleteProfilePage() {
         <div className="grid gap-6 pt-8 sm:pt-10 lg:grid-cols-[17rem_1fr] lg:gap-12">
           <CompleteProfile
             user={user}
+            language={language}
+            step={step}
+            edit={edit === true && step !== 'review'}
+            goTo={goTo}
+            save={(input) => saveStep({ data: input })}
+            onSaved={onSaved}
             onComplete={async () => {
               await router.navigate({ href: target, replace: true })
               toast.success('Your profile is complete', { description: 'Thanks! You can change it any time from your account.' })

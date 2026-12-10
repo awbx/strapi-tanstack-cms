@@ -46,8 +46,27 @@ test('sign-up, then complete the profile step by step, and land on the account p
   await page.getByRole('textbox', { name: 'Company' }).fill('Acme')
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Preferences', level: 2 })).toBeVisible()
+  await expect(page).toHaveURL(/[?&]step=preferences/)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Preferences', level: 2 })).toBeVisible()
+
+  // The work step, reloaded: its saved answers are in the server-rendered HTML (Strapi is the draft).
+  const workUrl = page.url().replace('step=preferences', 'step=work')
+  const html = await (await page.request.get(workUrl)).text()
+  expect(html).toContain('>Work</h2>')
+  expect(html).toMatch(/name="jobTitle" value="Analyst"/)
+  expect(html).toMatch(/name="company" value="Acme"/)
+  await page.goto(workUrl)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Work', level: 2 })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Job title' })).toHaveValue('Analyst')
+  await expect(page.getByRole('textbox', { name: 'Company' })).toHaveValue('Acme')
+  // Back on the saved preferences step through the sidebar.
+  // (Retried: until the page hydrates the click does nothing.)
+  await expect(async () => {
+    await steps.getByRole('button', { name: /Preferences/ }).click()
+    await expect(page.getByRole('heading', { name: 'Preferences', level: 2 })).toBeVisible({ timeout: 1_000 })
+  }).toPass()
 
   // 3. Preferences.
   await page.getByRole('button', { name: 'Technology' }).click()

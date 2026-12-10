@@ -1,24 +1,15 @@
 // @vitest-environment jsdom
 import type { SessionUser } from '@cms/strapi-client/auth'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
+import { useState } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { StepperProgress } from '@/components/stepper/stepper-progress'
+import { resolveProfileStep, type ProfileStepId, type ProfileStepInput } from '@/lib/auth/profile'
 
-import { CompleteProfile, profileDraftKey, profileEntries } from './complete-profile'
-import { profileFormValues, suggestUsername } from './profile-fields'
-
-const updateProfile = vi.fn()
-
-vi.mock('@/lib/auth/client', () => ({
-  authClient: {
-    updateProfile: (input: unknown) => updateProfile(input),
-    sessionQueryKey: ['get', '/auth/me', { session: true }],
-  },
-}))
+import { CompleteProfile, profileEntries, type CompleteProfileProps } from './complete-profile'
+import { suggestUsername } from './profile-fields'
 
 const user: SessionUser = {
   id: 42,
@@ -37,53 +28,64 @@ const user: SessionUser = {
   profileCompletedAt: null,
 }
 
-function renderFlow(onComplete = vi.fn()) {
-  const queryClient = new QueryClient()
-  const rootRoute = createRootRoute({
-    component: () => (
-      <QueryClientProvider client={queryClient}>
-        <NuqsAdapter>
-          <Outlet />
-        </NuqsAdapter>
-      </QueryClientProvider>
-    ),
-  })
-  const page = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '/',
-    component: () => (
+/** Strapi behind the server function: keeps what each step saved. */
+let stored: SessionUser
+const save = vi.fn<CompleteProfileProps['save']>()
+
+/**
+ * The page around the flow, as the route does it: the step comes from the
+ * "URL" (state here), the user from the "loader" (what was saved).
+ */
+function Page({ initialStep, onComplete }: { initialStep?: ProfileStepId; onComplete: CompleteProfileProps['onComplete'] }) {
+  const [search, setSearch] = useState<{ step?: ProfileStepId; edit?: boolean }>({ step: initialStep })
+  const step = resolveProfileStep(stored, search.step)
+  return (
+    <>
+      <div data-testid="url">{`step=${step}${search.edit ? '&edit=true' : ''}`}</div>
       <CompleteProfile
-        user={user}
+        user={stored}
+        language="fr"
+        step={step}
+        edit={Boolean(search.edit)}
+        goTo={(to, options) => setSearch({ step: to, edit: options?.edit })}
+        save={save}
         onComplete={onComplete}
         renderProgress={({ entries, handle }) => <StepperProgress label="Profile steps" entries={entries} handle={handle} />}
       />
-    ),
-  })
-  const router = createRouter({ routeTree: rootRoute.addChildren([page]), history: createMemoryHistory({ initialEntries: ['/'] }) })
-  render(<RouterProvider router={router} />)
-  return { router, onComplete }
+    </>
+  )
+}
+
+function renderFlow(initialStep?: ProfileStepId) {
+  const onComplete = vi.fn()
+  render(<Page initialStep={initialStep} onComplete={onComplete} />)
+  return { onComplete }
 }
 
 const heading = (name: string) => screen.findByRole('heading', { name, level: 2 })
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const url = () => screen.getByTestId('url').textContent
 
 beforeEach(() => {
-  updateProfile.mockImplementation(async (input: Record<string, unknown>) => ({
-    data: { user: { ...user, ...input, profileCompletedAt: input.complete ? '2026-12-10T00:00:00.000Z' : null } },
-    error: null,
-  }))
+  stored = { ...user }
+  save.mockImplementation(async (input: ProfileStepInput) => {
+    stored = {
+      ...stored,
+      ...input.values,
+      ...(input.step === 'review' ? { profileCompletedAt: '2026-12-10T00:00:00.000Z' } : {}),
+    } as SessionUser
+    return { data: { user: stored, step: input.step }, error: null }
+  })
 })
 
 afterEach(() => {
   cleanup()
-  updateProfile.mockReset()
-  window.localStorage.clear()
-  window.sessionStorage.clear()
+  save.mockReset()
 })
 
 describe('complete profile flow', () => {
-  it('validates, saves each step to Strapi, reviews and finishes', async () => {
-    const { router, onComplete } = renderFlow()
+  it('validates, saves each step on the server, reviews and finishes', async () => {
+    const { onComplete } = renderFlow()
 
     expect(await heading('About you')).toBeTruthy()
     expect(screen.getByRole('listitem', { current: 'step' }).textContent).toContain('About you')
@@ -92,7 +94,7 @@ describe('complete profile flow', () => {
     click('Next')
     expect(await screen.findByText('Enter your first name')).toBeTruthy()
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/First name, Last name/))
-    expect(updateProfile).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: 'Ada' } })
     fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: 'Lovelace' } })
@@ -100,46 +102,39 @@ describe('complete profile flow', () => {
     await waitFor(() => expect((screen.getByLabelText(/Username/) as HTMLInputElement).value).toBe('ada.lovelace'))
     click('Next')
 
-    // Saved, then the next step with focus on its heading.
+    // Saved, then the next step's URL, with focus on its heading.
     const work = await heading('Work')
-    expect(updateProfile).toHaveBeenLastCalledWith({ firstName: 'Ada', lastName: 'Lovelace', username: 'ada.lovelace' })
+    expect(save).toHaveBeenLastCalledWith({ step: 'about', values: { firstName: 'Ada', lastName: 'Lovelace', username: 'ada.lovelace' } })
+    expect(url()).toBe('step=work')
     await waitFor(() => expect(document.activeElement).toBe(work))
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ step: 'work' }))
 
     // Optional step: skipping it saves nothing.
     click('Skip this step')
     expect(await heading('Preferences')).toBeTruthy()
-    expect(updateProfile).toHaveBeenCalledTimes(1)
+    expect(save).toHaveBeenCalledTimes(1)
 
+    // The language a new profile starts with comes from the server (Accept-Language).
     click('Technology')
     expect(screen.getByRole('button', { name: 'Technology' }).getAttribute('aria-pressed')).toBe('true')
     click('Next')
     expect(await heading('Review')).toBeTruthy()
-    expect(updateProfile).toHaveBeenLastCalledWith(expect.objectContaining({ interests: ['technology'], newsletter: false }))
+    expect(save).toHaveBeenLastCalledWith({ step: 'preferences', values: { language: 'fr', interests: ['technology'], newsletter: false } })
     expect(screen.getByText('Ada Lovelace')).toBeTruthy()
     expect(screen.getByText('Technology')).toBeTruthy()
 
     click('Finish')
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ profileCompletedAt: '2026-12-10T00:00:00.000Z' })))
-    expect(updateProfile).toHaveBeenLastCalledWith({ complete: true })
-    // The draft is gone once finished.
-    expect(window.localStorage.getItem(profileDraftKey(user.id))).toBeNull()
+    expect(save).toHaveBeenLastCalledWith({ step: 'review' })
   })
 
   it('edits a step from the review and comes back to it', async () => {
+    stored = { ...user, firstName: 'Ada', lastName: 'Lovelace', language: 'en' }
     renderFlow()
-    await heading('About you')
-    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: 'Ada' } })
-    fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: 'Lovelace' } })
-    click('Next')
-    await heading('Work')
-    click('Next')
-    await heading('Preferences')
-    click('Next')
-    await heading('Review')
+    expect(await heading('Review')).toBeTruthy()
 
     click('Edit about you')
     await heading('About you')
+    expect(url()).toBe('step=about&edit=true')
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: 'Augusta' } })
     click('Save and review')
     await heading('Review')
@@ -147,7 +142,7 @@ describe('complete profile flow', () => {
   })
 
   it("shows Strapi's field errors and stays on the step", async () => {
-    updateProfile.mockResolvedValueOnce({
+    save.mockResolvedValueOnce({
       data: null,
       error: {
         data: null,
@@ -155,7 +150,7 @@ describe('complete profile flow', () => {
           status: 400,
           name: 'ValidationError',
           message: 'This username is taken. Try another one.',
-          details: { errors: [{ path: ['username'], message: 'This username is taken. Try another one.' }] },
+          details: { errors: [{ path: ['username'], message: 'This username is taken. Try another one.', name: 'ValidationError' }] },
         },
       },
     })
@@ -166,20 +161,37 @@ describe('complete profile flow', () => {
     click('Next')
     expect(await screen.findByText('This username is taken. Try another one.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'About you', level: 2 })).toBeTruthy()
+    expect(url()).toBe('step=about')
   })
 
-  it('resumes at the step it was on after a reload', async () => {
-    renderFlow()
-    await heading('About you')
-    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: 'Ada' } })
-    fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: 'Lovelace' } })
-    click('Next')
-    await heading('Work')
-    await waitFor(() => expect(window.localStorage.getItem(profileDraftKey(user.id))).toContain('Lovelace'), { timeout: 2000 })
+  it('opens at the step in the URL with the saved values, or at the first one not answered', async () => {
+    stored = { ...user, firstName: 'Ada', lastName: 'Lovelace', jobTitle: 'Analyst', company: 'Acme' }
+    renderFlow('work')
+    expect(await heading('Work')).toBeTruthy()
+    expect((screen.getByLabelText(/Job title/) as HTMLInputElement).value).toBe('Analyst')
+    expect((screen.getByLabelText(/Company/) as HTMLInputElement).value).toBe('Acme')
     cleanup()
 
+    // No ?step=: about and work are answered, so preferences.
     renderFlow()
-    expect(await heading('Work')).toBeTruthy()
+    expect(await heading('Preferences')).toBeTruthy()
+    cleanup()
+
+    // A step that is not reachable yet: back to the first incomplete one.
+    stored = { ...user }
+    renderFlow('review')
+    expect(await heading('About you')).toBeTruthy()
+  })
+
+  it('renders the step and its saved values on the server (no draft to wait for)', () => {
+    stored = { ...user, firstName: 'Ada', lastName: 'Lovelace', jobTitle: 'Analyst', company: 'Acme', teamSize: 'large' }
+    const html = renderToString(<Page initialStep="work" onComplete={vi.fn()} />)
+    expect(html).toContain('>Work</h2>')
+    expect(html).toMatch(/name="jobTitle"[^>]*value="Analyst"|value="Analyst"[^>]*name="jobTitle"/)
+    expect(html).toContain('value="Acme"')
+    // The select's label too (Radix only mirrors it from the list once mounted).
+    expect(html).toContain('51–250 people')
+    expect(html).toContain('aria-current="step"')
   })
 })
 
@@ -189,10 +201,11 @@ describe('profile helpers', () => {
     expect(suggestUsername('Zoë', "O'Brien")).toBe('zoe.obrien')
   })
 
-  it('step states: done once passed, locked until the required step validates', () => {
-    const values = profileFormValues(user)
-    expect(profileEntries(values, 'about', 0).map((e) => e.state)).toEqual(['active', 'locked', 'locked', 'locked'])
-    const filled = { ...values, firstName: 'Ada', lastName: 'Lovelace' }
-    expect(profileEntries(filled, 'preferences', 2).map((e) => e.state)).toEqual(['done', 'done', 'active', 'todo'])
+  it('step states: done when saved, locked until the required steps are saved', () => {
+    expect(profileEntries(user, 'about').map((e) => e.state)).toEqual(['active', 'locked', 'locked', 'locked'])
+    const about = { ...user, firstName: 'Ada', lastName: 'Lovelace' }
+    expect(profileEntries(about, 'work').map((e) => e.state)).toEqual(['done', 'active', 'todo', 'locked'])
+    const saved = { ...about, language: 'en' as const }
+    expect(profileEntries(saved, 'preferences').map((e) => e.state)).toEqual(['done', 'done', 'active', 'todo'])
   })
 })
