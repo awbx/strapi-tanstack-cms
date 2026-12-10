@@ -2,18 +2,18 @@
   "global": {
     "id": 1,
     "locale": "uk",
-    "metaTitleSuffix": "Strapi Corporate",
+    "metaTitleSuffix": "Acme",
     "metadata": {
       "id": 1,
-      "metaTitle": "Strapi starter for Corporate Sites",
-      "metaDescription": "Побудуйте свій корпоративний сайт за допомогою Strapi",
+      "metaTitle": "Acme | Продумане програмне забезпечення для команд",
+      "metaDescription": "Acme створює спокійне й ретельно зроблене програмне забезпечення, яке допомагає командам планувати, публікувати та працювати разом.",
       "twitterCardType": "summary",
-      "twitterUsername": "strapijs",
+      "twitterUsername": "acme",
       "shareImage": null
     },
     "notificationBanner": {
       "id": 1,
-      "text": "Ця сторінка була побудована за допомогою Strapi Starter для корпоративних сайтів.\n[Переглянути інші стартери Strapi](https://strapi.io/starters)",
+      "text": "Новинка: події Acme вже доступні. Приєднуйтеся до зустрічі поруч із вами цієї весни.",
       "type": "info"
     },
     "navbar": {
@@ -23,7 +23,7 @@
           "id": 1,
           "url": "/pricing",
           "newTab": false,
-          "text": "Тарифні плани"
+          "text": "Тарифи"
         },
         {
           "id": 3,
@@ -34,7 +34,7 @@
       ],
       "button": {
         "id": 13,
-        "url": "#",
+        "url": "/auth/sign-up",
         "newTab": false,
         "text": "Зареєструватися",
         "type": "secondary"
@@ -43,7 +43,7 @@
     },
     "footer": {
       "id": 1,
-      "smallText": "© Авторські права: Моя Компанія™",
+      "smallText": "© Acme, Inc. Усі права захищено.",
       "columns": [
         {
           "id": 1,
@@ -51,13 +51,13 @@
           "links": [
             {
               "id": 11,
-              "url": "#",
+              "url": "/pricing",
               "newTab": false,
-              "text": "Особливості"
+              "text": "Тарифи"
             },
             {
               "id": 13,
-              "url": "#",
+              "url": "/auth/sign-up",
               "newTab": false,
               "text": "Зареєструватися"
             }
@@ -65,19 +65,19 @@
         },
         {
           "id": 2,
-          "title": "Правове",
+          "title": "Ресурси",
           "links": [
             {
               "id": 15,
-              "url": "#",
+              "url": "/articles",
               "newTab": false,
-              "text": "Політика конфіденційності"
+              "text": "Статті"
             },
             {
               "id": 16,
-              "url": "#",
+              "url": "/events",
               "newTab": false,
-              "text": "Загальні положення та умови"
+              "text": "Події"
             }
           ]
         },
@@ -87,32 +87,32 @@
           "links": [
             {
               "id": 18,
-              "url": "#",
+              "url": "/contact",
               "newTab": false,
-              "text": "Кар'єра"
+              "text": "Контакти"
             },
             {
               "id": 21,
-              "url": "#",
+              "url": "/auth/sign-in",
               "newTab": false,
-              "text": "Команда"
+              "text": "Увійти"
             }
           ]
         },
         {
           "id": 7,
-          "title": "Соціальні мережі",
+          "title": "Соцмережі",
           "links": [
             {
               "id": 24,
-              "url": "#",
-              "newTab": false,
-              "text": "Twitter"
+              "url": "https://x.com",
+              "newTab": true,
+              "text": "X"
             },
             {
               "id": 25,
-              "url": "#",
-              "newTab": false,
+              "url": "https://www.linkedin.com",
+              "newTab": true,
               "text": "LinkedIn"
             }
           ]
@@ -143,8 +143,8 @@
       "publishedAt": "2021-10-22T08:11:55.490Z",
       "metadata": {
         "id": 2,
-        "metaTitle": "Strapi corporate site starter",
-        "metaDescription": "Побудуйте повністю редагований сайт із Strapi",
+        "metaTitle": "Продумане програмне забезпечення для команд",
+        "metaDescription": "Acme збирає ваші плани, сторінки та людей в одному спокійному місці, щоб робота рухалася вперед без зайвого шуму.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -153,23 +153,23 @@
         {
           "id": 1,
           "__component": "sections.hero",
-          "title": "Найкращий спосіб створити свій корпоративний сайт",
-          "label": "Новий стартер Strapi",
-          "description": "Почніть з вашого корпоративного веб-сайту Strapi за лічені секунди.",
-          "smallTextWithLink": "Хочете побудувати власний з нуля? Підручник незабаром",
+          "title": "Програмне забезпечення, з яким команда працює в одному ритмі",
+          "label": "Тепер зі статтями та подіями",
+          "description": "Acme збирає ваші плани, сторінки та людей в одному спокійному місці, щоб робота рухалася вперед без зайвого шуму.",
+          "smallTextWithLink": "Безкоштовно для невеликих команд. Без банківської картки.",
           "buttons": [
             {
               "id": 2,
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/auth/sign-up",
               "newTab": false,
               "text": "Почати",
               "type": "primary"
             },
             {
               "id": 4,
-              "url": "https://github.com/strapi/strapi-template-corporate",
-              "newTab": true,
-              "text": "Подивитися код",
+              "url": "/pricing",
+              "newTab": false,
+              "text": "Переглянути тарифи",
               "type": "secondary"
             }
           ],
@@ -181,25 +181,25 @@
           "features": [
             {
               "id": 1,
-              "title": "Нехай маркетингові команди будують свої сторінки",
-              "description": "Завдяки заздалегідь вбудованому списку розділів інтерфейсу, маркетологи можуть розробити саме те, що вони хочуть.",
+              "title": "Кожна команда говорить власним голосом",
+              "description": "Маркетинг, продукт і підтримка публікують власні сторінки зі спільного набору секцій. Усе відповідає бренду, без заявок до розробників.",
               "link": {
                 "id": 7,
-                "url": "#",
+                "url": "/articles",
                 "newTab": false,
-                "text": "Перегляньте список розділів інтерфейсу"
+                "text": "Читати наші статті"
               },
               "media": null
             },
             {
               "id": 2,
-              "title": "Залиште своїх розробників у спокої",
-              "description": "Ви можете публікувати, редагувати та видаляти сторінки без допомоги розробників. Ваша технічна команда може нарешті зосередитись на своїх завданнях.",
+              "title": "Плануйте разом, встигайте вчасно",
+              "description": "Спільні плани, чіткі відповідальні та ненав’язливі нагадування рухають проєкти вперед, а розробники знову мають вільні пообідні години.",
               "link": {
                 "id": 8,
-                "url": "#",
+                "url": "/events",
                 "newTab": false,
-                "text": "Перегляньте, як створити сторінку"
+                "text": "Найближчі події"
               },
               "media": null
             }
@@ -211,20 +211,20 @@
           "features": [
             {
               "id": 1,
-              "title": "Попередній перегляд своїх змін",
-              "description": "Завдяки інтегрованому режиму попереднього перегляду ви можете візуалізувати свої сторінки, перш ніж їх публікувати.",
+              "title": "Перегляд перед публікацією",
+              "description": "Бачте кожну зміну так, як її побачать відвідувачі, і публікуйте, коли все готово.",
               "icon": null
             },
             {
               "id": 2,
-              "title": "Повністю адаптивний",
-              "description": "Цей стартер добре працює на всіх екранах, нехай це мобільний, планшет чи компʼютер.",
+              "title": "На будь-якому екрані",
+              "description": "Сторінки підлаштовуються під телефони, планшети й комп’ютери без додаткових зусиль.",
               "icon": null
             },
             {
               "id": 3,
-              "title": "Легко налаштувати",
-              "description": "Ми використовуємо Tailwind для стилів. Ви можете змінити тему свого сайту, не копаючи код.",
+              "title": "У вашому стилі",
+              "description": "Кольори, шрифти й макет відповідають вашому бренду: налаштуйте один раз і використовуйте всюди.",
               "icon": null
             }
           ]
@@ -232,38 +232,38 @@
         {
           "id": 1,
           "__component": "sections.testimonials-group",
-          "title": "Ваші відгуки клієнтів тут",
-          "description": "У цьому розділі ви можете продемонструвати своїх клієнтів. Вставте цитати та покажіть логотипи компаній, яким подобається ваш продукт",
+          "title": "Команди, яким із Acme працюється краще",
+          "description": "Від студій із п’яти людей до компаній на п’ятсот працівників: команди покладаються на Acme, щоб планувати, публікувати й залишатися на одній хвилі.",
           "link": {
             "id": 2,
-            "url": "#",
+            "url": "/articles",
             "newTab": false,
-            "text": "Всі відгуки"
+            "text": "Історії клієнтів"
           },
           "logos": [
             {
               "id": 1,
-              "title": "Strapi",
+              "title": "Larkspur Studio",
               "logo": null
             },
             {
               "id": 2,
-              "title": "Strapi 2",
+              "title": "Brightline",
               "logo": null
             },
             {
               "id": 3,
-              "title": "Strapi 3",
+              "title": "Halden & Co.",
               "logo": null
             }
           ],
           "testimonials": [
             {
               "id": 1,
-              "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
-              "authorName": "Ім'я Вашого Клієнта",
-              "authorTitle": "Щасливий клієнт",
-              "link": "#",
+              "text": "Acme замінив нам три інструменти та щотижневу нараду про статус. Наші дизайнери тепер самі публікують сторінки, а розробники нарешті мають час на роботу, яку можуть зробити лише вони.",
+              "authorName": "Олена Марш",
+              "authorTitle": "Керівниця операцій, Larkspur Studio",
+              "link": "/articles",
               "logo": null,
               "picture": null
             }
@@ -272,8 +272,8 @@
         {
           "id": 1,
           "__component": "sections.lead-form",
-          "title": "Підпишіться на наш бюлетень",
-          "emailPlaceholder": "email@company.com",
+          "title": "Новини від Acme раз на місяць",
+          "emailPlaceholder": "you@company.com",
           "submitButton": {
             "id": 1,
             "__component": "links.button",
@@ -285,20 +285,20 @@
         {
           "id": 2,
           "__component": "sections.bottom-actions",
-          "title": "Почніть створювати свій веб-сайт",
+          "title": "Готові, коли готова ваша команда",
           "buttons": [
             {
               "id": 7,
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/auth/sign-up",
               "newTab": false,
-              "text": "Розпочати",
+              "text": "Почати безкоштовно",
               "type": "primary"
             },
             {
               "id": 8,
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/contact",
               "newTab": false,
-              "text": "Дивіться код",
+              "text": "Зв’язатися з нами",
               "type": "secondary"
             }
           ]
@@ -320,7 +320,7 @@
       "metadata": {
         "id": 3,
         "metaTitle": "Тарифи",
-        "metaDescription": "Різні плани",
+        "metaDescription": "Прості тарифи для команд будь-якого розміру.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -329,71 +329,71 @@
         {
           "id": 1,
           "__component": "sections.pricing",
-          "title": "Чітка таблиця ціноутворення",
+          "title": "Прості тарифи, що зростають разом із вашою командою",
           "plans": [
             {
               "id": 1,
-              "name": "Хобі",
-              "description": "Ідеально підходить для приватних проектів",
+              "name": "Starter",
+              "description": "Для окремих людей і невеликих проєктів",
               "isRecommended": null,
               "price": 0,
-              "pricePeriod": "forever",
+              "pricePeriod": "назавжди",
               "features": [
                 {
                   "id": 1,
-                  "name": "Класна функція"
+                  "name": "До 3 учасників"
                 },
                 {
                   "id": 2,
-                  "name": "Ще одна крута функція"
+                  "name": "Необмежена кількість сторінок"
                 },
                 {
                   "id": 3,
-                  "name": "Якась інша крута функція"
+                  "name": "Підтримка спільноти"
                 }
               ]
             },
             {
               "id": 2,
-              "name": "Преміум",
-              "description": "Більш досконалий план невеликої компанії",
+              "name": "Team",
+              "description": "Для команд, що зростають і публікують разом",
               "isRecommended": true,
               "price": 20,
-              "pricePeriod": "per month",
+              "pricePeriod": "на місяць",
               "features": [
                 {
                   "id": 4,
-                  "name": "Найкрутіша функція"
+                  "name": "До 25 учасників"
                 },
                 {
                   "id": 5,
-                  "name": "Приємна функція"
+                  "name": "Ролі та дозволи"
                 },
                 {
                   "id": 6,
-                  "name": "Весела функція"
+                  "name": "Пріоритетна підтримка електронною поштою"
                 }
               ]
             },
             {
               "id": 3,
-              "name": "Підприємство",
-              "description": "Для великих потреб компаній",
+              "name": "Enterprise",
+              "description": "Для організацій із розширеними потребами",
               "isRecommended": null,
               "price": 299,
-              "pricePeriod": "per month",
+              "pricePeriod": "на місяць",
               "features": [
                 {
                   "id": 7,
-                  "name": "Дивовижна особливість"
+                  "name": "Необмежена кількість учасників"
                 },
                 {
                   "id": 8,
-                  "name": "Функція вау ефект"
+                  "name": "Єдиний вхід (SSO)"
                 },
                 {
                   "id": 9,
-                  "name": "Захоплююча функція "
+                  "name": "Персональний менеджер"
                 }
               ]
             }
@@ -442,8 +442,8 @@
       "publishedAt": "2021-10-22T08:11:55.490Z",
       "metadata": {
         "id": 4,
-        "metaTitle": "Контакт",
-        "metaDescription": "Зв’яжіться з нашою командою",
+        "metaTitle": "Контакти",
+        "metaDescription": "Зв’яжіться з командою Acme.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -452,25 +452,25 @@
         {
           "id": 1,
           "__component": "sections.rich-text",
-          "content": "# Зв’яжіться\n\n> Це приклад сторінки, яка майже повністю покладається на розділ RichText. Це корисно для статей у блозі або важких для вмісту сторінок, таких як юридичні умови.\n\nМи хотіли б почути від вас.\n\n## Соціальні медіа\n\n* [Twitter](#)\n* [Twitter](#)\n* [Twitter](#)\n\n## Поштова адреса\n\nвул. Степана Бандери 8\n__79013__ **Львів**, *Україна*\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+          "content": "# Зв’яжіться з нами\n\nМаєте запитання про тарифи, потрібна допомога на старті чи хочете побачити Acme у роботі вашої команди? Напишіть нам: жива людина відповість протягом одного робочого дня.\n\n## Напишіть нам\n\n* Продажі: [sales@acme.example](mailto:sales@acme.example)\n* Підтримка: [support@acme.example](mailto:support@acme.example)\n* Преса: [press@acme.example](mailto:press@acme.example)\n\n## Завітайте до нас\n\nAcme, Inc.\nвул. Прикладна, 12\n__79013__ **Львів**, *Україна*\n\nНаша студія працює з понеділка по п’ятницю, з 9:00 до 18:00. Заходьте на каву, лише попередьте заздалегідь."
         },
         {
           "id": 1,
           "__component": "sections.bottom-actions",
-          "title": "Зв’яжіться",
+          "title": "Хочете обговорити особисто?",
           "buttons": [
             {
               "id": 1,
-              "url": "#",
+              "url": "mailto:hello@acme.example",
               "newTab": false,
-              "text": "Надіслати електронний лист",
+              "text": "Написати нам",
               "type": "primary"
             },
             {
               "id": 3,
-              "url": "#",
+              "url": "/pricing",
               "newTab": false,
-              "text": "Напишіть нам на Twitter",
+              "text": "Переглянути тарифи",
               "type": "secondary"
             }
           ]
