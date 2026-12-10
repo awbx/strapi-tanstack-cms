@@ -44,7 +44,8 @@ export function useRequestLive(documentId: string, { enabled = true, EventSource
         if (previous && previous.status !== data.status) {
           setAnnouncement(`Status changed to ${STATUS_LABELS[data.status] ?? data.status}.`)
         }
-        // The history entry, reviewer and list badge come with a refetch.
+        // The history entry and reviewer come with a refetch; the list's badge too.
+        void queryClient.invalidateQueries({ queryKey })
         void queryClient.invalidateQueries({ queryKey: REQUESTS_KEY })
       },
       comment: (data) => {

@@ -168,7 +168,9 @@ describe('useRequestLive', () => {
     act(() => FakeEventSource.latest.emit('status', { status: 'changes_requested', lastNote: 'Add a room', updatedAt: '2026-12-01T11:00:00.000Z' }))
     expect(read()).toMatchObject({ status: 'changes_requested', lastNote: 'Add a room', updatedAt: '2026-12-01T11:00:00.000Z' })
     expect(announcement).toBe('Status changed to Changes requested.')
-    expect(invalidate).toHaveBeenCalled()
+    // Refetched for the new history entry, and the list's badge.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: requestQueries.detail('abc').queryKey })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['get', '/workflow-example/requests'] })
   })
 
   it('appends a new comment once', () => {

@@ -22,7 +22,11 @@ interface User {
   email: string
 }
 
-const contactDefaults = (user: User): Partial<RequestFormValues> => ({ contactName: user.username, contactEmail: user.email })
+/** The account's name and email to start with; not a phone account's placeholder address (`…@phone.invalid`). */
+const contactDefaults = (user: User): Partial<RequestFormValues> => ({
+  contactName: user.username,
+  contactEmail: user.email.endsWith('.invalid') ? '' : user.email,
+})
 
 function PageShell({ eyebrow, title, description, back, children }: { eyebrow: string; title: string; description: string; back?: React.ReactNode; children: React.ReactNode }) {
   return (

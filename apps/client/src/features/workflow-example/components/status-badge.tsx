@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils'
 import { formatDate, STATUS_LABELS, STATUS_TONES } from '../status'
 import type { RequestStatus } from '@cms/strapi-schemas/workflow-example'
 
-export function StatusBadge({ status, className }: { status: RequestStatus; className?: string }) {
+export function StatusBadge({ status, className, ...props }: { status: RequestStatus; className?: string; 'data-testid'?: string }) {
   return (
-    <Badge variant="outline" className={cn('font-semibold whitespace-nowrap', STATUS_TONES[status], className)} data-status={status}>
+    <Badge variant="outline" className={cn('font-semibold whitespace-nowrap', STATUS_TONES[status], className)} data-status={status} {...props}>
       {STATUS_LABELS[status] ?? status}
     </Badge>
   )

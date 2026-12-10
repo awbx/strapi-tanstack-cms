@@ -126,7 +126,8 @@ export function requestSteps(kind: RequestKind | ''): StepDefinition<RequestForm
     { id: 'kind', label: 'Kind', schema: kindFormSchema },
     { id: 'details', label: 'Details', schema: detailsFormSchema(kind) },
     { id: 'contact', label: 'Contact', schema: contactFormSchema },
-    { id: 'review', label: 'Review', schema: z.object({}) },
+    // Never "done": reviewing is the last thing, not a step to complete.
+    { id: 'review', label: 'Review', schema: z.custom(() => false) },
   ]
 }
 

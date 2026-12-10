@@ -57,7 +57,7 @@ export function RequestDetail({ documentId }: { documentId: string }) {
                   Watching
                 </Badge>
               )}
-              <StatusBadge status={request.status} className="px-3 py-1 text-sm" />
+              <StatusBadge status={request.status} className="px-3 py-1 text-sm" data-testid="request-status" />
             </div>
           </div>
           <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
