@@ -185,8 +185,8 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                             className="mt-0.5 size-5"
                           />
                         </FormControl>
-                        <div className="space-y-1 text-sm leading-6">
-                          <FormLabel className="font-normal leading-6">
+                        <div className="flex flex-col items-start gap-1 text-sm leading-6">
+                          <FormLabel className="block font-normal leading-6">
                             {consentLabel || 'I agree that you keep my message and contact details to answer me.'}
                             <span className="text-destructive" aria-hidden>
                               {' '}
@@ -198,7 +198,7 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                           )}
                         </div>
                       </div>
-                      <FormMessage />
+                      <FormMessage className="pl-8" />
                     </FormItem>
                   )}
                 />
