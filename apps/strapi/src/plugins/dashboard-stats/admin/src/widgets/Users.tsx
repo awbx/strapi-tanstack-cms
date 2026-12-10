@@ -64,6 +64,14 @@ function Body({ data }: { data: UsersStats }) {
           <Ratio label="Email confirmed" part={data.confirmed} total={data.total} color={colors.success500} />
           <Ratio label="Profile completed" part={data.profileCompleted} total={data.total} />
           <Ratio label="Newsletter opt-in" part={data.newsletter} total={data.total} color={colors.secondary500} />
+          {data.subscribers && (
+            <Typography variant="pi" textColor="neutral600">
+              <Typography variant="pi" fontWeight="bold" textColor="neutral800">
+                {n(data.subscribers.subscribed)}
+              </Typography>{' '}
+              newsletter subscribers · {n(data.subscribers.pending)} awaiting confirmation
+            </Typography>
+          )}
           <Typography variant="pi" textColor={data.blocked ? 'danger700' : 'neutral600'}>
             <Typography variant="pi" fontWeight="bold" textColor="inherit">
               {n(data.blocked)}
