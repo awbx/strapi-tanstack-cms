@@ -4,7 +4,7 @@ import { Link as TanStackLink } from '@tanstack/react-router'
 import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
-import { RequestsLink } from '@/features/workflow-example/components/links'
+import { RequestsLink } from '@/features/workflow-example/components/links' // workflow-example
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'

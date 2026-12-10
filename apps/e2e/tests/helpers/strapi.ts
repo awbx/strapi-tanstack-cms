@@ -51,6 +51,7 @@ async function admin(): Promise<string> {
   adminToken = res.body.data.token
   return adminToken
 }
+// workflow-example:begin
 
 /**
  * Moves a workflow-example request as staff would in the admin panel
@@ -68,6 +69,7 @@ export async function staffComment(documentId: string, body: string) {
   const res = await call('POST', `/workflow-example/requests/${documentId}/comments`, { token, body: { body } })
   if (res.status !== 201) throw new Error(`staff comment failed: ${res.status} ${JSON.stringify(res.body)}`)
 }
+// workflow-example:end
 
 const USER_UID = 'plugin::users-permissions.user'
 
