@@ -1,3 +1,5 @@
+import { previewConfig } from '../src/utils/preview';
+
 // Browser-facing admin path when a proxy serves Strapi under a prefix, e.g.
 // PUBLIC_URL=http://localhost/strapi -> /strapi/admin. The auth cookies default
 // to `/admin`, which the browser would never send to /strapi/admin/*.
@@ -27,6 +29,9 @@ export default ({ env }) => ({
       salt: env('TRANSFER_TOKEN_SALT'),
     },
   },
+  // Content Manager "Open preview": the client renders the document in the
+  // admin's preview pane (src/utils/preview.ts).
+  preview: previewConfig({ clientUrl: env('CLIENT_URL'), secret: env('PREVIEW_SECRET') }),
   flags: {
     nps: env.bool('FLAG_NPS', true),
     promoteEE: env.bool('FLAG_PROMOTE_EE', true),
