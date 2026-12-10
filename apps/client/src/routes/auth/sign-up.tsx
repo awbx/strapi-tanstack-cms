@@ -1,17 +1,21 @@
 import { AUTH_FEATURES } from '@cms/shared'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 
 import { AuthFooter, AuthHeader, authLinkClass, OrDivider } from '@/components/auth/auth-page'
 import { SignUpForm } from '@/components/auth/password-forms'
 import { OAuthButtons } from '@/components/auth/sign-in-forms'
-import { requireFeature } from '@/lib/auth/features'
+import { DEFAULT_SIGNED_IN_PATH, requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { signInSearchSchema } from '@/lib/session/next-url'
 
 /* Password sign-up. Magic link, phone and OAuth sign users up on first sign-in. */
 export const Route = createFileRoute('/auth/sign-up')({
   validateSearch: signInSearchSchema,
-  beforeLoad: () => requireFeature(AUTH_FEATURES.password),
+  beforeLoad: ({ search, context: { session } }) => {
+    requireFeature(AUTH_FEATURES.password)
+    // Already signed in: straight on, like sign-in.
+    if (session) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
+  },
   head: () => ({ meta: [{ title: 'Sign up' }] }),
   component: SignUpPage,
 })
