@@ -311,7 +311,8 @@ How it works:
 
 1. Strapi's preview handler (`apps/strapi/src/utils/preview.ts`, wired in
    `config/admin.ts`) resolves the document's slug to its client path (`/`,
-   `/<slug>`, `/articles/<slug>`, `/events/<slug>`) and returns
+   `/<slug>`, `/articles/<slug>`, `/events/<slug>`, prefixed with the locale
+   unless it is the default one: `/fr/articles/<slug>`) and returns
    `${CLIENT_URL}/api/preview?path=…&status=…&locale=…&expires=…&signature=…`,
    an HMAC-SHA256 of those fields with `PREVIEW_SECRET`, valid one hour. The
    secret itself never leaves the two servers.
@@ -323,7 +324,8 @@ How it works:
    clears it.
 3. In preview mode the page, article and event loaders fetch the document on
    the server with `STRAPI_PREVIEW_TOKEN` (a **Read-only** Strapi API token)
-   and `status=draft|published`, `locale=…`. Their React Query keys start with
+   and `status=draft|published`, `locale=…` (the page's language, from its
+   URL). Their React Query keys start with
    `['preview', status, locale]`, so they never answer a public query; the
    HTML is sent with `Cache-Control: private, no-store` and
    `X-Robots-Tag: noindex`. A banner shows the mode and an exit link.
@@ -348,6 +350,50 @@ Setup (local dev, compose or any deployment):
 Preview stays off in Strapi (no button) until `CLIENT_URL` and
 `PREVIEW_SECRET` are both set. Restart both apps after setting them; the
 client reads them at runtime (in dev, from `apps/client/.env`).
+
+## 🌍 Languages
+
+The site's languages are the locales configured in Strapi (Settings →
+Internationalization); nothing is listed in the client. Add a locale in the
+admin and it shows up in the language switch within five minutes.
+
+- **Discovery**: the client's server reads `GET /api/i18n/locales` (the seed
+  grants every end-user role the read-only `plugin::i18n.locales.listLocales`
+  action, next to the content grants) and keeps it in memory for five
+  minutes (`apps/client/src/lib/i18n/locales.server.ts`). The browser gets
+  the list with the page. If Strapi cannot be read, the last list is kept;
+  before any, the site runs in one language (`en`).
+- **URLs**: the default locale has no prefix (`/about`, `/articles/<slug>`),
+  the others do (`/fr/about`, `/fr/articles/<slug>`). The content routes live
+  under an optional `{-$locale}` path param (`apps/client/src/routes/{-$locale}/`)
+  whose `params.parse` only accepts Strapi's locales, so `/about` is a page,
+  `/fr` the French home page, and `/xx/about` is a 404. `/en/...` redirects to
+  the bare URL. Auth, account and API routes are not localized.
+- **Content**: every query passes the page's `locale` (pages, articles,
+  events, categories, global, both menus, preview). A page, article or event
+  with no version in that locale shows the default locale's version with a
+  notice ("This page isn't available in Français yet"); it is a 404 only when
+  the default locale has none either. A URL with another language's slug
+  (`/fr/articles/<english slug>`) redirects to the version's own slug.
+  Article and event lists show the entries that exist in the locale.
+- **Links**: site paths from Strapi (menus, link and button components,
+  announcement bar, rich text) keep the prefix: `/about` renders as
+  `/fr/about` on a French page. `/api`, `/auth`, `/account` and `/uploads`
+  are never prefixed. Menus are per locale in the navigation plugin; write
+  their paths without a prefix.
+- **Switch**: in the navbar and the mobile menu, hidden when Strapi has one
+  locale and on auth/account pages. It goes to the same document in the
+  chosen locale (from its `localizations`, so slugs may differ per locale),
+  or to that locale's home when the document has no version in it. The
+  choice is kept in the `cms_locale` cookie (one year, `SameSite=Lax`); a
+  visit to `/` is then redirected (server side) to that locale's home.
+- **SEO**: `<html lang>` is rendered per locale; detail pages carry a
+  canonical URL and `hreflang` alternates for each of their versions plus
+  `x-default`, lists one per locale. Absolute URLs use `SITE_URL` when set
+  (client, runtime), else the request's origin (`X-Forwarded-Proto/Host`
+  behind a proxy).
+- UI strings (buttons, labels) are English: the client has no string
+  translation system.
 
 ## ✉️ Contact form
 
