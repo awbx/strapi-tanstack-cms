@@ -24,6 +24,7 @@ describe('changesPublicContent', () => {
     assert.equal(changesPublicContent('api::article.article', 'findMany', true), false);
     assert.equal(changesPublicContent('api::contact-message.contact-message', 'create', false), false);
     assert.equal(changesPublicContent('api::lead-form-submission.lead-form-submission', 'delete', false), false);
+    assert.equal(changesPublicContent('api::newsletter-subscriber.newsletter-subscriber', 'update', false), false);
     assert.equal(changesPublicContent('plugin::users-permissions.user', 'update', false), false);
   });
 });

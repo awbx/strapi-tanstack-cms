@@ -26,8 +26,8 @@ export const VARY_COOKIES = ['cms_locale', 'cms_banner_dismissed'] as const
 
 const APP_COOKIE_PREFIX = 'cms_'
 
-/* Never cached; their HTML is personal (sign-in, account). */
-const PRIVATE_PATHS = [/^\/auth(\/|$)/, /^\/account(\/|$)/]
+/* Never cached; their HTML is personal (sign-in, account), or the URL is (newsletter links' tokens). */
+const PRIVATE_PATHS = [/^\/auth(\/|$)/, /^\/account(\/|$)/, /^(\/[a-z]{2})?\/newsletter\/(confirm|unsubscribe)\/?$/]
 /* Not pages: the BFF, server functions, metrics, runtime config. Their own headers apply. */
 const PASS_THROUGH_PATHS = [/^\/api\//, /^\/_serverFn\//, /^\/metrics$/, /^\/app-config$/]
 

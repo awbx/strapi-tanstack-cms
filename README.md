@@ -784,8 +784,9 @@ confirmation. Tokens are HMAC-SHA256 signatures of the subscriber's document
 id (`NEWSLETTER_TOKEN_SECRET`, else a key derived from `APP_KEYS`): nothing
 is stored, and changing the key breaks every link already sent. The
 newsletter pages are `noindex`, send no referrer, and are the same for every
-visitor (nothing personal in cached HTML; the form's state lives in the
-browser).
+visitor (the form's state lives in the browser). The page cache skips the
+pages whose URL carries a token (`/newsletter/confirm`, `/newsletter/unsubscribe`),
+and subscriber writes never purge it.
 
 **Signed-in users.** The profile switch (`PUT /auth/profile`) goes through
 the same service: on, an address the user already confirmed (sign-up
