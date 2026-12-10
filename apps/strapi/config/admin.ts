@@ -35,8 +35,14 @@ export default ({ env }) => ({
     },
   },
   // Content Manager "Open preview": the client renders the document in the
-  // admin's preview pane (src/utils/preview.ts).
-  preview: previewConfig({ clientUrl: env('CLIENT_URL'), secret: env('PREVIEW_SECRET') }),
+  // admin's preview pane (src/utils/preview.ts). PREVIEW_CLIENT_URL, when the
+  // pane must frame another client URL than CLIENT_URL: in local dev over
+  // http, the pane (localhost:1337) only gets the preview cookie from a
+  // same-site client (http://localhost:3000, not http://dev.test).
+  preview: previewConfig({
+    clientUrl: env('PREVIEW_CLIENT_URL', env('CLIENT_URL')),
+    secret: env('PREVIEW_SECRET'),
+  }),
   flags: {
     nps: env.bool('FLAG_NPS', true),
     promoteEE: env.bool('FLAG_PROMOTE_EE', true),
