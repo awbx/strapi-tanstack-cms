@@ -42,6 +42,8 @@ export interface ConsentApi {
   /** Opens the settings dialog ("Cookie settings" in the footer). */
   openSettings: () => void
   setSettingsOpen: (open: boolean) => void
+  /** What had focus when the dialog was opened, to return focus to. */
+  settingsOpener: { readonly current: Element | null }
 }
 
 const noop = () => {}
@@ -60,6 +62,7 @@ const UNMANAGED: ConsentApi = {
   save: noop,
   openSettings: noop,
   setSettingsOpen: noop,
+  settingsOpener: { current: null },
 }
 
 const ConsentContext = React.createContext<ConsentApi>(UNMANAGED)
@@ -100,6 +103,7 @@ export function ConsentProvider({ enabled, settings, cookie, gpc, locale, childr
   const { policyVersion } = settings
   const [input, setInput] = React.useState({ cookie, gpc })
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const settingsOpener = React.useRef<Element | null>(null)
 
   // The browser's own view, after hydration (cached pages, GPC from scripts).
   React.useEffect(() => {
@@ -151,8 +155,12 @@ export function ConsentProvider({ enabled, settings, cookie, gpc, locale, childr
       acceptAll: () => save(ALL_GRANTED),
       rejectAll: () => save(ALL_DENIED),
       save,
-      openSettings: () => setSettingsOpen(true),
+      openSettings: () => {
+        settingsOpener.current = typeof document === 'undefined' ? null : document.activeElement
+        setSettingsOpen(true)
+      },
       setSettingsOpen,
+      settingsOpener,
     }
   }, [managed, resolution, settingsOpen, settings, save])
 

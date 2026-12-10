@@ -83,21 +83,21 @@ function ConsentDialog() {
   const consent = useConsent()
   const { settings } = consent
   const [draft, setDraft] = React.useState<ConsentChoices>(consent.choices)
-  const opener = React.useRef<Element | null>(null)
 
   // A fresh draft each time it opens: what is in force now.
   React.useEffect(() => {
-    if (consent.settingsOpen) {
-      opener.current = document.activeElement
-      setDraft(consent.choices)
-    }
+    if (consent.settingsOpen) setDraft(consent.choices)
   }, [consent.settingsOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const restoreFocus = (event: Event) => {
-    // The banner's "Customize" is gone once the visitor saved: focus the page instead.
-    const target = opener.current
-    if (target instanceof HTMLElement && target.isConnected) return
     event.preventDefault()
+    // Back to what opened it ("Cookie settings"); the banner's "Customize"
+    // is gone once the visitor saved: the page then.
+    const target = consent.settingsOpener.current
+    if (target instanceof HTMLElement && target.isConnected) {
+      target.focus()
+      return
+    }
     const main = document.querySelector('main')
     if (main instanceof HTMLElement) {
       main.tabIndex = -1
