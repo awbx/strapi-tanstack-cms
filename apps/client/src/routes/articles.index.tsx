@@ -4,10 +4,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { createSerializer, useQueryStates } from 'nuqs'
+import { useDeferredValue } from 'react'
 
+import { ArticleCard, FeaturedArticle } from '@/components/content/article-card'
+import { ListEmpty, ListHeader } from '@/components/content/list-layout'
+import { ContentContainer } from '@/components/layout/content-container'
 import { CategoryFilter, ListPagination } from '@/components/lists/list-controls'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { searchValidator } from '@/lib/search'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { categoryQueries } from './-queries'
 import { articleQueries, articlesSearch } from './articles/-queries'
@@ -36,59 +41,77 @@ export const Route = createFileRoute('/articles/')({
 })
 
 function ArticlesPage() {
-  const [{ page, category }, setSearch] = useQueryStates(articlesSearch, { history: 'push', scroll: true })
-  const { data: articles, meta } = useSuspenseQuery(articleQueries.list({ page, category })).data
+  const [{ page, category }, setSearch] = useQueryStates(articlesSearch, { history: 'push' })
+  // Query with deferred params: React keeps the current list on screen while
+  // the next one loads, instead of suspending to the route's fallback.
+  const deferredPage = useDeferredValue(page)
+  const deferredCategory = useDeferredValue(category)
+  const stale = page !== deferredPage || category !== deferredCategory
+  const { data: articles, meta } = useSuspenseQuery(
+    articleQueries.list({ page: deferredPage, category: deferredCategory }),
+  ).data
   const categories = useSuspenseQuery(categoryQueries.list()).data.data
 
+  const categoryName = categories.find((c) => c.slug === deferredCategory)?.name
+  // The newest article leads the first page of each list.
+  const [featured, ...rest] = deferredPage === 1 ? articles : []
+  const grid = deferredPage === 1 ? rest : articles
+
   return (
-    <div className="container mx-auto py-16">
-      <h1 className="text-4xl font-bold mb-8">Articles</h1>
-      <CategoryFilter
-        categories={categories}
-        value={category}
-        hrefFor={(c) => serialize('/articles', { category: c })}
-        onSelect={(c) => void setSearch({ category: c, page: null })}
-      />
+    <ContentContainer className="py-16 sm:py-24">
+      <ListHeader title="Articles" description="Notes, guides and news from the Acme team." />
+      <div className="mt-10 mb-12 border-b pb-6 sm:mt-14">
+        <CategoryFilter
+          categories={categories}
+          value={category}
+          hrefFor={(c) => serialize('/articles', { category: c })}
+          onSelect={(c) => void setSearch({ category: c, page: null })}
+        />
+      </div>
 
-      {articles.length === 0 ? (
-        <p className="text-gray-600">No articles found.</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {articles.map((article) => (
-            <article key={article.documentId} className="border rounded-lg overflow-hidden">
-              {article.coverImage && (
-                <img
-                  src={normalizeStrapiUrl(article.coverImage.url)}
-                  alt={article.coverImage.alternativeText ?? article.title}
-                  className="w-full h-48 object-cover"
-                />
-              )}
-              <div className="p-6">
-                {article.category && (
-                  <span className="text-sm text-blue-600 font-medium">{article.category.name}</span>
+      <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
+        {articles.length === 0 ? (
+          <ListEmpty
+            title={categoryName ? `No articles in ${categoryName} yet` : 'No articles here yet'}
+            description="New articles appear here as soon as they are published. In the meantime, browse everything else."
+          >
+            <Button asChild size="lg">
+              <a
+                href={serialize('/articles', {})}
+                onClick={(event) => {
+                  event.preventDefault()
+                  void setSearch({ category: null, page: null })
+                }}
+              >
+                Show all articles
+              </a>
+            </Button>
+          </ListEmpty>
+        ) : (
+          <>
+            {featured && <FeaturedArticle article={featured} />}
+            {grid.length > 0 && (
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3',
+                  featured && 'mt-16 border-t pt-16 sm:mt-20 sm:pt-20',
                 )}
-                <h2 className="text-xl font-semibold mt-2 mb-3">
-                  <a href={`/articles/${article.slug}`} className="hover:text-blue-600">
-                    {article.title}
-                  </a>
-                </h2>
-                {article.excerpt && <p className="text-gray-600 text-sm">{article.excerpt}</p>}
-                <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
-                  {article.author && <span>{article.author}</span>}
-                  {article.readingTime && <span>{article.readingTime} min read</span>}
-                </div>
+              >
+                {grid.map((article) => (
+                  <ArticleCard key={article.documentId} article={article} />
+                ))}
               </div>
-            </article>
-          ))}
-        </div>
-      )}
+            )}
+          </>
+        )}
 
-      <ListPagination
-        page={page}
-        pageCount={meta.pagination.pageCount}
-        hrefFor={(p) => serialize('/articles', { page: p, category })}
-        onSelect={(p) => void setSearch({ page: p })}
-      />
-    </div>
+        <ListPagination
+          page={deferredPage}
+          pageCount={meta.pagination.pageCount}
+          hrefFor={(p) => serialize('/articles', { page: p, category })}
+          onSelect={(p) => void setSearch({ page: p }, { scroll: true })}
+        />
+      </div>
+    </ContentContainer>
   )
 }

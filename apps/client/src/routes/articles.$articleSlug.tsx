@@ -4,9 +4,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import type * as React from 'react'
+
+import { BackLink } from '@/components/content/back-link'
+import { CategoryBadge } from '@/components/content/category-badge'
+import { CoverImage } from '@/components/content/cover-image'
+import { Prose } from '@/components/content/prose'
+import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
 import { strapiMetadataToMeta } from '@/lib/utils/meta'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { articleQueries } from './articles/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
@@ -37,28 +43,69 @@ function ArticleDetailPage() {
   if (!article) return null
 
   return (
-    <div className="container mx-auto py-16 max-w-3xl">
-      {article.category && <span className="text-sm text-blue-600 font-medium">{article.category.name}</span>}
-      <h1 className="text-4xl font-bold mt-2 mb-4">{article.title}</h1>
-      <div className="flex items-center gap-4 text-sm text-gray-500 mb-8">
-        {article.author && <span>By {article.author}</span>}
-        {article.readingTime && <span>{article.readingTime} min read</span>}
-        {article.publishedAt && <span>{formatDate(article.publishedAt)}</span>}
-      </div>
+    <article className="pb-24">
+      <header className="mx-auto max-w-4xl px-4 pt-12 sm:px-6 sm:pt-16 lg:pt-24">
+        <BackLink to="/articles">All articles</BackLink>
+        {article.category && (
+          <a
+            href={`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`}
+            className="mt-10 inline-block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <CategoryBadge>{article.category.name}</CategoryBadge>
+          </a>
+        )}
+        <h1 className={cn('text-4xl leading-[1.05] font-semibold sm:text-6xl lg:text-7xl', article.category ? 'mt-5' : 'mt-10')}>
+          {article.title}
+        </h1>
+        {article.excerpt && (
+          <p className="mt-6 max-w-2xl text-pretty text-xl leading-relaxed text-muted-foreground sm:text-2xl">
+            {article.excerpt}
+          </p>
+        )}
+        <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4 border-t pt-6 text-sm">
+          {article.author && <MetaItem label="Written by">{article.author}</MetaItem>}
+          {article.publishedAt && (
+            <MetaItem label="Published">
+              <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, 'long')}</time>
+            </MetaItem>
+          )}
+          {article.readingTime ? <MetaItem label="Reading time">{article.readingTime} minutes</MetaItem> : null}
+        </dl>
+      </header>
+
       {article.coverImage && (
-        <img
-          src={normalizeStrapiUrl(article.coverImage.url)}
-          alt={article.coverImage.alternativeText ?? article.title}
-          className="w-full rounded-lg mb-8"
-        />
-      )}
-      {article.excerpt && <p className="text-xl text-gray-600 mb-8">{article.excerpt}</p>}
-      {article.content && (
-        <div className="prose prose-lg max-w-none">
-          {/* TODO: render Lexical rich text nodes */}
-          <p className="text-gray-500 italic">Rich text content rendering not yet implemented.</p>
+        <div className="mx-auto mt-12 max-w-6xl px-4 sm:mt-16 sm:px-6 lg:px-8">
+          <CoverImage image={article.coverImage} title={article.title} eager className="max-h-[38rem]" />
         </div>
       )}
+
+      <div className="mx-auto mt-12 max-w-4xl px-4 sm:mt-16 sm:px-6">
+        {article.content ? (
+          <Prose html={article.content} />
+        ) : (
+          <p className="max-w-prose text-lg text-muted-foreground">The full text of this article is not available yet.</p>
+        )}
+        <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
+          <BackLink to="/articles">Back to all articles</BackLink>
+          {article.category && (
+            <a
+              href={`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`}
+              className="text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline"
+            >
+              More in {article.category.name}
+            </a>
+          )}
+        </footer>
+      </div>
+    </article>
+  )
+}
+
+function MetaItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-medium">{children}</dd>
     </div>
   )
 }
