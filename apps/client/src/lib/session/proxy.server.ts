@@ -147,7 +147,15 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiPr
       result = await session.send(
         url.toString(),
         // duplex is required by fetch for a streamed body.
-        { method, headers, body, redirect: 'manual', ...(body instanceof ReadableStream ? { duplex: 'half' } : {}) } as RequestInit,
+        {
+          method,
+          headers,
+          body,
+          redirect: 'manual',
+          // The browser going away aborts the upstream call (a long-lived event stream included).
+          signal: request.signal,
+          ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+        } as RequestInit,
         tokens,
         { replayable },
       )
@@ -167,6 +175,10 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/' }: StrapiPr
       // Answers depend on who asks: never kept by a shared cache.
       responseHeaders.set('cache-control', 'private, no-store')
       responseHeaders.append('vary', 'cookie')
+    }
+    if (response.headers.get('content-type')?.startsWith('text/event-stream')) {
+      // Server-Sent Events: never cached nor transformed (compressed, buffered) on the way.
+      responseHeaders.set('cache-control', 'private, no-cache, no-store, no-transform')
     }
     if (change !== undefined) {
       for (const cookie of sessionSetCookies(change, isSecureRequest(request.url))) {

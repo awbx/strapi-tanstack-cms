@@ -466,6 +466,145 @@ types that exist when the roles are first created, so a database older than
 this feature needs Settings > Administration panel > Roles > Editor > Contact
 message (Read, Update) for editors to see messages.
 
+<!-- workflow-example:begin -->
+## 🧾 Example workflow (request approval)
+
+A complete example of a workflow built on this template, meant to be read,
+copied and then **removed**. A signed-in user files a **request** (a meeting
+room, equipment, an event) in 3 steps, saving a draft between steps, and
+submits it. Staff review it in the Strapi admin (start review, request
+changes, approve, reject, with a note); the user sees the status change live
+on the request's page and edits and resubmits when changes are requested.
+
+Off by default. Turn it on with `FEATURES.workflowExample.enabled` in
+`packages/shared/src/features.ts` (it needs `FEATURES.auth.enabled`), or with
+`CMS_FEATURES_WORKFLOW_EXAMPLE=1` next to `CMS_FEATURES_AUTH=1` in
+`apps/strapi/.env` and `apps/client/.env` (the E2E stack sets both). The
+admin page is bundled by `strapi build` only when the switch is on at build
+time (Docker: build args of the same names). Off, the plugin is not loaded:
+no routes, no tables created, no admin page or widget.
+
+| Where | What |
+|---|---|
+| `apps/strapi/src/plugins/workflow-example/` | Strapi plugin: content types, state machine, Content API, SSE, admin page and widget, seed |
+| `packages/strapi-schemas/src/workflow-example/` | zod schemas (`@cms/strapi-schemas/workflow-example`): steps, whole request, responses, `TRANSITIONS` |
+| `apps/strapi/tests/workflow-example.test.ts` | Integration tests |
+| `apps/client/src/features/workflow-example/`, `apps/client/src/routes/_protected/requests/` | Site pages (stepper, list, live detail) |
+
+**State machine** (`TRANSITIONS`, enforced by the plugin's requests service,
+the only place a request changes): the user moves `draft → submitted` and
+`changes_requested → submitted`, and may edit only in `draft` or
+`changes_requested`; staff move `submitted → in_review` and
+`in_review → changes_requested | approved | rejected` (a note is required for
+`changes_requested` and `rejected`). A transition is a guarded update
+(`WHERE status = <from>`), so two reviewers cannot both move a request.
+
+### Relationships in this example
+
+| Relation | Kind | Where it is used |
+|---|---|---|
+| site ↔ location (`site.locations` / `location.site`) | oneToMany / manyToOne, bidirectional | `GET /sites` returns sites with their locations in one populated query; the Details step's location select |
+| request → location → site | manyToOne, nested populate (`location.site`) | Required for rooms and events; the request shows "Board room, Headquarters" |
+| `request.items` → equipment | repeatable component `workflow-example.request-item` with a relation inside it | Equipment requests: quantity checked against `equipment.stock`, equipment must exist |
+| request → users (`watchers`) | manyToMany, unidirectional, private | Added by email in the Contact step; watchers read, comment and follow the live stream, only the submitter edits and submits |
+| request ↔ comment (`request.comments` / `comment.request`) | oneToMany / manyToOne, bidirectional | The comment thread (site and admin); new comments are pushed as `event: comment` |
+| comment → user / admin user (`author`, `adminAuthor`) | manyToOne, two targets | Comment authors, serialized as a name only (never an email) |
+| request → admin user (`reviewer`) | manyToOne to `admin::user` | Set when staff start the review; shown as a name |
+| request → category (`tags`) | manyToMany to `api::category.category`, unidirectional | Cross-plugin relation to an app content type; nothing is added to the category schema |
+| request → user (`submitter`) | manyToOne, private | Ownership: every Content API query is scoped to it (or to watchers) |
+
+Relations are always populated explicitly (document service `populate` with
+`fields`), never with `populate=*`, and serialized to the shapes in
+`@cms/strapi-schemas/workflow-example`, which the OpenAPI spec (and `$api`)
+documents. Sites, locations and equipment are reference data, seeded once
+when their tables are empty (2 sites, 5 locations, 6 equipment items) and
+edited in the Content Manager; requests and comments are managed in the
+plugin's admin page. The request-item component is registered from the
+plugin's code (`server/components.ts`), so it goes with the plugin.
+
+### Content API
+
+Signed-in users only, their own requests only (404 otherwise), Strapi's
+`{ data }` / `{ error }` shapes; field errors in `error.details.errors` with
+paths relative to `data` (`['items', 0, 'quantity']`).
+
+| Route | |
+|---|---|
+| `GET /api/workflow-example/requests` | Mine (submitted or watched), newest first |
+| `POST /api/workflow-example/requests` | `{ data: { kind, ...any valid fields } }`: a draft |
+| `GET /api/workflow-example/requests/:documentId` | One, populated |
+| `PUT /api/workflow-example/requests/:documentId` | Change the fields present (submitter, draft or changes requested) |
+| `POST /api/workflow-example/requests/:documentId/submit` | Validates everything, then submits |
+| `POST /api/workflow-example/requests/:documentId/comments` | `{ data: { body } }` (submitter or watcher) |
+| `GET /api/workflow-example/requests/:documentId/events` | `text/event-stream`: `event: status` (`{ status, lastNote, updatedAt }`) on connect and on every transition, `event: comment` on new comments, `: ping` every 25 s |
+| `GET /api/workflow-example/sites`, `/equipment`, `/tags` | Reference data for the form |
+
+The routes are in the OpenAPI spec whatever the switch (`pnpm cms-types`
+boots Strapi with `NODE_ENV=test`, where `config/env/test/plugins.ts` turns
+the plugin on), so the client's `$api` is always typed; the switch gates the
+server and the UI.
+
+**Live status (SSE).** The stream is a Koa `PassThrough` with
+`Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`; the
+client's BFF proxy (`/api/strapi/...`) passes it through unbuffered and
+closes it upstream when the browser leaves. A stream hears changes made on
+its own replica at once (an in-process event emitter), and changes made on
+other replicas within `pollInterval` (3 s): one poller per replica reads the
+`updated_at` of every request with an open stream in one query. Polling was
+chosen over Postgres `LISTEN/NOTIFY` because it works on every database
+Strapi supports (SQLite in tests), needs no dedicated connection and has no
+reconnect logic; with Postgres and many streams, `LISTEN/NOTIFY` is the
+upgrade path (`server/services/events.ts`).
+
+### Admin
+
+**Requests** in the left menu (list with a status filter, detail with the
+relations, history, comments and the allowed transitions) and a **Requests**
+homepage widget (counts per status, newest submitted). Permissions in
+Settings > Administration panel > Roles > Plugins > Workflow example:
+`Read requests` (`plugin::workflow-example.read`) shows the page and widget,
+`Review requests` (`.review`) allows transitions and comments. Super Admin
+has both; Editor gets both once, the first time the plugin boots.
+
+With `E2E_ROUTES=true` outside production,
+`POST /api/e2e/workflow-example/requests/:documentId/transition { to, note }`
+moves a request as staff, for the Playwright tests.
+
+### Tests
+
+```bash
+cd apps/strapi && node --test --test-concurrency=1 tests/workflow-example.test.ts   # or pnpm test
+pnpm -F @cms/strapi-schemas test
+```
+
+### Removing it
+
+```bash
+pnpm workflow-example:remove
+```
+
+On a clean tree, the script deletes the folders above and the registrations,
+which are marked in the code (`// workflow-example:begin` / `:end` blocks,
+lines ending in `// workflow-example`, lines naming
+`CMS_FEATURES_WORKFLOW_EXAMPLE`):
+
+- `apps/strapi/config/plugins.ts`: the `workflow-example` entry and its import;
+  `apps/strapi/config/env/test/plugins.ts`: its test entry
+- `packages/shared/src/features.ts` (and its test): `FEATURES.workflowExample`,
+  `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
+- `packages/strapi-schemas/package.json`: the `./workflow-example` export
+- `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
+  `docker-compose.e2e.yml`, the `.env.example` files and `apps/client/vite.config.ts`
+- `@strapi/design-system` and `@strapi/icons` from `apps/strapi/package.json`
+- the client's routes, feature folder and links
+- this README section and the `workflow-example:remove` script
+
+It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
+itself. Review `git status`, run the tests,
+commit. Existing databases keep the `workflow_example_*` tables: drop them
+once the data is no longer needed.
+<!-- workflow-example:end -->
+
 ## 🔐 Admin SSO (OIDC)
 
 The Strapi admin can sign in through any OpenID Connect provider (Microsoft

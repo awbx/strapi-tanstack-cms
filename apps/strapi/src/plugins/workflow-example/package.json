@@ -1,0 +1,17 @@
+{
+  "name": "workflow-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example request approval workflow: content types, state machine, Content API with SSE, admin page and homepage widget",
+  "exports": {
+    "./strapi-admin": {
+      "import": "./admin/src/index.ts"
+    }
+  },
+  "strapi": {
+    "name": "workflow-example",
+    "displayName": "Workflow example",
+    "description": "Example request approval workflow (remove with pnpm workflow-example:remove)",
+    "kind": "plugin"
+  }
+}

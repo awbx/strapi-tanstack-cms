@@ -43,6 +43,7 @@ const config = defineConfig(({ mode }) => {
      */
     define: {
       'process.env.CMS_FEATURES_AUTH': JSON.stringify(env.CMS_FEATURES_AUTH ?? ''),
+      'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''), // workflow-example
     },
     plugins: <PluginOption[]>[
       devtools(),

@@ -1,6 +1,6 @@
 import path from 'path';
 
-import { AUTH_FEATURES } from '@cms/shared';
+import { AUTH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 import { authConfig } from '../src/auth';
 import { emailConfig } from '../src/utils/email';
@@ -63,6 +63,14 @@ export default ({ env }: { env: any }) => {
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'auth-extras'),
       ...(process.env.NODE_ENV !== 'test' && { config: authConfig(env) }),
     },
+    // workflow-example:begin
+    // Example request approval workflow: off unless FEATURES.workflowExample
+    // (and auth) is on. Remove it with `pnpm workflow-example:remove`.
+    'workflow-example': {
+      enabled: WORKFLOW_EXAMPLE_FEATURES.enabled,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'workflow-example'),
+    },
+    // workflow-example:end
     sentry: sentryConfig(process.env),
     // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
     // stored as Tiptap JSON. A field picks its preset in schema.json

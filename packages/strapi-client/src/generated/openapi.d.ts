@@ -867,6 +867,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow-example/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests"];
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests_by_documentId"];
+        put: operations["workflow-example/put/workflow_example_requests_by_documentId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests_by_documentId_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests_by_documentId_comments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests_by_documentId_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_sites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_equipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/navigation/render/{idOrSlug}": {
         parameters: {
             query?: never;
@@ -9052,6 +9180,1099 @@ export interface operations {
                                 name: string;
                             } | null;
                         };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @enum {string} */
+                        kind: "room" | "equipment" | "event";
+                        title?: string;
+                        description?: string;
+                        tags?: string[];
+                        neededOn?: string;
+                        location?: string | null;
+                        items?: {
+                            equipment: string;
+                            quantity: number;
+                            note?: string;
+                        }[];
+                        contactName?: string;
+                        /** Format: email */
+                        contactEmail?: string;
+                        contactPhone?: string;
+                        watchers?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests_by_documentId": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/put/workflow_example_requests_by_documentId": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @enum {string} */
+                        kind?: "room" | "equipment" | "event";
+                        title?: string;
+                        description?: string;
+                        tags?: string[];
+                        neededOn?: string;
+                        location?: string | null;
+                        items?: {
+                            equipment: string;
+                            quantity: number;
+                            note?: string;
+                        }[];
+                        contactName?: string;
+                        /** Format: email */
+                        contactEmail?: string;
+                        contactPhone?: string;
+                        watchers?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests_by_documentId_submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests_by_documentId_comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        body: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            body: string;
+                            /** @enum {string} */
+                            authorType: "user" | "staff";
+                            authorName: string;
+                            mine: boolean;
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests_by_documentId_events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            address: string | null;
+                            locations: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            sku: string;
+                            stock: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            slug: string | null;
+                        }[];
                     };
                 };
             };

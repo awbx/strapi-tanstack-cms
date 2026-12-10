@@ -327,3 +327,51 @@ describe('BFF proxy: streamed bodies', () => {
     expect(cookieValue(response, ACCESS_COOKIE)).toBe(NEW)
   })
 })
+
+/* A real HTTP server streaming Server-Sent Events (the workflow example's live status). */
+describe('BFF proxy: event streams', () => {
+  let server: Server
+  let upstream: string
+  let closed = 0
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' })
+      res.write('event: status\ndata: {"status":"submitted"}\n\n')
+      // Stays open like a real stream; the next event comes later.
+      const timer = setTimeout(() => res.write('event: status\ndata: {"status":"in_review"}\n\n'), 200)
+      req.on('close', () => {
+        clearTimeout(timer)
+        closed += 1
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    upstream = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  })
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
+
+  it('passes events through as they come, untransformed, and closes upstream when the browser leaves', async () => {
+    const proxy = createStrapiProxy({ session: createStrapiSession({ upstream }) })
+    const browser = new AbortController()
+    const response = await proxy(
+      browserRequest('workflow-example/requests/abc/events', { cookies: { [ACCESS_COOKIE]: NEW }, signal: browser.signal }),
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toMatch(/^text\/event-stream/)
+    expect(response.headers.get('cache-control')).toContain('no-transform')
+    expect(response.headers.get('x-accel-buffering')).toBe('no')
+
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
+    // Read while the upstream response is still open: nothing waits for its end.
+    expect(decoder.decode((await reader.read()).value)).toContain('"submitted"')
+    let next = ''
+    while (!next.includes('in_review')) next += decoder.decode((await reader.read()).value)
+    expect(closed).toBe(0)
+
+    browser.abort()
+    await reader.cancel().catch(() => {})
+    await vi.waitFor(() => expect(closed).toBe(1))
+  })
+})
