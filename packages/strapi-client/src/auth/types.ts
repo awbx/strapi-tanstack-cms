@@ -6,6 +6,7 @@ import type {
   AuthUser,
   ChangePassword,
   OAuthCallback,
+  ProfileFields,
   ResetPassword,
   SignInEmail,
   SignUpEmail,
@@ -28,8 +29,12 @@ export interface StrapiAuthError extends StrapiError {
 /** better-auth style result: never throws for an expected failure. */
 export type AuthResult<T> = { data: T; error: null } | { data: null; error: StrapiAuthError };
 
-/** The signed-in user (`GET /auth/me`): users-permissions user with its role's type and name (or null). */
-export type SessionUser = Omit<AuthUser, "role"> & { role: SessionRole | null };
+/**
+ * The signed-in user (`GET /auth/me`): users-permissions user with its role's
+ * type and name (or null), and the user's own profile (`profileCompletedAt`
+ * null until the profile is complete).
+ */
+export type SessionUser = Omit<AuthUser, "role"> & ProfileFields & { role: SessionRole | null };
 
 /** What `useSession()` / `getSession()` hold. */
 export interface Session {
@@ -93,4 +98,4 @@ export interface StrapiAuthTransport<Actions> {
   navigate?(url: string): void;
 }
 
-export type { AuthErrorCode, AuthIdentity, AuthSessionEntry };
+export type { AuthErrorCode, AuthIdentity, AuthSessionEntry, ProfileFields };

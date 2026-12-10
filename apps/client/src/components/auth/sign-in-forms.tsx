@@ -14,6 +14,7 @@ import { Link } from '@tanstack/react-router'
 import { MailCheck, MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
 
+import { PhoneField } from '@/components/forms/fields/phone'
 import { SubmitButton } from '@/components/forms/fields/submit'
 import { TextField } from '@/components/forms/fields/text'
 import { SuperForm } from '@/components/forms/super-form'
@@ -129,14 +130,11 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
           setPhoneNumber(values.phoneNumber)
         }}
       >
-        <TextField
+        <PhoneField
           control={phoneForm.control}
           name="phoneNumber"
           label="Phone number"
-          type="tel"
-          autoComplete="tel"
-          placeholder="+212612345678"
-          description="International format, starting with +"
+          description="Pick your country, then type your number. We text you a code."
           required
         />
         <SubmitButton size="lg" className="w-full" label="Text me a code" loadingText="Sending…" />

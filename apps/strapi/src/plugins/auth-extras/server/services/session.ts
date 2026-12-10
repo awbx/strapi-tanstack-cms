@@ -11,6 +11,7 @@
 import { buildSessionMetadata, errors } from '@strapi/utils';
 
 import { AUTH_ERROR_CODES, USER_UID, authError } from '../utils';
+import { profileOf } from './profile';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -29,7 +30,9 @@ export default ({ strapi }: { strapi: any }) => ({
 
   /**
    * The user as the session sees it: sanitized like `/users/me`, plus the
-   * role's `type` and `name` only (no permissions, ids or description).
+   * role's `type` and `name` only (no permissions, ids or description), plus
+   * the user's own profile (private attributes, see the users-permissions
+   * extension).
    */
   async sessionUser(id: number, ctx: Ctx) {
     const user = await strapi.db.query(USER_UID).findOne({ where: { id }, populate: { role: { select: ['type', 'name'] } } });
@@ -37,7 +40,7 @@ export default ({ strapi }: { strapi: any }) => ({
     const { role, ...rest } = user;
     const sanitized = await this.sanitizeUser(rest, ctx);
     delete sanitized.role;
-    return { ...sanitized, role: role ? { type: role.type, name: role.name } : null };
+    return { ...sanitized, ...profileOf(user), role: role ? { type: role.type, name: role.name } : null };
   },
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

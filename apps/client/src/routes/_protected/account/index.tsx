@@ -6,12 +6,13 @@ import { LogOut, ShieldCheck, ShieldMinus } from 'lucide-react'
 import { accountQueries, IdentitiesSection, SessionsSection, SettingsCard } from '@/components/auth/account-sections'
 import { Can } from '@/components/auth/can'
 import { ChangePasswordForm } from '@/components/auth/password-forms'
+import { CompleteProfileCard, ProfileDetailsSection } from '@/components/profile/profile-section'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
 import { useReloadSession } from '@/lib/auth/use-after-sign-in'
 
-export const Route = createFileRoute('/_protected/account')({
+export const Route = createFileRoute('/_protected/account/')({
   head: () => ({ meta: [{ title: 'Account' }, { name: 'robots', content: 'noindex' }] }),
   // Rendered on the server with the page; a failure shows in its section.
   loader: ({ context: { queryClient } }) =>
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/_protected/account')({
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', shown: true },
+  { id: 'profile-details', label: 'Profile details', shown: true },
   { id: 'sign-in-methods', label: 'Sign-in methods', shown: true },
   { id: 'password', label: 'Password', shown: AUTH_FEATURES.password },
   { id: 'devices', label: 'Devices', shown: true },
@@ -45,6 +47,7 @@ function AccountPage() {
   })
   const current = session?.user ?? user
   const phoneNumber = session?.user.phoneNumber
+  const fullName = [current.firstName, current.lastName].filter(Boolean).join(' ')
 
   return (
     <div className="relative isolate">
@@ -57,7 +60,7 @@ function AccountPage() {
           </p>
           <h1 className="text-4xl font-semibold sm:text-5xl">Account</h1>
           <p className="text-muted-foreground max-w-prose text-pretty">
-            Signed in as {current.username}. Manage how you sign in and where.
+            Signed in as {current.username}. Manage your profile, how you sign in and where.
           </p>
         </header>
 
@@ -78,15 +81,18 @@ function AccountPage() {
           </nav>
 
           <div className="min-w-0 space-y-6">
+            <CompleteProfileCard user={current} />
+
             <SettingsCard id="profile" title="Profile" description="Who you are signed in as.">
               <div className="flex items-center gap-4 sm:gap-5">
                 <span
                   aria-hidden
                   className="bg-secondary text-secondary-foreground font-display flex size-14 shrink-0 items-center justify-center rounded-full text-2xl font-medium uppercase sm:size-16"
                 >
-                  {current.username.charAt(0)}
+                  {(current.firstName || current.username).charAt(0)}
                 </span>
                 <dl className="grid min-w-0 flex-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                  {fullName && <ProfileField label="Name" value={fullName} />}
                   <ProfileField label="Username" value={current.username} />
                   <ProfileField label="Email" value={current.email} />
                   {phoneNumber && <ProfileField label="Phone" value={phoneNumber} />}
@@ -120,6 +126,8 @@ function AccountPage() {
                 </div>
               )}
             </SettingsCard>
+
+            <ProfileDetailsSection user={current} />
 
             <IdentitiesSection />
 

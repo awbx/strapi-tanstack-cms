@@ -6,7 +6,8 @@ Playwright end-to-end tests of the site with end-user auth switched on:
 | --- | --- |
 | `auth-password.spec.ts` | Password sign-up, refused sign-in before confirmation, confirmation link from Mailpit, sign-in, `/account`, session survives a reload |
 | `auth-magic-link.spec.ts` | Magic link sign-in with the link from Mailpit; the link works once |
-| `auth-phone.spec.ts` | Phone OTP sign-in with the code from Strapi's dev route |
+| `auth-phone.spec.ts` | Phone OTP sign-in with the code from Strapi's dev route, typed into the phone input (country picker, national number) |
+| `auth-profile.spec.ts` | Sign-up, then the complete-profile stepper (validation, focus, reload keeps the step, review, Finish) lands on `/account` with a toast; "Skip for now" goes on to `nextUrl` and the account page offers to finish |
 | `protected-redirect.spec.ts` | `_protected` pages redirect to `/auth/sign-in?nextUrl=...` and come back after sign-in |
 | `roles.spec.ts` | Access control: `<Can>` on the account page and the `plugin::auth-extras.can` policy (401 signed out, 403 for a member, 200 once an admin makes the user a reviewer) |
 | `content.spec.ts` | Home, an article and an event render on the server, hydrate, and navigate on the client with no console errors (browser locale and time zone differ from the server's on purpose) |

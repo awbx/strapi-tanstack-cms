@@ -629,7 +629,7 @@ describe('boot checks', () => {
     const { strapiAuth, magicLink, phoneNumber, consoleSms } = builder();
     const paths = (config: unknown) => enabledRoutes(config).map((r: { path: string }) => r.path);
 
-    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities']);
+    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities', '/auth/profile']);
     assert.ok(paths(strapiAuth({ plugins: [magicLink({ url: 'http://x' })] })).includes('/auth/magic-link/verify'));
     const withPhone = strapiAuth({ plugins: [phoneNumber({ sendOTP: consoleSms() })] });
     assert.ok(paths(withPhone).includes('/auth/phone/dev/last-otp'));
