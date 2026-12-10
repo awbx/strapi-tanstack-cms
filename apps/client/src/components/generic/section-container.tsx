@@ -3,15 +3,19 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { ContentContainer } from '@/components/layout/content-container'
 
+/*
+ * Every page section sits in one of these, so the vertical rhythm of a page is
+ * set here: one step for ordinary sections, a larger one for the hero.
+ */
 const sectionVariants = cva('relative w-full', {
   variants: {
     layout: {
-      default: 'py-16 md:py-24',
-      split: 'py-16 md:py-24',
-      grid: 'py-16 md:py-24',
+      default: 'py-20 md:py-28',
+      split: 'py-20 md:py-28',
+      grid: 'py-20 md:py-28',
       fullWidth: 'py-0',
-      compact: 'py-8 md:py-12',
-      hero: 'py-24 md:py-32 lg:py-40',
+      compact: 'py-12 md:py-16',
+      hero: 'pt-16 pb-12 md:pt-24 md:pb-16 lg:pt-28 lg:pb-20',
     },
     background: {
       none: '',
@@ -19,7 +23,9 @@ const sectionVariants = cva('relative w-full', {
       accent: 'bg-accent',
       card: 'bg-card',
       primary: 'bg-primary text-primary-foreground',
-      gradient: 'bg-gradient-to-br from-primary/5 to-accent/5',
+      secondary: 'bg-secondary text-secondary-foreground',
+      // Kept for existing callers: a faint warm wash, not a gradient.
+      gradient: 'bg-linear-to-b from-accent/40 to-background',
     },
     width: {
       contained: '',
