@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
 import { bannerHash, visibleAnnouncements, writeBannerCookie } from '@/lib/banner-dismissal'
 import type { Entity } from '@cms/strapi-client'
+import { toRichTextDoc, type RichTextNode } from '@cms/shared/rich-text'
 
 export type Announcement = Entity<'elements.notification-banner'>
 
@@ -33,27 +34,37 @@ export interface NotificationBannerProps {
 export type BannerPart = { text: string; url?: undefined } | { text: string; url: string }
 
 /**
- * The banner text as plain runs and "[label](url)" links, the only markup an
- * editor types there. Rendered as React text, never as HTML: the CMS field is
- * not trusted markup. Line breaks become spaces (the banner is one line).
+ * The banner text (Tiptap JSON, or Markdown not migrated yet) as plain runs
+ * and links, the only markup the banner shows. Rendered as React text, never
+ * as HTML: the CMS field is not trusted markup. Line breaks and paragraphs
+ * become spaces (the banner is one line).
  */
 export function splitBannerText(text: string): BannerPart[] {
   const parts: BannerPart[] = []
-  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)/g
-  const plain = (s: string) => s.replace(/\s*\n\s*/g, ' ')
-  let last = 0
-  for (const match of text.matchAll(pattern)) {
-    const before = plain(text.slice(last, match.index))
-    if (before) parts.push({ text: before })
-    const url = match[2]
-    // Only web, mail and site-relative links; anything else stays text.
-    if (/^(https?:|mailto:|\/)/i.test(url)) parts.push({ text: match[1], url })
-    else parts.push({ text: match[0] })
-    last = match.index + match[0].length
+  const push = (value: string, url?: string) => {
+    const last = parts[parts.length - 1]
+    if (last && last.url === url) last.text += value
+    else parts.push(url ? { text: value, url } : { text: value })
   }
-  const rest = plain(text.slice(last))
-  if (rest) parts.push({ text: rest })
+  const walk = (nodes: RichTextNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === 'text') {
+        const href = node.marks?.find((mark) => mark.type === 'link')?.attrs?.href
+        // Only web, mail and site-relative links; anything else stays text.
+        const url = typeof href === 'string' && /^(https?:|mailto:|\/)/i.test(href) && !href.startsWith('//') ? href : undefined
+        push(node.text ?? '', url)
+      } else if (node.type === 'hardBreak') push(' ')
+      else {
+        if (parts.length && node.type !== 'listItem') push(' ')
+        walk(node.content)
+      }
+    }
+  }
+  walk(toRichTextDoc(text)?.content)
   return parts
+    .map((part) => ({ ...part, text: part.text.replace(/\s+/g, ' ') }))
+    .map((part, i, all) => (i === all.length - 1 && !part.url ? { ...part, text: part.text.trimEnd() } : part))
+    .filter((part) => part.text)
 }
 
 /** Ticker speed, in pixels per second. */

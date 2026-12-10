@@ -24,9 +24,35 @@ describe('splitBannerText', () => {
     ])
   })
 
-  it('leaves plain text and unsafe schemes as text, never markup', () => {
+  it('leaves plain text as text, never markup, and drops unsafe link URLs', () => {
     expect(splitBannerText('Just <b>text</b>')).toEqual([{ text: 'Just <b>text</b>' }])
-    expect(splitBannerText('[x](javascript:alert(1))')).toEqual([{ text: '[x](javascript:alert(1)' }, { text: ')' }])
+    expect(splitBannerText('[x](javascript:alert)')).toEqual([{ text: 'x' }])
+  })
+
+  it('reads the Tiptap JSON the editor stores: text, marks, links, paragraphs', () => {
+    const link = (href: string) => [{ type: 'bold' }, { type: 'link', attrs: { href, target: '_blank' } }]
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Events ' }, { type: 'text', text: 'are live.', marks: [{ type: 'italic' }] }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'See', marks: link('/events') },
+            { type: 'text', text: ' the dates', marks: link('/events') },
+            { type: 'hardBreak' },
+            { type: 'text', text: 'bad', marks: link('javascript:alert(1)') },
+            { type: 'text', text: ' and ' },
+            { type: 'text', text: 'evil', marks: link('//evil.com') },
+          ],
+        },
+      ],
+    }
+    expect(splitBannerText(JSON.stringify(doc))).toEqual([
+      { text: 'Events are live. ' },
+      { text: 'See the dates', url: '/events' },
+      { text: ' bad and evil' },
+    ])
   })
 })
 
@@ -50,6 +76,8 @@ describe('NotificationBanner (server render)', () => {
   it('renders nothing without an announcement that has text', async () => {
     expect(await serverRender([])).not.toContain('Announcements')
     expect(await serverRender([{ id: 1, text: '  ', type: 'info' }])).not.toContain('Announcements')
+    const empty = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] })
+    expect(await serverRender([{ id: 1, text: empty, type: 'info' }])).not.toContain('Announcements')
   })
 
   it('runs several announcements as a ticker: a second, hidden copy whose links take no focus', async () => {
