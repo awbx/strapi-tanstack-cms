@@ -184,9 +184,20 @@ const oneLine = (value: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 /**
- * The team's notification: plain text only (nothing the sender typed can turn
- * into markup or links that look like ours), Reply-To the sender.
+ * The HTML part, given explicitly: the nodemailer provider otherwise sends the
+ * text as HTML as it is, and whatever the sender typed would become markup.
+ */
+const htmlOf = (text: string) =>
+  `<pre style="font-family: inherit; white-space: pre-wrap; margin: 0">${escapeHtml(text)}</pre>`;
+
+/**
+ * The team's notification: the text as typed, and the same text escaped as
+ * the HTML part (nothing the sender typed becomes markup or a link that looks
+ * like ours). Reply-To the sender.
  */
 export function notificationEmail(message: StoredMessage, publicUrl?: string) {
   const lines = [
@@ -209,9 +220,11 @@ export function notificationEmail(message: StoredMessage, publicUrl?: string) {
       : []),
   ];
   const topic = message.subject ? oneLine(message.subject, 80) : 'New message';
+  const text = lines.join('\n');
   return {
     subject: `[Contact] ${topic} (${oneLine(message.name, 60)})`,
-    text: lines.join('\n'),
+    text,
+    html: htmlOf(text),
   };
 }
 
@@ -221,16 +234,14 @@ export function notificationEmail(message: StoredMessage, publicUrl?: string) {
  * would relay whatever a spammer types to whomever they name.
  */
 export function acknowledgementEmail() {
-  return {
-    subject: 'We received your message',
-    text: [
-      'Hello,',
-      '',
-      'Thank you for getting in touch. We received your message and will answer as soon as we can.',
-      '',
-      'If you did not write to us, you can ignore this email.',
-    ].join('\n'),
-  };
+  const text = [
+    'Hello,',
+    '',
+    'Thank you for getting in touch. We received your message and will answer as soon as we can.',
+    '',
+    'If you did not write to us, you can ignore this email.',
+  ].join('\n');
+  return { subject: 'We received your message', text, html: htmlOf(text) };
 }
 
 /** Field errors as Strapi's own validators report them (`details.errors`). */

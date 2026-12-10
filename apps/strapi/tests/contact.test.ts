@@ -94,7 +94,7 @@ beforeEach(() => {
 describe('a valid message', () => {
   it('is stored, answered 200 and emailed to the team', async () => {
     const ip = nextIp();
-    const body = message({ email: '  Ada.Lovelace@Example.com ', name: '  Ada Lovelace  ' });
+    const body = message({ email: '  Ada.Lovelace@Example.com ', name: '  Ada Lovelace  ', message: 'Hello <img src=x onerror=alert(1)>, a demo please.' });
     const res = await post(body, ip);
     assert.equal(res.status, 200);
     assert.deepEqual(await json(res), { data: { ok: true } });
@@ -114,8 +114,9 @@ describe('a valid message', () => {
     assert.equal(mail.replyTo, 'ada.lovelace@example.com');
     assert.equal(mail.subject, '[Contact] A demo (Ada Lovelace)');
     assert.ok(mail.text.includes(body.message as string));
+    assert.ok(!mail.html!.includes('<img') && mail.html!.includes('&lt;img src=x'), 'escaped in the HTML part');
     assert.ok(mail.text.includes(row.documentId), 'links to the message in the admin');
-    assert.equal(mail.html, undefined, 'plain text only');
+    assert.ok(mail.html?.startsWith('<pre'), 'an explicit, escaped HTML part (the provider would send the text as HTML)');
     assert.equal(sent.length, 1, 'no acknowledgement by default');
   });
 

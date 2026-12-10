@@ -146,19 +146,25 @@ describe('emails', () => {
     pageLocale: 'en',
   };
 
-  it('notifies the team in plain text with an admin link', () => {
+  it('notifies the team with the text as typed and an escaped HTML part, with an admin link', () => {
     const mail = notificationEmail(message, 'https://cms.example.com');
     assert.equal(mail.subject, '[Contact] Engines (Ada <script>)');
-    assert.ok(mail.text.includes('<b>Hi</b>\nSecond line'), 'the message is kept as typed: the email is text/plain');
+    assert.ok(mail.text.includes('<b>Hi</b>\nSecond line'), 'the text part keeps the message as typed');
     assert.ok(mail.text.includes('Page:    /contact (en)'));
     assert.ok(mail.text.includes('https://cms.example.com/admin/content-manager/collection-types/api::contact-message.contact-message/doc1'));
-    assert.ok(!('html' in mail));
+    assert.ok(mail.html.includes('&lt;b&gt;Hi&lt;/b&gt;') && mail.html.includes('Ada &lt;script&gt;'));
+    assert.ok(!mail.html.includes('<b>') && !mail.html.includes('<script>'), 'nothing typed becomes markup');
+  });
+
+  it('keeps the subject on one line', () => {
+    const mail = notificationEmail({ ...message, subject: 'Hi\r\nBcc: x@evil.test', name: 'A\nB' });
+    assert.equal(mail.subject, '[Contact] Hi Bcc: x@evil.test (A B)');
   });
 
   it('acknowledges without echoing anything from the form', () => {
     const mail = acknowledgementEmail();
     assert.ok(!mail.text.includes('Ada'));
-    assert.ok(!('html' in mail));
+    assert.ok(mail.html.startsWith('<pre'));
   });
 
   it('reports zod issues like Strapi', () => {
