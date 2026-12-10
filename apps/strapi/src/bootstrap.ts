@@ -147,6 +147,7 @@ async function seed() {
   await seedArticles();
   await seedEvents();
   await seedNavigations();
+  await removeDefaultNavigation();
 }
 
 // ─── Locale ────────────────────────────────────────────────────────────────────
@@ -447,6 +448,21 @@ async function ensureNavItem(
   return strapi.db.query('plugin::navigation.navigation-item').create({
     data: { ...data, menuAttached: data.menuAttached ?? true, collapsed: false, master },
   }) as Promise<NavMaster>;
+}
+
+/*
+ * strapi-plugin-navigation creates an empty "Navigation" (slug `navigation`)
+ * when a database has none. The site uses main-nav and footer-nav only, so
+ * the default goes once ours exist, unless an editor has put items in it.
+ */
+async function removeDefaultNavigation(): Promise<void> {
+  const defaults = (await strapi.db
+    .query('plugin::navigation.navigation')
+    .findMany({ where: { slug: 'navigation' } })) as NavMaster[];
+  for (const navigation of defaults) {
+    const items = await strapi.db.query('plugin::navigation.navigation-item').count({ where: { master: navigation.id } });
+    if (items === 0) await strapi.db.query('plugin::navigation.navigation').delete({ where: { id: navigation.id } });
+  }
 }
 
 async function seedNavigations(): Promise<void> {
