@@ -68,12 +68,6 @@ pnpm --filter strapi remove @strapi/design-system @strapi/icons
 # ─── Regenerate ───────────────────────────────────────────────────────────────
 pnpm install
 pnpm cms-types
-# Strapi's own typings (apps/strapi/types/generated), with every switch on as committed.
-(
-  cd apps/strapi
-  rm -rf dist
-  CMS_FEATURES_AUTH=1 node_modules/.bin/strapi ts:generate-types
-)
 
 rm -- "$0"
 echo

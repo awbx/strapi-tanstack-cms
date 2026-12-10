@@ -599,8 +599,8 @@ lines ending in `// workflow-example`, lines naming
 - the client's routes, feature folder and links
 - this README section and the `workflow-example:remove` script
 
-It then reinstalls, regenerates the types (`pnpm cms-types`, and Strapi's
-`types/generated`) and deletes itself. Review `git status`, run the tests,
+It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
+itself. Review `git status`, run the tests,
 commit. Existing databases keep the `workflow_example_*` tables: drop them
 once the data is no longer needed.
 <!-- workflow-example:end -->

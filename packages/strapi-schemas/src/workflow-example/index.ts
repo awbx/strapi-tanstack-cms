@@ -116,9 +116,13 @@ const description = z
 
 const neededOn = z
   .string()
-  .regex(ISO_DATE, { error: 'Pick a date', abort: true })
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), { error: 'Pick a valid date', abort: true })
-  .refine((value) => value >= earliestNeededOn(), { error: 'The date must be today or later' });
+  .regex(ISO_DATE, { error: 'Pick a date' })
+  // One message per problem: these only judge a YYYY-MM-DD value (no `abort`,
+  // which would also skip the request's cross-field rules).
+  .refine((value) => !ISO_DATE.test(value) || !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), { error: 'Pick a valid date' })
+  .refine((value) => !ISO_DATE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)) || value >= earliestNeededOn(), {
+    error: 'The date must be today or later',
+  });
 
 export const requestItemInputSchema = z.strictObject({
   /** `documentId` of a `plugin::workflow-example.equipment`. */

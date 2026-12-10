@@ -98,6 +98,8 @@ describe('whole request (submit)', () => {
 
   it('rooms and events need a location, equipment requests an item, reported with the other errors', () => {
     assert.deepEqual(paths(requestInputSchema.safeParse({ ...complete, location: undefined, title: 'x' })), ['location', 'title']);
+    // An empty date is one problem, and does not hide the location one.
+    assert.deepEqual(paths(requestInputSchema.safeParse({ ...complete, location: undefined, neededOn: '' })), ['location', 'neededOn']);
     assert.deepEqual(paths(requestInputSchema.safeParse({ ...complete, kind: 'event', location: null })), ['location']);
     assert.deepEqual(paths(requestInputSchema.safeParse({ ...complete, kind: 'equipment', location: undefined })), ['items']);
     assert.ok(requestInputSchema.safeParse({ ...complete, kind: 'equipment', items: [{ equipment: DOC, quantity: 2 }] }).success);
