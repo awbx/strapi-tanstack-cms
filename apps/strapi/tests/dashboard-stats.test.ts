@@ -7,7 +7,11 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
+import { createRequire } from 'node:module';
+
 import { client, startStrapi } from './harness.ts';
+
+const require = createRequire(import.meta.url);
 
 const DAY = 24 * 60 * 60 * 1000;
 const ARTICLE = 'api::article.article';
@@ -23,6 +27,8 @@ let app: Awaited<ReturnType<typeof startStrapi>>;
 let api: ReturnType<typeof client>;
 let superToken: string;
 let editorToken: string;
+/** The example workflow's homepage widget is in the default layout when that plugin is on. */
+let workflowWidget = false;
 
 const get = (path: string, token = superToken) => api.get(path, { token });
 const stats = async (widget: string, token = superToken) => {
@@ -141,6 +147,7 @@ before(async () => {
   app = await startStrapi({
     beforeListen(strapi) {
       strapi.config.set('plugin::dashboard-stats.cacheTtl', 0);
+      workflowWidget = Boolean(strapi.plugin('workflow-example'));
     },
   });
   api = client(app.url);
@@ -255,7 +262,7 @@ describe('dashboard stats routes', () => {
     const res = await get('/dashboard-stats/system');
     assert.equal(res.status, 200);
     const data = res.body.data;
-    assert.equal(data.strapiVersion, '5.65.0');
+    assert.equal(data.strapiVersion, require('@strapi/strapi/package.json').version);
     assert.equal(data.nodeVersion, process.version);
     assert.equal(data.environment, 'test');
     assert.match(data.database, /^SQLite /);
@@ -328,9 +335,14 @@ describe('default homepage layout', () => {
       'plugin::dashboard-stats.users',
       'plugin::dashboard-stats.media',
       'plugin::dashboard-stats.system',
+      // The example workflow's widget, when that plugin is installed and on.
+      ...(workflowWidget ? ['plugin::workflow-example.requests'] : []),
     ]);
     rows(res.body.data.widgets);
-    assert.deepEqual(res.body.data.widgets.map((w: { width: number }) => w.width), [6, 6, 8, 4, 6, 6, 6, 6, 12]);
+    assert.deepEqual(
+      res.body.data.widgets.map((w: { width: number }) => w.width),
+      workflowWidget ? [6, 6, 8, 4, 6, 6, 6, 6, 6, 6] : [6, 6, 8, 4, 6, 6, 6, 6, 12],
+    );
   });
 
   it('leaves out what a role cannot read and still fills the rows', async () => {
