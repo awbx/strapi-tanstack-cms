@@ -58,6 +58,16 @@ export const FEATURES = {
     enabled: false,
   },
   // workflow-example:end
+  /**
+   * Site search on Meilisearch: the official `strapi-plugin-meilisearch`
+   * indexes published pages, articles and events (one index, one document per
+   * locale); the client's `/search` page and the header's ⌘K box query it
+   * with a search-only key. On by default: needs `MEILISEARCH_HOST` and keys
+   * in env (README, "Search"). Off: no plugin, no Meilisearch, no UI.
+   */
+  search: {
+    enabled: true,
+  },
 } as const;
 
 /**
@@ -106,6 +116,29 @@ export function workflowExampleOverride(): boolean | undefined {
   return undefined;
 }
 // workflow-example:end
+
+/**
+ * `CMS_FEATURES_SEARCH=1|0`: site search on or off without editing
+ * `FEATURES`, like `CMS_FEATURES_AUTH` (same rules: Strapi at boot, the client
+ * at build, so the same value must reach both).
+ */
+export function searchFeaturesOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_SEARCH;
+  } catch {
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+
+/** Site search, resolved against its override. */
+export const SEARCH_FEATURES = {
+  enabled: searchFeaturesOverride() ?? FEATURES.search.enabled,
+};
 
 const override = authFeaturesOverride();
 const auth = {

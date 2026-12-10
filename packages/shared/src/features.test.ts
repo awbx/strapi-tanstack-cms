@@ -78,3 +78,34 @@ describe('WORKFLOW_EXAMPLE_FEATURES', () => {
   });
 });
 // workflow-example:end
+
+/** SEARCH_FEATURES as a fresh process sees it with CMS_FEATURES_SEARCH set to `value`. */
+const searchWith = (value: string | undefined) => {
+  const env = { ...process.env };
+  delete env.CMS_FEATURES_SEARCH;
+  if (value !== undefined) env.CMS_FEATURES_SEARCH = value;
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `const m = await import(${module}); console.log(JSON.stringify(m.SEARCH_FEATURES))`],
+    { env, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as { enabled: boolean };
+};
+
+describe('SEARCH_FEATURES', () => {
+  it('follows FEATURES when CMS_FEATURES_SEARCH is unset (on by default)', () => {
+    assert.equal(FEATURES.search.enabled, true);
+    assert.equal(searchWith(undefined).enabled, true);
+  });
+
+  it('CMS_FEATURES_SEARCH=0 turns it off, =1 on', () => {
+    assert.equal(searchWith('0').enabled, false);
+    assert.equal(searchWith('false').enabled, false);
+    assert.equal(searchWith('1').enabled, true);
+  });
+
+  it('an empty value is no override', () => {
+    assert.equal(searchWith('').enabled, FEATURES.search.enabled);
+  });
+});

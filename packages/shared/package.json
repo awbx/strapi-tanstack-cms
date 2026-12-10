@@ -23,6 +23,9 @@
       ],
       "rich-text-paste": [
         "./dist/esm/rich-text-paste.d.ts"
+      ],
+      "search": [
+        "./dist/esm/search.d.ts"
       ]
     }
   },
@@ -56,6 +59,11 @@
       "types": "./dist/esm/rich-text-paste.d.ts",
       "import": "./dist/esm/rich-text-paste.js",
       "require": "./dist/cjs/rich-text-paste.js"
+    },
+    "./search": {
+      "types": "./dist/esm/search.d.ts",
+      "import": "./dist/esm/search.js",
+      "require": "./dist/cjs/search.js"
     },
     "./package.json": "./package.json"
   },
