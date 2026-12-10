@@ -71,6 +71,12 @@ export default ({ env }: { env: any }) => {
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'workflow-example'),
     },
     // workflow-example:end
+    // Admin homepage widgets (inbox, content health, overview, events,
+    // activity, users, media, system) and their default layout.
+    'dashboard-stats': {
+      enabled: true,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'dashboard-stats'),
+    },
     sentry: sentryConfig(process.env),
     // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
     // stored as Tiptap JSON. A field picks its preset in schema.json
