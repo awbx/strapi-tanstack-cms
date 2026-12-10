@@ -38,6 +38,10 @@ services:
         PUBLIC_URL: http://strapi:1337
     image: cms-strapi:${E2E_TAG:-e2e}
     init: true
+    # The SQLite database (DATABASE_FILENAME .tmp/e2e.db): the image's app
+    # directory belongs to root, and Strapi runs as 1001.
+    tmpfs:
+      - /app/apps/strapi/.tmp:uid=1001,gid=1001,mode=0700
     logging: *logging
     environment:
       # Not production: allows the console SMS adapter and AUTH_DEV_OTP.

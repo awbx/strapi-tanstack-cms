@@ -7,13 +7,17 @@
 #   E2E_PROJECT=name   compose project (default cms-e2e; CI makes it unique per run)
 #   E2E_KEEP=1         leave the stack running afterwards (debugging)
 #   E2E_RMI=1          also remove the images it built (CI; the build cache stays)
+#   E2E_COMPOSE_OVERRIDE=file  a compose file over docker-compose.e2e.yml
+#                      (the platform CI: docker-compose.e2e.axis.yml)
 #   extra arguments    passed to `playwright test`, e.g. `pnpm e2e tests/roles.spec.ts`
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 project="${E2E_PROJECT:-cms-e2e}"
 export E2E_TAG="$project"
-compose=(docker compose -f docker-compose.e2e.yml -p "$project" --profile test)
+compose=(docker compose -f docker-compose.e2e.yml)
+[ -n "${E2E_COMPOSE_OVERRIDE:-}" ] && compose+=(-f "$E2E_COMPOSE_OVERRIDE")
+compose+=(-p "$project" --profile test)
 
 teardown() {
   if [ "${E2E_KEEP:-}" = "1" ]; then

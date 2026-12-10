@@ -17,7 +17,7 @@ const EVENT = { slug: 'annual-tech-conference-2026', title: 'Annual Tech Confere
  * Signed out, the session query (`GET /api/strapi/auth/me`) answers 401/403
  * by design, and Chromium logs every failed request as a console error.
  */
-const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/(users|auth)\/me(\?|$)/]
+const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/(users|auth)\/me(\?|\)|$)/]
 
 function collectErrors(page: Page) {
   const errors: string[] = []
