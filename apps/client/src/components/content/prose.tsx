@@ -1,3 +1,5 @@
+import { Markdown } from '@/components/sections/rich-text'
+
 /*
  * Long-form type for CMS rich text (the typography plugin isn't installed,
  * so the rhythm is set here): a readable measure, display-face headings,
@@ -21,7 +23,15 @@ const proseClasses = [
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0',
 ].join(' ')
 
-/** Renders CMS rich text (HTML), as the rich-text section does. */
-export function Prose({ html, className }: { html: string; className?: string }) {
-  return <div className={className ? `${proseClasses} ${className}` : proseClasses} dangerouslySetInnerHTML={{ __html: html }} />
+/**
+ * Renders CMS rich text. Strapi's `richtext` fields hold Markdown: rendered to
+ * React elements like the rich-text section, raw HTML shown as text, never
+ * injected.
+ */
+export function Prose({ source, className }: { source: string; className?: string }) {
+  return (
+    <div className={className ? `${proseClasses} ${className}` : proseClasses}>
+      <Markdown source={source} />
+    </div>
+  )
 }

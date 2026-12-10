@@ -82,7 +82,7 @@ function ArticleDetailPage() {
 
       <div className="mx-auto mt-12 max-w-4xl px-4 sm:mt-16 sm:px-6">
         {article.content ? (
-          <Prose html={article.content} />
+          <Prose source={article.content} />
         ) : (
           <p className="max-w-prose text-lg text-muted-foreground">The full text of this article is not available yet.</p>
         )}

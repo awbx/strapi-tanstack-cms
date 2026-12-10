@@ -176,7 +176,7 @@ export function renderInline(text: string, key = 'i'): React.ReactNode[] {
   return out
 }
 
-function Markdown({ source }: { source: string }) {
+export function Markdown({ source }: { source: string }) {
   return (
     <>
       {parseBlocks(source).map((block, idx) => {

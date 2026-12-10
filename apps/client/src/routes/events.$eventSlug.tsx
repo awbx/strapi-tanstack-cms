@@ -102,7 +102,7 @@ function EventDetailPage() {
           </aside>
           <div className="lg:col-span-8">
             {event.description ? (
-              <Prose html={event.description} />
+              <Prose source={event.description} />
             ) : (
               <p className="max-w-prose text-lg text-muted-foreground">The full programme will be announced here.</p>
             )}
