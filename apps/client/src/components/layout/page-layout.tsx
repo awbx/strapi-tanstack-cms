@@ -13,7 +13,8 @@ export const PageLayout = React.forwardRef<HTMLDivElement, PageLayoutProps>(
   ({ children, navbar, footer, banner, className }, ref) => {
     return (
       <div ref={ref} className={cn('flex min-h-screen flex-col', className)}>
-        {banner && <div role="banner">{banner}</div>}
+        {/* One banner landmark per page: the site header. */}
+        {banner && <div aria-label="Announcement">{banner}</div>}
 
         {navbar && (
           <header role="banner" aria-label="Site header">

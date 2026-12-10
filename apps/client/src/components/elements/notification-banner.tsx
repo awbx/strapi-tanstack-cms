@@ -11,10 +11,10 @@
  */
 
 import * as React from 'react'
-import { X } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { ArrowUpRight, X } from 'lucide-react'
+import { Link as TanStackLink } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
+import { isExternalUrl } from '@/lib/utils/url'
 import type { Entity } from '@cms/strapi-client'
 
 type ElementsNotificationBanner = Entity<'elements.notification-banner'>
@@ -23,6 +23,62 @@ export interface NotificationBannerProps extends ElementsNotificationBanner {
   className?: string
   dismissible?: boolean
   onDismiss?: () => void
+}
+
+export type BannerPart = { text: string; url?: undefined } | { text: string; url: string }
+
+/**
+ * The banner text as plain runs and "[label](url)" links, the only markup an
+ * editor types there. Rendered as React text, never as HTML: the CMS field is
+ * not trusted markup. Line breaks become spaces (the banner is one line).
+ */
+export function splitBannerText(text: string): BannerPart[] {
+  const parts: BannerPart[] = []
+  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)/g
+  const plain = (s: string) => s.replace(/\s*\n\s*/g, ' ')
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const before = plain(text.slice(last, match.index))
+    if (before) parts.push({ text: before })
+    const url = match[2]
+    // Only web, mail and site-relative links; anything else stays text.
+    if (/^(https?:|mailto:|\/)/i.test(url)) parts.push({ text: match[1], url })
+    else parts.push({ text: match[0] })
+    last = match.index + match[0].length
+  }
+  const rest = plain(text.slice(last))
+  if (rest) parts.push({ text: rest })
+  return parts
+}
+
+// Strapi's types: info is the calm default; alert and warning ask for attention.
+const tones = {
+  info: 'bg-secondary text-secondary-foreground',
+  warning: 'bg-accent text-accent-foreground',
+  alert: 'bg-primary text-primary-foreground',
+} as const
+
+const focusRing =
+  'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 focus-visible:ring-offset-transparent'
+
+function BannerLink({ text, url }: { text: string; url: string }) {
+  const className = cn(
+    'inline-flex items-center gap-0.5 font-semibold underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current',
+    focusRing,
+  )
+  if (isExternalUrl(url) || !url.startsWith('/')) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
+        {text}
+        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+      </a>
+    )
+  }
+  return (
+    <TanStackLink to={url} className={className}>
+      {text}
+    </TanStackLink>
+  )
 }
 
 export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationBannerProps>(
@@ -36,39 +92,48 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
 
     if (isDismissed || !text) return null
 
-    // Map Strapi types to Alert variants
-    const variantMap: Record<string, 'default' | 'destructive'> = {
-      alert: 'default',
-      info: 'default',
-      warning: 'default',
-      error: 'destructive',
-    }
-
-    const variant = type ? variantMap[type] || 'default' : 'default'
+    const tone = type && type in tones ? type : 'info'
 
     return (
-      <Alert ref={ref} variant={variant} className={cn('rounded-none border-x-0', className)}>
-        <div className="flex items-center justify-between gap-4 max-w-7xl mx-auto">
-          <AlertDescription
-            className="flex-1 text-center text-sm"
-            dangerouslySetInnerHTML={{ __html: text }}
-          />
+      <div
+        ref={ref}
+        role={tone === 'alert' ? 'alert' : 'status'}
+        className={cn('relative text-sm', tones[tone], className)}
+      >
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+          <p className="flex-1 text-pretty text-center leading-relaxed">
+            {tone === 'info' && (
+              <span aria-hidden="true" className="mr-2.5 inline-block size-1.5 -translate-y-px rounded-full bg-primary align-middle" />
+            )}
+            {splitBannerText(text).map((part, i) =>
+              part.url ? (
+                <React.Fragment key={i}>
+                  {' '}
+                  <BannerLink text={part.text} url={part.url} />
+                </React.Fragment>
+              ) : (
+                <span key={i} className="opacity-85">{part.text}</span>
+              ),
+            )}
+          </p>
 
           {dismissible && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6 shrink-0"
+            <button
+              type="button"
               onClick={handleDismiss}
               aria-label="Dismiss notification"
+              className={cn(
+                focusRing,
+                '-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full opacity-70 transition hover:bg-current/10 hover:opacity-100',
+              )}
             >
-              <X className="h-4 w-4" />
-            </Button>
+              <X className="size-4" aria-hidden="true" />
+            </button>
           )}
         </div>
-      </Alert>
+      </div>
     )
-  }
+  },
 )
 
 NotificationBanner.displayName = 'NotificationBanner'
