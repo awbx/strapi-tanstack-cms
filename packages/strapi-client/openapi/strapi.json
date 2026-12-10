@@ -630,7 +630,10 @@
           },
           "notificationBanner": {
             "description": "A component field",
-            "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+            }
           },
           "navbar": {
             "description": "A component field",
@@ -6926,7 +6929,10 @@
                         },
                         "notificationBanner": {
                           "description": "A component field",
-                          "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          }
                         },
                         "navbar": {
                           "description": "A component field",
@@ -7154,7 +7160,10 @@
                         },
                         "notificationBanner": {
                           "description": "A component field",
-                          "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          }
                         },
                         "navbar": {
                           "description": "A component field",
@@ -7278,7 +7287,9 @@
                         "description": "A media field"
                       },
                       "notificationBanner": {
-                        "description": "A component field"
+                        "description": "A component field",
+                        "type": "array",
+                        "items": {}
                       },
                       "navbar": {
                         "description": "A component field"
@@ -7433,7 +7444,10 @@
                         },
                         "notificationBanner": {
                           "description": "A component field",
-                          "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ElementsNotificationBannerEntry"
+                          }
                         },
                         "navbar": {
                           "description": "A component field",

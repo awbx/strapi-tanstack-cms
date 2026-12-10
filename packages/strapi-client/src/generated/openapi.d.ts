@@ -1130,7 +1130,7 @@ export interface components {
             /** @description A media field */
             favicon?: components["schemas"]["PluginUploadFileDocument"];
             /** @description A component field */
-            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
             /** @description A component field */
             navbar?: components["schemas"]["LayoutNavbarEntry"];
             /** @description A component field */
@@ -3153,7 +3153,7 @@ export interface operations {
                             /** @description A media field */
                             favicon?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
                             /** @description A component field */
                             navbar?: components["schemas"]["LayoutNavbarEntry"];
                             /** @description A component field */
@@ -3238,7 +3238,7 @@ export interface operations {
                         /** @description A media field */
                         favicon?: unknown;
                         /** @description A component field */
-                        notificationBanner?: unknown;
+                        notificationBanner?: unknown[];
                         /** @description A component field */
                         navbar?: unknown;
                         /** @description A component field */
@@ -3274,7 +3274,7 @@ export interface operations {
                             /** @description A media field */
                             favicon?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
                             /** @description A component field */
                             navbar?: components["schemas"]["LayoutNavbarEntry"];
                             /** @description A component field */
@@ -3372,7 +3372,7 @@ export interface operations {
                             /** @description A media field */
                             favicon?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
                             /** @description A component field */
                             navbar?: components["schemas"]["LayoutNavbarEntry"];
                             /** @description A component field */

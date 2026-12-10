@@ -141,7 +141,7 @@ export interface ContentTypes {
     relations: {
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: false };
       favicon: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
-      notificationBanner: { type: 'component'; target: 'elements.notification-banner'; many: false; required: false };
+      notificationBanner: { type: 'component'; target: 'elements.notification-banner'; many: true; required: false };
       navbar: { type: 'component'; target: 'layout.navbar'; many: false; required: false };
       footer: { type: 'component'; target: 'layout.footer'; many: false; required: false };
       localizations: { type: 'relation'; target: 'api::global.global'; many: true; required: false };
