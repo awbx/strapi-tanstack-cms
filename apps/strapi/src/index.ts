@@ -2,6 +2,7 @@
 import { bootstrap } from './bootstrap';
 import { registerE2ERoutes } from './e2e';
 import { bootstrapSearch, destroySearch } from './search/sync';
+import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
@@ -17,6 +18,8 @@ export default {
     limitRelatedArticles(strapi);
     // Contact messages are read in the admin only: no GraphQL queries or mutations either.
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::contact-message.contact-message').disable();
+    // Newsletter subscribers too (the admin and its CSV export).
+    strapi.plugin('graphql')?.service('extension').shadowCRUD('api::newsletter-subscriber.newsletter-subscriber').disable();
     // The client's page cache is purged when public content changes (CLIENT_REVALIDATE_URL).
     revalidator = registerRevalidation(strapi);
   },
@@ -24,11 +27,14 @@ export default {
   async bootstrap({ strapi }: { strapi: any }) {
     // Only with E2E_ROUTES=true outside production (apps/e2e).
     registerE2ERoutes(strapi);
+    registerNewsletterAdminRoutes(strapi);
     await describeRelatedArticlesField(strapi);
     await bootstrap();
     if (revalidator) await startRevalidation(strapi, revalidator);
     // Site search (FEATURES.search): after the seed, so a fresh site is indexed once.
     await bootstrapSearch(strapi);
+    // Profile opt-ins to subscribers, the sync and purge cron (FEATURES.newsletter).
+    await bootstrapNewsletter(strapi);
   },
   destroy() {
     destroySearch();

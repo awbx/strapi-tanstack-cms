@@ -70,7 +70,19 @@ export default ({ strapi }: { strapi: any }) => {
       }
 
       if (Object.keys(data).length === 0) return current;
-      return users().update({ where: { id: userId }, data });
+      const updated: User = await users().update({ where: { id: userId }, data });
+
+      // The newsletter switch goes through the newsletter's own rules (double
+      // opt-in unless the address is confirmed), which keep the field in step.
+      if (typeof data.newsletter === 'boolean' && data.newsletter !== Boolean(current.newsletter)) {
+        const newsletter = strapi.service('api::newsletter-subscriber.newsletter-subscriber');
+        if (newsletter) {
+          const kept = await newsletter.setUserPreference(updated, data.newsletter);
+          if (kept !== data.newsletter) return users().update({ where: { id: userId }, data: { newsletter: kept } });
+          return users().findOne({ where: { id: userId } });
+        }
+      }
+      return updated;
     },
   };
 };
