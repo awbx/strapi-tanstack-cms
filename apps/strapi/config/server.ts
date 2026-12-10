@@ -14,6 +14,12 @@ export default ({ env }) => ({
   app: {
     keys: env.array('APP_KEYS'),
   },
+  // Strapi cron: runs scheduled publishing every minute (plugin
+  // publish-schedule). Safe on every replica. CRON_ENABLED=false stops it on
+  // this process (the integration tests run the tick by hand).
+  cron: {
+    enabled: env.bool('CRON_ENABLED', true),
+  },
   // No daily npm check for a newer Strapi: the cluster refuses the call
   // (registry.npmjs.org) and raises a blocked-egress alert.
   logger: {

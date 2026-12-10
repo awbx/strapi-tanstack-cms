@@ -569,6 +569,52 @@ hidden when there are none. Strapi decides which ones.
 - **Seed**: `related` (slugs) in `data/articles.json` on two articles, set
   when they are created; an existing database keeps what it has.
 
+## ⏰ Scheduled publishing
+
+Pages, articles and events can publish and unpublish by themselves at a time
+an editor picks, per language. Local plugin `apps/strapi/src/plugins/publish-schedule`.
+
+- **Editors**: open the entry, pick the language, and use the **Scheduling**
+  panel under Publish: a date and time for **Publish at** and/or **Unpublish at**,
+  then "Schedule publish" / "Schedule unpublish". The panel lists what is
+  pending (with who scheduled it and a cancel button) and the last runs. A
+  schedule applies to the language being edited only: scheduling the `fr`
+  version never publishes `en`. Setting a new time replaces the pending one.
+  Save the entry before scheduling it; the run publishes the draft as it is at
+  that time. The homepage widget **Scheduled (next 7 days)** (in "Add widget")
+  lists what is coming and recent failures, linked to the entries.
+- **Who may**: only roles that can publish the content type (Content Manager
+  "Publish", with its locales and conditions) can schedule or cancel; others
+  see the schedule read-only.
+- **Time zones**: times are picked and shown in the browser's time zone (the
+  panel says which), sent and stored in UTC. The server's `TZ` does not matter;
+  its clock must be right (NTP).
+- **How it runs**: Strapi cron (`server.cron.enabled`, on by default,
+  `CRON_ENABLED=false` turns it off on a process) ticks every minute and runs
+  what is due through the Document Service (`strapi.documents(uid).publish()`),
+  like the Publish button: document middlewares (related-articles limit, cache
+  purge, search sync), lifecycles and the `entry.publish` / `entry.unpublish`
+  webhooks all run. A tick also runs 5 s after boot, so schedules missed while
+  Strapi was down run then, in time order.
+- **Several replicas**: every replica ticks, but each job is claimed with one
+  conditional `UPDATE ... SET status='running' WHERE id=? AND status='pending'`;
+  only the replica whose update changed the row runs it. Works the same on
+  SQLite and Postgres, no lock service needed. A job left `running` by a
+  process that died is put back once after 10 minutes, then marked failed.
+- **Failures** (a validation error such as a missing required field, a
+  middleware that refuses): the job is marked `failed` with the error, shown in
+  the panel and the widget, and not retried. Fix the entry and schedule again.
+  Deleting an entry cancels its pending schedules.
+- **Why not a plugin or Releases**: Strapi Releases (with scheduling) is a paid
+  feature (`cms-content-releases`, off in CE). `strapi-plugin-publisher` 2.3.0
+  runs each job on every replica (its README points to custom hooks), deletes a
+  job whose publish failed without keeping the error, and emits a second
+  `entry.publish` after the Document Service's own (two webhook calls).
+- **Tests**: `apps/strapi/tests/publish-schedule.test.ts` (per-locale publish then
+  unpublish, missed jobs, two runners racing, stale jobs, permissions,
+  failures, and the same middleware calls, events and webhooks as a manual
+  publish).
+
 ## ✉️ Contact form
 
 Editors add a **Contact form** section (`sections.contact-form`: title,
