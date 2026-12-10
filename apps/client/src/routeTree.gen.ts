@@ -24,6 +24,8 @@ import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
 import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsEventSlugRouteImport } from './routes/events.$eventSlug'
+import { Route as ApiPreviewIndexRouteImport } from './routes/api/preview/index'
+import { Route as ApiPreviewExitRouteImport } from './routes/api/preview/exit'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
 import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback.$provider'
 import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
@@ -103,6 +105,16 @@ const EventsEventSlugRoute = EventsEventSlugRouteImport.update({
   path: '/events/$eventSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPreviewIndexRoute = ApiPreviewIndexRouteImport.update({
+  id: '/api/preview/',
+  path: '/api/preview/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPreviewExitRoute = ApiPreviewExitRouteImport.update({
+  id: '/api/preview/exit',
+  path: '/api/preview/exit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStrapiSplatRoute = ApiStrapiSplatRouteImport.update({
   id: '/api/strapi/$',
   path: '/api/strapi/$',
@@ -140,9 +152,11 @@ export interface FileRoutesByFullPath {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/preview/': typeof ApiPreviewIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -160,9 +174,11 @@ export interface FileRoutesByTo {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles': typeof ArticlesIndexRoute
   '/events': typeof EventsIndexRoute
+  '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/preview': typeof ApiPreviewIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRoutesById {
@@ -182,9 +198,11 @@ export interface FileRoutesById {
   '/events/$eventSlug': typeof EventsEventSlugRoute
   '/articles/': typeof ArticlesIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
+  '/api/preview/': typeof ApiPreviewIndexRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
 }
 export interface FileRouteTypes {
@@ -204,9 +222,11 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
+    | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/preview/'
     | '/api/oauth/$provider/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -224,9 +244,11 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles'
     | '/events'
+    | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/preview'
     | '/api/oauth/$provider/callback'
   id:
     | '__root__'
@@ -245,9 +267,11 @@ export interface FileRouteTypes {
     | '/events/$eventSlug'
     | '/articles/'
     | '/events/'
+    | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
+    | '/api/preview/'
     | '/api/oauth/$provider/callback'
   fileRoutesById: FileRoutesById
 }
@@ -261,7 +285,9 @@ export interface RootRouteChildren {
   EventsEventSlugRoute: typeof EventsEventSlugRoute
   ArticlesIndexRoute: typeof ArticlesIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
+  ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
+  ApiPreviewIndexRoute: typeof ApiPreviewIndexRoute
   ApiOauthProviderCallbackRoute: typeof ApiOauthProviderCallbackRoute
 }
 
@@ -372,6 +398,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsEventSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/preview/': {
+      id: '/api/preview/'
+      path: '/api/preview'
+      fullPath: '/api/preview/'
+      preLoaderRoute: typeof ApiPreviewIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/preview/exit': {
+      id: '/api/preview/exit'
+      path: '/api/preview/exit'
+      fullPath: '/api/preview/exit'
+      preLoaderRoute: typeof ApiPreviewExitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/strapi/$': {
       id: '/api/strapi/$'
       path: '/api/strapi/$'
@@ -449,7 +489,9 @@ const rootRouteChildren: RootRouteChildren = {
   EventsEventSlugRoute: EventsEventSlugRoute,
   ArticlesIndexRoute: ArticlesIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
+  ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
+  ApiPreviewIndexRoute: ApiPreviewIndexRoute,
   ApiOauthProviderCallbackRoute: ApiOauthProviderCallbackRoute,
 }
 export const routeTree = rootRouteImport

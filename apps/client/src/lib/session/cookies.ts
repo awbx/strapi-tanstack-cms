@@ -57,9 +57,12 @@ export interface SessionTokens {
 export interface CookieOptions {
   httpOnly: boolean
   secure: boolean
-  sameSite: 'lax'
+  /* 'none' (with Secure) only for cookies read inside a cross-site iframe (preview). */
+  sameSite: 'lax' | 'none'
   path: string
   maxAge?: number
+  /* CHIPS: kept per top-level site, so browsers blocking third-party cookies still keep it. */
+  partitioned?: boolean
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -111,7 +114,8 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   if (options.maxAge !== undefined) parts.push(`Max-Age=${options.maxAge}`)
   if (options.httpOnly) parts.push('HttpOnly')
   if (options.secure) parts.push('Secure')
-  parts.push('SameSite=Lax')
+  parts.push(options.sameSite === 'none' ? 'SameSite=None' : 'SameSite=Lax')
+  if (options.partitioned) parts.push('Partitioned')
   return parts.join('; ')
 }
 
