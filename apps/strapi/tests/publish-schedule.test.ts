@@ -5,7 +5,8 @@
  * middlewares, events and webhooks as the Publish button.
  *
  * Cron is off (CRON_ENABLED=false): each test runs the tick itself, with
- * `now` moved forward instead of waiting.
+ * `now` moved forward instead of waiting. SQLite by default;
+ * TEST_DATABASE_URL=postgres://… runs it on Postgres.
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -78,7 +79,11 @@ async function adminUser(email: string, permissions: Array<Record<string, unknow
 
 before(async () => {
   app = await startStrapi({
-    env: { CRON_ENABLED: 'false' },
+    env: {
+      CRON_ENABLED: 'false',
+      // TEST_DATABASE_URL=postgres://... runs this file on Postgres (an empty database).
+      ...(process.env.TEST_DATABASE_URL && { DATABASE_CLIENT: 'postgres', DATABASE_URL: process.env.TEST_DATABASE_URL }),
+    },
     beforeListen(s) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       s.documents.use(async (context: any, next: () => Promise<unknown>) => {
