@@ -126,7 +126,7 @@ export async function bootstrap() {
 
 async function seed() {
   await ensureLocale('fr', 'French (fr)');
-  await ensurePublicPermissions();
+  await ensureContentPermissions();
   await seedGlobal();
   await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])]);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
@@ -147,17 +147,22 @@ async function ensureLocale(code: string, name: string): Promise<void> {
 
 // ─── Permissions ──────────────────────────────────────────────────────────────
 
-async function ensurePublicPermissions(): Promise<void> {
-  const publicRole = await strapi.query('plugin::users-permissions.role').findOne({
-    where: { type: 'public' },
-  }) as DbEntity | null;
-
-  if (!publicRole) {
+/**
+ * What the site reads (and the lead form it posts), granted to every end-user
+ * role: public, authenticated and the code-defined ones (member, reviewer...,
+ * created by auth-extras before this runs). A signed-in visitor's requests
+ * carry their token, so Strapi checks their role, never public's: without
+ * these grants the same pages would answer 403 once they sign in.
+ * Only adds: a permission removed in the admin comes back at the next boot.
+ */
+export async function ensureContentPermissions(): Promise<void> {
+  const roles = (await strapi.query('plugin::users-permissions.role').findMany({})) as Array<DbEntity & { type: string }>;
+  if (!roles.some((role) => role.type === 'public')) {
     console.warn('[seed] Public role not found, skipping permissions setup');
     return;
   }
 
-  const permissions: Record<string, string[]> = {
+  const content: Record<string, string[]> = {
     global:                  ['find'],
     page:                    ['find', 'findOne'],
     'lead-form-submission':  ['create'],
@@ -165,30 +170,25 @@ async function ensurePublicPermissions(): Promise<void> {
     event:                   ['find', 'findOne'],
     category:                ['find', 'findOne'],
   };
+  const actions = [
+    ...Object.entries(content).flatMap(([controller, names]) =>
+      names.map((name) => `api::${controller}.${controller}.${name}`),
+    ),
+    // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
+    'plugin::navigation.client.render',
+    'plugin::navigation.client.renderChild',
+  ];
 
-  for (const [controller, actions] of Object.entries(permissions)) {
+  for (const role of roles) {
     for (const action of actions) {
-      const actionKey = `api::${controller}.${controller}.${action}`;
       const exists = await strapi.query('plugin::users-permissions.permission').findOne({
-        where: { action: actionKey, role: publicRole.id },
+        where: { action, role: role.id },
       });
       if (!exists) {
         await strapi.query('plugin::users-permissions.permission').create({
-          data: { action: actionKey, role: publicRole.id },
+          data: { action, role: role.id },
         });
       }
-    }
-  }
-
-  // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
-  for (const actionKey of ['plugin::navigation.client.render', 'plugin::navigation.client.renderChild']) {
-    const exists = await strapi.query('plugin::users-permissions.permission').findOne({
-      where: { action: actionKey, role: publicRole.id },
-    });
-    if (!exists) {
-      await strapi.query('plugin::users-permissions.permission').create({
-        data: { action: actionKey, role: publicRole.id },
-      });
     }
   }
 }

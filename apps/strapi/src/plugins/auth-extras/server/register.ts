@@ -101,9 +101,33 @@ export const routeActions = (config: AuthExtrasConfig) => {
   const action = (handler: string) => `plugin::${PLUGIN}.${handler}`;
   // Signed-in users link OAuth providers through users-permissions' callback.
   const linkOAuth = Object.keys(config.socialProviders).length ? ['plugin::users-permissions.auth.callback'] : [];
+  /*
+   * users-permissions' own routes the client uses. It grants them only when a
+   * database is first set up, so a database from before a route existed
+   * (getSessions, revokeSession: Strapi 5 sessions) never gets it, and the
+   * code-defined roles copy whatever authenticated had. Granted here instead.
+   */
+  const up = (handler: string) => `plugin::users-permissions.${handler}`;
+  const password = config.emailAndPassword.enabled;
+  const upPublic = [
+    up('auth.refresh'),
+    ...(password ? [up('auth.callback'), up('auth.forgotPassword'), up('auth.resetPassword')] : []),
+    ...(password && !config.emailAndPassword.disableSignUp ? [up('auth.register')] : []),
+    ...(password && config.emailAndPassword.requireEmailVerification
+      ? [up('auth.emailConfirmation'), up('auth.sendEmailConfirmation')]
+      : []),
+  ];
+  const upSignedIn = [
+    up('auth.refresh'),
+    up('auth.logout'),
+    up('auth.getSessions'),
+    up('auth.revokeSession'),
+    up('user.me'),
+    ...(password ? [up('auth.changePassword')] : []),
+  ];
   return {
-    public: active.filter((route) => route.public).map((route) => action(route.handler)),
-    signedIn: [...active.map((route) => action(route.handler)), ...linkOAuth],
+    public: [...active.filter((route) => route.public).map((route) => action(route.handler)), ...upPublic],
+    signedIn: [...new Set([...active.map((route) => action(route.handler)), ...linkOAuth, ...upSignedIn])],
   };
 };
 

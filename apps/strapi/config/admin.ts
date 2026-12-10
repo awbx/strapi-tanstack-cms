@@ -22,6 +22,11 @@ export default ({ env }) => ({
   apiToken: {
     salt: env('API_TOKEN_SALT'),
   },
+  // Encrypts secrets the admin stores (API token values, so they can be shown
+  // again after creation). Keep it stable: a new key cannot read the old ones.
+  secrets: {
+    encryptionKey: env('ENCRYPTION_KEY'),
+  },
   transfer: {
     token: {
       salt: env('TRANSFER_TOKEN_SALT'),

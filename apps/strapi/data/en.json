@@ -27,7 +27,7 @@
         }
       ],
       "button": {
-        "url": "#",
+        "url": "/auth/sign-up",
         "newTab": false,
         "text": "Sign up",
         "type": "secondary"
@@ -46,7 +46,7 @@
               "text": "Features"
             },
             {
-              "url": "#",
+              "url": "/auth/sign-up",
               "newTab": false,
               "text": "Sign up"
             }
