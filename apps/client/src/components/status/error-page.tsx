@@ -49,7 +49,7 @@ export function ErrorPage({
 export function HomeButton({ variant = 'outline' }: { variant?: 'default' | 'outline' }) {
   return (
     <Button asChild size="lg" variant={variant}>
-      <Link to="/">Go to the home page</Link>
+      <Link to="/{-$locale}">Go to the home page</Link>
     </Button>
   )
 }
@@ -62,8 +62,8 @@ export function NotFoundPage({
 }: {
   title?: string
   description?: string
-  /** A list to go back to, e.g. { to: '/articles', label: 'All articles' }. */
-  back?: { to: '/articles' | '/events'; label: string }
+  /** A list to go back to (in the page's language), e.g. { to: '/{-$locale}/articles', label: 'All articles' }. */
+  back?: { to: '/{-$locale}/articles' | '/{-$locale}/events'; label: string }
 }) {
   return (
     <ErrorPage code="404" title={title} description={description}>

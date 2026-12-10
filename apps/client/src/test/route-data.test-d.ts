@@ -42,8 +42,8 @@ describe('article routes', () => {
     expectTypeOf(article.category!.name).toEqualTypeOf<string>()
     // @ts-expect-error category.articles is not populated
     article.category!.articles
-    // @ts-expect-error localizations is not populated
-    article.localizations
+    // Its language versions: slug and locale only.
+    expectTypeOf<(typeof article.localizations)[number]>().toEqualTypeOf<{ id: number; documentId: string; slug: string | null; locale: string }>()
   })
 })
 

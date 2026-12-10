@@ -23,6 +23,15 @@ export function previewPath(uid: string, slug: unknown): string | null {
   return toPath(slug);
 }
 
+/**
+ * The path in the document's language: the client prefixes every locale but
+ * the default one (`/fr/about`, `/fr` for the French home page).
+ */
+export function localizedPath(path: string, locale: string | undefined, defaultLocale: string | undefined): string {
+  if (!locale || !defaultLocale || locale === defaultLocale) return path;
+  return `/${encodeURIComponent(locale)}${path === '/' ? '' : path}`;
+}
+
 export interface PreviewParams {
   documentId?: string;
   locale?: string;
@@ -30,21 +39,36 @@ export interface PreviewParams {
 }
 
 type FindSlug = (uid: string, params: PreviewParams) => Promise<{ slug?: unknown } | null | undefined>;
+type DefaultLocale = () => Promise<string | undefined>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const findWithStrapi: FindSlug = (uid, { documentId, locale, status }) =>
   (globalThis as any).strapi.documents(uid).findOne({ documentId, locale, status, fields: ['slug'] });
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const defaultLocaleWithStrapi: DefaultLocale = async () => (globalThis as any).strapi.plugin('i18n')?.service('locales').getDefaultLocale();
+
 /**
  * `preview.config.handler`: the client's signed entry URL for the document
- * the editor is looking at, or null for other types.
+ * the editor is looking at (in its language), or null for other types.
  */
-export function createPreviewHandler({ clientUrl, secret, find = findWithStrapi }: { clientUrl: string; secret: string; find?: FindSlug }) {
+export function createPreviewHandler({
+  clientUrl,
+  secret,
+  find = findWithStrapi,
+  defaultLocale = defaultLocaleWithStrapi,
+}: {
+  clientUrl: string;
+  secret: string;
+  find?: FindSlug;
+  defaultLocale?: DefaultLocale;
+}) {
   return async (uid: string, params: PreviewParams): Promise<string | null> => {
     if (!PREVIEW_PATHS[uid] || !params.documentId) return null;
     const document = await find(uid, params);
-    const path = previewPath(uid, document?.slug);
-    if (!path) return null;
+    const slugPath = previewPath(uid, document?.slug);
+    if (!slugPath) return null;
+    const path = localizedPath(slugPath, params.locale, await defaultLocale());
     return previewEntryUrl(clientUrl, secret, { path, status: params.status ?? 'draft', locale: params.locale });
   };
 }

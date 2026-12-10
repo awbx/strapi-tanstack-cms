@@ -1,14 +1,15 @@
 /**
- * Home: the Strapi page whose slug is HOME_SLUG.
+ * Home: the Strapi page whose slug is HOME_SLUG, in the page's language.
  */
 import { createFileRoute } from '@tanstack/react-router'
 
-import { loadPage, PageContent, pageHead } from './-page'
-import { HOME_SLUG } from './-queries'
 import { ErrorPage } from '@/components/status/error-page'
 
-export const Route = createFileRoute('/')({
-  loader: ({ context: { queryClient, preview } }) => loadPage(queryClient, HOME_SLUG, preview),
+import { loadPage, PageContent, pageHead } from '../-page'
+import { HOME_SLUG } from '../-queries'
+
+export const Route = createFileRoute('/{-$locale}/')({
+  loader: ({ context }) => loadPage(context.queryClient, HOME_SLUG, context),
   head: ({ loaderData }) => pageHead(loaderData),
   component: HomePage,
   notFoundComponent: NoHomePage,

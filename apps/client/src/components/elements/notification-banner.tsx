@@ -13,6 +13,8 @@
 import * as React from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Link as TanStackLink } from '@tanstack/react-router'
+
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
 import { bannerHash, visibleAnnouncements, writeBannerCookie } from '@/lib/banner-dismissal'
@@ -92,6 +94,7 @@ const focusRing =
   'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary'
 
 function BannerLink({ text, url, tabIndex }: { text: string; url: string; tabIndex?: number }) {
+  const localize = useLocalizeHref()
   const className = cn(
     'inline-flex items-center gap-0.5 font-semibold text-secondary-foreground underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current',
     focusRing,
@@ -105,7 +108,7 @@ function BannerLink({ text, url, tabIndex }: { text: string; url: string; tabInd
     )
   }
   return (
-    <TanStackLink to={url} className={className} tabIndex={tabIndex}>
+    <TanStackLink to={localize(url)} className={className} tabIndex={tabIndex}>
       {text}
     </TanStackLink>
   )

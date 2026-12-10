@@ -40,9 +40,14 @@ async function fetchNavigation(slug: string, locale: string): Promise<Navigation
 }
 
 export const navigationQueries = {
-  menu: (slug: 'main-nav' | 'footer-nav', locale = 'en') =>
+  /** The menu's version in `locale` (one navigation per locale in the plugin). Item paths are unprefixed: the layout localizes them. */
+  menu: (slug: 'main-nav' | 'footer-nav', locale: string, defaultLocale: string = locale) =>
     queryOptions({
-      queryKey: ['navigation', slug, locale] as const,
-      queryFn: () => fetchNavigation(slug, locale),
+      queryKey: ['navigation', slug, locale, defaultLocale] as const,
+      queryFn: async () => {
+        const items = await fetchNavigation(slug, locale)
+        // No menu in that language yet: the default locale's.
+        return items.length || locale === defaultLocale ? items : fetchNavigation(slug, defaultLocale)
+      },
     }),
 }

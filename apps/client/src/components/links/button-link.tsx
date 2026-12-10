@@ -12,6 +12,7 @@
 
 import * as React from 'react'
 import { Link as TanStackLink } from '@tanstack/react-router'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -73,6 +74,8 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
     },
     ref
   ) => {
+    // A site path from the CMS keeps the page's language (/pricing → /fr/pricing).
+    const localize = useLocalizeHref()
     if (!url) return null
 
     // Map Strapi button types to component variants
@@ -127,7 +130,7 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
     return (
       <TanStackLink
         ref={ref as any}
-        to={url}
+        to={localize(url)}
         {...commonProps}
         {...props}
       >

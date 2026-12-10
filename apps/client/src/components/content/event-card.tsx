@@ -80,7 +80,7 @@ export function EventCard({ event, headingLevel = 'h2' }: { event: EventSummary;
           </div>
           <Heading className={cn('text-xl leading-snug font-semibold sm:text-2xl', past && 'text-muted-foreground')}>
             <Link
-              to="/events/$eventSlug"
+              to="/{-$locale}/events/$eventSlug"
               params={{ eventSlug: event.slug ?? '' }}
               className="decoration-primary decoration-2 underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0"
             >

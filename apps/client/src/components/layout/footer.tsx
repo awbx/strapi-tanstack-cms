@@ -4,6 +4,7 @@ import { useAuthLinkVisible } from '@/components/auth/account-link'
 import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { cn } from '@/lib/utils'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import type { NavigationItem } from '@/lib/strapi/navigation'
 import type { Media as StrapiMedia } from '@/lib/strapi/types'
 
@@ -21,6 +22,7 @@ const linkClass =
 function FooterLink({ item, className }: { item: NavigationItem; className?: string }) {
   // Links into /auth/... only for signed-out visitors, with auth on.
   const visible = useAuthLinkVisible(item.type === 'WRAPPER' ? null : item.path)
+  const localize = useLocalizeHref()
   if (!visible) return null
   if (item.type === 'WRAPPER') {
     return <span className={cn('text-secondary-foreground/60', className)}>{item.title}</span>
@@ -35,7 +37,7 @@ function FooterLink({ item, className }: { item: NavigationItem; className?: str
   }
 
   return (
-    <TanStackLink to={item.path} className={cn(linkClass, className)}>
+    <TanStackLink to={localize(item.path)} className={cn(linkClass, className)}>
       {item.title}
     </TanStackLink>
   )
@@ -53,7 +55,7 @@ export function Footer({ items, logo, smallText, tagline }: FooterProps) {
           {/* Brand column */}
           <div className="md:col-span-5 lg:col-span-6">
             <TanStackLink
-              to="/"
+              to="/{-$locale}"
               aria-label="Home"
               className="-m-1 inline-flex p-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary"
             >

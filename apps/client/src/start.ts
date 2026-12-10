@@ -36,7 +36,18 @@ const csrf = createCsrfMiddleware({
   },
 })
 
+/*
+ * The site's languages (Strapi's locales, cached on the server for minutes)
+ * before the request is routed: the router matches `/fr/...` against them
+ * (routes/{-$locale}/route.tsx), synchronously.
+ */
+const locales = createMiddleware().server(async ({ next }) => {
+  const { loadLocaleConfig } = await import('@/lib/i18n/locales.server')
+  await loadLocaleConfig()
+  return next()
+})
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrf],
+  requestMiddleware: [csrf, locales],
   functionMiddleware: [reportServerFunctionErrors],
 }))

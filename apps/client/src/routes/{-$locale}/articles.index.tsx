@@ -14,27 +14,33 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { searchValidator } from '@/lib/search'
 
-import { categoryQueries } from './-queries'
-import { articleQueries, articlesSearch } from './articles/-queries'
+import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
+import { sharedPage } from '@/lib/i18n/routing'
+
+import { categoryQueries } from '../-queries'
+import { articleQueries, articlesSearch } from '../articles/-queries'
 
 const serialize = createSerializer(articlesSearch)
 // Wrapped in an arrow below: passed directly, the generic call leaves the
 // route's search type as {} (inference inside createFileRoute's options).
 const validate = searchValidator(articlesSearch)
 
-export const Route = createFileRoute('/articles/')({
+export const Route = createFileRoute('/{-$locale}/articles/')({
   validateSearch: (search: Record<string, unknown>) => validate(search),
   loaderDeps: ({ search }) => ({
     page: search.page ?? articlesSearch.page.defaultValue,
     category: search.category ?? null,
   }),
-  loader: async ({ context: { queryClient }, deps }) => {
+  loader: async ({ context, deps }) => {
+    const { queryClient, locale } = context
     await Promise.all([
-      queryClient.ensureQueryData(articleQueries.list(deps)),
-      queryClient.ensureQueryData(categoryQueries.list()),
+      queryClient.ensureQueryData(articleQueries.list({ ...deps, locale })),
+      queryClient.ensureQueryData(categoryQueries.list(locale)),
     ])
+    return sharedPage('/articles', context)
   },
-  head: () => ({
+  head: ({ loaderData }) => ({
+    links: loaderData?.links,
     meta: [{ title: 'Articles' }, { name: 'description', content: 'Browse all articles.' }],
   }),
   component: ArticlesPage,
@@ -42,15 +48,17 @@ export const Route = createFileRoute('/articles/')({
 
 function ArticlesPage() {
   const [{ page, category }, setSearch] = useQueryStates(articlesSearch, { history: 'push' })
+  const { locale } = useLocale()
+  const localize = useLocalizeHref()
   // Query with deferred params: React keeps the current list on screen while
   // the next one loads, instead of suspending to the route's fallback.
   const deferredPage = useDeferredValue(page)
   const deferredCategory = useDeferredValue(category)
   const stale = page !== deferredPage || category !== deferredCategory
   const { data: articles, meta } = useSuspenseQuery(
-    articleQueries.list({ page: deferredPage, category: deferredCategory }),
+    articleQueries.list({ page: deferredPage, category: deferredCategory, locale }),
   ).data
-  const categories = useSuspenseQuery(categoryQueries.list()).data.data
+  const categories = useSuspenseQuery(categoryQueries.list(locale)).data.data
 
   const categoryName = categories.find((c) => c.slug === deferredCategory)?.name
   // The newest article leads the first page of each list.
@@ -64,7 +72,7 @@ function ArticlesPage() {
         <CategoryFilter
           categories={categories}
           value={category}
-          hrefFor={(c) => serialize('/articles', { category: c })}
+          hrefFor={(c) => localize(serialize('/articles', { category: c }))}
           onSelect={(c) => void setSearch({ category: c, page: null })}
         />
       </div>
@@ -77,7 +85,7 @@ function ArticlesPage() {
           >
             <Button asChild size="lg">
               <a
-                href={serialize('/articles', {})}
+                href={localize(serialize('/articles', {}))}
                 onClick={(event) => {
                   event.preventDefault()
                   void setSearch({ category: null, page: null })
@@ -108,7 +116,7 @@ function ArticlesPage() {
         <ListPagination
           page={deferredPage}
           pageCount={meta.pagination.pageCount}
-          hrefFor={(p) => serialize('/articles', { page: p, category })}
+          hrefFor={(p) => localize(serialize('/articles', { page: p, category }))}
           onSelect={(p) => void setSearch({ page: p }, { scroll: true })}
         />
       </div>

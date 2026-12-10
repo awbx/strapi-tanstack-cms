@@ -5,7 +5,9 @@ import en from '../data/en.json';
 import fr from '../data/fr.json';
 import { leadFormSubmissions } from '../data/lead-form-submissions.json';
 import articles from '../data/articles.json';
+import articlesFr from '../data/articles.fr.json';
 import events from '../data/events.json';
+import eventsFr from '../data/events.fr.json';
 import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -99,6 +101,14 @@ interface ArticleSeed extends SeedData {
   metadata?: MetadataSeed;
 }
 
+/** A translation of an article or event: `source` is its slug in the default locale. */
+interface TranslationSeed extends SeedData {
+  source: string;
+  slug: string;
+  title: string;
+  excerpt?: string;
+}
+
 interface EventSeed extends SeedData {
   title: string;
   slug: string;
@@ -154,6 +164,8 @@ async function seed() {
   await seedCategories();
   await seedArticles();
   await seedEvents();
+  await seedTranslations('article', articlesFr as TranslationSeed[], 'fr');
+  await seedTranslations('event', eventsFr as TranslationSeed[], 'fr');
   await seedNavigations();
   await removeDefaultNavigation();
 }
@@ -199,6 +211,8 @@ export async function ensureContentPermissions(): Promise<void> {
     // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
     'plugin::navigation.client.render',
     'plugin::navigation.client.renderChild',
+    // The site's languages (its language switch): GET /api/i18n/locales, read-only.
+    'plugin::i18n.locales.listLocales',
   ];
 
   for (const role of roles) {
@@ -306,6 +320,11 @@ async function addLocaleIfNotExists(
       locale,
       data: entryData as Parameters<ReturnType<typeof strapi.documents>['update']>[0]['data'],
     });
+    // Like the default locale's version: published when the type has drafts.
+    if (strapi.contentType(uid)?.options?.draftAndPublish) {
+      const documents = strapi.documents(uid) as unknown as { publish(params: { documentId: string; locale: string }): Promise<unknown> };
+      await documents.publish({ documentId, locale });
+    }
   } catch (e) {
     console.error(`[seed] addLocaleIfNotExists(${model}, ${locale}) failed:`, e);
   }
@@ -395,15 +414,20 @@ async function seedCollection<T extends SeedData>(model: string, entries: T[]): 
 
 // ─── Categories ───────────────────────────────────────────────────────────────
 
-const CATEGORIES: CategorySeed[] = [
-  { name: 'Technology', slug: 'technology', description: 'Product, engineering and design at Acme', locale: 'en' },
-  { name: 'Business',   slug: 'business',   description: 'How teams plan, run and grow their work',  locale: 'en' },
-  { name: 'Community',  slug: 'community',  description: 'Meetups, talks and stories from our community', locale: 'en' },
+const CATEGORIES: Array<CategorySeed & { fr: { name: string; description: string } }> = [
+  { name: 'Technology', slug: 'technology', description: 'Product, engineering and design at Acme', locale: 'en',
+    fr: { name: 'Technologie', description: 'Produit, ingénierie et design chez Acme' } },
+  { name: 'Business',   slug: 'business',   description: 'How teams plan, run and grow their work',  locale: 'en',
+    fr: { name: 'Entreprise', description: 'Comment les équipes planifient, mènent et font grandir leur travail' } },
+  { name: 'Community',  slug: 'community',  description: 'Meetups, talks and stories from our community', locale: 'en',
+    fr: { name: 'Communauté', description: 'Rencontres, interventions et récits de notre communauté' } },
 ];
 
 async function seedCategories(): Promise<void> {
-  for (const cat of CATEGORIES) {
-    await createIfNotExists('category', { slug: cat.slug }, cat);
+  for (const { fr: frCategory, ...cat } of CATEGORIES) {
+    const docId = await createIfNotExists('category', { slug: cat.slug }, cat);
+    // The slug (a uid field) is per locale in Strapi 5: the French version keeps the English one.
+    if (docId) await addLocaleIfNotExists('category', docId, 'fr', { ...frCategory, slug: cat.slug });
   }
 }
 
@@ -438,16 +462,52 @@ async function seedEvents(): Promise<void> {
   for (const event of events as EventSeed[]) await seedWithCover('event', event);
 }
 
+/*
+ * Translations (data/articles.fr.json, data/events.fr.json): the localized
+ * fields, by the default-locale slug (`source`). A uid field is per locale in
+ * Strapi 5, so a translation has its own slug (the client finds it through
+ * `localizations`). The fields that are not localized (dates, cover, author)
+ * are shared by every locale: Strapi copies a version's values to the others
+ * when it is saved, so they are copied from the default locale here rather
+ * than left empty.
+ */
+async function seedTranslations(model: 'article' | 'event', translations: TranslationSeed[], locale: string): Promise<void> {
+  const uid = `api::${model}.${model}` as Parameters<typeof strapi.documents>[0];
+  const contentType = strapi.contentType(uid);
+  const i18nTypes = strapi.plugin('i18n').service('content-types');
+  for (const { source, ...translation } of translations) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: 'en', populate: ['coverImage', 'category'] } as any)) as
+      | (DbEntity & { coverImage?: { id: number } | null; category?: { documentId: string } | null })
+      | null;
+    if (!original) continue;
+    const shared = i18nTypes.copyNonLocalizedAttributes(contentType, original) as SeedData;
+    await addLocaleIfNotExists(model, original.documentId, locale, {
+      ...shared,
+      coverImage: original.coverImage?.id ?? null,
+      // The category's version in the same locale (seeded before).
+      category: original.category?.documentId,
+      ...translation,
+      metadata: { metaTitle: translation.title, metaDescription: translation.excerpt, twitterCardType: 'summary_large_image' },
+    });
+  }
+}
+
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
-async function ensureNavigation(name: string, slug: string): Promise<NavMaster> {
+/*
+ * One navigation per locale: the plugin renders `?locale=` from the version
+ * with that locale (same documentId, own items). Item paths are not prefixed:
+ * the client adds the language prefix (/fr/about) when it renders them.
+ */
+async function ensureNavigation(name: string, slug: string, locale: string, documentId?: string): Promise<NavMaster & { documentId: string }> {
   const existing = await strapi.db
     .query('plugin::navigation.navigation')
-    .findOne({ where: { slug, locale: 'en' } }) as NavMaster | null;
+    .findOne({ where: { slug, locale } }) as (NavMaster & { documentId: string }) | null;
   if (existing) return existing;
   return strapi.db
     .query('plugin::navigation.navigation')
-    .create({ data: { name, slug, visible: true, locale: 'en' } }) as Promise<NavMaster>;
+    .create({ data: { name, slug, visible: true, locale, ...(documentId ? { documentId } : {}) } }) as Promise<NavMaster & { documentId: string }>;
 }
 
 async function ensureNavItem(
@@ -479,28 +539,50 @@ async function removeDefaultNavigation(): Promise<void> {
   }
 }
 
+type NavLabels = Record<
+  'mainNav' | 'footerNav' | 'home' | 'articles' | 'events' | 'product' | 'pricing' | 'signUp' | 'resources' | 'company' | 'about' | 'contact',
+  string
+>;
+
+const NAV_LABELS: Record<string, NavLabels> = {
+  en: {
+    mainNav: 'Main Navigation', footerNav: 'Footer Navigation', home: 'Home', articles: 'Articles', events: 'Events',
+    product: 'Product', pricing: 'Pricing', signUp: 'Sign up', resources: 'Resources', company: 'Company', about: 'About', contact: 'Contact',
+  },
+  fr: {
+    mainNav: 'Navigation principale', footerNav: 'Navigation du pied de page', home: 'Accueil', articles: 'Articles', events: 'Événements',
+    product: 'Produit', pricing: 'Tarifs', signUp: 'Créer un compte', resources: 'Ressources', company: 'Entreprise', about: 'À propos', contact: 'Contact',
+  },
+};
+
 async function seedNavigations(): Promise<void> {
-  // Main navigation ───────────────────────────────────────────────────────────
-  const mainNav = await ensureNavigation('Main Navigation', 'main-nav');
+  let mainDocumentId: string | undefined;
+  let footerDocumentId: string | undefined;
+  for (const [locale, t] of Object.entries(NAV_LABELS)) {
+    // Main navigation ─────────────────────────────────────────────────────────
+    const mainNav = await ensureNavigation(t.mainNav, 'main-nav', locale, mainDocumentId);
+    mainDocumentId ??= mainNav.documentId;
 
-  await ensureNavItem(mainNav, { uiRouterKey: 'home' },     { title: 'Home',     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
-  await ensureNavItem(mainNav, { uiRouterKey: 'articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
-  await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'home' },     { title: t.home,     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'articles' }, { title: t.articles, type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: t.events,   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
 
-  // Footer navigation ─────────────────────────────────────────────────────────
-  // Column headers (WRAPPER) need an empty path, not none: the plugin prefixes
-  // each child's path with its parent's, and a missing one renders "/null/...".
-  const footerNav = await ensureNavigation('Footer Navigation', 'footer-nav');
+    // Footer navigation ───────────────────────────────────────────────────────
+    // Column headers (WRAPPER) need an empty path, not none: the plugin prefixes
+    // each child's path with its parent's, and a missing one renders "/null/...".
+    const footerNav = await ensureNavigation(t.footerNav, 'footer-nav', locale, footerDocumentId);
+    footerDocumentId ??= footerNav.documentId;
 
-  const productCol = await ensureNavItem(footerNav, { uiRouterKey: 'product' }, { title: 'Product', type: 'WRAPPER', path: '', uiRouterKey: 'product', menuAttached: false, order: 1 });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-pricing' }, { title: 'Pricing', type: 'INTERNAL', path: '/pricing',      uiRouterKey: 'footer-pricing', order: 1, parent: productCol });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-sign-up' }, { title: 'Sign up', type: 'INTERNAL', path: '/auth/sign-up', uiRouterKey: 'footer-sign-up', order: 2, parent: productCol });
+    const productCol = await ensureNavItem(footerNav, { uiRouterKey: 'product' }, { title: t.product, type: 'WRAPPER', path: '', uiRouterKey: 'product', menuAttached: false, order: 1 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-pricing' }, { title: t.pricing, type: 'INTERNAL', path: '/pricing',      uiRouterKey: 'footer-pricing', order: 1, parent: productCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-sign-up' }, { title: t.signUp,  type: 'INTERNAL', path: '/auth/sign-up', uiRouterKey: 'footer-sign-up', order: 2, parent: productCol });
 
-  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Resources', type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 2 });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
+    const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: t.resources, type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 2 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: t.articles, type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: t.events,   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
 
-  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 3 });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
+    const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: t.company, type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 3 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: t.about,   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: t.contact, type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
+  }
 }

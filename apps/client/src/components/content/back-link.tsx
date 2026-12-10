@@ -2,8 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import type * as React from 'react'
 
-/** The way back from a detail page to its list. */
-export function BackLink({ to, children }: { to: '/articles' | '/events'; children: React.ReactNode }) {
+/** The way back from a detail page to its list (in the page's language: the router keeps the locale param). */
+export function BackLink({ to, children }: { to: '/{-$locale}/articles' | '/{-$locale}/events'; children: React.ReactNode }) {
   return (
     <Link
       to={to}

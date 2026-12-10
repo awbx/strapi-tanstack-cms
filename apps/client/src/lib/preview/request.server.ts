@@ -46,10 +46,12 @@ export class NotInPreviewError extends Error {
   }
 }
 
-async function previewMode() {
+/* The page's language (its URL), else the one the editor opened the preview in. */
+async function previewMode(locale: string | undefined) {
   const state = await currentPreview()
   if (!state) throw new NotInPreviewError()
-  return { status: state.status, ...(state.locale ? { locale: state.locale } : {}) }
+  const lang = locale ?? state.locale
+  return { status: state.status, ...(lang ? { locale: lang } : {}) }
 }
 
 function json(result: { data?: unknown; error?: { error: { status: number; message: string } } }) {
@@ -63,8 +65,8 @@ function json(result: { data?: unknown; error?: { error: { status: number; messa
  * are not provably serializable for a server function). Only the route's own
  * query by slug: the token is not exposed as a general Strapi proxy.
  */
-export async function previewDocument(kind: PreviewKind, slug: string): Promise<string> {
-  const mode = await previewMode()
+export async function previewDocument(kind: PreviewKind, slug: string, locale?: string): Promise<string> {
+  const mode = await previewMode(locale)
   const client = previewClient()
   if (kind === 'page') return json(await client.GET('/pages', { params: { query: { ...documentQueries.page(slug), ...mode } } }))
   if (kind === 'article') return json(await client.GET('/articles', { params: { query: { ...documentQueries.article(slug), ...mode } } }))
