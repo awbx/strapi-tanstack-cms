@@ -53,6 +53,8 @@ services:
         PUBLIC_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
         # Bundles the SSO login button into the admin panel: rebuild after toggling.
         OIDC_ENABLED: ${OIDC_ENABLED:-false}
+        # Site search on or off (FEATURES.search); unset: FEATURES decides (on).
+        CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
     image: cms-strapi
     init: true
     env_file:
@@ -83,6 +85,10 @@ services:
       CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-}
       CONTACT_SEND_ACK: ${CONTACT_SEND_ACK:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Site search (README "Search"): indexes into the meilisearch service.
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_ADMIN_KEY: ${MEILISEARCH_ADMIN_KEY:-}
+      MEILISEARCH_INDEX: ${MEILISEARCH_INDEX:-content}
     volumes:
       - uploads:/app/apps/strapi/public/uploads
     networks:
@@ -93,6 +99,9 @@ services:
     # healthcheck: defined in apps/strapi/Dockerfile (GET /_health)
     depends_on:
       db:
+        condition: service_healthy
+      # Not needed to boot, but a fresh site is indexed by the check at boot.
+      meilisearch:
         condition: service_healthy
     deploy:
       resources:
@@ -107,6 +116,8 @@ services:
       args:
         # Inlined into the browser bundle: rebuild after changing STRAPI_URL.
         VITE_STRAPI_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
+        # Inlined into the bundle: the same value as Strapi's.
+        CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
     image: cms-client
     init: true
     # No env_file: the client must not receive database or Strapi secrets.
@@ -122,6 +133,10 @@ services:
       STRAPI_PREVIEW_TOKEN: ${STRAPI_PREVIEW_TOKEN:-}
       # Contact form: Cloudflare Turnstile site key (optional, with Strapi's secret).
       PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
+      # Site search: queried with the search-only key, from this server only.
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_SEARCH_KEY: ${MEILISEARCH_SEARCH_KEY:-}
+      MEILISEARCH_INDEX: ${MEILISEARCH_INDEX:-content}
     networks:
       - frontend
     read_only: true
@@ -134,6 +149,55 @@ services:
       resources:
         limits:
           memory: ${CLIENT_MEMORY_LIMIT:-512m}
+
+  # Site search (README "Search"): a third-party image, pinned by digest, with
+  # its data on a volume. Strapi indexes into it with MEILISEARCH_ADMIN_KEY,
+  # the client searches with MEILISEARCH_SEARCH_KEY; both keys are made from
+  # the master key by `meilisearch-keys` below. The port is published on
+  # loopback for a local (non-Docker) Strapi and client (`pnpm dev`):
+  # `docker compose up -d meilisearch meilisearch-keys`.
+  meilisearch:
+    <<: *service
+    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILISEARCH_MASTER_KEY:?set MEILISEARCH_MASTER_KEY in .env}
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meilisearch:/meili_data
+    ports:
+      - "127.0.0.1:${MEILISEARCH_PORT:-7700}:7700"
+    networks:
+      - frontend
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEILISEARCH_MEMORY_LIMIT:-512m}
+
+  # One-shot: creates the admin and search keys from the master key (kept if
+  # they exist) and prints them: `docker compose logs meilisearch-keys`.
+  meilisearch-keys:
+    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+    logging: *logging
+    restart: "no"
+    entrypoint: ["sh", "/meilisearch-keys.sh"]
+    environment:
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_MASTER_KEY: ${MEILISEARCH_MASTER_KEY:?set MEILISEARCH_MASTER_KEY in .env}
+      MEILISEARCH_INDEX: ${MEILISEARCH_INDEX:-content}
+    volumes:
+      - ./scripts/meilisearch-keys.sh:/meilisearch-keys.sh:ro
+    networks:
+      - frontend
+    depends_on:
+      meilisearch:
+        condition: service_healthy
 
   # Development only (`docker compose --profile dev up`): catches every email
   # Strapi sends (magic links, confirmations, resets). Web UI and API on
@@ -196,6 +260,7 @@ services:
 volumes:
   data:
   uploads:
+  meilisearch:
 
 networks:
   frontend:
