@@ -37,6 +37,7 @@ export interface ContentTypes {
     relations: {
       coverImage: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
       category: { type: 'relation'; target: 'api::category.category'; many: false; required: false };
+      relatedArticles: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: false };
       localizations: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
     };

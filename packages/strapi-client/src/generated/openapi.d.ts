@@ -35,6 +35,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/articles/{slug}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["article/get/articles_by_slug_related"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -1133,6 +1149,8 @@ export interface components {
             coverImage?: components["schemas"]["PluginUploadFileDocument"];
             /** @description A relational field */
             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+            /** @description A relational field */
+            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
             /** @description A component field */
             metadata?: components["schemas"]["MetaMetadataEntry"];
             /** @description A relational field */
@@ -1369,7 +1387,7 @@ export interface operations {
                 } | {
                     [key: string]: "asc" | "desc";
                 }[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1416,6 +1434,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1476,7 +1496,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1510,6 +1530,8 @@ export interface operations {
                         coverImage?: unknown;
                         /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        relatedArticles?: string[];
                         /** @description A component field */
                         metadata?: unknown;
                     };
@@ -1552,6 +1574,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1612,7 +1636,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -1669,6 +1693,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1729,7 +1755,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1765,6 +1791,8 @@ export interface operations {
                         coverImage?: unknown;
                         /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        relatedArticles?: string[];
                         /** @description A component field */
                         metadata?: unknown;
                     };
@@ -1807,6 +1835,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1867,7 +1897,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -1919,12 +1949,110 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
                             readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
                         };
                         meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "article/get/articles_by_slug_related": {
+        parameters: {
+            query?: {
+                locale?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            documentId: string;
+                            title: string;
+                            slug: string | null;
+                            excerpt: string | null;
+                            author: string | null;
+                            readingTime: number | null;
+                            publishedAt: string | null;
+                            locale: string | null;
+                            coverImage: {
+                                id: number;
+                                documentId: string;
+                                url: string;
+                                alternativeText: string | null;
+                                width: number | null;
+                                height: number | null;
+                            } | null;
+                            category: {
+                                id: number;
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            } | null;
+                        }[];
                     };
                 };
             };
