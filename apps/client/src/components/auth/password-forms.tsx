@@ -9,6 +9,7 @@ import {
   type SignUpEmail,
 } from '@cms/strapi-schemas/auth'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
+import { CircleCheck, MailCheck } from 'lucide-react'
 import { useState } from 'react'
 
 import { SubmitButton } from '@/components/forms/fields/submit'
@@ -18,6 +19,7 @@ import { useTypedForm } from '@/components/forms/use-typed-form'
 import { authClient } from '@/lib/auth/client'
 
 import { setAuthError } from './form-errors'
+import { SentNotice } from './auth-page'
 
 export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<void> }) {
   const [confirmTo, setConfirmTo] = useState<string>()
@@ -27,9 +29,10 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<vo
   })
   if (confirmTo) {
     return (
-      <p role="status" className="text-sm">
-        Almost there: we sent a confirmation link to <strong>{confirmTo}</strong>. Open it, then sign in.
-      </p>
+      <SentNotice icon={<MailCheck />}>
+        Almost there: we sent a confirmation link to <strong className="text-foreground font-semibold">{confirmTo}</strong>. Open
+        it, then sign in.
+      </SentNotice>
     )
   }
   return (
@@ -54,7 +57,7 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<vo
         description="At least 8 characters"
         required
       />
-      <SubmitButton className="w-full" label="Create account" loadingText="Creating…" />
+      <SubmitButton size="lg" className="w-full" label="Create account" loadingText="Creating…" />
     </SuperForm>
   )
 }
@@ -67,9 +70,10 @@ export function ForgotPasswordForm() {
   })
   if (sentTo) {
     return (
-      <p role="status" className="text-sm">
-        If an account uses <strong>{sentTo}</strong>, we sent it a link to choose a new password.
-      </p>
+      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel="Use another address">
+        If an account uses <strong className="text-foreground font-semibold">{sentTo}</strong>, we sent it a link to choose a new
+        password.
+      </SentNotice>
     )
   }
   return (
@@ -83,7 +87,7 @@ export function ForgotPasswordForm() {
       }}
     >
       <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
-      <SubmitButton className="w-full" label="Send reset link" loadingText="Sending…" />
+      <SubmitButton size="lg" className="w-full" label="Send reset link" loadingText="Sending…" />
     </SuperForm>
   )
 }
@@ -112,7 +116,7 @@ export function ResetPasswordForm({ code, onSignedIn }: { code: string; onSigned
         autoComplete="new-password"
         required
       />
-      <SubmitButton className="w-full" label="Set password" loadingText="Saving…" />
+      <SubmitButton size="lg" className="w-full" label="Set password" loadingText="Saving…" />
     </SuperForm>
   )
 }
@@ -153,11 +157,14 @@ export function ChangePasswordForm() {
         required
       />
       {done && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-foreground flex items-center gap-2 text-sm">
+          <CircleCheck aria-hidden className="text-primary size-4 shrink-0" />
           Password changed. Your other devices are signed out.
         </p>
       )}
-      <SubmitButton label="Change password" loadingText="Saving…" />
+      <div className="flex justify-end pt-2">
+        <SubmitButton className="w-full sm:w-auto" label="Change password" loadingText="Saving…" />
+      </div>
     </SuperForm>
   )
 }

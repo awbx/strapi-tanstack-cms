@@ -11,6 +11,7 @@ import {
 } from '@cms/strapi-schemas/auth'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Link } from '@tanstack/react-router'
+import { MailCheck, MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
 
 import { SubmitButton } from '@/components/forms/fields/submit'
@@ -19,7 +20,9 @@ import { SuperForm } from '@/components/forms/super-form'
 import { useTypedForm } from '@/components/forms/use-typed-form'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
+import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
 
+import { SentNotice } from './auth-page'
 import { setAuthError } from './form-errors'
 import { OtpField } from './otp-field'
 
@@ -44,13 +47,19 @@ export function PasswordSignInForm({ onSignedIn, nextUrl }: SignInProps & { next
       }}
     >
       <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
-      <TextField control={form.control} name="password" label="Password" type="password" autoComplete="current-password" required />
-      <div className="flex items-center justify-between">
-        <Link to="/auth/forgot-password" search={{ nextUrl }} className="text-muted-foreground text-sm underline-offset-4 hover:underline">
-          Forgot your password?
-        </Link>
-        <SubmitButton label="Sign in" loadingText="Signing in…" />
+      <div className="space-y-2">
+        <TextField control={form.control} name="password" label="Password" type="password" autoComplete="current-password" required />
+        <div className="flex justify-end">
+          <Link
+            to="/auth/forgot-password"
+            search={{ nextUrl }}
+            className="text-muted-foreground hover:text-primary focus-visible:ring-ring rounded-sm text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          >
+            Forgot your password?
+          </Link>
+        </div>
       </div>
+      <SubmitButton size="lg" className="w-full" label="Sign in" loadingText="Signing in…" />
     </SuperForm>
   )
 }
@@ -63,14 +72,10 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
   })
   if (sentTo) {
     return (
-      <div className="space-y-3 text-sm" role="status">
-        <p>
-          If <strong>{sentTo}</strong> can sign in, a link is on its way. It works once, for 15 minutes.
-        </p>
-        <Button variant="link" className="px-0" onClick={() => setSentTo(undefined)}>
-          Use another address
-        </Button>
-      </div>
+      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel="Use another address">
+        If <strong className="text-foreground font-semibold">{sentTo}</strong> can sign in, a link is on its way. It works once,
+        for 15 minutes.
+      </SentNotice>
     )
   }
   return (
@@ -83,8 +88,16 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
         setSentTo(values.email)
       }}
     >
-      <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
-      <SubmitButton className="w-full" label="Email me a sign-in link" loadingText="Sending…" />
+      <TextField
+        control={form.control}
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        description={callbackURL === LINK_EMAIL_CALLBACK ? undefined : 'No password needed: we email you a link that signs you in.'}
+        required
+      />
+      <SubmitButton size="lg" className="w-full" label="Email me a sign-in link" loadingText="Sending…" />
     </SuperForm>
   )
 }
@@ -126,7 +139,7 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
           description="International format, starting with +"
           required
         />
-        <SubmitButton className="w-full" label="Text me a code" loadingText="Sending…" />
+        <SubmitButton size="lg" className="w-full" label="Text me a code" loadingText="Sending…" />
       </SuperForm>
     )
   }
@@ -144,14 +157,18 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
         await onSignedIn()
       }}
     >
-      <p className="text-muted-foreground text-sm">We texted a 6-digit code to {phoneNumber}. It is valid for 5 minutes.</p>
+      <p className="text-muted-foreground flex items-start gap-3 text-sm">
+        <MessageSquareText aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
+        <span>
+          We texted a 6-digit code to <span className="text-foreground font-medium tabular-nums">{phoneNumber}</span>. It is
+          valid for 5 minutes.
+        </span>
+      </p>
       <OtpField control={codeForm.control} name="code" label="Code" />
-      <div className="flex items-center justify-between">
-        <Button type="button" variant="link" className="px-0" onClick={() => setPhoneNumber(undefined)}>
-          Change number
-        </Button>
-        <SubmitButton label={mode === 'link' ? 'Add number' : 'Sign in'} loadingText="Checking…" />
-      </div>
+      <SubmitButton size="lg" className="w-full" label={mode === 'link' ? 'Add number' : 'Sign in'} loadingText="Checking…" />
+      <Button type="button" variant="link" className="h-auto w-full p-0 text-sm" onClick={() => setPhoneNumber(undefined)}>
+        Use a different number
+      </Button>
     </SuperForm>
   )
 }
@@ -176,12 +193,14 @@ export function OAuthButtons({
 }) {
   if (!providers.length) return null
   return (
-    <div className="grid gap-2">
+    <div className={mode === 'link' ? 'flex flex-wrap gap-2' : 'grid gap-3'}>
       {providers.map((provider) => (
         <Button
           key={provider}
           type="button"
           variant="outline"
+          size={mode === 'link' ? 'sm' : 'lg'}
+          className={mode === 'link' ? undefined : 'w-full px-4'}
           onClick={() =>
             void (mode === 'link' ? authClient.linkSocial : authClient.signIn.social)({ provider, callbackURL })
           }

@@ -3,6 +3,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
 
+import { AuthHeader } from '@/components/auth/auth-page'
 import { ExchangeStatus, useExchangeOnce } from '@/components/auth/exchange-status'
 import { providerName } from '@/components/auth/sign-in-forms'
 import { authClient } from '@/lib/auth/client'
@@ -43,8 +44,14 @@ function OAuthCallbackPage() {
   const error = useExchangeOnce(exchange)
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Signing in with {providerName(provider)}</h1>
+    <div className="space-y-8">
+      <AuthHeader
+        eyebrow="Almost there"
+        title={`Signing in with ${providerName(provider)}`}
+        description={
+          providerError || error ? undefined : `One moment while we finish the sign-in with your ${providerName(provider)} account.`
+        }
+      />
       <ExchangeStatus
         error={providerError ? `${providerName(provider)} did not sign you in. Try again.` : error}
         pendingText="Finishing the sign-in…"
