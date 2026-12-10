@@ -90,6 +90,8 @@ function HitOption({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) 
   )
 }
 
+const ALL_RESULTS = '__all-results'
+
 /** The dialog itself (controlled), exported for the tests. */
 export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [query, setQuery] = useState('')
@@ -105,6 +107,15 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const current = q ? result : undefined
   const hits = current?.ok ? current.hits : []
   const allHref = localize(serialize('/search', { q: q || null }))
+  // The active option: a new list of results starts on its first hit (cmdk
+  // would keep "See all results", the only option while the first answer loads).
+  const [active, setActive] = useState(ALL_RESULTS)
+  const firstHit = hits[0]?.id ?? ALL_RESULTS
+  const [listFor, setListFor] = useState(firstHit)
+  if (listFor !== firstHit) {
+    setListFor(firstHit)
+    setActive(firstHit)
+  }
 
   const go = (href: string) => {
     onOpenChange(false)
@@ -118,7 +129,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <DialogDescription className="sr-only">
           Results appear as you type. Use the arrow keys to move through them and Enter to open one.
         </DialogDescription>
-        <Command shouldFilter={false} loop label="Search the site" className="rounded-none bg-background">
+        <Command shouldFilter={false} loop value={active} onValueChange={setActive} label="Search the site" className="rounded-none bg-background">
           <CommandInput
             value={query}
             onValueChange={(value) => setQuery(value.slice(0, SEARCH_QUERY_MAX_LENGTH))}
@@ -139,7 +150,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             )}
             {q && current?.ok !== false && (
               <CommandGroup className="p-0">
-                <CommandItem value="__all-results" onSelect={() => go(allHref)} className="gap-3 rounded-lg px-3 py-2.5 font-medium">
+                <CommandItem value={ALL_RESULTS} onSelect={() => go(allHref)} className="gap-3 rounded-lg px-3 py-2.5 font-medium">
                   <ArrowRight aria-hidden />
                   <span className="truncate">See all results for “{q}”</span>
                 </CommandItem>

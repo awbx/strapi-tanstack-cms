@@ -9,7 +9,7 @@ export function Highlight({ segments, className }: { segments: TextSegment[]; cl
     <>
       {segments.map((segment, i) =>
         segment.match ? (
-          <mark key={i} className={cn('rounded-sm bg-primary/15 px-0.5 text-inherit', className)}>
+          <mark key={i} className={cn('rounded-[2px] bg-primary/15 text-inherit', className)}>
             {segment.text}
           </mark>
         ) : (

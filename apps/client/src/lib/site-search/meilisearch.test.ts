@@ -52,7 +52,7 @@ describe('multiSearchBody', () => {
   it('always filters by locale; by type only for the hits', () => {
     const [hits, facets] = multiSearchBody(params({ type: 'event', page: 3, pageSize: 5 }), 'content').queries
     expect(hits).toMatchObject({ indexUid: 'content', q: 'solar', filter: ['locale = "en"', 'type = "event"'], page: 3, hitsPerPage: 5 })
-    expect(hits.attributesToCrop).toEqual(['body'])
+    expect(hits).toHaveProperty('attributesToCrop', ['body'])
     expect(facets).toMatchObject({ filter: ['locale = "en"'], facets: ['type'], hitsPerPage: 0 })
   })
 
