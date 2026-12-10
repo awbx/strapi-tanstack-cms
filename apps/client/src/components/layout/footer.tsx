@@ -1,4 +1,6 @@
 import { Link as TanStackLink } from '@tanstack/react-router'
+
+import { useAuthLinkVisible } from '@/components/auth/account-link'
 import { ContentContainer } from './content-container'
 import { Image } from '@/components/generic/image'
 import { Text } from '@/components/generic/text'
@@ -13,6 +15,9 @@ interface FooterProps {
 }
 
 function FooterLink({ item }: { item: NavigationItem }) {
+  // Links into /auth/... only for signed-out visitors, with auth on.
+  const visible = useAuthLinkVisible(item.type === 'WRAPPER' ? null : item.path)
+  if (!visible) return null
   if (item.type === 'WRAPPER') {
     return <span className="text-sm text-muted-foreground">{item.title}</span>
   }

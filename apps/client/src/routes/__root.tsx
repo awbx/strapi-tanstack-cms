@@ -8,9 +8,11 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { AUTH_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { authClient } from "@/lib/auth/client";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
 
 import appCss from "../styles.css?url";
@@ -21,6 +23,20 @@ export interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  /*
+   * The session, once per navigation, into the query cache: the server
+   * renders the signed-in UI (useSession, <Can>) and hands the session to the
+   * browser with the page, so it does not render signed out first and flip
+   * after an /auth/me round trip. Stale data is used at once and refreshed
+   * in the background. Guards read it from the context.
+   */
+  beforeLoad: async ({ context: { queryClient } }) => ({
+    session: AUTH_FEATURES.enabled
+      ? await queryClient
+          .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
+          .catch(() => null)
+      : null,
+  }),
   /*
    * The layout's data. Not fatal when Strapi has no global entry yet (fresh
    * database, SKIP_SEED): the QueryCache reports the error and the layout

@@ -64,14 +64,20 @@ export interface CookieOptions {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+/** Local dev hosts: loopback, and the reserved .localhost and .test names (RFC 2606, 6761), never public. */
+function isLocalHost(hostname: string) {
+  return LOCAL_HOSTS.has(hostname) || hostname.endsWith('.localhost') || hostname.endsWith('.test')
+}
+
 /*
- * Secure everywhere except plain-http localhost (vite dev), where a Secure
- * cookie would not be stored by every browser. Behind the TLS-terminating
- * ingress the request URL is not localhost, so it stays Secure there.
+ * Secure everywhere except plain http on a local dev host (vite dev on
+ * localhost, `pnpm dev:serve` on http://dev.test), where browsers drop a
+ * Secure cookie. Behind the TLS-terminating ingress the request URL is not a
+ * local host, so it stays Secure there.
  */
 export function isSecureRequest(url: string | URL) {
   const { protocol, hostname } = new URL(url)
-  return !(protocol === 'http:' && LOCAL_HOSTS.has(hostname))
+  return !(protocol === 'http:' && isLocalHost(hostname))
 }
 
 export function cookieOptions(secure: boolean, maxAge?: number): CookieOptions {

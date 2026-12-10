@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { ContentContainer } from './content-container'
-import { AccountLink } from '@/components/auth/account-link'
+import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
 import { Image } from '@/components/generic/image'
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
@@ -42,6 +42,9 @@ export function Navbar({ items, logo, button }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false)
   const close = () => setIsOpen(false)
   const visibleItems = items.filter((i) => i.menuAttached !== false)
+  // A CMS "Sign up" button (/auth/...) only for signed-out visitors, with auth on.
+  const buttonVisible = useAuthLinkVisible(button?.url)
+  const headerButton = buttonVisible ? button : null
 
   return (
     <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -64,7 +67,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
 
           <div className="hidden md:flex items-center gap-6">
             <AccountLink />
-            {button && <ButtonLink {...button} />}
+            {headerButton && <ButtonLink {...headerButton} />}
           </div>
 
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -78,9 +81,12 @@ export function Navbar({ items, logo, button }: NavbarProps) {
                 {visibleItems.map((item) => (
                   <NavLink key={item.id} item={item} onClick={close} />
                 ))}
-                {button && (
+                <div onClick={close}>
+                  <AccountLink />
+                </div>
+                {headerButton && (
                   <div className="mt-4 pt-4 border-t" onClick={close}>
-                    <ButtonLink {...button} className="w-full" />
+                    <ButtonLink {...headerButton} className="w-full" />
                   </div>
                 )}
               </nav>

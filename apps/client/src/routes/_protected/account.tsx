@@ -2,14 +2,21 @@ import { AUTH_FEATURES } from '@cms/shared'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 
-import { IdentitiesSection, SessionsSection } from '@/components/auth/account-sections'
+import { accountQueries, IdentitiesSection, SessionsSection } from '@/components/auth/account-sections'
 import { Can } from '@/components/auth/can'
 import { ChangePasswordForm } from '@/components/auth/password-forms'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
+import { useReloadSession } from '@/lib/auth/use-after-sign-in'
 
 export const Route = createFileRoute('/_protected/account')({
   head: () => ({ meta: [{ title: 'Account' }, { name: 'robots', content: 'noindex' }] }),
+  // Rendered on the server with the page; a failure shows in its section.
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([
+      queryClient.ensureQueryData(accountQueries.identities()).catch(() => null),
+      queryClient.ensureQueryData(accountQueries.sessions()).catch(() => null),
+    ]),
   component: AccountPage,
 })
 
@@ -17,11 +24,13 @@ function AccountPage() {
   const { user } = Route.useRouteContext()
   const { data: session } = authClient.useSession()
   const router = useRouter()
+  const reloadSession = useReloadSession()
   const signOut = useMutation({
     mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
-      await router.invalidate()
+      // Home first: reloading /account signed out would redirect to sign-in.
       await router.navigate({ to: '/' })
+      await reloadSession()
     },
   })
   const current = session?.user ?? user

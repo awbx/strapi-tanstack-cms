@@ -8,7 +8,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DEFAULT_SIGNED_IN_PATH, enabledSignInMethods, type SignInMethod } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { signInPageSearchSchema } from '@/lib/session/next-url'
-import { getUserSession } from '@/lib/session/session'
 
 const METHOD_LABELS: Record<SignInMethod, string> = {
   password: 'Password',
@@ -20,9 +19,9 @@ const methods = enabledSignInMethods()
 
 export const Route = createFileRoute('/auth/sign-in')({
   validateSearch: signInPageSearchSchema,
-  beforeLoad: async ({ search }) => {
+  beforeLoad: ({ search, context: { session } }) => {
     // Already signed in: straight on.
-    if (await getUserSession()) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
+    if (session) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
   },
   head: () => ({ meta: [{ title: 'Sign in' }] }),
   component: SignInPage,

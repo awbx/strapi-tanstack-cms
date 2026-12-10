@@ -17,6 +17,12 @@ const unwrap = async <T,>(result: Promise<AuthResult<T>>) => {
   return data
 }
 
+/** The account page's lists, prefetched by its loader (server-rendered, no "Loading…" flash). */
+export const accountQueries = {
+  identities: () => ({ queryKey: accountQueryKeys.identities, queryFn: () => unwrap(authClient.listAccounts()) }),
+  sessions: () => ({ queryKey: accountQueryKeys.sessions, queryFn: () => unwrap(authClient.listSessions()) }),
+}
+
 /* Under the `$api` prefixes of their routes, so `meta.invalidates` can name them. */
 export const accountQueryKeys = {
   identities: ['get', '/auth/identities', { account: true }] as const,
@@ -44,10 +50,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function IdentitiesSection() {
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState<'phone' | 'email' | null>(null)
-  const identities = useQuery({
-    queryKey: accountQueryKeys.identities,
-    queryFn: () => unwrap(authClient.listAccounts()),
-  })
+  const identities = useQuery(accountQueries.identities())
   const linked = new Set(identities.data?.map((identity) => identity.provider))
   const linkable = AUTH_FEATURES.oauth.filter((provider) => !linked.has(provider))
 
@@ -105,10 +108,7 @@ export function IdentitiesSection() {
 
 /** Devices signed in to the account; any but this one can be signed out. */
 export function SessionsSection() {
-  const sessions = useQuery({
-    queryKey: accountQueryKeys.sessions,
-    queryFn: () => unwrap(authClient.listSessions()),
-  })
+  const sessions = useQuery(accountQueries.sessions())
   const revoke = useMutation({
     mutationFn: (id: string) => unwrap(authClient.revokeSession({ id })),
     meta: { invalidates: [['get', '/auth/sessions']] },
