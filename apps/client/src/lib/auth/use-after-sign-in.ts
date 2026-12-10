@@ -6,6 +6,7 @@ import { nextUrlSchema } from '@/lib/session/next-url'
 
 import { authClient } from './client'
 import { DEFAULT_SIGNED_IN_PATH } from './features'
+import { profileRedirect, profileSkippedFor } from './profile'
 
 /**
  * The session changed (sign-in, sign-out): forget the cached session and the
@@ -28,14 +29,20 @@ export function useReloadSession() {
 /**
  * After a sign-in: reload the route data (guards see the new session) and go
  * to `nextUrl` (or the `target` given at call time), checked again so it can
- * only be a path on this site.
+ * only be a path on this site. A user whose profile is incomplete goes to
+ * complete it first, `nextUrl` kept (lib/auth/profile.ts), whether or not
+ * the target is a protected page.
  */
 export function useAfterSignIn(nextUrl: string | undefined) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const reloadSession = useReloadSession()
   return useCallback(async (override?: string) => {
     const target = nextUrlSchema.parse(override ?? nextUrl) ?? DEFAULT_SIGNED_IN_PATH
     await reloadSession()
-    await router.navigate({ href: target, replace: true })
-  }, [router, nextUrl, reloadSession])
+    const session = await queryClient.ensureQueryData(authClient.sessionQueryOptions()).catch(() => null)
+    const profile = profileRedirect(session?.user, target, await profileSkippedFor())
+    if (profile) await router.navigate({ ...profile, replace: true })
+    else await router.navigate({ href: target, replace: true })
+  }, [router, queryClient, nextUrl, reloadSession])
 }
