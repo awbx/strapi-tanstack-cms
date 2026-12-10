@@ -11,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { AUTH_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { NotificationBanner } from "@/components/elements/notification-banner";
+import { isBannerDismissed, readBannerCookie, visibleAnnouncements } from "@/lib/banner-dismissal";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { authClient } from "@/lib/auth/client";
@@ -55,8 +56,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    * renders without it, so the rest of the app still works.
    */
   loader: async ({ context: { queryClient } }) => {
-    const [global] = await Promise.all([
+    const [global, bannerCookie] = await Promise.all([
       queryClient.ensureQueryData(globalQueries.settings()).catch(() => null),
+      // Read for the server render too: a dismissed bar is never rendered.
+      readBannerCookie(),
       queryClient.ensureQueryData(navigationQueries.menu("main-nav")),
       queryClient.ensureQueryData(navigationQueries.menu("footer-nav")),
     ]);
@@ -65,6 +68,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       metaTitle: settings?.metadata?.metaTitle ?? null,
       metaDescription: settings?.metadata?.metaDescription ?? null,
       faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
+      bannerCookie,
     };
   },
 
@@ -94,6 +98,8 @@ function RootComponent() {
   const global = useQuery(globalQueries.settings()).data?.data ?? null;
   const mainNav = useQuery(navigationQueries.menu("main-nav")).data ?? [];
   const footerNav = useQuery(navigationQueries.menu("footer-nav")).data ?? [];
+  const announcements = visibleAnnouncements(global?.notificationBanner);
+  const { bannerCookie } = Route.useLoaderData();
 
   return (
     <html lang="en">
@@ -105,7 +111,9 @@ function RootComponent() {
         <NuqsAdapter>
           <PreviewBanner />
 
-          {global?.notificationBanner?.text && <NotificationBanner {...global.notificationBanner} />}
+          {announcements.length > 0 && (
+            <NotificationBanner items={announcements} dismissed={isBannerDismissed(bannerCookie, announcements)} />
+          )}
 
           <Navbar
             items={mainNav}
