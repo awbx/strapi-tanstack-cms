@@ -105,6 +105,21 @@ Visit `http://localhost:3000` to see your homepage rendered from Strapi!
 
 > `pnpm dev` (root) starts Strapi and the client together through Turbo.
 
+### One origin: `pnpm dev:serve`
+
+`pnpm dev:serve` runs `pnpm dev` behind an nginx dev gateway
+(`nginx.dev.conf`), as in start-template. Needs nginx (`brew install nginx`)
+and `127.0.0.1 dev.test` in `/etc/hosts`.
+
+- `http://dev.test` → the client (port 3000), HMR included
+- `http://dev.test/strapi/` → Strapi's API and uploads (port 1337, prefix stripped)
+- `http://dev.test/mails/` → Mailpit (port 8025), when it runs
+- Strapi's admin stays on `http://localhost:1337/admin`: in dev mode its
+  scripts load from `/admin/`, which the gateway does not prefix.
+
+To run auth flows through the gateway, set `CLIENT_URL=http://dev.test` in
+`apps/strapi/.env`, so emailed links and OAuth redirects come back to it.
+
 ## 🐳 Running with Docker
 
 The whole stack (nginx + client + Strapi + Postgres) is containerized. Images
@@ -118,7 +133,8 @@ cp .env.example .env
 ```
 
 Edit `.env` and set strong values for the Strapi secrets (`APP_KEYS`,
-`API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`) and
+`API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`,
+`JWT_SECRET`) and
 the database password — e.g. generate each with `openssl rand -base64 32`.
 
 `STRAPI_URL` is the public URL of Strapi, **including the `/strapi` prefix**
@@ -259,7 +275,8 @@ What each service reads there:
 
 - **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
   database); `PUBLIC_URL`, `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`,
-  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET` (Vault).
+  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, `JWT_SECRET`
+  (Vault).
   - **Media Library** in the environment's RustFS bucket
     (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
     `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,

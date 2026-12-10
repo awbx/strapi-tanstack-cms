@@ -5,6 +5,7 @@
   "description": "Type-safe CMS with Strapi and TanStack Start",
   "scripts": {
     "dev": "NODE_ENV=development turbo run dev",
+    "dev:serve": "bash scripts/dev.sh",
     "cms-sync": "pnpm -F @cms/sync-tool run cli",
     "cms-types": "turbo run build --filter=@cms/shared --filter=@cms/strapi-schemas --output-logs=errors-only && pnpm -F @cms/sync-tool run cms-types",
     "cms-types:check": "bash scripts/cms-types-check.sh",

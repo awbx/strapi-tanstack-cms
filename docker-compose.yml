@@ -69,6 +69,7 @@ services:
       API_TOKEN_SALT: ${API_TOKEN_SALT:?set API_TOKEN_SALT in .env}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?set ADMIN_JWT_SECRET in .env}
       TRANSFER_TOKEN_SALT: ${TRANSFER_TOKEN_SALT:?set TRANSFER_TOKEN_SALT in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_CLIENT: postgres
       DATABASE_HOST: db
@@ -125,7 +126,8 @@ services:
 
   # Development only (`docker compose --profile dev up`): catches every email
   # Strapi sends (magic links, confirmations, resets). Web UI and API on
-  # http://127.0.0.1:8025; set SMTP_HOST=mailpit, SMTP_PORT=1025 in .env.
+  # http://127.0.0.1:8025/mails/ (and http://dev.test/mails/ through
+  # `pnpm dev:serve`); set SMTP_HOST=mailpit, SMTP_PORT=1025 in .env.
   # Local (non-Docker) Strapi: SMTP_HOST=localhost (port 1025 published too).
   mailpit:
     <<: *service
@@ -138,6 +140,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
       MP_MAX_MESSAGES: "500"
+      # Under /mails/, as the dev gateway (nginx.dev.conf) serves it.
+      MP_WEBROOT: mails
     networks:
       - frontend
     deploy:
