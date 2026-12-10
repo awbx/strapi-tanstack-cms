@@ -35,10 +35,10 @@ import {
   type StepId,
   toInput,
 } from '../schemas'
-import { formatDate } from '../status'
 import type { RequestKind, WorkflowRequest } from '@cms/strapi-schemas/workflow-example'
 
 import { $api } from '@/lib/api'
+import { DateTime } from './status-badge'
 import { ContactStep, DetailsStep, KindStep, type RequestFlowParams, ReviewStep, type ServerFieldError } from './steps'
 
 type FlowSchema = {
@@ -310,7 +310,13 @@ function SavedNote({ savedAt, compact = false }: { savedAt: string | null; compa
   return (
     <p className="text-muted-foreground flex items-center gap-1.5 text-xs sm:px-3" role="status">
       <CircleCheck aria-hidden className="size-3.5 text-emerald-600" />
-      Draft saved{compact ? '' : ` ${formatDate(savedAt, true)}`}
+      Draft saved
+      {!compact && (
+        <>
+          {' '}
+          <DateTime value={savedAt} />
+        </>
+      )}
     </p>
   )
 }
