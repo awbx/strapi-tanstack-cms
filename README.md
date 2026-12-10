@@ -59,9 +59,9 @@ cms/
 ### Prerequisites
 
 - **Node.js 22+**
-- **pnpm 12** — the version is pinned via `packageManager: pnpm@12.3.4` in
-  `package.json`. Install or upgrade with `pnpm self-update 12.3.4` (or
-  `curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.3.4 sh -`).
+- **pnpm 12** — the version is pinned via `packageManager: pnpm@12.28.0` in
+  `package.json`. Install or upgrade with `pnpm self-update 12.28.0` (or
+  `curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.28.0 sh -`).
   pnpm 12 reads settings (e.g. `allowBuilds`) from `pnpm-workspace.yaml`, not
   from the `pnpm` field of `package.json`.
 
@@ -105,6 +105,21 @@ Visit `http://localhost:3000` to see your homepage rendered from Strapi!
 
 > `pnpm dev` (root) starts Strapi and the client together through Turbo.
 
+### One origin: `pnpm dev:serve`
+
+`pnpm dev:serve` runs `pnpm dev` behind an nginx dev gateway
+(`nginx.dev.conf`), as in start-template. Needs nginx (`brew install nginx`)
+and `127.0.0.1 dev.test` in `/etc/hosts`.
+
+- `http://dev.test` → the client (port 3000), HMR included
+- `http://dev.test/strapi/` → Strapi's API and uploads (port 1337, prefix stripped)
+- `http://dev.test/mails/` → Mailpit (port 8025), when it runs
+- Strapi's admin stays on `http://localhost:1337/admin`: in dev mode its
+  scripts load from `/admin/`, which the gateway does not prefix.
+
+To run auth flows through the gateway, set `CLIENT_URL=http://dev.test` in
+`apps/strapi/.env`, so emailed links and OAuth redirects come back to it.
+
 ## 🐳 Running with Docker
 
 The whole stack (nginx + client + Strapi + Postgres) is containerized. Images
@@ -118,7 +133,8 @@ cp .env.example .env
 ```
 
 Edit `.env` and set strong values for the Strapi secrets (`APP_KEYS`,
-`API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`) and
+`API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`,
+`JWT_SECRET`) and
 the database password — e.g. generate each with `openssl rand -base64 32`.
 
 `STRAPI_URL` is the public URL of Strapi, **including the `/strapi` prefix**
@@ -259,7 +275,8 @@ What each service reads there:
 
 - **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
   database); `PUBLIC_URL`, `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`,
-  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET` (Vault).
+  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, `JWT_SECRET`
+  (Vault).
   - **Media Library** in the environment's RustFS bucket
     (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
     `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
@@ -268,6 +285,9 @@ What each service reads there:
     bucket, the local provider (compose).
   - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
     set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`, `POD_NAME`.
+- **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
+  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (Vault), see
+  [Preview](#️-preview-draft-pages-in-the-admin).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps are uploaded by CI and never
@@ -279,6 +299,428 @@ What each service reads there:
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
   through the Gateway, with `X-Forwarded-For`, gets 404).
+
+## 👁️ Preview (draft pages in the admin)
+
+Strapi's [Preview](https://docs.strapi.io/cms/features/preview) is set up for
+pages, articles and events: in the Content Manager, **Open preview** shows the
+document rendered by the client, draft or published, in the edited locale,
+inside the admin's preview pane.
+
+How it works:
+
+1. Strapi's preview handler (`apps/strapi/src/utils/preview.ts`, wired in
+   `config/admin.ts`) resolves the document's slug to its client path (`/`,
+   `/<slug>`, `/articles/<slug>`, `/events/<slug>`, prefixed with the locale
+   unless it is the default one: `/fr/articles/<slug>`) and returns
+   `${CLIENT_URL}/api/preview?path=…&status=…&locale=…&expires=…&signature=…`,
+   an HMAC-SHA256 of those fields with `PREVIEW_SECRET`, valid one hour. The
+   secret itself never leaves the two servers.
+2. The client's `/api/preview` checks the signature (constant time), only
+   accepts a local path, sets the `cms_preview` cookie (httpOnly, signed, one
+   hour; `SameSite=None; Secure; Partitioned` on https so it works in the
+   admin's cross-site iframe, `SameSite=Lax` on plain-http localhost) and
+   redirects to the page. `/api/preview/exit?path=…` (the banner's link)
+   clears it.
+3. In preview mode the page, article and event loaders fetch the document on
+   the server with `STRAPI_PREVIEW_TOKEN` (a **Read-only** Strapi API token)
+   and `status=draft|published`, `locale=…` (the page's language, from its
+   URL). Their React Query keys start with
+   `['preview', status, locale]`, so they never answer a public query; the
+   HTML is sent with `Cache-Control: private, no-store` and
+   `X-Robots-Tag: noindex`. A banner shows the mode and an exit link.
+4. Drafts are not public: Strapi 5 serves `?status=draft` (and GraphQL
+   `status: DRAFT`) to anyone allowed to `find`, the Public role included, so
+   a document-service middleware refuses draft reads on the Content API to
+   anything but an API token (403).
+5. Framing: the client sends `Content-Security-Policy: frame-ancestors
+   <Strapi's origin>` (`STRAPI_PUBLIC_URL`, else `VITE_STRAPI_URL`) on its
+   pages; Strapi adds `CLIENT_URL`'s origin to its admin's `frame-src`.
+
+Setup (local dev, compose or any deployment):
+
+| Where | Variable | Value |
+| --- | --- | --- |
+| Strapi | `CLIENT_URL` | the client's public URL (already used by auth) |
+| Strapi | `PREVIEW_SECRET` | `openssl rand -base64 32` |
+| client | `PREVIEW_SECRET` | the same value |
+| client | `STRAPI_PREVIEW_TOKEN` | Strapi admin, Settings > API Tokens > Create, type **Read-only**, duration unlimited |
+| client | `STRAPI_PUBLIC_URL` | optional: Strapi's public URL when it differs from the one baked into the build (`VITE_STRAPI_URL`) |
+
+Preview stays off in Strapi (no button) until `CLIENT_URL` and
+`PREVIEW_SECRET` are both set. Restart both apps after setting them; the
+client reads them at runtime (in dev, from `apps/client/.env`).
+
+## 🌍 Languages
+
+The site's languages are the locales configured in Strapi (Settings →
+Internationalization); nothing is listed in the client. Add a locale in the
+admin and it shows up in the language switch within five minutes.
+
+- **Discovery**: the client's server reads `GET /api/i18n/locales` (the seed
+  grants every end-user role the read-only `plugin::i18n.locales.listLocales`
+  action, next to the content grants) and keeps it in memory for five
+  minutes (`apps/client/src/lib/i18n/locales.server.ts`). The browser gets
+  the list with the page. If Strapi cannot be read, the last list is kept;
+  before any, the site runs in one language (`en`).
+- **URLs**: the default locale has no prefix (`/about`, `/articles/<slug>`),
+  the others do (`/fr/about`, `/fr/articles/<slug>`). The content routes live
+  under an optional `{-$locale}` path param (`apps/client/src/routes/{-$locale}/`)
+  whose `params.parse` only accepts Strapi's locales, so `/about` is a page,
+  `/fr` the French home page, and `/xx/about` is a 404. `/en/...` redirects to
+  the bare URL. Auth, account and API routes are not localized.
+- **Content**: every query passes the page's `locale` (pages, articles,
+  events, categories, global, both menus, preview). A page, article or event
+  with no version in that locale shows the default locale's version with a
+  notice ("This page isn't available in Français yet"); it is a 404 only when
+  the default locale has none either. A URL with another language's slug
+  (`/fr/articles/<english slug>`) redirects to the version's own slug.
+  Article and event lists show the entries that exist in the locale.
+- **Links**: site paths from Strapi (menus, link and button components,
+  announcement bar, rich text) keep the prefix: `/about` renders as
+  `/fr/about` on a French page. `/api`, `/auth`, `/account` and `/uploads`
+  are never prefixed. Menus are per locale in the navigation plugin; write
+  their paths without a prefix.
+- **Switch**: in the navbar and the mobile menu, hidden when Strapi has one
+  locale and on auth/account pages. It goes to the same document in the
+  chosen locale (from its `localizations`, so slugs may differ per locale),
+  or to that locale's home when the document has no version in it. The
+  choice is kept in the `cms_locale` cookie (one year, `SameSite=Lax`); a
+  visit to `/` is then redirected (server side) to that locale's home.
+- **SEO**: `<html lang>` is rendered per locale; detail pages carry a
+  canonical URL and `hreflang` alternates for each of their versions plus
+  `x-default`, lists one per locale. Absolute URLs use `SITE_URL` when set
+  (client, runtime), else the request's origin (`X-Forwarded-Proto/Host`
+  behind a proxy).
+- UI strings (buttons, labels) are English: the client has no string
+  translation system.
+
+## 📰 Related articles
+
+Every article page ends with **Related articles**: three cards, server-rendered,
+hidden when there are none. Strapi decides which ones.
+
+- **Editors** pick up to three on an article (`relatedArticles`, a one-way
+  manyToMany self relation: picking B on A does not put A on B). The admin
+  shows "Up to 3; the rest is filled automatically" under the field. A fourth
+  is refused with a ValidationError on the field
+  (`apps/strapi/src/utils/related-articles.ts`, a Document Service middleware
+  that counts after the write, in a transaction, so `connect`/`disconnect`/`set`
+  are all covered).
+- **Languages and drafts**: in Strapi 5 every relation of a localized type is
+  localized (there is no per-relation switch), so each language version has
+  its own picks, linked to the picked articles' versions in that same language;
+  a French version starts with none and gets automatic suggestions. Draft and
+  published versions have their own links too: the site reads the published
+  version's, and those only point to published articles. A pick that is
+  republished stays picked; a pick that was a draft when the article was
+  published shows up after the article is published again.
+- **`GET /api/articles/:slug/related?locale=fr&limit=3`** (`limit` 1–6, default 3;
+  `locale` defaults to Strapi's default locale) answers `{ data: Article[] }`
+  with the list's card fields (title, slug, excerpt, author, reading time,
+  `publishedAt`, locale, cover, category). Filled in this order, published
+  articles in that locale only, never the article itself, no duplicates:
+  1. the editor's picks, in their order;
+  2. the same category's, newest first;
+  3. the newest articles.
+
+  At most three small queries (the article with its picks, then one per step
+  still needed, each limited to the places left). 404 when the article has no
+  published version in that locale, 400 on a bad `limit`. Public like the
+  other article reads (the seed grants `api::article.article.related` to every
+  role). Its schemas are in `@cms/strapi-schemas/articles`, so it is in the
+  OpenAPI spec and typed in `$api`.
+- **Client**: the article route's loader prefetches
+  `articleQueries.related(slug, locale)` (`apps/client/src/routes/articles/-queries.ts`)
+  in the served version's language, the default locale's on a fallback page.
+  In preview mode the section shows published articles only (a draft-only
+  article has none). Links keep the page's prefix.
+- **Seed**: `related` (slugs) in `data/articles.json` on two articles, set
+  when they are created; an existing database keeps what it has.
+
+## ✉️ Contact form
+
+Editors add a **Contact form** section (`sections.contact-form`: title,
+description, success message, consent label, privacy link and button label,
+all optional) to any page; the seed puts one on `/contact` and adds a
+`/privacy` page its consent checkbox links to. Visitors' messages are stored
+in Strapi as **Contact message** entries (Content Manager > Contact message),
+with a status editors move along: `new`, `read`, `answered`, `spam`. Each
+entry also keeps the page path and locale it came from, the browser's user
+agent (300 characters) and a keyed hash of the visitor's IP (never the IP);
+these are private fields, shown in the admin only.
+
+How a message travels:
+
+1. The form (`apps/client/src/components/sections/contact-form.tsx`) checks
+   the fields with the schema Strapi uses (`@cms/strapi-schemas/contact`):
+   name 1–100, email ≤254, company ≤120, subject ≤150 (one line each),
+   message 10–5000, consent required, unknown keys refused. Strings are
+   trimmed.
+2. It posts through a server function (`apps/client/src/lib/contact`,
+   same-origin only through the CSRF middleware), which calls
+   `POST ${STRAPI_INTERNAL_URL}/api/contact` with the visitor's IP in
+   `X-Forwarded-For` (see *Client IP* below) and maps the answer: field errors
+   onto the fields, 429 to "Too many messages, try again in N minutes", the
+   rest to a generic message.
+3. Strapi (`apps/strapi/src/api/contact-message`) validates again, applies
+   the spam defences and rate limits below, stores the message, answers 200,
+   then emails the team. A failed email is logged; the message is already
+   stored. Logs carry the document id and the outcome only, never names,
+   emails or messages.
+
+`POST /api/contact` is the only Content API route of contact messages
+(`auth: false`, so signed-in visitors post the same way and a stale token
+cannot turn a message into a 401); there is no find, findOne, update or
+delete, and the type is left out of GraphQL. Bodies over 16 KB are refused
+before they are parsed (`global::contact-body-limit`).
+
+### Spam defences
+
+| Defence | What happens |
+| --- | --- |
+| Honeypot | An off-screen `website` field, `aria-hidden`, out of the tab order, `autocomplete="off"`. Filled in: stored as `spam` (reason `honeypot`), not emailed, answered 200 like any message. |
+| Fill time | The form sends the milliseconds from its first render (hydration) to submission. Under `CONTACT_MIN_FILL_SECONDS` (3 s), or missing: `spam` (`too-fast`, `no-timing`). A duration, not a timestamp, so the visitor's clock does not matter. |
+| Links | More than `CONTACT_MAX_LINKS` (3) `http(s)://` or `www.` in the subject and message: `spam` (`too-many-links`). |
+| Turnstile (optional) | With `TURNSTILE_SECRET_KEY` on Strapi and `PUBLIC_TURNSTILE_SITE_KEY` on the client, the form shows Cloudflare Turnstile and Strapi verifies its token (with the visitor's IP) before anything else; a missing or bad token is a 400. Off by default. |
+
+Spam is stored, not dropped, so a false positive can still be read (filter on
+status `spam`), and it counts toward the rate limits. Only the team is ever
+emailed, never an address from the form, except the optional acknowledgement
+(`CONTACT_SEND_ACK=true`), which is fixed text with nothing from the form in
+it, so the site cannot be used to send someone a spammer's words.
+
+### Rate limits
+
+| Limit | Default | Counted on |
+| --- | --- | --- |
+| Per IP | 5 per 10 minutes | stored messages with the same IP hash (database) |
+| Per sender email | 3 per hour | stored messages with the same email, case-insensitive (database) |
+| Attempts per IP | 20 per 10 minutes | every request, valid or not, in this replica's memory |
+
+The database limits are sliding windows over the `contact_messages` rows, so
+every Strapi replica sees the same counts and a restart forgets nothing. The
+in-memory line turns floods of invalid requests away before they cost a parse
+or a query. Over a limit Strapi answers 429 with `Retry-After` (seconds until
+the oldest counted message leaves the window) and "Too many messages. Please
+try again in N minutes." IPv6 visitors are counted per /64. Two requests
+racing on two replicas can both pass at the edge of a limit; that is
+accepted for a contact form.
+
+### Configuration
+
+Strapi (`apps/strapi/config/contact.ts`, all optional):
+
+| Variable | Default | |
+| --- | --- | --- |
+| `CONTACT_TO_EMAIL` | unset (no email) | Team addresses, comma-separated. Needs SMTP (see `SMTP_HOST`). |
+| `CONTACT_SEND_ACK` | `false` | `true`: a fixed acknowledgement to the sender. |
+| `CONTACT_RATE_LIMIT_IP_MAX` / `_IP_WINDOW` | `5` / `600` s | Messages per IP per window; `0` turns the limit off. |
+| `CONTACT_RATE_LIMIT_EMAIL_MAX` / `_EMAIL_WINDOW` | `3` / `3600` s | Messages per sender email per window. |
+| `CONTACT_RATE_LIMIT_ATTEMPTS_MAX` | `20` | Requests per IP per IP window, per replica. |
+| `CONTACT_MIN_FILL_SECONDS` | `3` | `0` turns the fill-time check off. |
+| `CONTACT_MAX_LINKS` | `3` | |
+| `CONTACT_MAX_BODY_BYTES` | `16384` | |
+| `CONTACT_IP_SALT` | `APP_KEYS` | Key of the IP hash (HMAC-SHA256). Same on every replica; changing it resets the per-IP counts. |
+| `TURNSTILE_SECRET_KEY` | unset | Cloudflare Turnstile secret. |
+
+Client: `PUBLIC_TURNSTILE_SITE_KEY` (runtime, served in `/app-config`), with
+Strapi's `TURNSTILE_SECRET_KEY`. To change a limit, set the variable and
+restart Strapi; to change the rules themselves, edit
+`apps/strapi/src/utils/contact.ts` (defaults, spam signals) or the shared
+schema in `packages/strapi-schemas/src/contact` (then `pnpm cms-types`).
+
+### Client IP
+
+Strapi limits by `ctx.request.ip`. With `IS_PROXIED=true` and
+`PROXY_MAX_IPS_COUNT=1` (docker compose and the platform), Koa takes the **last**
+`X-Forwarded-For` entry, the one the nearest proxy wrote, so a forged entry
+earlier in the header is ignored. The client's server function sends one
+entry: the last `X-Forwarded-For` entry it received itself (the gateway's),
+else its socket peer. Both hops therefore trust exactly one proxy:
+
+- Strapi must only be reachable through a proxy that sets or appends
+  `X-Forwarded-For` (the compose nginx sets it to the resolved client IP; the
+  the platform gateway appends the peer) or from the client's server on the
+  internal network. Anything else that can reach Strapi directly can choose
+  its own IP.
+- With another proxy in front (a CDN, a host nginx), resolve the visitor's IP
+  there (`real_ip`, `CF-Connecting-IP`) so the last hop still writes the
+  visitor, or raise `PROXY_MAX_IPS_COUNT`.
+- Without `IS_PROXIED` (local `pnpm dev`) Strapi ignores the header and every
+  message counts against the client server's IP.
+
+Existing databases: Strapi gives its default **Editor** role the content
+types that exist when the roles are first created, so a database older than
+this feature needs Settings > Administration panel > Roles > Editor > Contact
+message (Read, Update) for editors to see messages.
+
+<!-- workflow-example:begin -->
+## 🧾 Example workflow (request approval)
+
+A complete example of a workflow built on this template, meant to be read,
+copied and then **removed**. A signed-in user files a **request** (a meeting
+room, equipment, an event) in 3 steps, saving a draft between steps, and
+submits it. Staff review it in the Strapi admin (start review, request
+changes, approve, reject, with a note); the user sees the status change live
+on the request's page and edits and resubmits when changes are requested.
+
+Off by default. Turn it on with `FEATURES.workflowExample.enabled` in
+`packages/shared/src/features.ts` (it needs `FEATURES.auth.enabled`), or with
+`CMS_FEATURES_WORKFLOW_EXAMPLE=1` next to `CMS_FEATURES_AUTH=1` in
+`apps/strapi/.env` and `apps/client/.env` (the E2E stack sets both). The
+admin page is bundled by `strapi build` only when the switch is on at build
+time (Docker: build args of the same names). Off, the plugin is not loaded:
+no routes, no tables created, no admin page or widget.
+
+| Where | What |
+|---|---|
+| `apps/strapi/src/plugins/workflow-example/` | Strapi plugin: content types, state machine, Content API, SSE, admin page and widget, seed |
+| `packages/strapi-schemas/src/workflow-example/` | zod schemas (`@cms/strapi-schemas/workflow-example`): steps, whole request, responses, `TRANSITIONS` |
+| `apps/strapi/tests/workflow-example.test.ts` | Integration tests |
+| `apps/client/src/features/workflow-example/`, `apps/client/src/routes/_protected/requests/` | Site pages (stepper, list, live detail) |
+
+**State machine** (`TRANSITIONS`, enforced by the plugin's requests service,
+the only place a request changes): the user moves `draft → submitted` and
+`changes_requested → submitted`, and may edit only in `draft` or
+`changes_requested`; staff move `submitted → in_review` and
+`in_review → changes_requested | approved | rejected` (a note is required for
+`changes_requested` and `rejected`). A transition is a guarded update
+(`WHERE status = <from>`), so two reviewers cannot both move a request.
+
+### Relationships in this example
+
+| Relation | Kind | Where it is used |
+|---|---|---|
+| site ↔ location (`site.locations` / `location.site`) | oneToMany / manyToOne, bidirectional | `GET /sites` returns sites with their locations in one populated query; the Details step's location select |
+| request → location → site | manyToOne, nested populate (`location.site`) | Required for rooms and events; the request shows "Board room, Headquarters" |
+| `request.items` → equipment | repeatable component `workflow-example.request-item` with a relation inside it | Equipment requests: quantity checked against `equipment.stock`, equipment must exist |
+| request → users (`watchers`) | manyToMany, unidirectional, private | Added by email in the Contact step; watchers read, comment and follow the live stream, only the submitter edits and submits |
+| request ↔ comment (`request.comments` / `comment.request`) | oneToMany / manyToOne, bidirectional | The comment thread (site and admin); new comments are pushed as `event: comment` |
+| comment → user / admin user (`author`, `adminAuthor`) | manyToOne, two targets | Comment authors, serialized as a name only (never an email) |
+| request → admin user (`reviewer`) | manyToOne to `admin::user` | Set when staff start the review; shown as a name |
+| request → category (`tags`) | manyToMany to `api::category.category`, unidirectional | Cross-plugin relation to an app content type; nothing is added to the category schema |
+| request → user (`submitter`) | manyToOne, private | Ownership: every Content API query is scoped to it (or to watchers) |
+
+Relations are always populated explicitly (document service `populate` with
+`fields`), never with `populate=*`, and serialized to the shapes in
+`@cms/strapi-schemas/workflow-example`, which the OpenAPI spec (and `$api`)
+documents. Sites, locations and equipment are reference data, seeded once
+when their tables are empty (2 sites, 5 locations, 6 equipment items) and
+edited in the Content Manager; requests and comments are managed in the
+plugin's admin page. The request-item component is registered from the
+plugin's code (`server/components.ts`), so it goes with the plugin.
+
+### Content API
+
+Signed-in users only, their own requests only (404 otherwise), Strapi's
+`{ data }` / `{ error }` shapes; field errors in `error.details.errors` with
+paths relative to `data` (`['items', 0, 'quantity']`).
+
+| Route | |
+|---|---|
+| `GET /api/workflow-example/requests` | Mine (submitted or watched), newest first |
+| `POST /api/workflow-example/requests` | `{ data: { kind, ...any valid fields } }`: a draft |
+| `GET /api/workflow-example/requests/:documentId` | One, populated |
+| `PUT /api/workflow-example/requests/:documentId` | Change the fields present (submitter, draft or changes requested) |
+| `POST /api/workflow-example/requests/:documentId/submit` | Validates everything, then submits |
+| `POST /api/workflow-example/requests/:documentId/comments` | `{ data: { body } }` (submitter or watcher) |
+| `GET /api/workflow-example/requests/:documentId/events` | `text/event-stream`: `event: status` (`{ status, lastNote, updatedAt }`) on connect and on every transition, `event: comment` on new comments, `: ping` every 25 s |
+| `GET /api/workflow-example/sites`, `/equipment`, `/tags` | Reference data for the form |
+
+The routes are in the OpenAPI spec whatever the switch (`pnpm cms-types`
+boots Strapi with `NODE_ENV=test`, where `config/env/test/plugins.ts` turns
+the plugin on), so the client's `$api` is always typed; the switch gates the
+server and the UI.
+
+**Live status (SSE).** The stream is a Koa `PassThrough` with
+`Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`; the
+client's BFF proxy (`/api/strapi/...`) passes it through unbuffered and
+closes it upstream when the browser leaves. A stream hears changes made on
+its own replica at once (an in-process event emitter), and changes made on
+other replicas within `pollInterval` (3 s): one poller per replica reads the
+`updated_at` of every request with an open stream in one query. Polling was
+chosen over Postgres `LISTEN/NOTIFY` because it works on every database
+Strapi supports (SQLite in tests), needs no dedicated connection and has no
+reconnect logic; with Postgres and many streams, `LISTEN/NOTIFY` is the
+upgrade path (`server/services/events.ts`).
+
+### Admin
+
+**Requests** in the left menu (list with a status filter, detail with the
+relations, history, comments and the allowed transitions) and a **Requests**
+homepage widget (counts per status, newest submitted). Permissions in
+Settings > Administration panel > Roles > Plugins > Workflow example:
+`Read requests` (`plugin::workflow-example.read`) shows the page and widget,
+`Review requests` (`.review`) allows transitions and comments. Super Admin
+has both; Editor gets both once, the first time the plugin boots.
+
+With `E2E_ROUTES=true` outside production,
+`POST /api/e2e/workflow-example/requests/:documentId/transition { to, note }`
+moves a request as staff, for the Playwright tests.
+
+### Tests
+
+```bash
+cd apps/strapi && node --test --test-concurrency=1 tests/workflow-example.test.ts   # or pnpm test
+pnpm -F @cms/strapi-schemas test
+cd apps/client && pnpm exec vitest run src/features/workflow-example   # schemas, stepper flow, SSE hook
+cd apps/e2e && pnpm exec playwright test workflow-example               # file, follow live, resubmit
+```
+
+### Removing it
+
+```bash
+pnpm workflow-example:remove
+```
+
+On a clean tree, the script deletes the folders above and the registrations,
+which are marked in the code (`// workflow-example:begin` / `:end` blocks,
+lines ending in `// workflow-example`, lines naming
+`CMS_FEATURES_WORKFLOW_EXAMPLE`):
+
+- `apps/strapi/config/plugins.ts`: the `workflow-example` entry and its import;
+  `apps/strapi/config/env/test/plugins.ts`: its test entry
+- `packages/shared/src/features.ts` (and its test): `FEATURES.workflowExample`,
+  `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
+- `packages/strapi-schemas/package.json`: the `./workflow-example` export
+- `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
+  `docker-compose.e2e.yml`, the `.env.example` files and `apps/client/vite.config.ts`
+- `@strapi/design-system` and `@strapi/icons` from `apps/strapi/package.json`
+- the client's feature folder and routes, the header link
+  (`components/layout/navbar.tsx`) and the account page card
+  (`routes/_protected/account.tsx`), then the route tree is regenerated; the
+  stepper's `onValid` gate and URL `keep` options stay (they are generic)
+- the Playwright spec `apps/e2e/tests/workflow-example.spec.ts` and its staff
+  helpers in `apps/e2e/tests/helpers/strapi.ts`
+- this README section and the `workflow-example:remove` script
+
+It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
+itself. Review `git status`, run the tests,
+commit. Existing databases keep the `workflow_example_*` tables: drop them
+once the data is no longer needed.
+<!-- workflow-example:end -->
+
+## 🤖 MCP server
+
+Strapi's [MCP server](https://docs.strapi.io/cms/features/strapi-mcp-server)
+lets AI clients (Claude Code, Cursor, Claude Desktop) list, read, create and
+edit content and media. It is off unless `STRAPI_MCP_ENABLED=true` in
+Strapi's env (`config/server.ts`; timeouts `STRAPI_MCP_CONNECT_TIMEOUT_MS`,
+`STRAPI_MCP_REQUEST_TIMEOUT_MS`).
+
+1. In the admin, Settings → Admin tokens: make a token per AI client, with
+   the fewest permissions that do the job (read-only if it only reads). The
+   client sees only the tools its token allows.
+2. Point the client at `POST <strapi url>/mcp` with that token:
+
+   ```sh
+   claude mcp add strapi --transport http http://localhost:1337/mcp \
+     -H "Authorization: Bearer <admin token>"
+   ```
+
+Media deletes through MCP are permanent (they dry-run unless told not to).
+Writes land in Content History under the token's owner.
 
 ## 🔐 Admin SSO (OIDC)
 
@@ -473,6 +915,7 @@ export function BlockManager({ sections }: BlockManagerProps) {
 - `sections.rich-text` - Rich text content
 - `sections.pricing` - Pricing plans
 - `sections.lead-form` - Email capture form
+- `sections.contact-form` - Contact form (see [Contact form](#️-contact-form))
 
 ### Elements (Reusable)
 - `elements.feature` - Simple feature

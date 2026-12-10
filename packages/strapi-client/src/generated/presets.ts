@@ -9,6 +9,7 @@ export const articlePopulate = {
     populate: '*',
   },
   category: true,
+  relatedArticles: true,
   metadata: {
     populate: {
       shareImage: {
@@ -107,6 +108,9 @@ export const pagePopulate = {
             populate: '*',
           },
         },
+      },
+      'sections.contact-form': {
+        populate: '*',
       },
       'sections.events-section': {
         populate: {

@@ -10,6 +10,10 @@ import {
   signUpEmailSchema,
   authResponseSchema,
   authMeResponseSchema,
+  profileCompleteSchema,
+  profilePreferencesSchema,
+  profileUpdateSchema,
+  profileWorkSchema,
 } from './index.ts';
 
 describe('auth schemas', () => {
@@ -64,8 +68,30 @@ describe('auth schemas', () => {
     assert.ok(authMeResponseSchema.safeParse({ user: { ...user, role: null } }).success);
   });
 
+  it('profile update: only profile fields, strictly', () => {
+    assert.ok(profileUpdateSchema.safeParse({ firstName: 'Ada', interests: ['technology'], teamSize: '', complete: true }).success);
+    assert.ok(profileUpdateSchema.safeParse({ jobTitle: null, company: null, teamSize: null }).success);
+    for (const forbidden of [{ role: 1 }, { email: 'x@y.co' }, { confirmed: true }, { blocked: false }, { provider: 'x' }, { profileCompletedAt: '2026-01-01' }, { id: 2 }]) {
+      assert.ok(!profileUpdateSchema.safeParse({ firstName: 'Ada', ...forbidden }).success, JSON.stringify(forbidden));
+    }
+    assert.ok(!profileUpdateSchema.safeParse({ language: 'de' }).success);
+    assert.ok(!profileUpdateSchema.safeParse({ interests: ['cooking'] }).success);
+    assert.ok(!profileUpdateSchema.safeParse({ firstName: '   ' }).success);
+    assert.ok(!profileUpdateSchema.safeParse({ username: 'ab' }).success);
+  });
+
+  it('a complete profile has a name, a username and a language', () => {
+    const about = { firstName: 'Ada', lastName: 'Lovelace', username: 'ada' };
+    assert.ok(profileCompleteSchema.safeParse({ ...about, language: 'fr' }).success);
+    assert.ok(!profileCompleteSchema.safeParse({ ...about, language: null }).success);
+    assert.ok(!profileCompleteSchema.safeParse({ ...about, lastName: null, language: 'en' }).success);
+    // The work step is optional: empty strings pass.
+    assert.ok(profileWorkSchema.safeParse({ jobTitle: '', company: '', teamSize: '' }).success);
+    assert.ok(!profilePreferencesSchema.safeParse({ language: '', newsletter: false, interests: [] }).success);
+  });
+
   it('converts to JSON Schema for the OpenAPI spec', () => {
-    for (const schema of [magicLinkSendSchema, phoneVerifySchema, signUpEmailSchema, authResponseSchema, authMeResponseSchema]) {
+    for (const schema of [magicLinkSendSchema, phoneVerifySchema, signUpEmailSchema, authResponseSchema, authMeResponseSchema, profileUpdateSchema]) {
       assert.equal(z.toJSONSchema(schema).type, 'object');
     }
   });

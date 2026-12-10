@@ -13,7 +13,8 @@ test('password sign-up, email confirmation from Mailpit, sign-in, account', asyn
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.locator('input[name="password"]').fill(PASSWORD)
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('status')).toContainText(`we sent a confirmation link to ${email}`)
+  // The form's one status region (not the announcement bar's): exactly one holds the message.
+  await expect(page.getByRole('status').filter({ hasText: `we sent a confirmation link to ${email}` })).toBeVisible()
 
   // Not confirmed yet: refused.
   await page.goto('/auth/sign-in')

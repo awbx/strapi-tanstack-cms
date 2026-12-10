@@ -3,7 +3,6 @@ import { defineConfig, loadEnv, type PluginOption } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
-import viteTsConfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 
@@ -26,28 +25,35 @@ function sourcemapUpload(env: Record<string, string>): PluginOption {
   })
 }
 
-const config = defineConfig(({ mode }) => ({
-  build: { sourcemap: 'hidden' },
-  /*
-   * @cms/shared's E2E override of the auth switches (CMS_FEATURES_AUTH, see
-   * packages/shared/src/features.ts), inlined at build time into the browser
-   * and server bundles alike. Empty (no override) unless the build sets it.
-   */
-  define: {
-    'process.env.CMS_FEATURES_AUTH': JSON.stringify(process.env.CMS_FEATURES_AUTH ?? ''),
-  },
-  plugins: <PluginOption[]>[
-    devtools(),
-    nitro(),
-    // this is the plugin that enables path aliases
-    viteTsConfigPaths({
-      projects: ['./tsconfig.json'],
-    }),
-    tailwindcss(),
-    tanstackStart(),
-    viteReact(),
-    sourcemapUpload({ ...loadEnv(mode, process.cwd(), ''), ...process.env } as Record<string, string>),
-  ],
-}))
+const config = defineConfig(({ mode }) => {
+  // The shell's variables over apps/client/.env's (no prefix: all of them).
+  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env } as Record<string, string>
+  return {
+    build: { sourcemap: 'hidden' },
+    // `pnpm dev:serve`'s gateway (nginx.dev.conf) sends Host: dev.test; Vite
+    // only answers localhost by default.
+    server: { allowedHosts: ['dev.test'] },
+    // The `@/` alias and the other tsconfig.json paths, resolved by Vite.
+    resolve: { tsconfigPaths: true },
+    /*
+     * @cms/shared's E2E override of the auth switches (CMS_FEATURES_AUTH, see
+     * packages/shared/src/features.ts), inlined at build time into the browser
+     * and server bundles alike. Empty (no override) unless the build or
+     * apps/client/.env sets it (local auth testing: match apps/strapi/.env).
+     */
+    define: {
+      'process.env.CMS_FEATURES_AUTH': JSON.stringify(env.CMS_FEATURES_AUTH ?? ''),
+      'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''), // workflow-example
+    },
+    plugins: <PluginOption[]>[
+      devtools(),
+      nitro(),
+      tailwindcss(),
+      tanstackStart(),
+      viteReact(),
+      sourcemapUpload(env),
+    ],
+  }
+})
 
 export default config

@@ -10,14 +10,14 @@ import { expect, test, type Page } from '@playwright/test'
 // rendered with the runtime's defaults would not hydrate.
 test.use({ locale: 'fr-FR', timezoneId: 'Asia/Tokyo' })
 
-const ARTICLE = { slug: 'getting-started-with-strapi', title: 'Getting Started with Strapi' }
-const EVENT = { slug: 'annual-tech-conference-2026', title: 'Annual Tech Conference 2026' }
+const ARTICLE = { slug: 'remote-first-planning', title: 'How we run planning in a remote-first team' }
+const EVENT = { slug: 'spring-meetup-lisbon-2027', title: 'Acme Spring Meetup: Lisbon' }
 
 /*
  * Signed out, the session query (`GET /api/strapi/auth/me`) answers 401/403
  * by design, and Chromium logs every failed request as a console error.
  */
-const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/(users|auth)\/me(\?|$)/]
+const EXPECTED = [/^Failed to load resource: the server responded with a status of 40[13] .*\/api\/strapi\/(users|auth)\/me(\?|\)|$)/]
 
 function collectErrors(page: Page) {
   const errors: string[] = []
@@ -93,5 +93,24 @@ test('an article and an event load directly (server-rendered) without errors', a
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
     await page.waitForLoadState('networkidle')
   }
+  expect(errors).toEqual([])
+})
+
+test('an article ends with related articles: the editor’s picks first, server-rendered', async ({ page }) => {
+  const errors = collectErrors(page)
+  const response = await page.goto(`/articles/${ARTICLE.slug}`)
+  expect(await response!.text()).toContain('Related articles')
+  const related = page.getByRole('region', { name: 'Related articles' })
+  await expect(related).toBeVisible()
+  // The seeded picks (data/articles.json), then one automatic suggestion.
+  const links = related.getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(links.first()).toHaveAttribute('href', '/articles/autumn-meetups-highlights')
+  await expect(links.nth(1)).toHaveAttribute('href', '/articles/designing-for-calm')
+  // Client-side to a pick, which has its own (automatic) related articles.
+  await links.first().click()
+  await expect(page).toHaveURL(/\/articles\/autumn-meetups-highlights$/)
+  await expect(page.getByRole('region', { name: 'Related articles' }).getByRole('link')).toHaveCount(3)
+  await page.waitForLoadState('networkidle')
   expect(errors).toEqual([])
 })

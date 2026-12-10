@@ -72,7 +72,7 @@ export function TagsField<TFieldValues extends FieldValues = FieldValues, TName 
             )}
             <FormControl>
               <Input
-                className={cn('w-full', className)}
+                className={cn('bg-card aria-invalid:border-destructive h-11 w-full', className)}
                 {...props}
                 name={field.name}
                 ref={field.ref}

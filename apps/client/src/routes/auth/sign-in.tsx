@@ -1,14 +1,15 @@
 import { AUTH_FEATURES } from '@cms/shared'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { CircleCheck } from 'lucide-react'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
 
+import { AuthFooter, AuthHeader, authLinkClass, OrDivider } from '@/components/auth/auth-page'
 import { MagicLinkForm, OAuthButtons, PasswordSignInForm, PhoneOtpForm } from '@/components/auth/sign-in-forms'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DEFAULT_SIGNED_IN_PATH, enabledSignInMethods, type SignInMethod } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { signInPageSearchSchema } from '@/lib/session/next-url'
-import { getUserSession } from '@/lib/session/session'
 
 const METHOD_LABELS: Record<SignInMethod, string> = {
   password: 'Password',
@@ -20,9 +21,9 @@ const methods = enabledSignInMethods()
 
 export const Route = createFileRoute('/auth/sign-in')({
   validateSearch: signInPageSearchSchema,
-  beforeLoad: async ({ search }) => {
+  beforeLoad: ({ search, context: { session } }) => {
     // Already signed in: straight on.
-    if (await getUserSession()) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
+    if (session) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
   },
   head: () => ({ meta: [{ title: 'Sign in' }] }),
   component: SignInPage,
@@ -35,27 +36,34 @@ function SignInPage() {
   const [method, setMethod] = useQueryState('method', parseAsStringLiteral(methods).withDefault(methods[0] ?? 'password'))
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
+    <div className="space-y-8">
+      <AuthHeader
+        eyebrow="Welcome back"
+        title="Sign in"
+        description={
+          methods.length > 1 ? 'Pick the way that suits you: a password, a link by email, or a code by text.' : 'Good to see you again.'
+        }
+      />
 
       {/* Where the email confirmation link lands (users-permissions' email_confirmation_redirection). */}
       {confirmed === '1' && (
-        <Alert role="status">
+        <Alert role="status" className="border-primary/25 bg-accent text-accent-foreground [&>svg]:text-primary">
+          <CircleCheck className="size-4" />
           <AlertDescription>Your email is confirmed. Sign in to continue.</AlertDescription>
         </Alert>
       )}
 
       {methods.length > 1 ? (
         <Tabs value={method} onValueChange={(value) => void setMethod(value as SignInMethod)}>
-          <TabsList className="w-full">
+          <TabsList aria-label="Sign-in method" className="h-11 w-full rounded-lg">
             {methods.map((m) => (
-              <TabsTrigger key={m} value={m} className="flex-1">
+              <TabsTrigger key={m} value={m} className="h-full flex-1 rounded-md">
                 {METHOD_LABELS[m]}
               </TabsTrigger>
             ))}
           </TabsList>
           {methods.map((m) => (
-            <TabsContent key={m} value={m} className="pt-4">
+            <TabsContent key={m} value={m} className="mt-0 pt-6">
               <MethodForm method={m} nextUrl={nextUrl} onSignedIn={onSignedIn} />
             </TabsContent>
           ))}
@@ -65,19 +73,19 @@ function SignInPage() {
       ) : null}
 
       {AUTH_FEATURES.oauth.length > 0 && (
-        <>
-          {methods.length > 0 && <p className="text-muted-foreground text-center text-sm">or</p>}
+        <div className="space-y-4">
+          {methods.length > 0 && <OrDivider label="or continue with" />}
           <OAuthButtons providers={AUTH_FEATURES.oauth} callbackURL={nextUrl} />
-        </>
+        </div>
       )}
 
       {AUTH_FEATURES.password && (
-        <p className="text-muted-foreground text-center text-sm">
-          No account yet?{' '}
-          <Link to="/auth/sign-up" search={{ nextUrl }} className="text-foreground underline-offset-4 hover:underline">
-            Sign up
+        <AuthFooter>
+          New to Acme?{' '}
+          <Link to="/auth/sign-up" search={{ nextUrl }} className={authLinkClass}>
+            Create an account
           </Link>
-        </p>
+        </AuthFooter>
       )}
     </div>
   )

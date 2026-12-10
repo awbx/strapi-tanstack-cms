@@ -43,6 +43,12 @@ export type StepParams<TValues extends object = Record<string, unknown>, TId ext
    */
   goBack: () => boolean
   handle: RefObject<StepperHandle<TId> | null>
+  /**
+   * When it holds `true`, a step moves focus to its heading as it mounts, so
+   * keyboard and screen reader users land on the new step. The page sets it
+   * once the first step is on screen (not on page load).
+   */
+  focusHeading?: RefObject<boolean>
 }
 
 /** What a step component receives from `form.render`. */

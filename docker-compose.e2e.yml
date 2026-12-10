@@ -36,14 +36,24 @@ services:
       dockerfile: apps/strapi/Dockerfile
       args:
         PUBLIC_URL: http://strapi:1337
+        # workflow-example:begin
+        # The example workflow's admin page is bundled at build time.
+        CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
+        # workflow-example:end
     image: cms-strapi:${E2E_TAG:-e2e}
     init: true
+    # The SQLite database (DATABASE_FILENAME .tmp/e2e.db): the image's app
+    # directory belongs to root, and Strapi runs as 1001.
+    tmpfs:
+      - /app/apps/strapi/.tmp:uid=1001,gid=1001,mode=0700
     logging: *logging
     environment:
       # Not production: allows the console SMS adapter and AUTH_DEV_OTP.
       NODE_ENV: development
       # @cms/shared: end-user auth on, every method without a third-party secret.
       CMS_FEATURES_AUTH: "1"
+      CMS_FEATURES_WORKFLOW_EXAMPLE: "1" # the example workflow (apps/strapi/src/plugins/workflow-example)
       AUTH_DEV_OTP: "true"
       # GET /api/e2e/review-queue, guarded by plugin::auth-extras.can (src/e2e.ts).
       E2E_ROUTES: "true"
@@ -59,10 +69,14 @@ services:
       TRANSFER_TOKEN_SALT: e2e-transfer-token-salt
       ENCRYPTION_KEY: e2e-encryption-key
       JWT_SECRET: e2e-jwt-secret
+      # Preview links to the client (CLIENT_URL), signed with this.
+      PREVIEW_SECRET: e2e-preview-secret
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURE: "false"
       EMAIL_FROM: "CMS E2E <no-reply@example.com>"
+      # The contact form's notifications (apps/e2e/tests/contact.spec.ts).
+      CONTACT_TO_EMAIL: team@example.com
       OIDC_ENABLED: "false"
       STRAPI_TELEMETRY_DISABLED: "true"
     healthcheck:
@@ -84,6 +98,7 @@ services:
         VITE_STRAPI_URL: http://strapi:1337
         # Inlined into the bundle: the UI's auth switches match Strapi's.
         CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
     image: cms-client:${E2E_TAG:-e2e}
     init: true
     logging: *logging
@@ -92,6 +107,8 @@ services:
       HOST: 0.0.0.0
       PORT: "3000"
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Checks Strapi's preview links (no STRAPI_PREVIEW_TOKEN: drafts are not loaded).
+      PREVIEW_SECRET: e2e-preview-secret
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
       interval: 5s

@@ -410,6 +410,51 @@ describe('session user (GET /auth/me)', () => {
   });
 });
 
+describe("users-permissions' session routes for every role", () => {
+  it('are granted at boot even when the database predates them (no getSessions on authenticated)', async () => {
+    const permissions = app.strapi.db.query('plugin::users-permissions.permission');
+    const roles = await app.strapi.db.query('plugin::users-permissions.role').findMany({});
+    const stripped = ['auth.getSessions', 'auth.revokeSession', 'auth.logout', 'user.me'].map(
+      (name) => `plugin::users-permissions.${name}`,
+    );
+    // A database set up before Strapi had these routes: no role has them.
+    await permissions.deleteMany({ where: { action: { $in: stripped }, role: { id: { $in: roles.map((r: { id: number }) => r.id) } } } });
+    const before = await phoneSignIn();
+    assert.equal((await api.get('/api/auth/sessions', { token: before.jwt })).status, 403);
+
+    await app.requireDist('src/plugins/auth-extras/server/bootstrap.js').default({ strapi: app.strapi });
+
+    const session = await phoneSignIn();
+    const sessions = await api.get('/api/auth/sessions', { token: session.jwt });
+    assert.equal(sessions.status, 200, JSON.stringify(sessions.body));
+    assert.equal((await api.get('/api/users/me', { token: session.jwt })).status, 200);
+    // Still nothing for anonymous visitors.
+    assert.ok([401, 403].includes((await api.get('/api/auth/sessions')).status));
+  });
+});
+
+describe('site content for every role (bootstrap seed)', () => {
+  it('a signed-in member reads what the public reads, not 403', async () => {
+    // The harness skips the seed (SKIP_SEED); run its permissions step.
+    await app.requireDist('src/bootstrap.js').ensureContentPermissions();
+    const session = await phoneSignIn();
+    for (const url of ['/api/articles', '/api/events', '/api/global']) {
+      const anonymous = await api.get(url);
+      const member = await api.get(url, { token: session.jwt });
+      assert.notEqual(anonymous.status, 403, `${url} anonymous: ${JSON.stringify(anonymous.body)}`);
+      assert.notEqual(member.status, 403, `${url} member: ${JSON.stringify(member.body)}`);
+      assert.equal(member.status, anonymous.status, url);
+    }
+    const authenticated = await app.strapi.db
+      .query('plugin::users-permissions.role')
+      .findOne({ where: { type: 'authenticated' }, populate: ['permissions'] });
+    assert.ok(
+      authenticated.permissions.some((p: { action: string }) => p.action === 'api::article.article.find'),
+      'the authenticated role can list articles',
+    );
+  });
+});
+
 describe('emails point at the client', () => {
   // Whatever users-permissions sends, kept here instead of the email provider.
   const sent: Array<{ to: string; text?: string; html?: string }> = [];
@@ -584,7 +629,7 @@ describe('boot checks', () => {
     const { strapiAuth, magicLink, phoneNumber, consoleSms } = builder();
     const paths = (config: unknown) => enabledRoutes(config).map((r: { path: string }) => r.path);
 
-    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities']);
+    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities', '/auth/profile']);
     assert.ok(paths(strapiAuth({ plugins: [magicLink({ url: 'http://x' })] })).includes('/auth/magic-link/verify'));
     const withPhone = strapiAuth({ plugins: [phoneNumber({ sendOTP: consoleSms() })] });
     assert.ok(paths(withPhone).includes('/auth/phone/dev/last-otp'));

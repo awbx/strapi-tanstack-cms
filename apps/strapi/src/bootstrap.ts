@@ -4,6 +4,11 @@ import { set } from 'lodash';
 import en from '../data/en.json';
 import fr from '../data/fr.json';
 import { leadFormSubmissions } from '../data/lead-form-submissions.json';
+import articles from '../data/articles.json';
+import articlesFr from '../data/articles.fr.json';
+import events from '../data/events.json';
+import eventsFr from '../data/events.fr.json';
+import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -85,16 +90,37 @@ interface ArticleSeed extends SeedData {
   title: string;
   slug: string;
   excerpt?: string;
+  content?: string;
+  /** Category slug. */
+  category?: string;
+  /** File in data/uploads. */
+  cover?: string;
   author?: string;
   readingTime?: number;
   locale?: string;
   metadata?: MetadataSeed;
+  /** Slugs of the articles an editor picked as related (at most 3). */
+  related?: string[];
+}
+
+/** A translation of an article or event: `source` is its slug in the default locale. */
+interface TranslationSeed extends SeedData {
+  source: string;
+  slug: string;
+  title: string;
+  excerpt?: string;
 }
 
 interface EventSeed extends SeedData {
   title: string;
   slug: string;
   excerpt?: string;
+  description?: string;
+  registrationUrl?: string;
+  /** Category slug. */
+  category?: string;
+  /** File in data/uploads. */
+  cover?: string;
   startDate: string;
   endDate?: string;
   location?: string;
@@ -108,6 +134,13 @@ interface EventSeed extends SeedData {
 // ─── Bootstrap entry point ─────────────────────────────────────────────────────
 
 export async function bootstrap() {
+  // Markdown left from Strapi's richtext fields -> Tiptap JSON (once per value).
+  try {
+    await migrateRichText(strapi.db.connection, richTextColumns(strapi), (message) => console.log(`[rich-text] ${message}`));
+  } catch (error) {
+    console.error('[rich-text] Converting Markdown values failed:', error);
+  }
+
   // `pnpm cms-types` (openapi generate) and the integration tests boot Strapi without seeding.
   if (['1', 'true'].includes(process.env.SKIP_SEED ?? '')) {
     console.log('[seed] Skipped (SKIP_SEED).');
@@ -126,14 +159,17 @@ export async function bootstrap() {
 
 async function seed() {
   await ensureLocale('fr', 'French (fr)');
-  await ensurePublicPermissions();
+  await ensureContentPermissions();
   await seedGlobal();
   await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])]);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
   await seedArticles();
   await seedEvents();
+  await seedTranslations('article', articlesFr as TranslationSeed[], 'fr');
+  await seedTranslations('event', eventsFr as TranslationSeed[], 'fr');
   await seedNavigations();
+  await removeDefaultNavigation();
 }
 
 // ─── Locale ────────────────────────────────────────────────────────────────────
@@ -147,48 +183,51 @@ async function ensureLocale(code: string, name: string): Promise<void> {
 
 // ─── Permissions ──────────────────────────────────────────────────────────────
 
-async function ensurePublicPermissions(): Promise<void> {
-  const publicRole = await strapi.query('plugin::users-permissions.role').findOne({
-    where: { type: 'public' },
-  }) as DbEntity | null;
-
-  if (!publicRole) {
+/**
+ * What the site reads (and the lead form it posts), granted to every end-user
+ * role: public, authenticated and the code-defined ones (member, reviewer...,
+ * created by auth-extras before this runs). A signed-in visitor's requests
+ * carry their token, so Strapi checks their role, never public's: without
+ * these grants the same pages would answer 403 once they sign in.
+ * Only adds: a permission removed in the admin comes back at the next boot.
+ */
+export async function ensureContentPermissions(): Promise<void> {
+  const roles = (await strapi.query('plugin::users-permissions.role').findMany({})) as Array<DbEntity & { type: string }>;
+  if (!roles.some((role) => role.type === 'public')) {
     console.warn('[seed] Public role not found, skipping permissions setup');
     return;
   }
 
-  const permissions: Record<string, string[]> = {
+  const content: Record<string, string[]> = {
     global:                  ['find'],
     page:                    ['find', 'findOne'],
     'lead-form-submission':  ['create'],
-    article:                 ['find', 'findOne'],
+    // `related`: GET /api/articles/:slug/related (routes/related.ts).
+    article:                 ['find', 'findOne', 'related'],
     event:                   ['find', 'findOne'],
     category:                ['find', 'findOne'],
   };
+  const actions = [
+    ...Object.entries(content).flatMap(([controller, names]) =>
+      names.map((name) => `api::${controller}.${controller}.${name}`),
+    ),
+    // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
+    'plugin::navigation.client.render',
+    'plugin::navigation.client.renderChild',
+    // The site's languages (its language switch): GET /api/i18n/locales, read-only.
+    'plugin::i18n.locales.listLocales',
+  ];
 
-  for (const [controller, actions] of Object.entries(permissions)) {
+  for (const role of roles) {
     for (const action of actions) {
-      const actionKey = `api::${controller}.${controller}.${action}`;
       const exists = await strapi.query('plugin::users-permissions.permission').findOne({
-        where: { action: actionKey, role: publicRole.id },
+        where: { action, role: role.id },
       });
       if (!exists) {
         await strapi.query('plugin::users-permissions.permission').create({
-          data: { action: actionKey, role: publicRole.id },
+          data: { action, role: role.id },
         });
       }
-    }
-  }
-
-  // The site's menus (strapi-plugin-navigation): GET /api/navigation/render/:slug.
-  for (const actionKey of ['plugin::navigation.client.render', 'plugin::navigation.client.renderChild']) {
-    const exists = await strapi.query('plugin::users-permissions.permission').findOne({
-      where: { action: actionKey, role: publicRole.id },
-    });
-    if (!exists) {
-      await strapi.query('plugin::users-permissions.permission').create({
-        data: { action: actionKey, role: publicRole.id },
-      });
     }
   }
 }
@@ -202,19 +241,33 @@ function fileData(fileName: string): FileData {
   return { filepath, originalFileName: fileName, size, mimetype: `image/${ext === 'svg' ? 'svg+xml' : ext}` };
 }
 
+/** Alt text of the seed's photographs (apps/strapi/data/uploads, CREDITS.md). */
+const SEED_ALT_TEXT: Record<string, string> = {
+  'team-workshop': 'A small team working together around a table',
+  'team-review': 'Colleagues reviewing work together on a laptop',
+  'whiteboard-planning': 'Team mapping ideas on a glass wall with sticky notes',
+  'customer-portrait': 'Portrait of Elena Marsh, Head of Operations at Larkspur Studio',
+  logo: 'Acme',
+};
+
 async function uploadFiles(entry: SeedData, files: FileMap): Promise<void> {
   for (const [key, file] of Object.entries(files)) {
     const [name] = file.originalFileName.split('.');
     const results = await strapi
       .plugin('upload')
       .service('upload')
-      .upload({ files: file, data: { fileInfo: { alternativeText: name, caption: name, name } } }) as UploadResult[];
+      .upload({ files: file, data: { fileInfo: { alternativeText: SEED_ALT_TEXT[name] ?? name, caption: name, name } } }) as UploadResult[];
     const [uploaded] = results;
     if (uploaded) set(entry, key, uploaded.id);
   }
 }
 
 // ─── Document helpers ──────────────────────────────────────────────────────────
+
+/** The seed's rich text is written in Markdown (readable diffs): stored as Tiptap JSON. */
+function seedRichText(uid: string, entry: SeedData): SeedData {
+  return convertRichTextData((model) => strapi.getModel(model as Parameters<typeof strapi.getModel>[0]), uid, entry);
+}
 
 /** Creates a document only if none matching `where` exists in the DB. Returns documentId. */
 async function createIfNotExists(
@@ -232,7 +285,7 @@ async function createIfNotExists(
     if (files) await uploadFiles(entry, files);
 
     // In Strapi v5, locale must be a top-level option, not inside data
-    const { locale, ...entryData } = entry;
+    const { locale, ...entryData } = seedRichText(uid, entry);
     // Seeded content is meant to be visible: publish it when the type has drafts.
     const draftAndPublish = Boolean(strapi.contentType(uid)?.options?.draftAndPublish);
     const created = await strapi.documents(uid).create({
@@ -264,12 +317,17 @@ async function addLocaleIfNotExists(
     const entry: SeedData = { ...data };
     if (files) await uploadFiles(entry, files);
 
-    const { locale: _locale, ...entryData } = entry;
+    const { locale: _locale, ...entryData } = seedRichText(uid, entry);
     await strapi.documents(uid).update({
       documentId,
       locale,
       data: entryData as Parameters<ReturnType<typeof strapi.documents>['update']>[0]['data'],
     });
+    // Like the default locale's version: published when the type has drafts.
+    if (strapi.contentType(uid)?.options?.draftAndPublish) {
+      const documents = strapi.documents(uid) as unknown as { publish(params: { documentId: string; locale: string }): Promise<unknown> };
+      await documents.publish({ documentId, locale });
+    }
   } catch (e) {
     console.error(`[seed] addLocaleIfNotExists(${model}, ${locale}) failed:`, e);
   }
@@ -280,7 +338,7 @@ async function addLocaleIfNotExists(
 async function seedGlobal(): Promise<void> {
   const files: FileMap = {
     favicon:               fileData('favicon.png'),
-    'metadata.shareImage': fileData('undraw-content-team.png'),
+    'metadata.shareImage': fileData('team-workshop.jpeg'),
     'navbar.logo':         fileData('logo.png'),
     'footer.logo':         fileData('logo.png'),
   };
@@ -296,14 +354,14 @@ async function seedGlobal(): Promise<void> {
 
 function getPageFiles(page: PageSeed): FileMap {
   const files: FileMap = {};
-  if (page.slug === '') files['metadata.shareImage'] = fileData('undraw-content-team.png');
+  if (page.slug === '') files['metadata.shareImage'] = fileData('team-workshop.jpeg');
 
   (page.contentSections ?? []).forEach((section, i) => {
     if (section.__component === 'sections.hero') {
-      files[`contentSections.${i}.picture`] = fileData('undraw-content-team.svg');
+      files[`contentSections.${i}.picture`] = fileData('team-workshop.jpeg');
 
     } else if (section.__component === 'sections.feature-rows-group') {
-      const media = [fileData('undraw-design-page.svg'), fileData('undraw-create-page.svg')];
+      const media = [fileData('team-review.jpeg'), fileData('whiteboard-planning.jpeg')];
       (section.features ?? []).forEach((_: unknown, fi: number) => {
         if (media[fi]) files[`contentSections.${i}.features.${fi}.media`] = media[fi];
       });
@@ -320,7 +378,7 @@ function getPageFiles(page: PageSeed): FileMap {
       });
       (section.testimonials ?? []).forEach((_: unknown, ti: number) => {
         files[`contentSections.${i}.testimonials.${ti}.logo`]    = fileData('logo.png');
-        files[`contentSections.${i}.testimonials.${ti}.picture`] = fileData('user.png');
+        files[`contentSections.${i}.testimonials.${ti}.picture`] = fileData('customer-portrait.jpeg');
       });
     }
   });
@@ -359,94 +417,115 @@ async function seedCollection<T extends SeedData>(model: string, entries: T[]): 
 
 // ─── Categories ───────────────────────────────────────────────────────────────
 
-const CATEGORIES: CategorySeed[] = [
-  { name: 'Technology', slug: 'technology', description: 'Tech articles and events',  locale: 'en' },
-  { name: 'Business',   slug: 'business',   description: 'Business news and events',   locale: 'en' },
-  { name: 'Community',  slug: 'community',  description: 'Community news and events',  locale: 'en' },
+const CATEGORIES: Array<CategorySeed & { fr: { name: string; description: string } }> = [
+  { name: 'Technology', slug: 'technology', description: 'Product, engineering and design at Acme', locale: 'en',
+    fr: { name: 'Technologie', description: 'Produit, ingénierie et design chez Acme' } },
+  { name: 'Business',   slug: 'business',   description: 'How teams plan, run and grow their work',  locale: 'en',
+    fr: { name: 'Entreprise', description: 'Comment les équipes planifient, mènent et font grandir leur travail' } },
+  { name: 'Community',  slug: 'community',  description: 'Meetups, talks and stories from our community', locale: 'en',
+    fr: { name: 'Communauté', description: 'Rencontres, interventions et récits de notre communauté' } },
 ];
 
 async function seedCategories(): Promise<void> {
-  for (const cat of CATEGORIES) {
-    await createIfNotExists('category', { slug: cat.slug }, cat);
+  for (const { fr: frCategory, ...cat } of CATEGORIES) {
+    const docId = await createIfNotExists('category', { slug: cat.slug }, cat);
+    // The slug (a uid field) is per locale in Strapi 5: the French version keeps the English one.
+    if (docId) await addLocaleIfNotExists('category', docId, 'fr', { ...frCategory, slug: cat.slug });
   }
 }
 
 // ─── Articles ─────────────────────────────────────────────────────────────────
 
-const ARTICLES: ArticleSeed[] = [
-  {
-    title: 'Getting Started with Strapi',
-    slug: 'getting-started-with-strapi',
-    excerpt: 'Learn how to build your first Strapi application from scratch.',
-    author: 'Editorial Team',
-    readingTime: 5,
-    locale: 'en',
-    metadata: { metaTitle: 'Getting Started with Strapi', metaDescription: 'Learn how to build your first Strapi application.', twitterCardType: 'summary' },
-  },
-  {
-    title: 'Building with TanStack Start',
-    slug: 'building-with-tanstack-start',
-    excerpt: 'A deep dive into server-side rendering with TanStack Start and React 19.',
-    author: 'Editorial Team',
-    readingTime: 8,
-    locale: 'en',
-    metadata: { metaTitle: 'Building with TanStack Start', metaDescription: 'Server-side rendering with TanStack Start.', twitterCardType: 'summary' },
-  },
-];
+/*
+ * Articles and events (data/articles.json, data/events.json): realistic
+ * content to test the site with, in Markdown (converted to Tiptap JSON as it
+ * is seeded, seedRichText). `category`
+ * is a category slug, `cover` a file in data/uploads.
+ */
+async function categoryId(slug?: string): Promise<string | undefined> {
+  if (!slug) return undefined;
+  const category = (await strapi.db.query('api::category.category').findOne({ where: { slug } })) as DbEntity | null;
+  return category?.documentId;
+}
+
+async function seedWithCover(model: 'article' | 'event', { category, cover, ...entry }: ArticleSeed | EventSeed): Promise<void> {
+  const { related, ...fields } = entry as ArticleSeed;
+  const data: SeedData = { ...fields, locale: 'en', category: await categoryId(category) };
+  // The editor's picks, by slug, set when the article is created: an existing
+  // database keeps its own (or gets the automatic suggestions). Picks must be
+  // older articles (later in data/articles.json) to exist by then.
+  if (related?.length) data.relatedArticles = await articleIds(related);
+  data.metadata ??= { metaTitle: entry.title, metaDescription: entry.excerpt, twitterCardType: 'summary_large_image' };
+  await createIfNotExists(model, { slug: entry.slug }, data, cover ? { coverImage: fileData(cover) } : undefined);
+}
+
+/** English articles' documentIds by slug, in the order given. */
+async function articleIds(slugs: string[]): Promise<string[]> {
+  const found = (await strapi.db.query('api::article.article').findMany({
+    where: { slug: { $in: slugs }, locale: 'en' },
+    select: ['slug', 'documentId'],
+  })) as Array<DbEntity & { slug: string }>;
+  const bySlug = new Map(found.map((article) => [article.slug, article.documentId]));
+  return slugs.map((slug) => bySlug.get(slug)).filter((id): id is string => Boolean(id));
+}
 
 async function seedArticles(): Promise<void> {
-  for (const article of ARTICLES) {
-    await createIfNotExists('article', { slug: article.slug }, article);
-  }
+  // Oldest first: publishing sets publishedAt to now, and the list shows the newest first.
+  for (const article of [...(articles as ArticleSeed[])].reverse()) await seedWithCover('article', article);
 }
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
-const EVENTS: EventSeed[] = [
-  {
-    title: 'Annual Tech Conference 2026',
-    slug: 'annual-tech-conference-2026',
-    excerpt: 'Join us for our annual technology conference covering the latest trends.',
-    startDate: '2026-06-15T09:00:00.000Z',
-    endDate: '2026-06-17T18:00:00.000Z',
-    location: 'San Francisco, CA',
-    eventStatus: 'upcoming',
-    isFeatured: true,
-    organizer: 'Editorial Team',
-    locale: 'en',
-    metadata: { metaTitle: 'Annual Tech Conference 2026', metaDescription: 'Our annual technology conference.', twitterCardType: 'summary' },
-  },
-  {
-    title: 'Community Meetup – March 2026',
-    slug: 'community-meetup-march-2026',
-    excerpt: 'Monthly community meetup for developers and designers.',
-    startDate: '2026-03-28T18:00:00.000Z',
-    endDate: '2026-03-28T21:00:00.000Z',
-    location: 'Online',
-    eventStatus: 'upcoming',
-    isFeatured: false,
-    organizer: 'Community Team',
-    locale: 'en',
-    metadata: { metaTitle: 'Community Meetup – March 2026', metaDescription: 'Monthly community meetup.', twitterCardType: 'summary' },
-  },
-];
-
 async function seedEvents(): Promise<void> {
-  for (const event of EVENTS) {
-    await createIfNotExists('event', { slug: event.slug }, event);
+  for (const event of events as EventSeed[]) await seedWithCover('event', event);
+}
+
+/*
+ * Translations (data/articles.fr.json, data/events.fr.json): the localized
+ * fields, by the default-locale slug (`source`). A uid field is per locale in
+ * Strapi 5, so a translation has its own slug (the client finds it through
+ * `localizations`). The fields that are not localized (dates, cover, author)
+ * are shared by every locale: Strapi copies a version's values to the others
+ * when it is saved, so they are copied from the default locale here rather
+ * than left empty.
+ */
+async function seedTranslations(model: 'article' | 'event', translations: TranslationSeed[], locale: string): Promise<void> {
+  const uid = `api::${model}.${model}` as Parameters<typeof strapi.documents>[0];
+  const contentType = strapi.contentType(uid);
+  const i18nTypes = strapi.plugin('i18n').service('content-types');
+  for (const { source, ...translation } of translations) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: 'en', populate: ['coverImage', 'category'] } as any)) as
+      | (DbEntity & { coverImage?: { id: number } | null; category?: { documentId: string } | null })
+      | null;
+    if (!original) continue;
+    const shared = i18nTypes.copyNonLocalizedAttributes(contentType, original) as SeedData;
+    await addLocaleIfNotExists(model, original.documentId, locale, {
+      ...shared,
+      coverImage: original.coverImage?.id ?? null,
+      // The category's version in the same locale (seeded before).
+      category: original.category?.documentId,
+      ...translation,
+      metadata: { metaTitle: translation.title, metaDescription: translation.excerpt, twitterCardType: 'summary_large_image' },
+    });
   }
 }
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
-async function ensureNavigation(name: string, slug: string): Promise<NavMaster> {
+/*
+ * One navigation per locale: the plugin renders `?locale=` from the version
+ * with that locale (same documentId, own items). Item paths are not prefixed:
+ * the client adds the language prefix (/fr/about) when it renders them.
+ */
+async function ensureNavigation(name: string, slug: string, locale: string, documentId?: string): Promise<NavMaster & { documentId: string }> {
   const existing = await strapi.db
     .query('plugin::navigation.navigation')
-    .findOne({ where: { slug, locale: 'en' } }) as NavMaster | null;
+    .findOne({ where: { slug, locale } }) as (NavMaster & { documentId: string }) | null;
   if (existing) return existing;
   return strapi.db
     .query('plugin::navigation.navigation')
-    .create({ data: { name, slug, visible: true, locale: 'en' } }) as Promise<NavMaster>;
+    .create({ data: { name, slug, visible: true, locale, ...(documentId ? { documentId } : {}) } }) as Promise<NavMaster & { documentId: string }>;
 }
 
 async function ensureNavItem(
@@ -463,22 +542,65 @@ async function ensureNavItem(
   }) as Promise<NavMaster>;
 }
 
+/*
+ * strapi-plugin-navigation creates an empty "Navigation" (slug `navigation`)
+ * when a database has none. The site uses main-nav and footer-nav only, so
+ * the default goes once ours exist, unless an editor has put items in it.
+ */
+async function removeDefaultNavigation(): Promise<void> {
+  const defaults = (await strapi.db
+    .query('plugin::navigation.navigation')
+    .findMany({ where: { slug: 'navigation' } })) as NavMaster[];
+  for (const navigation of defaults) {
+    const items = await strapi.db.query('plugin::navigation.navigation-item').count({ where: { master: navigation.id } });
+    if (items === 0) await strapi.db.query('plugin::navigation.navigation').delete({ where: { id: navigation.id } });
+  }
+}
+
+type NavLabels = Record<
+  'mainNav' | 'footerNav' | 'home' | 'articles' | 'events' | 'product' | 'pricing' | 'signUp' | 'resources' | 'company' | 'about' | 'contact',
+  string
+>;
+
+const NAV_LABELS: Record<string, NavLabels> = {
+  en: {
+    mainNav: 'Main Navigation', footerNav: 'Footer Navigation', home: 'Home', articles: 'Articles', events: 'Events',
+    product: 'Product', pricing: 'Pricing', signUp: 'Sign up', resources: 'Resources', company: 'Company', about: 'About', contact: 'Contact',
+  },
+  fr: {
+    mainNav: 'Navigation principale', footerNav: 'Navigation du pied de page', home: 'Accueil', articles: 'Articles', events: 'Événements',
+    product: 'Produit', pricing: 'Tarifs', signUp: 'Créer un compte', resources: 'Ressources', company: 'Entreprise', about: 'À propos', contact: 'Contact',
+  },
+};
+
 async function seedNavigations(): Promise<void> {
-  // Main navigation ───────────────────────────────────────────────────────────
-  const mainNav = await ensureNavigation('Main Navigation', 'main-nav');
+  let mainDocumentId: string | undefined;
+  let footerDocumentId: string | undefined;
+  for (const [locale, t] of Object.entries(NAV_LABELS)) {
+    // Main navigation ─────────────────────────────────────────────────────────
+    const mainNav = await ensureNavigation(t.mainNav, 'main-nav', locale, mainDocumentId);
+    mainDocumentId ??= mainNav.documentId;
 
-  await ensureNavItem(mainNav, { uiRouterKey: 'home' },     { title: 'Home',     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
-  await ensureNavItem(mainNav, { uiRouterKey: 'articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
-  await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'home' },     { title: t.home,     type: 'INTERNAL', path: '/',         uiRouterKey: 'home',     order: 1 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'articles' }, { title: t.articles, type: 'INTERNAL', path: '/articles', uiRouterKey: 'articles', order: 2 });
+    await ensureNavItem(mainNav, { uiRouterKey: 'events' },   { title: t.events,   type: 'INTERNAL', path: '/events',   uiRouterKey: 'events',   order: 3 });
 
-  // Footer navigation ─────────────────────────────────────────────────────────
-  const footerNav = await ensureNavigation('Footer Navigation', 'footer-nav');
+    // Footer navigation ───────────────────────────────────────────────────────
+    // Column headers (WRAPPER) need an empty path, not none: the plugin prefixes
+    // each child's path with its parent's, and a missing one renders "/null/...".
+    const footerNav = await ensureNavigation(t.footerNav, 'footer-nav', locale, footerDocumentId);
+    footerDocumentId ??= footerNav.documentId;
 
-  const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: 'Content', type: 'WRAPPER', uiRouterKey: 'content', menuAttached: false, order: 1 });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: 'Articles', type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: 'Events',   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
+    const productCol = await ensureNavItem(footerNav, { uiRouterKey: 'product' }, { title: t.product, type: 'WRAPPER', path: '', uiRouterKey: 'product', menuAttached: false, order: 1 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-pricing' }, { title: t.pricing, type: 'INTERNAL', path: '/pricing',      uiRouterKey: 'footer-pricing', order: 1, parent: productCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-sign-up' }, { title: t.signUp,  type: 'INTERNAL', path: '/auth/sign-up', uiRouterKey: 'footer-sign-up', order: 2, parent: productCol });
 
-  const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: 'Company', type: 'WRAPPER', uiRouterKey: 'company', menuAttached: false, order: 2 });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: 'About',   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
-  await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: 'Contact', type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
+    const contentCol = await ensureNavItem(footerNav, { uiRouterKey: 'content' }, { title: t.resources, type: 'WRAPPER', path: '', uiRouterKey: 'content', menuAttached: false, order: 2 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-articles' }, { title: t.articles, type: 'INTERNAL', path: '/articles', uiRouterKey: 'footer-articles', order: 1, parent: contentCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-events' },   { title: t.events,   type: 'INTERNAL', path: '/events',   uiRouterKey: 'footer-events',   order: 2, parent: contentCol });
+
+    const companyCol = await ensureNavItem(footerNav, { uiRouterKey: 'company' }, { title: t.company, type: 'WRAPPER', path: '', uiRouterKey: 'company', menuAttached: false, order: 3 });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-about' },   { title: t.about,   type: 'INTERNAL', path: '/about',   uiRouterKey: 'footer-about',   order: 1, parent: companyCol });
+    await ensureNavItem(footerNav, { uiRouterKey: 'footer-contact' }, { title: t.contact, type: 'INTERNAL', path: '/contact', uiRouterKey: 'footer-contact', order: 2, parent: companyCol });
+  }
 }

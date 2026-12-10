@@ -78,7 +78,13 @@ export interface ElementsNotificationBanner extends Struct.ComponentSchema {
     name: 'NotificationBanner';
   };
   attributes: {
-    text: Schema.Attribute.RichText;
+    text: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'inline';
+        }
+      >;
     type: Schema.Attribute.Enumeration<['alert', 'info', 'warning']> &
       Schema.Attribute.Required;
   };
@@ -239,6 +245,24 @@ export interface SectionsBottomActions extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsContactForm extends Struct.ComponentSchema {
+  collectionName: 'components_sections_contact_forms';
+  info: {
+    description: 'A form visitors send a message with; messages land in Contact messages';
+    displayName: 'Contact form';
+    icon: 'envelop';
+  };
+  attributes: {
+    consentLabel: Schema.Attribute.String;
+    description: Schema.Attribute.Text;
+    privacyLinkLabel: Schema.Attribute.String;
+    privacyPath: Schema.Attribute.String;
+    submitLabel: Schema.Attribute.String;
+    successMessage: Schema.Attribute.Text;
+    title: Schema.Attribute.String;
+  };
+}
+
 export interface SectionsEventsSection extends Struct.ComponentSchema {
   collectionName: 'components_sections_events_sections';
   info: {
@@ -291,7 +315,13 @@ export interface SectionsHero extends Struct.ComponentSchema {
     description: Schema.Attribute.String;
     label: Schema.Attribute.String;
     picture: Schema.Attribute.Media<'images'>;
-    smallTextWithLink: Schema.Attribute.RichText;
+    smallTextWithLink: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'inline';
+        }
+      >;
     title: Schema.Attribute.String;
   };
 }
@@ -348,7 +378,13 @@ export interface SectionsRichText extends Struct.ComponentSchema {
     name: 'RichText';
   };
   attributes: {
-    content: Schema.Attribute.RichText;
+    content: Schema.Attribute.Text &
+      Schema.Attribute.CustomField<
+        'plugin::tiptap-editor.RichText',
+        {
+          preset: 'page';
+        }
+      >;
   };
 }
 
@@ -387,6 +423,7 @@ declare module '@strapi/strapi' {
       'meta.metadata': MetaMetadata;
       'sections.articles-section': SectionsArticlesSection;
       'sections.bottom-actions': SectionsBottomActions;
+      'sections.contact-form': SectionsContactForm;
       'sections.events-section': SectionsEventsSection;
       'sections.feature-columns-group': SectionsFeatureColumnsGroup;
       'sections.feature-rows-group': SectionsFeatureRowsGroup;

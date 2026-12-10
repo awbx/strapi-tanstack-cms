@@ -2,8 +2,10 @@ import { keepPreviousData, matchQuery, MutationCache, QueryCache, QueryClient } 
 import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 
+import { NotFoundPage } from './components/status/error-page'
 import { RouteError } from './components/status/route-error'
 import { reportRequestError } from './lib/error-tracking'
+import { getLocaleConfig, setLocaleConfig, type LocaleConfig } from './lib/i18n/locales'
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
@@ -55,6 +57,14 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     // Reports what a route's loader or render throws (GlitchTip).
     defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: () => <NotFoundPage />,
+    /*
+     * The site's languages, for the `{-$locale}` param's parse: the browser
+     * matches the URL as soon as it hydrates, before any loader runs, so
+     * the server's list comes with the page (lib/i18n/locales.ts).
+     */
+    dehydrate: (): { locales: LocaleConfig } => ({ locales: getLocaleConfig() }),
+    hydrate: (dehydrated: { locales: LocaleConfig }) => setLocaleConfig(dehydrated?.locales),
   })
 
   setupRouterSsrQueryIntegration({ router, queryClient })

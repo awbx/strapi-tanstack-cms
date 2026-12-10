@@ -1,0 +1,42 @@
+[
+  {
+    "source": "spring-meetup-lisbon-2027",
+    "slug": "spring-meetup-lisbon-2027",
+    "title": "Rencontre de printemps Acme : Lisbonne",
+    "excerpt": "Une soirée de courtes interventions sur la planification, l’écriture et les logiciels sereins, suivie d’un verre avec l’équipe Acme.",
+    "location": "LX Factory, Lisbonne",
+    "description": "Rejoignez-nous pour la première rencontre de la série de printemps. Ouverture des portes à 18 h, début des interventions à 18 h 30.\n\n## Programme\n\n- **18 h 30** Accueil et nouvelles de la communauté\n- **18 h 45** *Des notes que les gens lisent vraiment*, Maya Okafor\n- **19 h 15** *Accessible par défaut*, une liste de contrôle pratique\n- **19 h 45** Verre et discussions\n\n## Infos pratiques\n\nLe lieu est de plain-pied et dispose de toilettes accessibles. Les interventions sont en anglais, avec sous-titres en direct à l’écran. L’entrée est gratuite mais les places sont limitées : pensez à vous inscrire."
+  },
+  {
+    "source": "webinar-planning-in-four-days",
+    "slug": "webinar-planning-in-four-days",
+    "title": "Webinaire : planifier un trimestre en quatre jours",
+    "excerpt": "Une présentation en direct du processus de planification allégé décrit sur notre blog, avec modèles et questions-réponses.",
+    "location": "En ligne",
+    "description": "Maya Okafor présente pas à pas le processus de planification décrit dans [Comment nous planifions dans une équipe à distance](/articles/planifier-en-equipe-a-distance).\n\n## Au programme\n\n1. Rédiger une note d’une page que les gens lisent.\n2. Déplacer la discussion vers l’écrit et garder des réunions courtes.\n3. Garder le plan visible tout au long du trimestre.\n\nLa session est enregistrée : chaque inscrit reçoit l’enregistrement et les modèles."
+  },
+  {
+    "source": "product-day-2027",
+    "slug": "product-day-2027",
+    "title": "Journée produit Acme 2027",
+    "excerpt": "Notre événement produit annuel : ce que nous avons livré, la suite, et des ateliers pratiques avec celles et ceux qui construisent Acme.",
+    "location": "Halle Pajol, Paris",
+    "description": "Une journée entière avec l’équipe produit d’Acme, nos clients et nos partenaires.\n\n## Le matin\n\nPrésentation de l’année à venir, puis témoignages d’équipes de cinq à cinq cents personnes.\n\n## L’après-midi\n\nChoisissez deux ateliers pratiques :\n\n- Construire des pages avec des sections\n- Planification et aperçu avant publication\n- Rôles, permissions et relectures\n- Contrôles d’accessibilité pour les équipes de contenu\n\nDéjeuner et café inclus. Le lieu est entièrement accessible."
+  },
+  {
+    "source": "autumn-meetup-lviv-2026",
+    "slug": "autumn-meetup-lviv-2026",
+    "title": "Rencontre d’automne Acme : Lviv",
+    "excerpt": "La dernière étape de notre série d’automne : faire grandir une équipe sans alourdir le processus.",
+    "location": "Lviv IT Cluster, Lviv",
+    "description": "Merci à toutes celles et ceux qui sont venus. Les enregistrements des trois interventions sont disponibles, et les temps forts de toute la série sont dans [notre article récapitulatif](/articles/rencontres-automne-temps-forts)."
+  },
+  {
+    "source": "roundtable-content-operations",
+    "slug": "roundtable-content-operations",
+    "title": "Table ronde clients : les opérations de contenu à grande échelle",
+    "excerpt": "Une discussion en petit comité, sur invitation, avec des responsables des opérations de clients Acme.",
+    "location": "En ligne",
+    "description": "Douze responsables des opérations ont comparé leur façon d’organiser le travail de contenu entre équipes. Un compte rendu de la discussion sera partagé avec les participants."
+  }
+]

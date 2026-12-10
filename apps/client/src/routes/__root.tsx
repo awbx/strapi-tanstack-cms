@@ -3,15 +3,30 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import {
   createRootRouteWithContext,
-  HeadContent,
   Outlet,
+  redirect,
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { AUTH_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
+import { useMemo } from "react";
+import { NotificationBanner } from "@/components/elements/notification-banner";
+import { isBannerDismissed, readBannerCookie, visibleAnnouncements } from "@/lib/banner-dismissal";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { authClient } from "@/lib/auth/client";
+import { profileSkipQueryOptions } from "@/lib/auth/profile-skip";
+import { PreviewBanner } from "@/components/preview-banner";
+import { previewQueries } from "@/lib/preview/queries";
+import { SiteHeadContent } from "@/components/meta/site-head-content";
+import { siteNameOf } from "@/lib/utils/meta";
+import { TopLoader } from "@/components/layout/top-loader";
+import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
+import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, useLocale } from "@/lib/i18n/queries";
+import { localizeHref, resolveLocale, setLocaleConfig } from "@/lib/i18n/locales";
+import { readSiteOrigin } from "@/lib/i18n/seo";
 
 import appCss from "../styles.css?url";
 import { globalQueries, navigationQueries } from "./-queries";
@@ -22,21 +37,70 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   /*
+   * Per navigation, into the query cache, for the server render and every
+   * loader:
+   * - the session: the server renders the signed-in UI (useSession, <Can>)
+   *   and hands it to the browser with the page, so it does not render signed
+   *   out first and flip after an /auth/me round trip. Stale data is used at
+   *   once and refreshed in the background. Guards read it from the context.
+   * - preview mode (Strapi's "Open preview"): the page, article and event
+   *   routes then load the editor's version.
+   * - the page's language (lib/i18n): its URL prefix (`/fr/...`), else
+   *   Strapi's default locale. Every content query is in it.
+   */
+  beforeLoad: async ({ context: { queryClient }, location }) => {
+    const localeConfig = await queryClient.ensureQueryData(localeQueries.config());
+    // What the router matches URLs against, kept up to date in the browser.
+    setLocaleConfig(localeConfig);
+    const { locale, prefix, path } = resolveLocale(location.pathname, localeConfig);
+    // The default locale has no prefix: /en/about → /about.
+    if (prefix === localeConfig.defaultLocale) {
+      throw redirect({ href: `${path}${location.searchStr}${location.hash ? `#${location.hash}` : ""}`, statusCode: 301 });
+    }
+    // `/` for a visitor who chose another language in the switch: its home
+    // page. On the server only (the cookie is read there; the browser never
+    // redirects), so choosing the default language again shows `/`.
+    if (location.pathname === "/") {
+      const remembered = await readLocaleCookie(localeConfig);
+      if (remembered && remembered !== localeConfig.defaultLocale) {
+        throw redirect({ href: localizeHref("/", remembered, localeConfig), statusCode: 307, headers: { "cache-control": "private, no-store", vary: "Cookie" } });
+      }
+    }
+
+    const [session, profileSkippedFor, preview, siteOrigin] = await Promise.all([
+      AUTH_FEATURES.enabled
+        ? queryClient
+            .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
+            .catch(() => null)
+        : null,
+      // "Skip for now" (httpOnly cookie, read by the server): for the _protected guard.
+      AUTH_FEATURES.enabled ? queryClient.ensureQueryData(profileSkipQueryOptions()).catch(() => null) : null,
+      queryClient.ensureQueryData(previewQueries.state()),
+      readSiteOrigin(),
+    ]);
+    return { session, profileSkippedFor, preview, locale, localeConfig, siteOrigin };
+  },
+
+  /*
    * The layout's data. Not fatal when Strapi has no global entry yet (fresh
    * database, SKIP_SEED): the QueryCache reports the error and the layout
    * renders without it, so the rest of the app still works.
    */
-  loader: async ({ context: { queryClient } }) => {
-    const [global] = await Promise.all([
-      queryClient.ensureQueryData(globalQueries.settings()).catch(() => null),
-      queryClient.ensureQueryData(navigationQueries.menu("main-nav")),
-      queryClient.ensureQueryData(navigationQueries.menu("footer-nav")),
+  loader: async ({ context: { queryClient, locale, localeConfig } }) => {
+    const lang = { locale, defaultLocale: localeConfig.defaultLocale };
+    const [global, bannerCookie] = await Promise.all([
+      queryClient.ensureQueryData(globalQueries.settings(lang)).catch(() => null),
+      // Read for the server render too: a dismissed bar is never rendered.
+      readBannerCookie(),
+      queryClient.ensureQueryData(navigationQueries.menu("main-nav", locale, lang.defaultLocale)),
+      queryClient.ensureQueryData(navigationQueries.menu("footer-nav", locale, lang.defaultLocale)),
     ]);
     const settings = global?.data ?? null;
     return {
       metaTitle: settings?.metadata?.metaTitle ?? null,
       metaDescription: settings?.metadata?.metaDescription ?? null,
       faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
+      bannerCookie,
     };
   },
 
@@ -44,7 +108,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: loaderData?.metaTitle ?? "Project Name" },
+      { title: loaderData?.metaTitle ?? "Acme" },
       { name: "description", content: loaderData?.metaDescription ?? "" },
     ],
     links: [
@@ -63,25 +127,28 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootComponent() {
   // useQuery, not useSuspenseQuery: without global data the layout renders
   // bare rather than failing every page (see the loader).
-  const global = useQuery(globalQueries.settings()).data?.data ?? null;
-  const mainNav = useQuery(navigationQueries.menu("main-nav")).data ?? [];
-  const footerNav = useQuery(navigationQueries.menu("footer-nav")).data ?? [];
+  const { locale, config } = useLocale();
+  const lang = { locale, defaultLocale: config.defaultLocale };
+  const global = useQuery(globalQueries.settings(lang)).data?.data ?? null;
+  const mainNav = useQuery(navigationQueries.menu("main-nav", locale, lang.defaultLocale)).data ?? [];
+  const footerNav = useQuery(navigationQueries.menu("footer-nav", locale, lang.defaultLocale)).data ?? [];
+  const announcements = visibleAnnouncements(global?.notificationBanner);
+  const { bannerCookie } = Route.useLoaderData();
+  const localize = useMemo(() => localizerFor(locale, config), [locale, config]);
 
   return (
-    <html lang="en">
+    <html lang={locale}>
       <head>
-        <HeadContent />
+        <SiteHeadContent siteName={siteNameOf(global?.metaTitleSuffix)} />
       </head>
       <body>
+        <TopLoader />
+        <LocalizeHrefContext.Provider value={localize}>
         <NuqsAdapter>
-          {global?.notificationBanner?.text && (
-            <div className="bg-blue-600 text-white text-center py-2 text-sm">
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: global.notificationBanner.text,
-                }}
-              />
-            </div>
+          <PreviewBanner />
+
+          {announcements.length > 0 && (
+            <NotificationBanner items={announcements} dismissed={isBannerDismissed(bannerCookie, announcements)} />
           )}
 
           <Navbar
@@ -100,6 +167,10 @@ function RootComponent() {
             smallText={global?.footer?.smallText ?? null}
           />
         </NuqsAdapter>
+        </LocalizeHrefContext.Provider>
+
+        {/* Toasts (sonner): confirmations that outlive a navigation. */}
+        <Toaster position="top-center" richColors closeButton />
 
         <TanStackDevtools
           config={{ position: "bottom-right" }}

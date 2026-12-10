@@ -2,7 +2,7 @@
   "name": "@cms/shared",
   "version": "0.0.0",
   "private": true,
-  "description": "Isomorphic feature switches and auth access statements, shared by Strapi and the client",
+  "description": "Isomorphic feature switches, auth access statements, preview signing, rich text (Tiptap JSON) and the editor's paste cleanup, shared by Strapi and the client",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -14,6 +14,15 @@
       ],
       "auth-access": [
         "./dist/esm/auth-access.d.ts"
+      ],
+      "preview": [
+        "./dist/esm/preview.d.ts"
+      ],
+      "rich-text": [
+        "./dist/esm/rich-text.d.ts"
+      ],
+      "rich-text-paste": [
+        "./dist/esm/rich-text-paste.d.ts"
       ]
     }
   },
@@ -33,6 +42,21 @@
       "import": "./dist/esm/auth-access.js",
       "require": "./dist/cjs/auth-access.js"
     },
+    "./preview": {
+      "types": "./dist/esm/preview.d.ts",
+      "import": "./dist/esm/preview.js",
+      "require": "./dist/cjs/preview.js"
+    },
+    "./rich-text": {
+      "types": "./dist/esm/rich-text.d.ts",
+      "import": "./dist/esm/rich-text.js",
+      "require": "./dist/cjs/rich-text.js"
+    },
+    "./rich-text-paste": {
+      "types": "./dist/esm/rich-text-paste.d.ts",
+      "import": "./dist/esm/rich-text-paste.js",
+      "require": "./dist/cjs/rich-text-paste.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -46,6 +70,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
+    "jsdom": "^31.0.1",
     "typescript": "^7.0.2"
   }
 }

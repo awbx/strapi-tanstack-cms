@@ -13,14 +13,17 @@
 import * as React from 'react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { isExternalUrl } from '@/lib/utils/url'
 import type { LinkData as LinksLink } from '@/lib/strapi/types'
 
+const focus = 'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+
 const linkVariants = {
-  default: 'text-primary hover:underline underline-offset-4 transition-colors',
-  muted: 'text-muted-foreground hover:text-foreground transition-colors',
-  underline: 'underline underline-offset-4 hover:text-primary transition-colors',
-  none: 'hover:text-primary transition-colors',
+  default: `text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary ${focus}`,
+  muted: `text-muted-foreground transition-colors hover:text-foreground ${focus}`,
+  underline: `underline decoration-foreground/30 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary ${focus}`,
+  none: `transition-colors hover:text-primary ${focus}`,
 }
 
 export interface LinkProps extends LinksLink {
@@ -31,6 +34,8 @@ export interface LinkProps extends LinksLink {
 
 export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
   ({ id: _id, text, url, newTab, className, children, variant = 'default', ...props }, ref) => {
+    // A site path from the CMS keeps the page's language (/about → /fr/about); not /api, /auth, /account, /uploads.
+    const localize = useLocalizeHref()
     if (!url) return null
 
     const displayText = children ?? text
@@ -57,7 +62,7 @@ export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(
     return (
       <TanStackLink
         ref={ref as any}
-        to={url}
+        to={localize(url)}
         className={cn(variantClass, className)}
         {...props}
       >

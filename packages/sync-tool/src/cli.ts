@@ -17,7 +17,7 @@ import { readModels } from './cms-types/model.js'
 import { ROOT } from './cms-types/paths.js'
 import { generateComponents } from './generators/component-generator.js'
 import { generateBlockManager } from './generators/registry-generator.js'
-import { planFor, scaffoldFiles, writeScaffold } from './scaffold/index.js'
+import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from './scaffold/index.js'
 import { componentSchemas } from './types.js'
 
 const CLIENT_DIR = path.join(ROOT, 'apps/client/src')
@@ -109,7 +109,7 @@ async function runSync(dryRun: boolean) {
 async function runScaffold(ref: string, options: { form?: boolean; dryRun?: boolean; out?: string }) {
   // Relative to where pnpm was run (INIT_CWD), not to this package.
   const clientDir = options.out ? path.resolve(process.env.INIT_CWD ?? process.cwd(), options.out) : CLIENT_DIR
-  const plan = planFor(await readModels(), ref)
+  const plan = planFor(await readModels(), ref, { previewKinds: await readPreviewKinds(clientDir) })
   const files = scaffoldFiles(plan, { form: options.form })
   console.log(chalk.blue.bold(`\n🏗️  Scaffolding ${plan.model.uid} (${plan.kind} type) into ${path.relative(ROOT, clientDir) || clientDir}\n`))
 

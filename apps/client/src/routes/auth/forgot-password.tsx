@@ -1,6 +1,8 @@
 import { AUTH_FEATURES } from '@cms/shared'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowLeft } from 'lucide-react'
 
+import { AuthFooter, AuthHeader, authLinkClass } from '@/components/auth/auth-page'
 import { ForgotPasswordForm } from '@/components/auth/password-forms'
 import { requireFeature } from '@/lib/auth/features'
 import { signInSearchSchema } from '@/lib/session/next-url'
@@ -15,13 +17,19 @@ export const Route = createFileRoute('/auth/forgot-password')({
 function ForgotPasswordPage() {
   const { nextUrl } = Route.useSearch()
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Forgot your password?</h1>
-      <p className="text-muted-foreground text-sm">Enter your email and we will send you a link to choose a new one.</p>
+    <div className="space-y-8">
+      <AuthHeader
+        eyebrow="Account recovery"
+        title="Forgot your password?"
+        description="It happens. Enter your email and we will send you a link to choose a new one."
+      />
       <ForgotPasswordForm />
-      <Link to="/auth/sign-in" search={{ nextUrl }} className="text-muted-foreground text-sm underline-offset-4 hover:underline">
-        Back to sign in
-      </Link>
+      <AuthFooter>
+        <Link to="/auth/sign-in" search={{ nextUrl }} className={`${authLinkClass} inline-flex items-center gap-1.5`}>
+          <ArrowLeft aria-hidden className="size-4" />
+          Back to sign in
+        </Link>
+      </AuthFooter>
     </div>
   )
 }

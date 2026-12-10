@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router'
 import { LoaderCircle } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -9,12 +10,17 @@ type SubmitButtonProps = ComponentProps<typeof Button> & {
   loadingText?: string
 }
 
-/** The form's submit button, disabled with a spinner while it submits. */
+/**
+ * The form's submit button, disabled with a spinner while it submits. Also
+ * disabled until the page is hydrated: a click before that would let the
+ * browser post the form itself and reload the page, losing what was typed.
+ */
 export function SubmitButton({ label, loadingText = 'Loading…', disabled, ...props }: SubmitButtonProps) {
   const { formState } = useFormContext()
+  const hydrated = useHydrated()
   const submitting = formState.isSubmitting
   return (
-    <Button type="submit" disabled={disabled || submitting} aria-busy={submitting} {...props}>
+    <Button type="submit" disabled={disabled || submitting || !hydrated} aria-busy={submitting} {...props}>
       {submitting ? (
         <>
           <LoaderCircle className="animate-spin" />

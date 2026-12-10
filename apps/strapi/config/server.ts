@@ -19,4 +19,12 @@ export default ({ env }) => ({
   logger: {
     updates: { enabled: false },
   },
+  // Strapi's MCP server at POST /mcp, for AI clients (Claude Code, Cursor) to
+  // read and edit content with an admin token's permissions. Off by default.
+  // https://docs.strapi.io/cms/features/strapi-mcp-server
+  mcp: {
+    enabled: env.bool('STRAPI_MCP_ENABLED', false),
+    connectTimeoutMs: env.int('STRAPI_MCP_CONNECT_TIMEOUT_MS', 5000),
+    requestTimeoutMs: env.int('STRAPI_MCP_REQUEST_TIMEOUT_MS', 60000),
+  },
 });

@@ -10,7 +10,8 @@ test('magic link sign-in with the link from Mailpit', async ({ page }) => {
   await page.goto('/auth/sign-in?method=magic-link')
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click()
-  await expect(page.getByRole('status')).toContainText(`If ${email} can sign in, a link is on its way`)
+  // The form's one status region (not the announcement bar's): exactly one holds the message.
+  await expect(page.getByRole('status').filter({ hasText: `If ${email} can sign in, a link is on its way` })).toBeVisible()
 
   const link = await linkFromMail(email, /\/auth\/magic-link\?token=/)
   await page.goto(link)

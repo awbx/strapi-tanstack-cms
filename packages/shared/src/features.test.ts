@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
-import { AUTH_FEATURES, FEATURES } from './features.ts';
+import { AUTH_FEATURES, FEATURES, WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 /** AUTH_FEATURES as a fresh process sees it with CMS_FEATURES_AUTH set to `value`. */
 const resolvedWith = (value: string | undefined) => {
@@ -42,3 +42,39 @@ describe('AUTH_FEATURES', () => {
     assert.deepEqual(features.oauth, []);
   });
 });
+
+// workflow-example:begin
+/** WORKFLOW_EXAMPLE_FEATURES as a fresh process sees it with both overrides. */
+const workflowWith = (auth: string | undefined, workflow: string | undefined) => {
+  const env = { ...process.env };
+  delete env.CMS_FEATURES_AUTH;
+  delete env.CMS_FEATURES_WORKFLOW_EXAMPLE;
+  if (auth !== undefined) env.CMS_FEATURES_AUTH = auth;
+  if (workflow !== undefined) env.CMS_FEATURES_WORKFLOW_EXAMPLE = workflow;
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `const m = await import(${module}); console.log(JSON.stringify(m.WORKFLOW_EXAMPLE_FEATURES))`],
+    { env, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as typeof WORKFLOW_EXAMPLE_FEATURES;
+};
+
+describe('WORKFLOW_EXAMPLE_FEATURES', () => {
+  it('follows FEATURES when unset', () => {
+    assert.equal(workflowWith(undefined, undefined).enabled, FEATURES.auth.enabled && FEATURES.workflowExample.enabled);
+  });
+
+  it('CMS_FEATURES_WORKFLOW_EXAMPLE=1 turns it on when auth is on', () => {
+    assert.equal(workflowWith('1', '1').enabled, true);
+  });
+
+  it('stays off without auth', () => {
+    assert.equal(workflowWith('0', '1').enabled, false);
+  });
+
+  it('CMS_FEATURES_WORKFLOW_EXAMPLE=0 turns it off', () => {
+    assert.equal(workflowWith('1', '0').enabled, false);
+  });
+});
+// workflow-example:end

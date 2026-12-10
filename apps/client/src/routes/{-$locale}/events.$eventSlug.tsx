@@ -1,0 +1,166 @@
+/**
+ * Event detail.
+ */
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, notFound } from '@tanstack/react-router'
+
+import { usePreview } from '@/lib/preview/queries'
+import { ArrowUpRight, CalendarDays, MapPin, Users } from 'lucide-react'
+import type * as React from 'react'
+
+import { BackLink } from '@/components/content/back-link'
+import { CategoryBadge } from '@/components/content/category-badge'
+import { CoverImage } from '@/components/content/cover-image'
+import { DateTile, formatTime, sameDay } from '@/components/content/date-tile'
+import { EventStatus, isPastEvent } from '@/components/content/event-card'
+import { Prose } from '@/components/content/prose'
+import { ContentContainer } from '@/components/layout/content-container'
+import { Button } from '@/components/ui/button'
+import { formatDate, formatDateTime } from '@/lib/utils/date'
+import { strapiMetadataToMeta } from '@/lib/utils/meta'
+
+import { FallbackNotice, useContentLang } from '@/components/i18n/fallback-notice'
+import { useLocale } from '@/lib/i18n/queries'
+import { localizedDocument } from '@/lib/i18n/routing'
+
+import { langOf } from '../-page'
+import { eventPath, eventQueries } from '../events/-queries'
+import { NotFoundPage } from '@/components/status/error-page'
+
+export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
+  loader: async ({ context, params }) => {
+    const event = (await context.queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug, langOf(context), context.preview))).data[0]
+    if (!event) throw notFound()
+    return { metadata: event.metadata, title: event.title, excerpt: event.excerpt, ...localizedDocument(event, eventPath, context) }
+  },
+  head: ({ loaderData }) => ({
+    meta: loaderData
+      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
+          defaultTitle: loaderData.title,
+          defaultDescription: loaderData.excerpt ?? undefined,
+        })
+      : [{ title: 'Event Not Found' }],
+    links: loaderData?.links,
+  }),
+  component: EventDetailPage,
+  notFoundComponent: () => (
+    <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/{-$locale}/events', label: 'All events' }} />
+  ),
+})
+
+function EventDetailPage() {
+  const { eventSlug } = Route.useParams()
+  const { locale, config } = useLocale()
+  const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
+  const lang = useContentLang(event)
+  if (!event) return null
+  const past = isPastEvent(event)
+
+  return (
+    <>
+    <FallbackNotice document={event} kind="event" />
+    <article lang={lang} className="pb-24">
+      <ContentContainer className="pt-12 sm:pt-16 lg:pt-24">
+        <BackLink to="/{-$locale}/events">All events</BackLink>
+        <header className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
+          <DateTile date={event.startDate} size="lg" muted={past} />
+          <div className="min-w-0 max-w-4xl">
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+              {event.category && <CategoryBadge>{event.category.name}</CategoryBadge>}
+              <EventStatus event={event} />
+            </div>
+            <h1 className="mt-4 text-4xl leading-[1.05] font-semibold sm:text-5xl lg:text-6xl">{event.title}</h1>
+            {event.excerpt && (
+              <p className="mt-5 max-w-2xl text-pretty text-xl leading-relaxed text-muted-foreground">{event.excerpt}</p>
+            )}
+          </div>
+        </header>
+
+        {event.coverImage && (
+          <CoverImage image={event.coverImage} title={event.title} eager className="mt-12 max-h-[34rem] sm:mt-16" />
+        )}
+
+        <div className="mt-12 grid gap-12 sm:mt-16 lg:grid-cols-12 lg:gap-16">
+          <aside className="lg:order-last lg:col-span-4">
+            <div className="rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
+              <h2 className="sr-only">Details</h2>
+              <dl className="grid gap-5 text-sm">
+                <Detail icon={CalendarDays} label="When">
+                  <EventWhen start={event.startDate} end={event.endDate} />
+                </Detail>
+                {event.location && (
+                  <Detail icon={MapPin} label="Where">
+                    {event.location}
+                  </Detail>
+                )}
+                {event.organizer && (
+                  <Detail icon={Users} label="Organised by">
+                    {event.organizer}
+                  </Detail>
+                )}
+              </dl>
+              {event.registrationUrl && !past && (
+                <Button asChild size="lg" className="mt-6 w-full">
+                  <a href={event.registrationUrl} target="_blank" rel="noopener noreferrer">
+                    Register
+                    <ArrowUpRight aria-hidden />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </Button>
+              )}
+            </div>
+          </aside>
+          <div className="lg:col-span-8">
+            {event.description ? (
+              <Prose source={event.description} />
+            ) : (
+              <p className="max-w-prose text-lg text-muted-foreground">The full programme will be announced here.</p>
+            )}
+          </div>
+        </div>
+      </ContentContainer>
+    </article>
+    </>
+  )
+}
+
+function Detail({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex gap-3">
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div>
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd className="mt-1 font-medium">{children}</dd>
+      </div>
+    </div>
+  )
+}
+
+/** One day: the date, then the hours. Several days: start and end, each with its time. */
+function EventWhen({ start, end }: { start: string; end?: string | null }) {
+  if (end && !sameDay(start, end)) {
+    return (
+      <>
+        <span className="block">From {formatDateTime(start)}</span>
+        <span className="block">to {formatDateTime(end)}</span>
+      </>
+    )
+  }
+  const startTime = formatTime(start)
+  return (
+    <>
+      <span className="block">{formatDate(start, 'long')}</span>
+      <span className="block text-muted-foreground">
+        {end ? `${startTime.replace(/ UTC$/, '')} to ${formatTime(end)}` : startTime}
+      </span>
+    </>
+  )
+}

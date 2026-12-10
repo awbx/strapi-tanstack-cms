@@ -1,7 +1,7 @@
 import type { Back, GetState, Jump, Next, SetState } from '@formity/react'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
-import { type ReactNode, useEffect, useImperativeHandle, useRef } from 'react'
-import type { DefaultValues, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
+import { type ReactNode, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import type { DefaultValues, FieldErrors, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
 import type { z } from 'zod'
 
 import { SuperForm } from '@/components/forms/super-form'
@@ -29,10 +29,22 @@ interface StepFormProps<T extends FieldValues, TValues extends object, TId exten
   isFirst?: boolean
   submitLabel?: string
   labels?: StepFooterLabels
-  /** Async gate after the schema passes, before the flow advances; false stays on the step. */
+  /** Async gate before validation (a confirmation, say); false stays on the step. */
   onBeforeSubmit?: () => Promise<boolean>
+  /**
+   * Async gate after the schema passes, before the flow advances: save a draft,
+   * check with the server. False stays on the step (set the errors on `form`).
+   */
+  onValid?: (values: T, form: UseFormReturn<T, object, T>) => Promise<boolean>
   /** A Skip control that advances with the step's defaults, bypassing validation. */
   skippable?: boolean
+  /**
+   * After the schema passes, before the flow moves: save the step (to the
+   * server, say). False stays on the step; put the reason on `form`.
+   */
+  onStepSubmit?: (values: T, form: UseFormReturn<T, object, T>) => Promise<boolean>
+  /** Field names as the error summary reads them (`{ firstName: 'First name' }`). */
+  fieldLabels?: Partial<Record<keyof T & string, string>>
   children: (form: UseFormReturn<T, object, T>) => ReactNode
 }
 
@@ -57,9 +69,20 @@ export function StepForm<T extends FieldValues, TValues extends object, TId exte
   submitLabel,
   labels,
   onBeforeSubmit,
+  onValid,
   skippable = false,
+  onStepSubmit,
+  fieldLabels,
   children,
 }: StepFormProps<T, TValues, TId>) {
+  // Announced to screen readers after a submit that did not pass (the first invalid field gets focus).
+  const [announcement, setAnnouncement] = useState('')
+  const announce = (errors: FieldErrors<T>) => {
+    const names = Object.keys(errors).filter((name) => name !== 'root')
+    const labels = names.map((name) => fieldLabels?.[name as keyof T & string] ?? name)
+    setAnnouncement(labels.length ? `Check ${labels.length === 1 ? 'this field' : 'these fields'}: ${labels.join(', ')}.` : '')
+  }
+
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
     resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
@@ -100,14 +123,27 @@ export function StepForm<T extends FieldValues, TValues extends object, TId exte
     <SuperForm
       form={form}
       onBeforeSubmit={onBeforeSubmit}
-      onSubmit={(values) => {
+      onError={announce}
+      onSubmit={async (values) => {
+        setAnnouncement('')
+        // Both names gate the same moment (after the schema passes, before the flow moves).
+        for (const gate of [onStepSubmit, onValid]) {
+          if (gate && !(await gate(values, form))) {
+            announce(form.formState.errors)
+            return
+          }
+        }
         if (edit && reviewId) jump(reviewId, values)
         else next(values)
       }}
     >
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       <StepLayout
         title={title}
         description={description}
+        focusOnMount={params.focusHeading?.current ?? false}
         footer={
           <StepFooter
             edit={edit}

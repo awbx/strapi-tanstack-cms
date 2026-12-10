@@ -1,0 +1,129 @@
+/**
+ * Events list: `?page=` and `?category=` (nuqs).
+ */
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+import { createSerializer, useQueryStates } from 'nuqs'
+import { useDeferredValue } from 'react'
+
+import { EventCard, isPastEvent, type EventSummary } from '@/components/content/event-card'
+import { ListEmpty, ListHeader } from '@/components/content/list-layout'
+import { ContentContainer } from '@/components/layout/content-container'
+import { CategoryFilter, ListPagination } from '@/components/lists/list-controls'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { searchValidator } from '@/lib/search'
+
+import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
+import { sharedPage } from '@/lib/i18n/routing'
+
+import { categoryQueries } from '../-queries'
+import { eventQueries, eventsSearch } from '../events/-queries'
+
+const serialize = createSerializer(eventsSearch)
+// Wrapped in an arrow below: passed directly, the generic call leaves the
+// route's search type as {} (inference inside createFileRoute's options).
+const validate = searchValidator(eventsSearch)
+
+export const Route = createFileRoute('/{-$locale}/events/')({
+  validateSearch: (search: Record<string, unknown>) => validate(search),
+  loaderDeps: ({ search }) => ({
+    page: search.page ?? eventsSearch.page.defaultValue,
+    category: search.category ?? null,
+  }),
+  loader: async ({ context, deps }) => {
+    const { queryClient, locale } = context
+    await Promise.all([
+      queryClient.ensureQueryData(eventQueries.list({ ...deps, locale })),
+      queryClient.ensureQueryData(categoryQueries.list(locale)),
+    ])
+    return sharedPage('/events', context)
+  },
+  head: ({ loaderData }) => ({
+    links: loaderData?.links,
+    meta: [{ title: 'Events' }, { name: 'description', content: 'Browse all upcoming events.' }],
+  }),
+  component: EventsPage,
+})
+
+function EventsPage() {
+  const [{ page, category }, setSearch] = useQueryStates(eventsSearch, { history: 'push' })
+  const { locale } = useLocale()
+  const localize = useLocalizeHref()
+  // Query with deferred params: React keeps the current list on screen while
+  // the next one loads, instead of suspending to the route's fallback.
+  const deferredPage = useDeferredValue(page)
+  const deferredCategory = useDeferredValue(category)
+  const stale = page !== deferredPage || category !== deferredCategory
+  const { data: events, meta } = useSuspenseQuery(
+    eventQueries.list({ page: deferredPage, category: deferredCategory, locale }),
+  ).data
+  const categories = useSuspenseQuery(categoryQueries.list(locale)).data.data
+
+  const categoryName = categories.find((c) => c.slug === deferredCategory)?.name
+  const upcoming = events.filter((event) => !isPastEvent(event))
+  const past = events.filter((event) => isPastEvent(event))
+
+  return (
+    <ContentContainer className="py-16 sm:py-24">
+      <ListHeader title="Events" description="Talks, meetups and workshops: meet the Acme team in person and online." />
+      <div className="mt-10 mb-12 border-b pb-6 sm:mt-14">
+        <CategoryFilter
+          categories={categories}
+          value={category}
+          hrefFor={(c) => localize(serialize('/events', { category: c }))}
+          onSelect={(c) => void setSearch({ category: c, page: null })}
+        />
+      </div>
+
+      <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
+        {events.length === 0 ? (
+          <ListEmpty
+            title={categoryName ? `No ${categoryName} events yet` : 'No events here yet'}
+            description="New events are announced here first. In the meantime, see everything on the calendar."
+          >
+            <Button asChild size="lg">
+              <a
+                href={localize(serialize('/events', {}))}
+                onClick={(event) => {
+                  event.preventDefault()
+                  void setSearch({ category: null, page: null })
+                }}
+              >
+                Show all events
+              </a>
+            </Button>
+          </ListEmpty>
+        ) : (
+          <div className="space-y-16">
+            {upcoming.length > 0 && <EventGroup title="Coming up" events={upcoming} hideTitle={past.length === 0} />}
+            {past.length > 0 && <EventGroup title="Past events" events={past} hideTitle={upcoming.length === 0} />}
+          </div>
+        )}
+
+        <ListPagination
+          page={deferredPage}
+          pageCount={meta.pagination.pageCount}
+          hrefFor={(p) => localize(serialize('/events', { page: p, category }))}
+          onSelect={(p) => void setSearch({ page: p }, { scroll: true })}
+        />
+      </div>
+    </ContentContainer>
+  )
+}
+
+/** A run of events; its heading only shows when the list has both runs. */
+function EventGroup({ title, events, hideTitle }: { title: string; events: EventSummary[]; hideTitle: boolean }) {
+  return (
+    <section aria-label={hideTitle ? title : undefined}>
+      {!hideTitle && <h2 className="mb-6 text-2xl font-semibold">{title}</h2>}
+      <ul className="grid gap-4">
+        {events.map((event) => (
+          <li key={event.slug ?? event.title}>
+            <EventCard event={event} headingLevel={hideTitle ? 'h2' : 'h3'} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

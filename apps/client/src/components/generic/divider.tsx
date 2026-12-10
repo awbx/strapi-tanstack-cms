@@ -6,9 +6,10 @@ import { cn } from '@/lib/utils'
 const dividerVariants = cva('relative', {
   variants: {
     dividerVariant: {
-      default: 'border-border',
-      muted: 'border-muted-foreground/20',
-      accent: 'border-accent',
+      // The separator is a 1px box, so its colour is a background.
+      default: 'bg-border',
+      muted: 'bg-muted-foreground/20',
+      accent: 'bg-primary/40',
     },
     spacing: {
       sm: 'my-4',
@@ -17,7 +18,7 @@ const dividerVariants = cva('relative', {
       xl: 'my-16',
     },
     withDot: {
-      true: 'before:absolute before:left-1/2 before:top-1/2 before:-translate-x-1/2 before:-translate-y-1/2 before:h-2 before:w-2 before:rounded-full before:bg-muted-foreground',
+      true: 'before:absolute before:left-1/2 before:top-1/2 before:-translate-x-1/2 before:-translate-y-1/2 before:size-1.5 before:rounded-full before:bg-primary',
       false: '',
     },
   },

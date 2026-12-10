@@ -12,36 +12,37 @@
 
 import * as React from 'react'
 import { Link as TanStackLink } from '@tanstack/react-router'
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isExternalUrl } from '@/lib/utils/url'
+import { buttonVariants } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { ButtonLinkData as LinksButtonLink } from '@/lib/strapi/types'
 
-const buttonLinkVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
-  {
-    variants: {
-      variant: {
-        primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        link: 'text-primary underline-offset-4 hover:underline',
-      },
-      size: {
-        sm: 'h-9 px-3 text-xs',
-        md: 'h-10 px-4 py-2',
-        lg: 'h-11 px-8 text-base',
-      },
+// The CMS button types and sizes, drawn by the UI Button's styles so a link
+// and a button of the same kind look the same.
+const buttonLinkVariants = cva('', {
+  variants: {
+    variant: {
+      primary: buttonVariants({ variant: 'default', size: null }),
+      secondary: buttonVariants({ variant: 'secondary', size: null }),
+      outline: buttonVariants({ variant: 'outline', size: null }),
+      ghost: buttonVariants({ variant: 'ghost', size: null }),
+      link: buttonVariants({ variant: 'link', size: null }),
     },
-    defaultVariants: {
-      variant: 'primary',
-      size: 'md',
+    size: {
+      sm: 'h-9 px-4',
+      md: 'h-10 px-5',
+      lg: 'h-12 px-7 text-base',
     },
-  }
-)
+  },
+  defaultVariants: {
+    variant: 'primary',
+    size: 'md',
+  },
+})
 
 export interface ButtonLinkProps
   extends LinksButtonLink,
@@ -73,6 +74,8 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
     },
     ref
   ) => {
+    // A site path from the CMS keeps the page's language (/pricing → /fr/pricing).
+    const localize = useLocalizeHref()
     if (!url) return null
 
     // Map Strapi button types to component variants
@@ -102,7 +105,7 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
     )
 
     const commonProps = {
-      className: cn(buttonLinkVariants({ variant, size, className })),
+      className: cn(buttonLinkVariants({ variant, size }), className),
       'aria-disabled': disabled || loading,
       onClick: disabled || loading ? (e: React.MouseEvent) => e.preventDefault() : undefined,
     }
@@ -127,7 +130,7 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
     return (
       <TanStackLink
         ref={ref as any}
-        to={url}
+        to={localize(url)}
         {...commonProps}
         {...props}
       >

@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
 # Pinned by digest for reproducible builds; bump tag and digest together.
-ARG NODE_IMAGE=node:22.23.2-alpine3.24@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+ARG NODE_IMAGE=node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75
 
 FROM ${NODE_IMAGE} AS base
-ARG PNPM_VERSION=12.3.4
+ARG PNPM_VERSION=12.28.0
 # pnpm >= 11 only reads `pnpm_config_*` env vars; the store dir matches the cache mount below.
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm/bin:$PATH" \
@@ -51,12 +51,14 @@ ARG SENTRY_PROJECT
 # End-to-end test builds only (docker-compose.e2e.yml): @cms/shared's auth
 # override, inlined into the bundle. Empty in production: FEATURES decides.
 ARG CMS_FEATURES_AUTH=
+ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
 COPY --from=pruner /app/out/full/ .
 # Source maps are uploaded (and deleted) by the build; never served.
 RUN --mount=type=secret,id=sentry_auth_token \
     printf 'VITE_STRAPI_URL="%s"\n' "$VITE_STRAPI_URL" > apps/client/.env \
   && APP_VERSION="$GIT_SHA" \
      CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
+     CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
      pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete

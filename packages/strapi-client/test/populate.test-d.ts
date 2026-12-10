@@ -182,6 +182,7 @@ describe("dynamic zones", () => {
         case "sections.lead-form":
         case "sections.articles-section":
         case "sections.events-section":
+        case "sections.contact-form":
           return section.__component;
         default:
           return assertNever(section);
@@ -199,6 +200,7 @@ describe("dynamic zones", () => {
         case "sections.pricing":
         case "sections.lead-form":
         case "sections.articles-section":
+        case "sections.contact-form":
           return section.__component;
         default:
           // @ts-expect-error sections.events-section is not rendered

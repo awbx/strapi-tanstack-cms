@@ -77,3 +77,23 @@ export function strapiMetadataToMeta(
 
   return meta
 }
+
+/**
+ * A browser tab title with the site's name: `Sign in | Acme`. The page's
+ * title alone when it already names the site (`About Acme`), the site's
+ * name alone when the page has none.
+ */
+export function withSiteName(title: string | undefined, siteName: string): string {
+  const page = title?.trim()
+  const site = siteName.trim()
+  if (!site) return page ?? ''
+  if (!page) return site
+  const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(page)) return page
+  return `${page} | ${site}`
+}
+
+/** The site's name from the global settings' title suffix (`| Acme` or `Acme`), with a fallback. */
+export function siteNameOf(metaTitleSuffix: string | null | undefined, fallback = 'Acme'): string {
+  return metaTitleSuffix?.replace(/^[\s|·•–—-]+/, '').trim() || fallback
+}

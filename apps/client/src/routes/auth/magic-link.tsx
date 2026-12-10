@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
 
+import { AuthHeader } from '@/components/auth/auth-page'
 import { ExchangeStatus, useExchangeOnce } from '@/components/auth/exchange-status'
 import { authClient } from '@/lib/auth/client'
 import { LINK_EMAIL_CALLBACK, requireFeature } from '@/lib/auth/features'
@@ -39,8 +40,12 @@ function MagicLinkPage() {
   const error = useExchangeOnce(exchange)
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{linking ? 'Adding your email' : 'Signing in'}</h1>
+    <div className="space-y-8">
+      <AuthHeader
+        eyebrow="Email link"
+        title={linking ? 'Adding your email' : 'Signing in'}
+        description={token && !error ? 'One moment while we check the link from your inbox.' : undefined}
+      />
       <ExchangeStatus
         error={token ? error : 'This link is incomplete. Ask for a new one.'}
         pendingText={linking ? 'Adding the email to your account…' : 'Checking your link…'}

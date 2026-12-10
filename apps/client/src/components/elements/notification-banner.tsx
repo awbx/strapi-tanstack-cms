@@ -11,64 +11,258 @@
  */
 
 import * as React from 'react'
-import { X } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Link as TanStackLink } from '@tanstack/react-router'
+
+import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
+import { isExternalUrl } from '@/lib/utils/url'
+import { bannerHash, visibleAnnouncements, writeBannerCookie } from '@/lib/banner-dismissal'
 import type { Entity } from '@cms/strapi-client'
+import { toRichTextDoc, type RichTextNode } from '@cms/shared/rich-text'
 
-type ElementsNotificationBanner = Entity<'elements.notification-banner'>
+export type Announcement = Entity<'elements.notification-banner'>
 
-export interface NotificationBannerProps extends ElementsNotificationBanner {
+export interface NotificationBannerProps {
+  /** Global's announcements; those without text are skipped. */
+  items?: readonly Announcement[] | null
+  /** Dismissed earlier (the cookie matches these announcements): nothing is rendered. */
+  dismissed?: boolean
   className?: string
   dismissible?: boolean
   onDismiss?: () => void
 }
 
+export type BannerPart = { text: string; url?: undefined } | { text: string; url: string }
+
+/**
+ * The banner text (Tiptap JSON, or Markdown not migrated yet) as plain runs
+ * and links, the only markup the banner shows. Rendered as React text, never
+ * as HTML: the CMS field is not trusted markup. Line breaks and paragraphs
+ * become spaces (the banner is one line).
+ */
+export function splitBannerText(text: string): BannerPart[] {
+  const parts: BannerPart[] = []
+  const push = (value: string, url?: string) => {
+    const last = parts[parts.length - 1]
+    if (last && last.url === url) last.text += value
+    else parts.push(url ? { text: value, url } : { text: value })
+  }
+  const walk = (nodes: RichTextNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === 'text') {
+        const href = node.marks?.find((mark) => mark.type === 'link')?.attrs?.href
+        // Only web, mail and site-relative links; anything else stays text.
+        const url = typeof href === 'string' && /^(https?:|mailto:|\/)/i.test(href) && !href.startsWith('//') ? href : undefined
+        push(node.text ?? '', url)
+      } else if (node.type === 'hardBreak') push(' ')
+      else {
+        if (parts.length && node.type !== 'listItem') push(' ')
+        walk(node.content)
+      }
+    }
+  }
+  walk(toRichTextDoc(text)?.content)
+  return parts
+    .map((part) => ({ ...part, text: part.text.replace(/\s+/g, ' ') }))
+    .map((part, i, all) => (i === all.length - 1 && !part.url ? { ...part, text: part.text.trimEnd() } : part))
+    .filter((part) => part.text)
+}
+
+/** Ticker speed, in pixels per second. */
+const SPEED = 40
+/* An estimate of one copy's width, so the server renders the final duration (no jump on hydration). */
+const CHAR_WIDTH = 7.2
+const ITEM_GAP = 56
+
+/** Seconds for one copy of the list to pass, about SPEED px/s. */
+export function marqueeDuration(items: readonly Announcement[]) {
+  const chars = items.reduce((sum, item) => sum + splitBannerText(item.text!).reduce((n, part) => n + part.text.length, 0), 0)
+  return Math.max(10, Math.round((chars * CHAR_WIDTH + items.length * ITEM_GAP) / SPEED))
+}
+
+// Strapi's types, on the navy bar: info is calm; warning and alert stand out.
+const tones = {
+  info: { dot: 'bg-secondary-foreground/40', text: 'text-secondary-foreground/85' },
+  warning: { dot: 'bg-accent dark:bg-accent-foreground', text: 'text-accent dark:text-accent-foreground' },
+  alert: { dot: 'bg-primary', text: 'font-semibold text-secondary-foreground' },
+} as const
+
+const toneOf = (type: string | null | undefined) => tones[type && type in tones ? (type as keyof typeof tones) : 'info']
+
+const focusRing =
+  'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary'
+
+function BannerLink({ text, url, tabIndex }: { text: string; url: string; tabIndex?: number }) {
+  const localize = useLocalizeHref()
+  const className = cn(
+    'inline-flex items-center gap-0.5 font-semibold text-secondary-foreground underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current',
+    focusRing,
+  )
+  if (isExternalUrl(url) || !url.startsWith('/')) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className={className} tabIndex={tabIndex}>
+        {text}
+        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+      </a>
+    )
+  }
+  return (
+    <TanStackLink to={localize(url)} className={className} tabIndex={tabIndex}>
+      {text}
+    </TanStackLink>
+  )
+}
+
+/** One announcement: a dot in its type's colour (the separator too), then its text. */
+function AnnouncementText({ item, copy, wrap }: { item: Announcement; copy?: boolean; wrap?: boolean }) {
+  const tone = toneOf(item.type)
+  return (
+    <span className={cn('inline-flex items-center gap-3', wrap ? 'whitespace-normal' : 'whitespace-nowrap', tone.text)}>
+      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', tone.dot)} />
+      <span>
+        {splitBannerText(item.text!).map((part, i) =>
+          part.url ? (
+            <React.Fragment key={i}>
+              {' '}
+              <BannerLink text={part.text} url={part.url} tabIndex={copy ? -1 : undefined} />
+            </React.Fragment>
+          ) : (
+            <React.Fragment key={i}>{part.text}</React.Fragment>
+          ),
+        )}
+      </span>
+    </span>
+  )
+}
+
+function AnnouncementList({ items, copy, listRef }: { items: readonly Announcement[]; copy?: boolean; listRef?: React.Ref<HTMLUListElement> }) {
+  return (
+    <ul ref={listRef} className="flex shrink-0 items-center gap-14 pr-14" aria-hidden={copy || undefined}>
+      {items.map((item, i) => (
+        <li key={item.id ?? i}>
+          <AnnouncementText item={item} copy={copy} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Reduced motion: one announcement at a time, with previous and next. */
+function AnnouncementStepper({ items, className }: { items: readonly Announcement[]; className?: string }) {
+  const [index, setIndex] = React.useState(0)
+  const step = (by: number) => setIndex((i) => (i + by + items.length) % items.length)
+  const button = cn(
+    focusRing,
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-secondary-foreground/70 transition-colors hover:bg-secondary-foreground/10 hover:text-secondary-foreground',
+  )
+  return (
+    <div className={cn('items-center justify-center gap-2 py-2', className)}>
+      {items.length > 1 && (
+        <button type="button" className={button} onClick={() => step(-1)} aria-label="Previous announcement">
+          <ChevronLeft className="size-4" aria-hidden="true" />
+        </button>
+      )}
+      <p className="min-w-0 text-center text-pretty" aria-live="polite">
+        <AnnouncementText item={items[index]} wrap />
+      </p>
+      {items.length > 1 && (
+        <button type="button" className={button} onClick={() => step(1)} aria-label="Next announcement">
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Whether the first item of `content` is wider than `frame`, kept up to date (the list may be the ticker's). */
+function useOverflows(frame: React.RefObject<HTMLElement | null>, content: React.RefObject<HTMLElement | null>, enabled: boolean) {
+  const [overflows, setOverflows] = React.useState(false)
+  React.useEffect(() => {
+    if (!enabled || !frame.current || !content.current) return
+    const measure = () => setOverflows(!!content.current && !!frame.current && (content.current.firstElementChild?.scrollWidth ?? 0) > frame.current.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame.current)
+    return () => observer.disconnect()
+  }, [frame, content, enabled])
+  return overflows
+}
+
 export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationBannerProps>(
-  ({ text, type, className, dismissible = true, onDismiss }, ref) => {
+  ({ items, dismissed = false, className, dismissible = true, onDismiss }, ref) => {
     const [isDismissed, setIsDismissed] = React.useState(false)
+    const shown = visibleAnnouncements(items)
+    const frame = React.useRef<HTMLDivElement>(null)
+    const single = React.useRef<HTMLUListElement>(null)
+    // Several announcements always move; a single one only when it does not fit.
+    const singleOverflows = useOverflows(frame, single, shown.length === 1)
+
+    if (dismissed || isDismissed || shown.length === 0) return null
 
     const handleDismiss = () => {
       setIsDismissed(true)
+      writeBannerCookie(bannerHash(shown))
       onDismiss?.()
     }
 
-    if (isDismissed || !text) return null
-
-    // Map Strapi types to Alert variants
-    const variantMap: Record<string, 'default' | 'destructive'> = {
-      alert: 'default',
-      info: 'default',
-      warning: 'default',
-      error: 'destructive',
-    }
-
-    const variant = type ? variantMap[type] || 'default' : 'default'
+    const moving = shown.length > 1 || singleOverflows
 
     return (
-      <Alert ref={ref} variant={variant} className={cn('rounded-none border-x-0', className)}>
-        <div className="flex items-center justify-between gap-4 max-w-7xl mx-auto">
-          <AlertDescription
-            className="flex-1 text-center text-sm"
-            dangerouslySetInnerHTML={{ __html: text }}
-          />
+      <div
+        ref={ref}
+        role="region"
+        aria-label="Announcements"
+        className={cn('bg-secondary text-sm text-secondary-foreground', className)}
+      >
+        <div className="mx-auto flex min-h-10 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <div
+            ref={frame}
+            className={cn(
+              'group/ticker relative min-w-0 flex-1 overflow-hidden',
+              // Soft edges where the ticker enters and leaves.
+              moving && '[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]',
+            )}
+          >
+            {moving ? (
+              <>
+                <div
+                  className="flex w-max animate-marquee py-2.5 group-focus-within/ticker:[animation-play-state:paused] group-hover/ticker:[animation-play-state:paused] motion-reduce:hidden"
+                  style={{ '--marquee-duration': `${marqueeDuration(shown)}s` } as React.CSSProperties}
+                >
+                  <AnnouncementList items={shown} listRef={shown.length === 1 ? single : undefined} />
+                  <AnnouncementList items={shown} copy />
+                </div>
+                <AnnouncementStepper items={shown} className="hidden motion-reduce:flex" />
+              </>
+            ) : (
+              <div className="flex justify-center py-2.5">
+                <ul ref={single} className="flex items-center">
+                  <li>
+                    <AnnouncementText item={shown[0]} />
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
 
           {dismissible && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6 shrink-0"
+            <button
+              type="button"
               onClick={handleDismiss}
-              aria-label="Dismiss notification"
+              aria-label="Dismiss announcements"
+              className={cn(
+                focusRing,
+                '-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-secondary-foreground/70 transition-colors hover:bg-secondary-foreground/10 hover:text-secondary-foreground',
+              )}
             >
-              <X className="h-4 w-4" />
-            </Button>
+              <X className="size-4" aria-hidden="true" />
+            </button>
           )}
         </div>
-      </Alert>
+      </div>
     )
-  }
+  },
 )
 
 NotificationBanner.displayName = 'NotificationBanner'

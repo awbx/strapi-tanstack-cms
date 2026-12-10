@@ -158,14 +158,15 @@ describe('BFF proxy: refresh', () => {
     expect(cookieValue(missing, ACCESS_COOKIE)).toBe(NEW)
   })
 
-  it('clears the cookies when the refresh is rejected', async () => {
+  it('clears the cookies when the refresh is rejected, and answers a read as a visitor', async () => {
     const { proxy, calls } = setup(strapi({ refreshStatus: 401 }))
-    const response = await proxy(browserRequest('users/me', { cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' } }))
+    const response = await proxy(browserRequest('articles', { cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' } }))
 
-    expect(response.status).toBe(401)
+    // A dead session never hides public content: the read is retried without a token.
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: { path: '/api/articles', auth: false } })
     expect(calls('/api/auth/refresh')).toHaveLength(1)
-    // No retry after a failed refresh.
-    expect(calls('/api/users/me')).toHaveLength(1)
+    expect(calls('/api/articles').map(([, init]) => bearer(init as RequestInit))).toEqual([`Bearer ${OLD}`, null])
     const cleared = setCookies(response)
     expect(cleared).toHaveLength(2)
     expect(cleared).toEqual(
@@ -173,11 +174,27 @@ describe('BFF proxy: refresh', () => {
     )
   })
 
-  it('clears the cookies when a rejected token has no refresh token', async () => {
+  it('clears the cookies when a rejected token has no refresh token, and answers a read as a visitor', async () => {
     const { proxy, calls } = setup(strapi())
-    const response = await proxy(browserRequest('users/me', { cookies: { [ACCESS_COOKIE]: OLD } }))
-    expect(response.status).toBe(401)
+    const response = await proxy(browserRequest('articles', { cookies: { [ACCESS_COOKIE]: OLD } }))
+    expect(response.status).toBe(200)
     expect(calls('/api/auth/refresh')).toHaveLength(0)
+    expect(calls('/api/articles')).toHaveLength(2)
+    expect(cookieValue(response, ACCESS_COOKIE)).toBe('')
+  })
+
+  it('never replays a write without the user when the session is over', async () => {
+    const { proxy, calls } = setup(strapi({ refreshStatus: 401 }))
+    const response = await proxy(
+      browserRequest('lead-form-submissions', {
+        method: 'POST',
+        body: '{}',
+        headers: { 'content-type': 'application/json' },
+        cookies: { [ACCESS_COOKIE]: OLD, [REFRESH_COOKIE]: 'r1' },
+      }),
+    )
+    expect(response.status).toBe(401)
+    expect(calls('/api/lead-form-submissions')).toHaveLength(1)
     expect(cookieValue(response, ACCESS_COOKIE)).toBe('')
   })
 
@@ -308,5 +325,53 @@ describe('BFF proxy: streamed bodies', () => {
     expect(received).toHaveLength(1)
     // The session is refreshed, so the client's retry goes through.
     expect(cookieValue(response, ACCESS_COOKIE)).toBe(NEW)
+  })
+})
+
+/* A real HTTP server streaming Server-Sent Events (the workflow example's live status). */
+describe('BFF proxy: event streams', () => {
+  let server: Server
+  let upstream: string
+  let closed = 0
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' })
+      res.write('event: status\ndata: {"status":"submitted"}\n\n')
+      // Stays open like a real stream; the next event comes later.
+      const timer = setTimeout(() => res.write('event: status\ndata: {"status":"in_review"}\n\n'), 200)
+      req.on('close', () => {
+        clearTimeout(timer)
+        closed += 1
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    upstream = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  })
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
+
+  it('passes events through as they come, untransformed, and closes upstream when the browser leaves', async () => {
+    const proxy = createStrapiProxy({ session: createStrapiSession({ upstream }) })
+    const browser = new AbortController()
+    const response = await proxy(
+      browserRequest('workflow-example/requests/abc/events', { cookies: { [ACCESS_COOKIE]: NEW }, signal: browser.signal }),
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toMatch(/^text\/event-stream/)
+    expect(response.headers.get('cache-control')).toContain('no-transform')
+    expect(response.headers.get('x-accel-buffering')).toBe('no')
+
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
+    // Read while the upstream response is still open: nothing waits for its end.
+    expect(decoder.decode((await reader.read()).value)).toContain('"submitted"')
+    let next = ''
+    while (!next.includes('in_review')) next += decoder.decode((await reader.read()).value)
+    expect(closed).toBe(0)
+
+    browser.abort()
+    await reader.cancel().catch(() => {})
+    await vi.waitFor(() => expect(closed).toBe(1))
   })
 })

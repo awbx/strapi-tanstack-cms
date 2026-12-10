@@ -1,0 +1,17 @@
+{
+  "name": "dashboard-stats",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Admin homepage widgets: inbox, content health and overview, events, publishing activity, users, media and system stats",
+  "exports": {
+    "./strapi-admin": {
+      "import": "./admin/src/index.ts"
+    }
+  },
+  "strapi": {
+    "name": "dashboard-stats",
+    "displayName": "Dashboard stats",
+    "description": "Homepage widgets with the project's key numbers",
+    "kind": "plugin"
+  }
+}

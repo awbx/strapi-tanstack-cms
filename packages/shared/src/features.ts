@@ -48,6 +48,16 @@ export const FEATURES = {
     /** Typed statements and roles (`@cms/shared/auth-access`), enforced by `plugin::auth-extras.can`. */
     accessControl: false,
   },
+  // workflow-example:begin
+  /**
+   * The example request approval workflow (the `workflow-example` Strapi
+   * plugin and the client's `features/workflow-example`). Needs `auth`.
+   * Remove it with `pnpm workflow-example:remove` (README, "Example workflow").
+   */
+  workflowExample: {
+    enabled: false,
+  },
+  // workflow-example:end
 } as const;
 
 /**
@@ -77,6 +87,26 @@ export function authFeaturesOverride(): boolean | undefined {
   return undefined;
 }
 
+// workflow-example:begin
+/**
+ * `CMS_FEATURES_WORKFLOW_EXAMPLE=1|0`: the example workflow on or off, like
+ * `CMS_FEATURES_AUTH` (same rules: Strapi at boot and admin build, the client
+ * at build). On in the E2E stack.
+ */
+export function workflowExampleOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_WORKFLOW_EXAMPLE;
+  } catch {
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+// workflow-example:end
+
 const override = authFeaturesOverride();
 const auth = {
   enabled: override ?? FEATURES.auth.enabled,
@@ -99,3 +129,13 @@ export const AUTH_FEATURES = {
   emailConfirmation: auth.enabled && FEATURES.auth.emailConfirmation,
   accessControl: auth.enabled && auth.accessControl,
 };
+
+// workflow-example:begin
+/**
+ * The example workflow, resolved: its switch (and override) and end-user auth,
+ * which it needs (requests belong to signed-in users).
+ */
+export const WORKFLOW_EXAMPLE_FEATURES = {
+  enabled: AUTH_FEATURES.enabled && (workflowExampleOverride() ?? FEATURES.workflowExample.enabled),
+};
+// workflow-example:end

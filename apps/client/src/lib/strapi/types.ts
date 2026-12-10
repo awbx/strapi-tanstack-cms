@@ -5,7 +5,9 @@
  * no longer populated, is a compile error where it is read.
  */
 import type { Entity } from '@cms/strapi-client'
-import type { globalPopulate, pagePopulate } from '@cms/strapi-client/presets'
+import type { globalPopulate } from '@cms/strapi-client/presets'
+
+import type { pageDocumentPopulate } from './documents'
 
 /** An upload file as any populate returns it (the fields `<Image>` reads). */
 export type Media = Pick<
@@ -13,8 +15,8 @@ export type Media = Pick<
   'url' | 'alternativeText' | 'caption' | 'width' | 'height' | 'formats' | 'mime'
 >
 
-/** A page with the `pagePopulate` preset (the `/` and `/$slug` queries). */
-export type Page = Entity<'api::page.page', { populate: typeof pagePopulate }>
+/** A page with the `pagePopulate` preset and its language versions (the `/` and `/$slug` queries). */
+export type Page = Entity<'api::page.page', { populate: typeof pageDocumentPopulate }>
 
 /** A `contentSections` entry: discriminated union on `__component`. */
 export type Section = Page['contentSections'][number]

@@ -35,6 +35,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/articles/{slug}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["article/get/articles_by_slug_related"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -62,6 +78,22 @@ export interface paths {
         put: operations["category/put/categories_by_id"];
         post?: never;
         delete: operations["category/delete/categories_by_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["contact-message/post/contact"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -835,6 +867,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["auth-extras/put/auth_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests"];
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests_by_documentId"];
+        put: operations["workflow-example/put/workflow_example_requests_by_documentId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests_by_documentId_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflow-example/post/workflow_example_requests_by_documentId_comments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/requests/{documentId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_requests_by_documentId_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_sites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_equipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-example/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow-example/get/workflow_example_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/navigation/render/{idOrSlug}": {
         parameters: {
             query?: never;
@@ -955,7 +1131,7 @@ export interface components {
             slug?: string;
             /** @description A text field */
             excerpt?: string;
-            /** @description A richtext field */
+            /** @description A text field */
             content?: string;
             /** @description A string field */
             author?: string;
@@ -973,6 +1149,8 @@ export interface components {
             coverImage?: components["schemas"]["PluginUploadFileDocument"];
             /** @description A relational field */
             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+            /** @description A relational field */
+            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
             /** @description A component field */
             metadata?: components["schemas"]["MetaMetadataEntry"];
             /** @description A relational field */
@@ -988,7 +1166,7 @@ export interface components {
             slug?: string;
             /** @description A text field */
             excerpt?: string;
-            /** @description A richtext field */
+            /** @description A text field */
             description?: string;
             /** @description A datetime field */
             startDate: string;
@@ -1054,7 +1232,7 @@ export interface components {
             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
         };
         ElementsNotificationBannerEntry: {
-            /** @description A richtext field */
+            /** @description A text field */
             text?: string;
             /**
              * @description An enum field
@@ -1130,7 +1308,7 @@ export interface components {
             /** @description A media field */
             favicon?: components["schemas"]["PluginUploadFileDocument"];
             /** @description A component field */
-            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
             /** @description A component field */
             navbar?: components["schemas"]["LayoutNavbarEntry"];
             /** @description A component field */
@@ -1209,7 +1387,7 @@ export interface operations {
                 } | {
                     [key: string]: "asc" | "desc";
                 }[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1238,7 +1416,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1256,6 +1434,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1316,7 +1496,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1336,7 +1516,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         content?: string;
                         /** @description A string field */
                         author?: string;
@@ -1350,6 +1530,8 @@ export interface operations {
                         coverImage?: unknown;
                         /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        relatedArticles?: string[];
                         /** @description A component field */
                         metadata?: unknown;
                     };
@@ -1357,8 +1539,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1374,7 +1556,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1392,6 +1574,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1452,7 +1636,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -1491,7 +1675,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1509,6 +1693,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1569,7 +1755,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1591,7 +1777,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         content?: string;
                         /** @description A string field */
                         author?: string;
@@ -1605,6 +1791,8 @@ export interface operations {
                         coverImage?: unknown;
                         /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        relatedArticles?: string[];
                         /** @description A component field */
                         metadata?: unknown;
                     };
@@ -1629,7 +1817,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             content?: string;
                             /** @description A string field */
                             author?: string;
@@ -1647,6 +1835,8 @@ export interface operations {
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
                             metadata?: components["schemas"]["MetaMetadataEntry"];
                             /** @description A relational field */
@@ -1707,7 +1897,7 @@ export interface operations {
         parameters: {
             query?: {
                 fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "metadata" | "localizations") | ("coverImage" | "category" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -1724,6 +1914,74 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "article/get/articles_by_slug_related": {
+        parameters: {
+            query?: {
+                locale?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description OK */
             200: {
                 headers: {
@@ -1732,39 +1990,30 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @description The document ID */
+                            id: number;
                             documentId: string;
-                            id: string | number;
-                            /** @description A string field */
                             title: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            excerpt?: string;
-                            /** @description A richtext field */
-                            content?: string;
-                            /** @description A string field */
-                            author?: string;
-                            /** @description An integer field */
-                            readingTime?: number;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A media field */
-                            coverImage?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A relational field */
-                            category?: components["schemas"]["ApiCategoryCategoryDocument"];
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
-                        };
-                        meta: Record<string, never>;
+                            slug: string | null;
+                            excerpt: string | null;
+                            author: string | null;
+                            readingTime: number | null;
+                            publishedAt: string | null;
+                            locale: string | null;
+                            coverImage: {
+                                id: number;
+                                documentId: string;
+                                url: string;
+                                alternativeText: string | null;
+                                width: number | null;
+                                height: number | null;
+                            } | null;
+                            category: {
+                                id: number;
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            } | null;
+                        }[];
                     };
                 };
             };
@@ -1959,8 +2208,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2285,6 +2534,87 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "contact-message/post/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: email */
+                    email: string;
+                    company?: string;
+                    subject?: string;
+                    message: string;
+                    /** @constant */
+                    consent: true;
+                    website?: string;
+                    elapsedMs?: number;
+                    pagePath?: string;
+                    pageLocale?: string;
+                    turnstileToken?: string;
+                };
+            };
+        };
+        responses: {
             /** @description OK */
             200: {
                 headers: {
@@ -2293,31 +2623,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            name: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            description?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A relational field */
-                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
-                            /** @description A relational field */
-                            events?: components["schemas"]["ApiEventEventDocument"][];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
+                            /** @constant */
+                            ok: true;
                         };
-                        meta: Record<string, never>;
                     };
                 };
             };
@@ -2415,7 +2723,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2530,7 +2838,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         description?: string;
                         /** @description A datetime field */
                         startDate: string;
@@ -2568,8 +2876,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2585,7 +2893,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2719,7 +3027,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -2836,7 +3144,7 @@ export interface operations {
                         slug?: string;
                         /** @description A text field */
                         excerpt?: string;
-                        /** @description A richtext field */
+                        /** @description A text field */
                         description?: string;
                         /** @description A datetime field */
                         startDate?: string;
@@ -2891,7 +3199,7 @@ export interface operations {
                             slug?: string;
                             /** @description A text field */
                             excerpt?: string;
-                            /** @description A richtext field */
+                            /** @description A text field */
                             description?: string;
                             /** @description A datetime field */
                             startDate: string;
@@ -3003,66 +3311,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            title: string;
-                            /** @description A UID field */
-                            slug?: string;
-                            /** @description A text field */
-                            excerpt?: string;
-                            /** @description A richtext field */
-                            description?: string;
-                            /** @description A datetime field */
-                            startDate: string;
-                            /** @description A datetime field */
-                            endDate?: string;
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A string field */
-                            registrationUrl?: string;
-                            /**
-                             * @description A boolean field
-                             * @default false
-                             */
-                            isFeatured: boolean | null;
-                            /**
-                             * @description An enum field
-                             * @default upcoming
-                             * @enum {string}
-                             */
-                            eventStatus: "upcoming" | "ongoing" | "past" | "cancelled";
-                            /** @description A string field */
-                            organizer?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A media field */
-                            coverImage?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A relational field */
-                            category?: components["schemas"]["ApiCategoryCategoryDocument"];
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiEventEventDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -3153,7 +3407,7 @@ export interface operations {
                             /** @description A media field */
                             favicon?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
                             /** @description A component field */
                             navbar?: components["schemas"]["LayoutNavbarEntry"];
                             /** @description A component field */
@@ -3238,7 +3492,7 @@ export interface operations {
                         /** @description A media field */
                         favicon?: unknown;
                         /** @description A component field */
-                        notificationBanner?: unknown;
+                        notificationBanner?: unknown[];
                         /** @description A component field */
                         navbar?: unknown;
                         /** @description A component field */
@@ -3274,7 +3528,7 @@ export interface operations {
                             /** @description A media field */
                             favicon?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
+                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"][];
                             /** @description A component field */
                             navbar?: components["schemas"]["LayoutNavbarEntry"];
                             /** @description A component field */
@@ -3346,43 +3600,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            metaTitleSuffix: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A component field */
-                            metadata?: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A media field */
-                            favicon?: components["schemas"]["PluginUploadFileDocument"];
-                            /** @description A component field */
-                            notificationBanner?: components["schemas"]["ElementsNotificationBannerEntry"];
-                            /** @description A component field */
-                            navbar?: components["schemas"]["LayoutNavbarEntry"];
-                            /** @description A component field */
-                            footer?: components["schemas"]["LayoutFooterEntry"];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiGlobalGlobalDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -3565,8 +3788,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3870,36 +4093,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            status?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -4094,8 +4293,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4421,39 +4620,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            shortName?: string;
-                            /** @description A string field */
-                            slug?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                            /** @description A string field */
-                            locale?: string;
-                            /** @description A component field */
-                            metadata: components["schemas"]["MetaMetadataEntry"];
-                            /** @description A dynamic zone field */
-                            contentSections?: unknown[];
-                            /** @description A relational field */
-                            readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -4504,8 +4676,8 @@ export interface operations {
     };
     "content-type-builder/get/content_type_builder_content_types": {
         parameters: {
-            query: {
-                kind: "collectionType" | "singleType";
+            query?: {
+                kind?: "collectionType" | "singleType";
             };
             header?: never;
             path?: never;
@@ -5198,13 +5370,103 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    from?: string;
-                    to: string;
-                    cc?: string;
-                    bcc?: string;
-                    replyTo?: string;
-                    subject: string;
-                    text: string;
+                    from?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    });
+                    to: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    cc?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    bcc?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    replyTo?: string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | (string | ({
+                        name?: string;
+                        address: string;
+                    } & {
+                        [key: string]: unknown;
+                    }) | ({
+                        name?: string;
+                        email: string;
+                    } & {
+                        [key: string]: unknown;
+                    }))[];
+                    subject?: string;
+                    text?: string;
                     html?: string;
                 } & {
                     [key: string]: unknown;
@@ -7261,8 +7523,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7900,8 +8162,8 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    description?: string;
-                    type: string;
+                    description?: string | null;
+                    type?: string;
                     permissions?: {
                         [key: string]: unknown;
                     };
@@ -7980,7 +8242,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    description?: string;
+                    description?: string | null;
                     type?: string;
                     permissions?: {
                         [key: string]: unknown;
@@ -8736,6 +8998,15 @@ export interface operations {
                             createdAt: string;
                             updatedAt: string;
                             publishedAt?: string | null;
+                            firstName?: string | null;
+                            lastName?: string | null;
+                            jobTitle?: string | null;
+                            company?: string | null;
+                            teamSize?: ("solo" | "small" | "medium" | "large" | "enterprise") | null;
+                            language?: ("en" | "fr" | "uk") | null;
+                            newsletter?: boolean | null;
+                            interests?: string[] | null;
+                            profileCompletedAt?: string | null;
                             role: {
                                 type: string;
                                 name: string;
@@ -8814,6 +9085,1207 @@ export interface operations {
                             phone?: string | null;
                             verifiedAt?: string | null;
                             createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "auth-extras/put/auth_profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    firstName?: string;
+                    lastName?: string;
+                    username?: string;
+                    jobTitle?: string | null;
+                    company?: string | null;
+                    teamSize?: (("solo" | "small" | "medium" | "large" | "enterprise") | "") | null;
+                    /** @enum {string} */
+                    language?: "en" | "fr" | "uk";
+                    newsletter?: boolean;
+                    interests?: ("technology" | "business" | "community")[];
+                    complete?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user: {
+                            id: number;
+                            documentId: string;
+                            username: string;
+                            email: string;
+                            provider: string;
+                            confirmed: boolean;
+                            blocked: boolean;
+                            phoneNumber?: string | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            publishedAt?: string | null;
+                            firstName?: string | null;
+                            lastName?: string | null;
+                            jobTitle?: string | null;
+                            company?: string | null;
+                            teamSize?: ("solo" | "small" | "medium" | "large" | "enterprise") | null;
+                            language?: ("en" | "fr" | "uk") | null;
+                            newsletter?: boolean | null;
+                            interests?: string[] | null;
+                            profileCompletedAt?: string | null;
+                            role: {
+                                type: string;
+                                name: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @enum {string} */
+                        kind: "room" | "equipment" | "event";
+                        title?: string;
+                        description?: string;
+                        tags?: string[];
+                        neededOn?: string;
+                        location?: string | null;
+                        items?: {
+                            equipment: string;
+                            quantity: number;
+                            note?: string;
+                        }[];
+                        contactName?: string;
+                        /** Format: email */
+                        contactEmail?: string;
+                        contactPhone?: string;
+                        watchers?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests_by_documentId": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/put/workflow_example_requests_by_documentId": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @enum {string} */
+                        kind?: "room" | "equipment" | "event";
+                        title?: string;
+                        description?: string;
+                        tags?: string[];
+                        neededOn?: string;
+                        location?: string | null;
+                        items?: {
+                            equipment: string;
+                            quantity: number;
+                            note?: string;
+                        }[];
+                        contactName?: string;
+                        /** Format: email */
+                        contactEmail?: string;
+                        contactPhone?: string;
+                        watchers?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests_by_documentId_submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            /** @enum {string} */
+                            kind: "room" | "equipment" | "event";
+                            title: string;
+                            description: string | null;
+                            neededOn: string | null;
+                            location: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                                site: {
+                                    documentId: string;
+                                    name: string;
+                                } | null;
+                            } | null;
+                            items: {
+                                equipment: {
+                                    documentId: string;
+                                    name: string;
+                                    sku: string;
+                                } | null;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            contactName: string | null;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            tags: {
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
+                            watchers: {
+                                name: string;
+                                email?: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                            lastNote: string | null;
+                            history: {
+                                /** @enum {string} */
+                                from: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                /** @enum {string} */
+                                to: "draft" | "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+                                at: string;
+                                /** @enum {string} */
+                                by: "user" | "staff";
+                                note?: string;
+                            }[];
+                            reviewer: {
+                                name: string;
+                            } | null;
+                            comments: {
+                                documentId: string;
+                                body: string;
+                                /** @enum {string} */
+                                authorType: "user" | "staff";
+                                authorName: string;
+                                mine: boolean;
+                                createdAt: string;
+                            }[];
+                            /** @enum {string} */
+                            access: "owner" | "watcher";
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/post/workflow_example_requests_by_documentId_comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        body: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            body: string;
+                            /** @enum {string} */
+                            authorType: "user" | "staff";
+                            authorName: string;
+                            mine: boolean;
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_requests_by_documentId_events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            address: string | null;
+                            locations: {
+                                documentId: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "room" | "storage" | "venue";
+                                capacity: number | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            sku: string;
+                            stock: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "workflow-example/get/workflow_example_tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            documentId: string;
+                            name: string;
+                            slug: string | null;
                         }[];
                     };
                 };

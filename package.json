@@ -5,9 +5,11 @@
   "description": "Type-safe CMS with Strapi and TanStack Start",
   "scripts": {
     "dev": "NODE_ENV=development turbo run dev",
+    "dev:serve": "bash scripts/dev.sh",
     "cms-sync": "pnpm -F @cms/sync-tool run cli",
     "cms-types": "turbo run build --filter=@cms/shared --filter=@cms/strapi-schemas --output-logs=errors-only && pnpm -F @cms/sync-tool run cms-types",
     "cms-types:check": "bash scripts/cms-types-check.sh",
+    "workflow-example:remove": "bash scripts/remove-workflow-example.sh",
     "build": "NODE_ENV=production turbo run build",
     "test": "turbo run test",
     "e2e": "bash scripts/e2e.sh",
@@ -22,7 +24,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "turbo": "^2.10.12"
+    "turbo": "^2.11.14"
   },
-  "packageManager": "pnpm@12.3.4"
+  "packageManager": "pnpm@12.28.0"
 }

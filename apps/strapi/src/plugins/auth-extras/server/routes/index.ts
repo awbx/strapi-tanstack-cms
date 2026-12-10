@@ -7,7 +7,7 @@
  * `register()` drops the routes of disabled methods, and the dev OTP route
  * outside its env gate. Access goes through users-permissions permissions,
  * granted at bootstrap (send/verify: public and every role; link,
- * identities and me: every role but public).
+ * identities, me and profile: every role but public).
  */
 import {
   authIdentitiesResponseSchema,
@@ -20,9 +20,10 @@ import {
   phoneLinkSchema,
   phoneSendOtpSchema,
   phoneVerifySchema,
+  profileUpdateSchema,
 } from '@cms/strapi-schemas/auth';
 
-export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'devOtp';
+export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'profile' | 'devOtp';
 
 const json = (schema: unknown) => ({ 'application/json': schema });
 
@@ -107,6 +108,18 @@ export const routes = [
     handler: 'auth.listIdentities',
     config: { prefix: '' },
     response: authIdentitiesResponseSchema,
+  },
+  {
+    // The signed-in user's own profile fields (whitelisted, strict); answers
+    // with the session user, like /auth/me.
+    group: 'profile',
+    public: false,
+    method: 'PUT',
+    path: '/auth/profile',
+    handler: 'auth.updateProfile',
+    config: { prefix: '' },
+    request: { body: json(profileUpdateSchema) },
+    response: authMeResponseSchema,
   },
   {
     // Dev/E2E only: never registered in production (see register()).

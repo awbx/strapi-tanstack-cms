@@ -2,18 +2,27 @@
   "name": "@cms/strapi-schemas",
   "version": "0.0.0",
   "private": true,
-  "description": "zod schemas for Strapi: generated content types and hand-written auth routes",
+  "description": "zod schemas for Strapi: generated content types and hand-written articles, auth, contact and workflow-example routes",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
   "typesVersions": {
     "*": {
+      "articles": [
+        "./dist/esm/articles/index.d.ts"
+      ],
       "auth": [
         "./dist/esm/auth/index.d.ts"
       ],
+      "contact": [
+        "./dist/esm/contact/index.d.ts"
+      ],
       "generated": [
         "./dist/esm/generated/index.d.ts"
+      ],
+      "workflow-example": [
+        "./dist/esm/workflow-example/index.d.ts"
       ]
     }
   },
@@ -23,15 +32,30 @@
       "import": "./dist/esm/index.js",
       "require": "./dist/cjs/index.js"
     },
+    "./articles": {
+      "types": "./dist/esm/articles/index.d.ts",
+      "import": "./dist/esm/articles/index.js",
+      "require": "./dist/cjs/articles/index.js"
+    },
     "./auth": {
       "types": "./dist/esm/auth/index.d.ts",
       "import": "./dist/esm/auth/index.js",
       "require": "./dist/cjs/auth/index.js"
     },
+    "./contact": {
+      "types": "./dist/esm/contact/index.d.ts",
+      "import": "./dist/esm/contact/index.js",
+      "require": "./dist/cjs/contact/index.js"
+    },
     "./generated": {
       "types": "./dist/esm/generated/index.d.ts",
       "import": "./dist/esm/generated/index.js",
       "require": "./dist/cjs/generated/index.js"
+    },
+    "./workflow-example": {
+      "types": "./dist/esm/workflow-example/index.d.ts",
+      "import": "./dist/esm/workflow-example/index.js",
+      "require": "./dist/cjs/workflow-example/index.js"
     },
     "./package.json": "./package.json"
   },

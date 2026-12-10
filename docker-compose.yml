@@ -21,7 +21,7 @@ x-service: &service
 services:
   db:
     <<: *service
-    image: postgres:17.11-trixie@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
+    image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     environment:
       POSTGRES_USER: ${DATABASE_USERNAME:?set DATABASE_USERNAME in .env}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
@@ -69,6 +69,7 @@ services:
       API_TOKEN_SALT: ${API_TOKEN_SALT:?set API_TOKEN_SALT in .env}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?set ADMIN_JWT_SECRET in .env}
       TRANSFER_TOKEN_SALT: ${TRANSFER_TOKEN_SALT:?set TRANSFER_TOKEN_SALT in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_CLIENT: postgres
       DATABASE_HOST: db
@@ -77,6 +78,11 @@ services:
       DATABASE_USERNAME: ${DATABASE_USERNAME:?set DATABASE_USERNAME in .env}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
       DATABASE_SSL: "false"
+      # Contact form (README "Contact form"); the rest (CONTACT_RATE_LIMIT_*,
+      # CONTACT_IP_SALT...) can be set in .env too.
+      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-}
+      CONTACT_SEND_ACK: ${CONTACT_SEND_ACK:-false}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     volumes:
       - uploads:/app/apps/strapi/public/uploads
     networks:
@@ -110,6 +116,12 @@ services:
       PORT: "3000"
       # SSR talks to Strapi directly over the Docker network (no proxy, no prefix).
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Preview (optional): the secret Strapi signs preview links with, and a
+      # read-only Strapi API token for drafts. Server-side only.
+      PREVIEW_SECRET: ${PREVIEW_SECRET:-}
+      STRAPI_PREVIEW_TOKEN: ${STRAPI_PREVIEW_TOKEN:-}
+      # Contact form: Cloudflare Turnstile site key (optional, with Strapi's secret).
+      PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
     networks:
       - frontend
     read_only: true
@@ -125,7 +137,8 @@ services:
 
   # Development only (`docker compose --profile dev up`): catches every email
   # Strapi sends (magic links, confirmations, resets). Web UI and API on
-  # http://127.0.0.1:8025; set SMTP_HOST=mailpit, SMTP_PORT=1025 in .env.
+  # http://127.0.0.1:8025/mails/ (and http://dev.test/mails/ through
+  # `pnpm dev:serve`); set SMTP_HOST=mailpit, SMTP_PORT=1025 in .env.
   # Local (non-Docker) Strapi: SMTP_HOST=localhost (port 1025 published too).
   mailpit:
     <<: *service
@@ -138,6 +151,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
       MP_MAX_MESSAGES: "500"
+      # Under /mails/, as the dev gateway (nginx.dev.conf) serves it.
+      MP_WEBROOT: mails
     networks:
       - frontend
     deploy:
@@ -147,7 +162,7 @@ services:
 
   proxy:
     <<: *service
-    image: nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:442753882674b49ae2c1de83ed67896131c0777f56df5005e356e62bc3f7e7ce
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     # Defaults to loopback: put a TLS-terminating host proxy in front of it.
     # Set PROXY_BIND_ADDRESS=0.0.0.0 only when this container is the public edge.
     ports:

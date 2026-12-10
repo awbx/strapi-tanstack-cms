@@ -51,13 +51,14 @@ pnpm cms-sync scaffold category --form
 
 Writes new files only: a file that exists is skipped (and reported), never overwritten.
 `--dry-run` prints the files it would create. The output follows the hand-written
-`routes/articles*` and `routes/events*` (the reference; a test compares them):
+`routes/articles/-queries.ts`, `routes/{-$locale}/articles.*` and the events ones (the reference; a test compares
+them). The routes go under `routes/{-$locale}/`, the optional language prefix (`/articles`, `/fr/articles`):
 
 | Content type | Files (under `apps/client/src`) |
 |---|---|
-| Collection type with a uid (or `slug`) field | `routes/<plural>/-queries.ts`, `routes/<plural>.index.tsx`, `routes/<plural>.$<name>Slug.tsx` |
-| Collection type without one | the same, with `routes/<plural>.$<name>Id.tsx` (by `documentId`) |
-| Single type | `routes/<name>/-queries.ts` (`<name>Queries.get()`), `routes/<name>.tsx` |
+| Collection type with a uid (or `slug`) field | `routes/<plural>/-queries.ts`, `routes/{-$locale}/<plural>.index.tsx`, `routes/{-$locale}/<plural>.$<name>Slug.tsx` |
+| Collection type without one | the same, with `routes/{-$locale}/<plural>.$<name>Id.tsx` (by `documentId`) |
+| Single type | `routes/<name>/-queries.ts` (`<name>Queries.get()`), `routes/{-$locale}/<name>.tsx` |
 | `--form` | `components/forms/<name>-form.tsx` |
 
 - **`-queries.ts`**: `<PLURAL>_PAGE_SIZE`, the list's URL state as nuqs parsers (`<plural>Search`: `page`, plus one
@@ -65,7 +66,17 @@ Writes new files only: a file that exists is skipped (and reported), never overw
   `<name>Queries` on `$api.queryOptions`: `list` asks only card fields (scalars, no rich text; `publishedAt` with
   draft & publish), populates the cover and the relations' label and slug, filters on the relation slugs;
   `bySlug` (or `byId`) uses the `<name>Populate` preset; `<relation>Options` lists a relation's labels and slugs
-  for the filter.
+  for the filter; `<name>Path(slug)`, the detail's unprefixed path. A localized type (i18n on) queries in the page's
+  language: `list({ ..., locale })`, `bySlug(slug, { locale, defaultLocale })` through `withLocaleFallback` (the
+  default locale's version when it has none) with its `localizations` (the language switch, hreflang), the single
+  type's `get({ locale, defaultLocale })`; the routes read the language from the root context (`langOf(context)`,
+  `useLocale()`), the list returns `sharedPage()`'s links and the detail `localizedDocument()`'s, and links go
+  through `useLocalizeHref()`. For a type the client already wires into preview mode (in `PreviewKind`,
+  `lib/preview/preview.ts`, and `documentQueries`, `lib/strapi/documents.ts`: page, article, event), `bySlug(slug,
+  { locale, defaultLocale }, preview)` runs the shared `documentQueries.<name>(slug, locale)` (which carries the
+  preset) through `inPreview`, and the detail route passes the root context's `preview` (loader) and `usePreview()`
+  (component) and shows the `FallbackNotice`, like the hand-written routes. Wiring a new type into preview edits those shared files and Strapi's `PREVIEW_PATHS`, which the scaffold
+  never does.
 - **List route**: `validateSearch` through `searchValidator`, `loaderDeps`, loader `ensureQueryData`, component
   `useQueryStates` + `useSuspenseQuery`, `CategoryFilter` per relation filter and `ListPagination` with real links.
 - **Detail route**: loader `ensureQueryData`, `notFound()` when empty (a Strapi 404 for `byId` and single types),
