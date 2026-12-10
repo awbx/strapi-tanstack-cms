@@ -1,16 +1,16 @@
 {
   "global": {
     "locale": "fr",
-    "metaTitleSuffix": "Strapi Corporate",
+    "metaTitleSuffix": "Acme",
     "metadata": {
-      "metaTitle": "Strapi starter for Corporate Sites",
-      "metaDescription": "Créer votre site corporate avec Strapi",
+      "metaTitle": "Acme | Des logiciels soignés pour les équipes",
+      "metaDescription": "Acme conçoit des logiciels sereins et bien faits pour aider les équipes à planifier, publier et avancer ensemble.",
       "twitterCardType": "summary",
-      "twitterUsername": "strapijs",
+      "twitterUsername": "acme",
       "shareImage": null
     },
     "notificationBanner": {
-      "text": "Cette page a été crée avec le Strapi starter pour les sites Corporate.\n [Voir les autres starters Strapi](https://strapi.io/starters)",
+      "text": "Nouveau : les événements Acme sont en ligne. Retrouvez-nous lors d’une rencontre près de chez vous ce printemps.",
       "type": "info"
     },
     "navbar": {
@@ -18,12 +18,12 @@
         {
           "url": "/pricing",
           "newTab": false,
-          "text": "tarifs"
+          "text": "Tarifs"
         },
         {
           "url": "/contact",
           "newTab": false,
-          "text": "nous contacter"
+          "text": "Contact"
         }
       ],
       "button": {
@@ -35,15 +35,15 @@
       "logo": null
     },
     "footer": {
-      "smallText": "© Copyright Mon Entreprise™",
+      "smallText": "© Acme, Inc. Tous droits réservés.",
       "columns": [
         {
           "title": "Produit",
           "links": [
             {
-              "url": "#",
+              "url": "/pricing",
               "newTab": false,
-              "text": "Fonctionnalités"
+              "text": "Tarifs"
             },
             {
               "url": "/auth/sign-up",
@@ -53,17 +53,17 @@
           ]
         },
         {
-          "title": "Légal",
+          "title": "Ressources",
           "links": [
             {
-              "url": "#",
+              "url": "/articles",
               "newTab": false,
-              "text": "Confidentialité"
+              "text": "Articles"
             },
             {
-              "url": "#",
+              "url": "/events",
               "newTab": false,
-              "text": "Mentions légales"
+              "text": "Événements"
             }
           ]
         },
@@ -71,28 +71,28 @@
           "title": "Entreprise",
           "links": [
             {
-              "url": "#",
+              "url": "/contact",
               "newTab": false,
-              "text": "Nous rejoindre"
+              "text": "Contact"
             },
             {
-              "url": "#",
+              "url": "/auth/sign-in",
               "newTab": false,
-              "text": "L'équipe"
+              "text": "Se connecter"
             }
           ]
         },
         {
-          "title": "Réseaux sociaux",
+          "title": "Nous suivre",
           "links": [
             {
-              "url": "#",
-              "newTab": false,
-              "text": "Twitter"
+              "url": "https://x.com",
+              "newTab": true,
+              "text": "X"
             },
             {
-              "url": "#",
-              "newTab": false,
+              "url": "https://www.linkedin.com",
+              "newTab": true,
               "text": "LinkedIn"
             }
           ]
@@ -109,8 +109,8 @@
       "shortName": "Home",
       "publishedAt": "2021-10-22T08:11:55.490Z",
       "metadata": {
-        "metaTitle": "Strapi corporate site starter",
-        "metaDescription": "Construire un site modifiable avec Strapi",
+        "metaTitle": "Des logiciels soignés pour les équipes",
+        "metaDescription": "Acme réunit vos projets, vos pages et vos équipes dans un même espace serein, pour que le travail avance sans bruit.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -118,21 +118,21 @@
       "contentSections": [
         {
           "__component": "sections.hero",
-          "title": "La meilleure façon de faire votre site Corporate",
-          "label": "Nouveau starter Strapi",
-          "description": "Commencer vite avec votre site corporate",
-          "smallTextWithLink": "Vous voulez construire votre propre starter? Guide à venir",
+          "title": "Le logiciel qui fait avancer votre équipe au même rythme",
+          "label": "Nouveau : articles et événements",
+          "description": "Acme réunit vos projets, vos pages et vos équipes dans un même espace serein, pour que le travail avance sans bruit.",
+          "smallTextWithLink": "Gratuit pour les petites équipes. Sans carte bancaire.",
           "buttons": [
             {
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/auth/sign-up",
               "newTab": false,
               "text": "Commencer",
               "type": "primary"
             },
             {
-              "url": "https://github.com/strapi/strapi-template-corporate",
-              "newTab": true,
-              "text": "Voir le code",
+              "url": "/pricing",
+              "newTab": false,
+              "text": "Voir les tarifs",
               "type": "secondary"
             }
           ],
@@ -142,22 +142,22 @@
           "__component": "sections.feature-rows-group",
           "features": [
             {
-              "title": "Les équipes marketing peuvent maintenant faire leurs propres pages",
-              "description": "Grace à une liste pré-construite de blocs UI, les équipes marketing peuvent faire la mise en page exactement comme elles veulent",
+              "title": "Chaque équipe prend la parole",
+              "description": "Marketing, produit et support publient leurs propres pages à partir de sections partagées. Tout reste fidèle à la marque, sans passer par l’équipe technique.",
               "link": {
-                "url": "#",
+                "url": "/articles",
                 "newTab": false,
-                "text": "Voir la liste de blocs UI"
+                "text": "Lire nos articles"
               },
               "media": null
             },
             {
-              "title": "Laissez vos développeurs tranquilles",
-              "description": "Vous pouvez publier, modifier, et supprimer des pages sans l'aide d'un développeur.  Votre équipe technique peut enfin se concentrer sur d'autre tâches.",
+              "title": "Planifier ensemble, livrer à temps",
+              "description": "Des plans partagés, des responsables clairs et des rappels discrets font avancer les projets, et vos développeurs retrouvent leurs après-midi.",
               "link": {
-                "url": "#",
+                "url": "/events",
                 "newTab": false,
-                "text": "Voir comment créer une page"
+                "text": "Voir les prochains événements"
               },
               "media": null
             }
@@ -167,51 +167,51 @@
           "__component": "sections.feature-columns-group",
           "features": [
             {
-              "title": "Visualisez vos changments",
-              "description": "Grace à un mode preview, vous pouvez voir vos pages avant de les publier.",
+              "title": "Prévisualisez avant de publier",
+              "description": "Voyez chaque modification exactement comme vos visiteurs, puis publiez quand tout est prêt.",
               "icon": null
             },
             {
-              "title": "100% responsive",
-              "description": "Ce starter marche sur toutes les tailles d'écrans.",
+              "title": "Sur tous les écrans",
+              "description": "Les pages s’adaptent aux téléphones, tablettes et ordinateurs, sans effort supplémentaire.",
               "icon": null
             },
             {
-              "title": "Facile à personnaliser",
-              "description": "On utilise Tailwind pour les styles. Vous pouvez changez le thème de votre site sans avoir besoin d'aller dans le code.",
+              "title": "À votre image",
+              "description": "Couleurs, typographie et mise en page suivent votre marque : réglées une fois, appliquées partout.",
               "icon": null
             }
           ]
         },
         {
           "__component": "sections.testimonials-group",
-          "title": "Ici, les témoignages des vos clients.",
-          "description": "Dans cette partie, vous pouvez mettre en avant vos clients.  Mettez des citations, et montrez les logos des entreprises qui aiment votre produit.",
+          "title": "Ces équipes travaillent mieux avec Acme",
+          "description": "Des studios de cinq personnes aux entreprises de cinq cents, les équipes comptent sur Acme pour planifier, publier et rester coordonnées.",
           "link": {
-            "url": "#",
+            "url": "/articles",
             "newTab": false,
-            "text": "All testimonials"
+            "text": "Lire les témoignages"
           },
           "logos": [
             {
-              "title": "Strapi",
+              "title": "Larkspur Studio",
               "logo": null
             },
             {
-              "title": "Strapi 2",
+              "title": "Brightline",
               "logo": null
             },
             {
-              "title": "Strapi 3",
+              "title": "Halden & Co.",
               "logo": null
             }
           ],
           "testimonials": [
             {
-              "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
-              "authorName": "Nom d'un(e) Client(e) ici",
-              "authorTitle": "Un(e) Client(e) Satisfait(e)",
-              "link": "#",
+              "text": "Acme a remplacé trois outils et une réunion hebdomadaire de suivi. Nos designers publient désormais leurs propres pages, et l’équipe technique a enfin du temps pour ce qu’elle seule sait faire.",
+              "authorName": "Elena Marsh",
+              "authorTitle": "Directrice des opérations, Larkspur Studio",
+              "link": "/articles",
               "logo": null,
               "picture": null
             }
@@ -219,8 +219,8 @@
         },
         {
           "__component": "sections.lead-form",
-          "title": "S'inscrire à notre Newsletter",
-          "emailPlaceholder": "email@company.com",
+          "title": "Les nouvelles d’Acme, une fois par mois",
+          "emailPlaceholder": "vous@entreprise.com",
           "submitButton": {
             "__component": "links.button",
             "text": "S'inscrire",
@@ -230,18 +230,18 @@
         },
         {
           "__component": "sections.bottom-actions",
-          "title": "Start building your website",
+          "title": "Prêts quand votre équipe l’est",
           "buttons": [
             {
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/auth/sign-up",
               "newTab": false,
-              "text": "Commencer",
+              "text": "Commencer gratuitement",
               "type": "primary"
             },
             {
-              "url": "https://github.com/strapi/strapi-template-corporate",
+              "url": "/contact",
               "newTab": false,
-              "text": "Voir le code",
+              "text": "Nous contacter",
               "type": "secondary"
             }
           ]
@@ -255,7 +255,7 @@
       "publishedAt": "2021-10-22T08:11:55.490Z",
       "metadata": {
         "metaTitle": "Pricing",
-        "metaDescription": "Les différentes offres",
+        "metaDescription": "Des offres simples pour les équipes de toutes tailles.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -263,59 +263,59 @@
       "contentSections": [
         {
           "__component": "sections.pricing",
-          "title": "Tableau de tarifs",
+          "title": "Des tarifs simples qui suivent votre croissance",
           "plans": [
             {
-              "name": "Hobby",
-              "description": "Parfait pour des projets personnels",
+              "name": "Starter",
+              "description": "Pour les indépendants et les petits projets",
               "isRecommended": null,
               "price": 0,
-              "pricePeriod": "toujours",
+              "pricePeriod": "pour toujours",
               "features": [
                 {
-                  "name": "Voilà une feature"
+                  "name": "Jusqu’à 3 membres"
                 },
                 {
-                  "name": "Une autre"
+                  "name": "Pages illimitées"
                 },
                 {
-                  "name": "Encore une autre"
+                  "name": "Support communautaire"
                 }
               ]
             },
             {
-              "name": "Premium",
-              "description": "Un plan plus avancé",
+              "name": "Équipe",
+              "description": "Pour les équipes qui publient ensemble",
               "isRecommended": true,
               "price": 20,
               "pricePeriod": "par mois",
               "features": [
                 {
-                  "name": "Fonctionnalité 1"
+                  "name": "Jusqu’à 25 membres"
                 },
                 {
-                  "name": "Fonctionnalité 2"
+                  "name": "Rôles et permissions"
                 },
                 {
-                  "name": "Fonctionnalité 3"
+                  "name": "Support prioritaire par e-mail"
                 }
               ]
             },
             {
               "name": "Entreprise",
-              "description": "Pour les besoin des grands entreprises",
+              "description": "Pour les organisations aux besoins avancés",
               "isRecommended": null,
               "price": 299,
               "pricePeriod": "par mois",
               "features": [
                 {
-                  "name": "Fonctionnalité 1"
+                  "name": "Membres illimités"
                 },
                 {
-                  "name": "Fonctionnalité 2"
+                  "name": "Authentification unique (SSO)"
                 },
                 {
-                  "name": "Fonctionnalité 3"
+                  "name": "Responsable de compte dédié"
                 }
               ]
             }
@@ -347,8 +347,8 @@
       "shortName": "Contact",
       "publishedAt": "2021-10-22T08:11:55.490Z",
       "metadata": {
-        "metaTitle": "Nous Contacter",
-        "metaDescription": "Contactez notre équipe",
+        "metaTitle": "Nous contacter",
+        "metaDescription": "Contactez l’équipe Acme.",
         "twitterCardType": "summary",
         "twitterUsername": null,
         "shareImage": null
@@ -356,22 +356,22 @@
       "contentSections": [
         {
           "__component": "sections.rich-text",
-          "content": "# Contactez nous\n\n> Ceci est un exemple d'une page qui repose presque entièrement sur le composant RichText. Vous pouvez l'utiliser pour des articles de blog, ou pour des pages comportant beaucoup de texte, comme par exemple les conditions d'utilisation.\n\nNous aimerions beaucoup avoir vos retours.\n\n## Social media\n\n* [Twitter](#)\n* [Twitter](#)\n* [Twitter](#)\n\n## Postal address\n\n404 Headless Street\n__92210__ **Saint Cloud**, *France*\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+          "content": "# Contactez-nous\n\nUne question sur nos offres, besoin d’un coup de main pour démarrer, ou envie de découvrir Acme avec votre équipe ? Écrivez-nous : une vraie personne vous répond sous un jour ouvré.\n\n## Nous écrire\n\n* Ventes : [sales@acme.example](mailto:sales@acme.example)\n* Support : [support@acme.example](mailto:support@acme.example)\n* Presse : [press@acme.example](mailto:press@acme.example)\n\n## Nous rendre visite\n\nAcme, Inc.\n12 rue de l'Exemple\n__92210__ **Saint-Cloud**, *France*\n\nNotre studio est ouvert du lundi au vendredi, de 9 h à 18 h. Passez prendre un café, prévenez-nous simplement de votre venue."
         },
         {
           "__component": "sections.bottom-actions",
-          "title": "Get in touch",
+          "title": "Vous préférez en parler ?",
           "buttons": [
             {
-              "url": "#",
+              "url": "mailto:hello@acme.example",
               "newTab": false,
-              "text": "Envoyer un mail",
+              "text": "Nous écrire",
               "type": "primary"
             },
             {
-              "url": "#",
+              "url": "/pricing",
               "newTab": false,
-              "text": "DM nous sur Twitter",
+              "text": "Voir les tarifs",
               "type": "secondary"
             }
           ]
