@@ -14,13 +14,16 @@ import { Prose } from '@/components/content/prose'
 import { RelatedArticles } from '@/components/content/related-articles'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
-import { strapiMetadataToMeta } from '@/lib/utils/meta'
+import { articleJsonLd, breadcrumbJsonLd, jsonLd } from '@/lib/utils/json-ld'
+import { seoHead } from '@/lib/utils/meta'
 
 import { FallbackNotice, useContentLang } from '@/components/i18n/fallback-notice'
+import { localizeHref } from '@/lib/i18n/locales'
 import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
 import { localizedDocument } from '@/lib/i18n/routing'
 
 import { langOf } from '../-page'
+import { homeCrumb, loadSeoSite } from '../-seo'
 import { articlePath, articleQueries } from '../articles/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
@@ -30,20 +33,56 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
     if (!article) throw notFound()
     // Server-rendered with the article, in the served version's language (the
     // default locale's on a fallback page). A failure only leaves the section out.
-    await context.queryClient
-      .ensureQueryData(articleQueries.related(article.slug ?? params.articleSlug, article.locale ?? context.locale))
-      .catch(() => undefined)
-    return { metadata: article.metadata, title: article.title, excerpt: article.excerpt, ...localizedDocument(article, articlePath, context) }
+    const [site] = await Promise.all([
+      loadSeoSite(context),
+      context.queryClient
+        .ensureQueryData(articleQueries.related(article.slug ?? params.articleSlug, article.locale ?? context.locale))
+        .catch(() => undefined),
+    ])
+    const { metadata, title, excerpt, author, publishedAt, updatedAt, locale, category, coverImage } = article
+    return {
+      article: { metadata, title, excerpt, author, publishedAt, updatedAt, locale, category: category ? { name: category.name } : null, coverImage },
+      site,
+      listPath: localizeHref('/articles', context.locale, context.localeConfig),
+      ...localizedDocument(article, articlePath, context),
+    }
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
-          defaultTitle: loaderData.title,
-          defaultDescription: loaderData.excerpt ?? undefined,
-        })
-      : [{ title: 'Article Not Found' }],
-    links: loaderData?.links,
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [{ title: 'Article Not Found' }] }
+    const { article, site, links, alternates, listPath } = loaderData
+    return seoHead({
+      metadata: article.metadata,
+      title: article.title,
+      description: article.excerpt,
+      languages: { links },
+      site,
+      images: [article.coverImage],
+      type: 'article',
+      article: {
+        publishedTime: article.publishedAt,
+        modifiedTime: article.updatedAt,
+        section: article.category?.name,
+      },
+      jsonLd: (url) => [
+        jsonLd(
+          articleJsonLd(
+            {
+              ...article,
+              excerpt: article.excerpt || article.metadata?.metaDescription,
+              images: [article.metadata?.shareImage?.url, article.coverImage?.url],
+            },
+            { url, site },
+          ),
+        ),
+        jsonLd(
+          breadcrumbJsonLd(
+            [homeCrumb(site), { name: 'Articles', path: listPath }, { name: article.title, path: alternates?.[site.locale] ?? url }],
+            site.origin,
+          ),
+        ),
+      ],
+    })
+  },
   component: ArticleDetailPage,
   notFoundComponent: () => (
     <NotFoundPage title="Article not found" description="This article does not exist or was removed." back={{ to: '/{-$locale}/articles', label: 'All articles' }} />

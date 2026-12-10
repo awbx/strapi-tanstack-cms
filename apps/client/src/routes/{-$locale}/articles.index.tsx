@@ -16,8 +16,11 @@ import { searchValidator } from '@/lib/search'
 
 import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
 import { sharedPage } from '@/lib/i18n/routing'
+import { breadcrumbJsonLd, jsonLd } from '@/lib/utils/json-ld'
+import { seoHead } from '@/lib/utils/meta'
 
 import { categoryQueries } from '../-queries'
+import { homeCrumb, loadSeoSite } from '../-seo'
 import { articleQueries, articlesSearch } from '../articles/-queries'
 
 const serialize = createSerializer(articlesSearch)
@@ -33,16 +36,24 @@ export const Route = createFileRoute('/{-$locale}/articles/')({
   }),
   loader: async ({ context, deps }) => {
     const { queryClient, locale } = context
-    await Promise.all([
+    const [site] = await Promise.all([
+      loadSeoSite(context),
       queryClient.ensureQueryData(articleQueries.list({ ...deps, locale })),
       queryClient.ensureQueryData(categoryQueries.list(locale)),
     ])
-    return sharedPage('/articles', context)
+    return { site, ...sharedPage('/articles', context) }
   },
-  head: ({ loaderData }) => ({
-    links: loaderData?.links,
-    meta: [{ title: 'Articles' }, { name: 'description', content: 'Browse all articles.' }],
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [{ title: 'Articles' }] }
+    const { site, links } = loaderData
+    return seoHead({
+      title: 'Articles',
+      description: 'Browse all articles.',
+      languages: { links },
+      site,
+      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site), { name: 'Articles', path: url }], site.origin))],
+    })
+  },
   component: ArticlesPage,
 })
 

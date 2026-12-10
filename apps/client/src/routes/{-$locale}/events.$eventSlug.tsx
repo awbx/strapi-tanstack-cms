@@ -17,13 +17,16 @@ import { Prose } from '@/components/content/prose'
 import { ContentContainer } from '@/components/layout/content-container'
 import { Button } from '@/components/ui/button'
 import { formatDate, formatDateTime } from '@/lib/utils/date'
-import { strapiMetadataToMeta } from '@/lib/utils/meta'
+import { breadcrumbJsonLd, eventJsonLd, jsonLd } from '@/lib/utils/json-ld'
+import { seoHead } from '@/lib/utils/meta'
 
 import { FallbackNotice, useContentLang } from '@/components/i18n/fallback-notice'
+import { localizeHref } from '@/lib/i18n/locales'
 import { useLocale } from '@/lib/i18n/queries'
 import { localizedDocument } from '@/lib/i18n/routing'
 
 import { langOf } from '../-page'
+import { homeCrumb, loadSeoSite } from '../-seo'
 import { eventPath, eventQueries } from '../events/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
@@ -31,17 +34,45 @@ export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
   loader: async ({ context, params }) => {
     const event = (await context.queryClient.ensureQueryData(eventQueries.bySlug(params.eventSlug, langOf(context), context.preview))).data[0]
     if (!event) throw notFound()
-    return { metadata: event.metadata, title: event.title, excerpt: event.excerpt, ...localizedDocument(event, eventPath, context) }
+    const site = await loadSeoSite(context)
+    const { metadata, title, excerpt, startDate, endDate, location, organizer, eventStatus, registrationUrl, locale, coverImage } = event
+    return {
+      event: { metadata, title, excerpt, startDate, endDate, location, organizer, eventStatus, registrationUrl, locale, coverImage },
+      site,
+      listPath: localizeHref('/events', context.locale, context.localeConfig),
+      ...localizedDocument(event, eventPath, context),
+    }
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? strapiMetadataToMeta(loaderData.metadata ?? undefined, {
-          defaultTitle: loaderData.title,
-          defaultDescription: loaderData.excerpt ?? undefined,
-        })
-      : [{ title: 'Event Not Found' }],
-    links: loaderData?.links,
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [{ title: 'Event Not Found' }] }
+    const { event, site, links, alternates, listPath } = loaderData
+    return seoHead({
+      metadata: event.metadata,
+      title: event.title,
+      description: event.excerpt,
+      languages: { links },
+      site,
+      images: [event.coverImage],
+      jsonLd: (url) => [
+        jsonLd(
+          eventJsonLd(
+            {
+              ...event,
+              excerpt: event.excerpt || event.metadata?.metaDescription,
+              images: [event.metadata?.shareImage?.url, event.coverImage?.url],
+            },
+            { url, site },
+          ),
+        ),
+        jsonLd(
+          breadcrumbJsonLd(
+            [homeCrumb(site), { name: 'Events', path: listPath }, { name: event.title, path: alternates?.[site.locale] ?? url }],
+            site.origin,
+          ),
+        ),
+      ],
+    })
+  },
   component: EventDetailPage,
   notFoundComponent: () => (
     <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/{-$locale}/events', label: 'All events' }} />
