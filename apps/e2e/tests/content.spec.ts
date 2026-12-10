@@ -95,3 +95,22 @@ test('an article and an event load directly (server-rendered) without errors', a
   }
   expect(errors).toEqual([])
 })
+
+test('an article ends with related articles: the editor’s picks first, server-rendered', async ({ page }) => {
+  const errors = collectErrors(page)
+  const response = await page.goto(`/articles/${ARTICLE.slug}`)
+  expect(await response!.text()).toContain('Related articles')
+  const related = page.getByRole('region', { name: 'Related articles' })
+  await expect(related).toBeVisible()
+  // The seeded picks (data/articles.json), then one automatic suggestion.
+  const links = related.getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(links.first()).toHaveAttribute('href', '/articles/autumn-meetups-highlights')
+  await expect(links.nth(1)).toHaveAttribute('href', '/articles/designing-for-calm')
+  // Client-side to a pick, which has its own (automatic) related articles.
+  await links.first().click()
+  await expect(page).toHaveURL(/\/articles\/autumn-meetups-highlights$/)
+  await expect(page.getByRole('region', { name: 'Related articles' }).getByRole('link')).toHaveCount(3)
+  await page.waitForLoadState('networkidle')
+  expect(errors).toEqual([])
+})
