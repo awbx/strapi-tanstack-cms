@@ -1,8 +1,9 @@
 import type { StrapiAuthError } from '@cms/strapi-client/auth'
 import { Link } from '@tanstack/react-router'
-import { LoaderCircle } from 'lucide-react'
+import { ArrowLeft, CircleAlert, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { authErrorMessage } from '@/lib/auth/errors'
 
 /**
@@ -24,17 +25,23 @@ export function useExchangeOnce(exchange: () => Promise<StrapiAuthError | null>)
 export function ExchangeStatus({ error, pendingText }: { error: StrapiAuthError | string | null; pendingText: string }) {
   if (!error) {
     return (
-      <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
-        <LoaderCircle className="size-4 animate-spin" /> {pendingText}
+      <p role="status" className="bg-muted text-muted-foreground flex items-center gap-3 rounded-xl p-5 text-sm">
+        <LoaderCircle aria-hidden className="text-primary size-5 motion-safe:animate-spin" /> {pendingText}
       </p>
     )
   }
   return (
-    <div role="alert" className="space-y-3 text-sm">
-      <p className="text-destructive">{typeof error === 'string' ? error : authErrorMessage(error)}</p>
-      <Link to="/auth/sign-in" className="underline-offset-4 hover:underline">
-        Back to sign in
-      </Link>
+    <div role="alert" className="border-destructive/30 bg-destructive/5 flex gap-3 rounded-xl border p-5 text-sm">
+      <CircleAlert aria-hidden className="text-destructive mt-0.5 size-4 shrink-0" />
+      <div className="space-y-3">
+        <p className="text-destructive font-medium">{typeof error === 'string' ? error : authErrorMessage(error)}</p>
+        <Button asChild size="sm" variant="outline">
+          <Link to="/auth/sign-in">
+            <ArrowLeft aria-hidden />
+            Back to sign in
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }

@@ -33,9 +33,13 @@ export function OtpField<TFieldValues extends FieldValues = FieldValues, TName e
               {...field}
               value={field.value ?? ''}
             >
-              <InputOTPGroup>
+              <InputOTPGroup className="gap-2">
                 {Array.from({ length }, (_, index) => (
-                  <InputOTPSlot key={index} index={index} />
+                  <InputOTPSlot
+                    key={index}
+                    index={index}
+                    className="bg-card font-display size-11 rounded-lg border text-xl font-medium first:rounded-lg last:rounded-lg sm:size-12"
+                  />
                 ))}
               </InputOTPGroup>
             </InputOTP>

@@ -28,7 +28,7 @@ export function TextareaField<
         <FormItem className={cn(hidden && 'hidden')}>
           <FieldLabel label={label} required={props.required} />
           <FormControl>
-            <Textarea className={cn('w-full', className)} {...props} {...field} value={field.value ?? ''} />
+            <Textarea className={cn('bg-card aria-invalid:border-destructive w-full', className)} {...props} {...field} value={field.value ?? ''} />
           </FormControl>
           {description && <FormDescription>{description}</FormDescription>}
           <FormMessage />
