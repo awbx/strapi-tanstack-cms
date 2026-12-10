@@ -16,6 +16,8 @@
   "dependencies": {
     "@cms/shared": "workspace:*",
     "@cms/strapi-schemas": "workspace:*",
+    "@strapi/design-system": "2.3.1",
+    "@strapi/icons": "2.3.1",
     "@strapi/plugin-cloud": "5.65.0",
     "@strapi/plugin-graphql": "5.65.0",
     "@strapi/plugin-sentry": "5.65.0",

@@ -386,6 +386,33 @@ export interface SectionsTestimonialsGroup extends Struct.ComponentSchema {
   };
 }
 
+export interface WorkflowExampleRequestItem extends Struct.ComponentSchema {
+  collectionName: 'components_workflow_example_request_items';
+  info: {
+    displayName: 'Request item';
+    icon: 'shoppingCart';
+  };
+  attributes: {
+    equipment: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::workflow-example.equipment'
+    >;
+    note: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 50;
+          min: 1;
+        },
+        number
+      >;
+  };
+}
+
 declare module '@strapi/strapi' {
   export namespace Public {
     export interface ComponentSchemas {
@@ -415,6 +442,7 @@ declare module '@strapi/strapi' {
       'sections.pricing': SectionsPricing;
       'sections.rich-text': SectionsRichText;
       'sections.testimonials-group': SectionsTestimonialsGroup;
+      'workflow-example.request-item': WorkflowExampleRequestItem;
     }
   }
 }
