@@ -46,6 +46,9 @@
     },
     "footer": {
       "smallText": "© Acme, Inc. Tous droits réservés.",
+      "newsletterEnabled": true,
+      "newsletterTitle": "Recevez les nouvelles du mois",
+      "newsletterText": "Un e-mail par mois. Désabonnement en un clic.",
       "columns": [
         {
           "title": "Produit",
@@ -228,15 +231,11 @@
           ]
         },
         {
-          "__component": "sections.lead-form",
+          "__component": "sections.newsletter-signup",
           "title": "Les nouvelles d’Acme, une fois par mois",
-          "emailPlaceholder": "vous@entreprise.com",
-          "submitButton": {
-            "__component": "links.button",
-            "text": "S'inscrire",
-            "type": "primary"
-          },
-          "location": "Home Page Bottom"
+          "text": "Ce que nous avons livré, ce que nous avons appris et les prochains événements. Pas de spam, désabonnement en un clic.",
+          "buttonLabel": "S'inscrire",
+          "successText": "Presque fini : ouvrez l’e-mail que nous venons d’envoyer et cliquez sur le lien pour confirmer votre inscription."
         },
         {
           "__component": "sections.bottom-actions",

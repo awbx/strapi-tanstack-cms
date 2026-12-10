@@ -1,0 +1,93 @@
+{
+  "kind": "collectionType",
+  "collectionName": "newsletter_subscribers",
+  "info": {
+    "singularName": "newsletter-subscriber",
+    "pluralName": "newsletter-subscribers",
+    "displayName": "Newsletter subscriber",
+    "description": "Newsletter sign-ups (double opt-in), their consent and their sync with the newsletter provider"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "email": {
+      "type": "email",
+      "required": true,
+      "unique": true,
+      "maxLength": 254
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["pending", "subscribed", "unsubscribed", "bounced"],
+      "default": "pending",
+      "required": true
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": ["footer", "section", "profile", "admin"],
+      "default": "admin",
+      "required": true
+    },
+    "locale": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "confirmedAt": {
+      "type": "datetime"
+    },
+    "requestedAt": {
+      "type": "datetime"
+    },
+    "unsubscribedAt": {
+      "type": "datetime"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "consentText": {
+      "type": "text",
+      "maxLength": 500
+    },
+    "consentVersion": {
+      "type": "string",
+      "maxLength": 50
+    },
+    "ipHash": {
+      "type": "string",
+      "private": true
+    },
+    "providerId": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "lastSyncedAt": {
+      "type": "datetime"
+    },
+    "syncError": {
+      "type": "text"
+    },
+    "syncPending": {
+      "type": "boolean",
+      "default": false,
+      "private": true
+    },
+    "syncAttempts": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "private": true
+    },
+    "nextSyncAt": {
+      "type": "datetime",
+      "private": true
+    }
+  }
+}

@@ -36,6 +36,7 @@ import { DAY_MS, countOf, dailyCounts, iso, sumSeries, time, windowStart, client
 
 const RECENT = 5;
 const AUTH_IDENTITY = 'plugin::auth-extras.auth-identity';
+const NEWSLETTER_SUBSCRIBER = 'api::newsletter-subscriber.newsletter-subscriber';
 const NAVIGATION_ITEM = 'plugin::navigation.navigation-item';
 
 export const listUrl = (uid: string) => `/content-manager/collection-types/${uid}`;
@@ -341,6 +342,14 @@ export default ({ strapi }: { strapi: Strapi }) => {
     };
   }
 
+  /** Newsletter subscribers by status (the newsletter-subscriber type); null without it. */
+  async function newsletterSubscribers(): Promise<UsersStats['subscribers']> {
+    const service = strapi.contentTypes[NEWSLETTER_SUBSCRIBER] ? strapi.service(NEWSLETTER_SUBSCRIBER) : null;
+    if (!service?.counts) return null;
+    const counts = await service.counts();
+    return { subscribed: counts.subscribed, pending: counts.pending, listUrl: listUrl(NEWSLETTER_SUBSCRIBER) };
+  }
+
   async function identities(): Promise<ProviderCount[] | null> {
     if (!strapi.contentTypes[AUTH_IDENTITY]) return null;
     const meta = strapi.db.metadata.get(AUTH_IDENTITY);
@@ -364,7 +373,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     const k = knex();
     const t = table(uid);
     const now = Date.now();
-    const [total, newThisWeek, newThisMonth, series, confirmed, blocked, providerRows, profileCompleted, newsletter, linked] = await Promise.all([
+    const [total, newThisWeek, newThisMonth, series, confirmed, blocked, providerRows, profileCompleted, newsletter, linked, subscribers] = await Promise.all([
       countOf(k(t)),
       countOf(k(t).where('created_at', '>=', new Date(now - 7 * DAY_MS))),
       countOf(k(t).where('created_at', '>=', new Date(now - 30 * DAY_MS))),
@@ -375,6 +384,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       count(uid, { profileCompletedAt: { $notNull: true } }),
       count(uid, { newsletter: true }),
       identities(),
+      newsletterSubscribers(),
     ]);
     return {
       total,
@@ -390,6 +400,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       identities: linked,
       profileCompleted,
       newsletter,
+      subscribers,
       listUrl: listUrl(uid),
     };
   }

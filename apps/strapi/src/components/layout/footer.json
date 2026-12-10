@@ -20,6 +20,16 @@
     },
     "smallText": {
       "type": "string"
+    },
+    "newsletterEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "newsletterTitle": {
+      "type": "string"
+    },
+    "newsletterText": {
+      "type": "string"
     }
   }
 }

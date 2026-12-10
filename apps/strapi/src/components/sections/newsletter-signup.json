@@ -1,0 +1,23 @@
+{
+  "collectionName": "components_sections_newsletter_signups",
+  "info": {
+    "displayName": "Newsletter signup",
+    "icon": "paperPlane",
+    "description": "An email field to subscribe to the newsletter (double opt-in); subscribers land in Newsletter subscribers"
+  },
+  "options": {},
+  "attributes": {
+    "title": {
+      "type": "string"
+    },
+    "text": {
+      "type": "text"
+    },
+    "buttonLabel": {
+      "type": "string"
+    },
+    "successText": {
+      "type": "text"
+    }
+  }
+}

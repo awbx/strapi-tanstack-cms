@@ -46,7 +46,11 @@ export function revalidateConfigFromEnv(env: NodeJS.ProcessEnv = process.env): R
 }
 
 /* Write-only inboxes: what visitors send, never shown on the site. */
-const NOT_PUBLIC = new Set(['api::contact-message.contact-message', 'api::lead-form-submission.lead-form-submission']);
+const NOT_PUBLIC = new Set([
+  'api::contact-message.contact-message',
+  'api::lead-form-submission.lead-form-submission',
+  'api::newsletter-subscriber.newsletter-subscriber',
+]);
 const ALWAYS = new Set(['publish', 'unpublish', 'delete']);
 const LIVE_WRITES = new Set(['create', 'update', 'clone']);
 

@@ -163,7 +163,7 @@ export function PreferencesFields({ form }: { form: UseFormReturn<ProfilePrefere
           control={form.control}
           name="newsletter"
           label="Newsletter"
-          description="One email a month with the best of Acme. Unsubscribe at any time."
+          description="One email a month with the best of Acme. If your address is not verified yet, we email you a link to confirm. Unsubscribe at any time."
         />
       </div>
     </>

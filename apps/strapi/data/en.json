@@ -46,6 +46,9 @@
     },
     "footer": {
       "smallText": "© Acme, Inc. All rights reserved.",
+      "newsletterEnabled": true,
+      "newsletterTitle": "Get the monthly notes",
+      "newsletterText": "One email a month. Unsubscribe in one click.",
       "columns": [
         {
           "title": "Product",
@@ -228,15 +231,11 @@
           ]
         },
         {
-          "__component": "sections.lead-form",
+          "__component": "sections.newsletter-signup",
           "title": "Notes from Acme, once a month",
-          "emailPlaceholder": "you@company.com",
-          "submitButton": {
-            "__component": "links.button",
-            "text": "Subscribe",
-            "type": "primary"
-          },
-          "location": "Home Page Bottom"
+          "text": "What we shipped, what we learned and the events coming up. No spam, unsubscribe in one click.",
+          "buttonLabel": "Subscribe",
+          "successText": "Almost there: check your inbox and click the link to confirm your subscription."
         },
         {
           "__component": "sections.bottom-actions",

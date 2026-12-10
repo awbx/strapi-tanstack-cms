@@ -159,6 +159,10 @@ export interface LayoutFooter extends Struct.ComponentSchema {
   attributes: {
     columns: Schema.Attribute.Component<'elements.footer-section', true>;
     logo: Schema.Attribute.Media<'images'>;
+    newsletterEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    newsletterText: Schema.Attribute.String;
+    newsletterTitle: Schema.Attribute.String;
     smallText: Schema.Attribute.String;
   };
 }
@@ -384,6 +388,21 @@ export interface SectionsLeadForm extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsNewsletterSignup extends Struct.ComponentSchema {
+  collectionName: 'components_sections_newsletter_signups';
+  info: {
+    description: 'An email field to subscribe to the newsletter (double opt-in); subscribers land in Newsletter subscribers';
+    displayName: 'Newsletter signup';
+    icon: 'paperPlane';
+  };
+  attributes: {
+    buttonLabel: Schema.Attribute.String;
+    successText: Schema.Attribute.Text;
+    text: Schema.Attribute.Text;
+    title: Schema.Attribute.String;
+  };
+}
+
 export interface SectionsPricing extends Struct.ComponentSchema {
   collectionName: 'components_sections_pricings';
   info: {
@@ -458,6 +477,7 @@ declare module '@strapi/strapi' {
       'sections.hero': SectionsHero;
       'sections.large-video': SectionsLargeVideo;
       'sections.lead-form': SectionsLeadForm;
+      'sections.newsletter-signup': SectionsNewsletterSignup;
       'sections.pricing': SectionsPricing;
       'sections.rich-text': SectionsRichText;
       'sections.testimonials-group': SectionsTestimonialsGroup;

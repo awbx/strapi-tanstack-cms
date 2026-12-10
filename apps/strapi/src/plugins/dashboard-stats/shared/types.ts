@@ -134,6 +134,8 @@ export interface UsersStats {
   identities: ProviderCount[] | null;
   profileCompleted: number;
   newsletter: number;
+  /** Newsletter subscribers (visitors and users alike); null without the newsletter type. */
+  subscribers: { subscribed: number; pending: number; listUrl: string } | null;
   listUrl: string;
 }
 

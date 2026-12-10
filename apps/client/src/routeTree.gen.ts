@@ -30,6 +30,7 @@ import { Route as ProtectedAccountCompleteProfileRouteImport } from './routes/_p
 import { Route as ProtectedRequestsIndexRouteImport } from './routes/_protected/requests/index'
 import { Route as ProtectedRequestsDocumentIdRouteImport } from './routes/_protected/requests/$documentId'
 import { Route as ProtectedRequestsNewRouteImport } from './routes/_protected/requests/new'
+import { Route as ApiNewsletterUnsubscribeRouteImport } from './routes/api/newsletter/unsubscribe'
 import { Route as ApiPreviewIndexRouteImport } from './routes/api/preview/index'
 import { Route as ApiPreviewExitRouteImport } from './routes/api/preview/exit'
 import { Route as ApiStrapiSplatRouteImport } from './routes/api/strapi/$'
@@ -39,6 +40,11 @@ import { Route as Char123LocaleChar125ArticlesIndexRouteImport } from './routes/
 import { Route as Char123LocaleChar125ArticlesArticleSlugRouteImport } from './routes/{-$locale}/articles.$articleSlug'
 import { Route as Char123LocaleChar125EventsIndexRouteImport } from './routes/{-$locale}/events.index'
 import { Route as Char123LocaleChar125EventsEventSlugRouteImport } from './routes/{-$locale}/events.$eventSlug'
+import { Route as Char123LocaleChar125NewsletterConfirmRouteImport } from './routes/{-$locale}/newsletter.confirm'
+import { Route as Char123LocaleChar125NewsletterConfirmedRouteImport } from './routes/{-$locale}/newsletter.confirmed'
+import { Route as Char123LocaleChar125NewsletterErrorRouteImport } from './routes/{-$locale}/newsletter.error'
+import { Route as Char123LocaleChar125NewsletterUnsubscribeRouteImport } from './routes/{-$locale}/newsletter.unsubscribe'
+import { Route as Char123LocaleChar125NewsletterUnsubscribedRouteImport } from './routes/{-$locale}/newsletter.unsubscribed'
 import { Route as ProtectedRequestsDocumentIdEditRouteImport } from './routes/_protected/requests/$documentId_.edit'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
 
@@ -152,6 +158,12 @@ const ProtectedRequestsNewRoute = ProtectedRequestsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => ProtectedRequestsRouteRoute,
 } as any)
+const ApiNewsletterUnsubscribeRoute =
+  ApiNewsletterUnsubscribeRouteImport.update({
+    id: '/api/newsletter/unsubscribe',
+    path: '/api/newsletter/unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPreviewIndexRoute = ApiPreviewIndexRouteImport.update({
   id: '/api/preview/',
   path: '/api/preview/',
@@ -201,6 +213,36 @@ const Char123LocaleChar125EventsEventSlugRoute =
     path: '/events/$eventSlug',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125NewsletterConfirmRoute =
+  Char123LocaleChar125NewsletterConfirmRouteImport.update({
+    id: '/newsletter/confirm',
+    path: '/newsletter/confirm',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125NewsletterConfirmedRoute =
+  Char123LocaleChar125NewsletterConfirmedRouteImport.update({
+    id: '/newsletter/confirmed',
+    path: '/newsletter/confirmed',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125NewsletterErrorRoute =
+  Char123LocaleChar125NewsletterErrorRouteImport.update({
+    id: '/newsletter/error',
+    path: '/newsletter/error',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125NewsletterUnsubscribeRoute =
+  Char123LocaleChar125NewsletterUnsubscribeRouteImport.update({
+    id: '/newsletter/unsubscribe',
+    path: '/newsletter/unsubscribe',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125NewsletterUnsubscribedRoute =
+  Char123LocaleChar125NewsletterUnsubscribedRouteImport.update({
+    id: '/newsletter/unsubscribed',
+    path: '/newsletter/unsubscribed',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const ProtectedRequestsDocumentIdEditRoute =
   ProtectedRequestsDocumentIdEditRouteImport.update({
     id: '/$documentId_/edit',
@@ -234,12 +276,18 @@ export interface FileRoutesByFullPath {
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
   '/requests/new': typeof ProtectedRequestsNewRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
+  '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
+  '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
+  '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
+  '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
+  '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
   '/account/': typeof ProtectedAccountIndexRoute
   '/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
@@ -266,12 +314,18 @@ export interface FileRoutesByTo {
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
   '/requests/new': typeof ProtectedRequestsNewRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
+  '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
+  '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
+  '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
+  '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
+  '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
   '/account': typeof ProtectedAccountIndexRoute
   '/requests': typeof ProtectedRequestsIndexRoute
   '/api/preview': typeof ApiPreviewIndexRoute
@@ -301,12 +355,18 @@ export interface FileRoutesById {
   '/_protected/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
   '/_protected/requests/$documentId': typeof ProtectedRequestsDocumentIdRoute
   '/_protected/requests/new': typeof ProtectedRequestsNewRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/preview/exit': typeof ApiPreviewExitRoute
   '/api/strapi/$': typeof ApiStrapiSplatRoute
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
+  '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
+  '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
+  '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
+  '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
+  '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
   '/_protected/account/': typeof ProtectedAccountIndexRoute
   '/_protected/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
@@ -337,12 +397,18 @@ export interface FileRouteTypes {
     | '/account/complete-profile'
     | '/requests/$documentId'
     | '/requests/new'
+    | '/api/newsletter/unsubscribe'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
     | '/{-$locale}/events/$eventSlug'
+    | '/{-$locale}/newsletter/confirm'
+    | '/{-$locale}/newsletter/confirmed'
+    | '/{-$locale}/newsletter/error'
+    | '/{-$locale}/newsletter/unsubscribe'
+    | '/{-$locale}/newsletter/unsubscribed'
     | '/account/'
     | '/requests/'
     | '/api/preview/'
@@ -369,12 +435,18 @@ export interface FileRouteTypes {
     | '/account/complete-profile'
     | '/requests/$documentId'
     | '/requests/new'
+    | '/api/newsletter/unsubscribe'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
     | '/{-$locale}/events/$eventSlug'
+    | '/{-$locale}/newsletter/confirm'
+    | '/{-$locale}/newsletter/confirmed'
+    | '/{-$locale}/newsletter/error'
+    | '/{-$locale}/newsletter/unsubscribe'
+    | '/{-$locale}/newsletter/unsubscribed'
     | '/account'
     | '/requests'
     | '/api/preview'
@@ -403,12 +475,18 @@ export interface FileRouteTypes {
     | '/_protected/account/complete-profile'
     | '/_protected/requests/$documentId'
     | '/_protected/requests/new'
+    | '/api/newsletter/unsubscribe'
     | '/api/preview/exit'
     | '/api/strapi/$'
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
     | '/{-$locale}/events/$eventSlug'
+    | '/{-$locale}/newsletter/confirm'
+    | '/{-$locale}/newsletter/confirmed'
+    | '/{-$locale}/newsletter/error'
+    | '/{-$locale}/newsletter/unsubscribe'
+    | '/{-$locale}/newsletter/unsubscribed'
     | '/_protected/account/'
     | '/_protected/requests/'
     | '/api/preview/'
@@ -426,6 +504,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiRevalidateRoute: typeof ApiRevalidateRoute
+  ApiNewsletterUnsubscribeRoute: typeof ApiNewsletterUnsubscribeRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
   ApiPreviewIndexRoute: typeof ApiPreviewIndexRoute
@@ -581,6 +660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedRequestsNewRouteImport
       parentRoute: typeof ProtectedRequestsRouteRoute
     }
+    '/api/newsletter/unsubscribe': {
+      id: '/api/newsletter/unsubscribe'
+      path: '/api/newsletter/unsubscribe'
+      fullPath: '/api/newsletter/unsubscribe'
+      preLoaderRoute: typeof ApiNewsletterUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/preview/': {
       id: '/api/preview/'
       path: '/api/preview'
@@ -644,6 +730,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125EventsEventSlugRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/newsletter/confirm': {
+      id: '/{-$locale}/newsletter/confirm'
+      path: '/newsletter/confirm'
+      fullPath: '/{-$locale}/newsletter/confirm'
+      preLoaderRoute: typeof Char123LocaleChar125NewsletterConfirmRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/newsletter/confirmed': {
+      id: '/{-$locale}/newsletter/confirmed'
+      path: '/newsletter/confirmed'
+      fullPath: '/{-$locale}/newsletter/confirmed'
+      preLoaderRoute: typeof Char123LocaleChar125NewsletterConfirmedRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/newsletter/error': {
+      id: '/{-$locale}/newsletter/error'
+      path: '/newsletter/error'
+      fullPath: '/{-$locale}/newsletter/error'
+      preLoaderRoute: typeof Char123LocaleChar125NewsletterErrorRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/newsletter/unsubscribe': {
+      id: '/{-$locale}/newsletter/unsubscribe'
+      path: '/newsletter/unsubscribe'
+      fullPath: '/{-$locale}/newsletter/unsubscribe'
+      preLoaderRoute: typeof Char123LocaleChar125NewsletterUnsubscribeRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/newsletter/unsubscribed': {
+      id: '/{-$locale}/newsletter/unsubscribed'
+      path: '/newsletter/unsubscribed'
+      fullPath: '/{-$locale}/newsletter/unsubscribed'
+      preLoaderRoute: typeof Char123LocaleChar125NewsletterUnsubscribedRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/_protected/requests/$documentId_/edit': {
       id: '/_protected/requests/$documentId_/edit'
       path: '/$documentId/edit'
@@ -691,6 +812,11 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125ArticlesArticleSlugRoute: typeof Char123LocaleChar125ArticlesArticleSlugRoute
   Char123LocaleChar125EventsEventSlugRoute: typeof Char123LocaleChar125EventsEventSlugRoute
+  Char123LocaleChar125NewsletterConfirmRoute: typeof Char123LocaleChar125NewsletterConfirmRoute
+  Char123LocaleChar125NewsletterConfirmedRoute: typeof Char123LocaleChar125NewsletterConfirmedRoute
+  Char123LocaleChar125NewsletterErrorRoute: typeof Char123LocaleChar125NewsletterErrorRoute
+  Char123LocaleChar125NewsletterUnsubscribeRoute: typeof Char123LocaleChar125NewsletterUnsubscribeRoute
+  Char123LocaleChar125NewsletterUnsubscribedRoute: typeof Char123LocaleChar125NewsletterUnsubscribedRoute
   Char123LocaleChar125ArticlesIndexRoute: typeof Char123LocaleChar125ArticlesIndexRoute
   Char123LocaleChar125EventsIndexRoute: typeof Char123LocaleChar125EventsIndexRoute
 }
@@ -704,6 +830,16 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
       Char123LocaleChar125ArticlesArticleSlugRoute,
     Char123LocaleChar125EventsEventSlugRoute:
       Char123LocaleChar125EventsEventSlugRoute,
+    Char123LocaleChar125NewsletterConfirmRoute:
+      Char123LocaleChar125NewsletterConfirmRoute,
+    Char123LocaleChar125NewsletterConfirmedRoute:
+      Char123LocaleChar125NewsletterConfirmedRoute,
+    Char123LocaleChar125NewsletterErrorRoute:
+      Char123LocaleChar125NewsletterErrorRoute,
+    Char123LocaleChar125NewsletterUnsubscribeRoute:
+      Char123LocaleChar125NewsletterUnsubscribeRoute,
+    Char123LocaleChar125NewsletterUnsubscribedRoute:
+      Char123LocaleChar125NewsletterUnsubscribedRoute,
     Char123LocaleChar125ArticlesIndexRoute:
       Char123LocaleChar125ArticlesIndexRoute,
     Char123LocaleChar125EventsIndexRoute: Char123LocaleChar125EventsIndexRoute,
@@ -758,6 +894,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiRevalidateRoute: ApiRevalidateRoute,
+  ApiNewsletterUnsubscribeRoute: ApiNewsletterUnsubscribeRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,
   ApiPreviewIndexRoute: ApiPreviewIndexRoute,

@@ -64,6 +64,9 @@ describe('pagePolicy', () => {
     expect(pagePolicy(visit('/', { headers: { authorization: 'Bearer x' } }))).toEqual({ cache: false, private: true })
     expect(pagePolicy(visit('/auth/sign-in'))).toEqual({ cache: false, private: true })
     expect(pagePolicy(visit('/account'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/fr/newsletter/unsubscribe?token=u.x.y'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/newsletter/confirm?token=c.x.1.y'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/newsletter/confirmed')).cache).toBe(true)
   })
 
   it('leaves non-pages and other methods alone', () => {

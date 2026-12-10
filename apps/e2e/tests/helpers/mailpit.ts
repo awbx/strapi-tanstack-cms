@@ -57,6 +57,11 @@ export async function linkFromMail(to: string, pattern: RegExp, timeout = 30_000
   return link!
 }
 
+/** The headers of a message, by name (each with its values). */
+export async function headersOf(message: MessageSummary): Promise<Record<string, string[]>> {
+  return getJson<Record<string, string[]>>(`/api/v1/message/${message.ID}/headers`)
+}
+
 /** Waits for the newest email to `to` whose subject contains `subject`, and returns it. */
 export async function mailTo(to: string, subject: string, timeout = 30_000): Promise<Message> {
   let found: Message | undefined

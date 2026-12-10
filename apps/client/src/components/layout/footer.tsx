@@ -1,4 +1,8 @@
+import { NEWSLETTER_FEATURES } from '@cms/shared'
 import { Link as TanStackLink } from '@tanstack/react-router'
+import { useId } from 'react'
+
+import { NewsletterForm } from '@/components/newsletter/newsletter-form'
 
 import { useAuthLinkVisible } from '@/components/auth/account-link'
 import { CookieSettingsButton } from '@/components/consent/consent-banner'
@@ -15,6 +19,21 @@ interface FooterProps {
   smallText?: string | null
   /** A short line under the logo; nothing when absent. */
   tagline?: string | null
+  /** The compact newsletter sign-up (Global > footer: newsletterEnabled, title, text). */
+  newsletter?: { enabled?: boolean | null; title?: string | null; text?: string | null } | null
+}
+
+function FooterNewsletter({ title, text }: { title?: string | null; text?: string | null }) {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className="mt-8 max-w-md">
+      <h2 id={titleId} className="font-sans text-sm font-semibold text-secondary-foreground">
+        {title || 'Newsletter'}
+      </h2>
+      {text && <p className="mt-1 text-sm text-secondary-foreground/70">{text}</p>}
+      <NewsletterForm source="footer" tone="footer" labelledBy={titleId} className="mt-4" />
+    </section>
+  )
 }
 
 const linkClass =
@@ -44,7 +63,7 @@ function FooterLink({ item, className }: { item: NavigationItem; className?: str
   )
 }
 
-export function Footer({ items, logo, smallText, tagline }: FooterProps) {
+export function Footer({ items, logo, smallText, tagline, newsletter }: FooterProps) {
   // Top-level items with children become columns; top-level leaf items are flat links
   const columns = items.filter((i) => i.items && i.items.length > 0)
   const flatLinks = items.filter((i) => !i.items || i.items.length === 0)
@@ -68,6 +87,7 @@ export function Footer({ items, logo, smallText, tagline }: FooterProps) {
                 {tagline}
               </p>
             )}
+            {NEWSLETTER_FEATURES.enabled && newsletter?.enabled && <FooterNewsletter title={newsletter.title} text={newsletter.text} />}
           </div>
 
           {/* Navigation columns (items with children) */}

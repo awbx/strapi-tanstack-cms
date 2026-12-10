@@ -9,6 +9,7 @@ import '@fontsource-variable/instrument-sans/wght.css';
 import '@fontsource-variable/fraunces/opsz.css';
 import './extensions/acme.css';
 import mark from './extensions/acme-mark.svg';
+import { NewsletterExport } from './extensions/newsletter-export';
 import { DroppedImagesNotice, wordPaste } from './extensions/word-paste';
 import { theme } from './theme';
 
@@ -62,6 +63,11 @@ export default {
     app.getPlugin('content-manager').injectComponent('editView', 'right-links', {
       name: 'rich-text-dropped-images',
       Component: DroppedImagesNotice,
+    });
+    // "Export CSV" on the newsletter subscribers' list.
+    app.getPlugin('content-manager').injectComponent('listView', 'actions', {
+      name: 'newsletter-export',
+      Component: NewsletterExport,
     });
 
     // `tutorials: false` no longer reaches Strapi 5's guided tour, which keeps

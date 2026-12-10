@@ -90,6 +90,9 @@ export const layoutFooterSchema = z.object({
   logo: z.number().int().optional(),
   columns: z.array(elementsFooterSectionSchema).optional(),
   smallText: z.string().optional(),
+  newsletterEnabled: z.boolean().default(false),
+  newsletterTitle: z.string().optional(),
+  newsletterText: z.string().optional(),
 });
 export type LayoutFooterInput = z.input<typeof layoutFooterSchema>;
 
@@ -207,6 +210,15 @@ export const sectionsLeadFormSchema = z.object({
   location: z.string().optional(),
 });
 export type SectionsLeadFormInput = z.input<typeof sectionsLeadFormSchema>;
+
+/** `sections.newsletter-signup` */
+export const sectionsNewsletterSignupSchema = z.object({
+  title: z.string().optional(),
+  text: z.string().optional(),
+  buttonLabel: z.string().optional(),
+  successText: z.string().optional(),
+});
+export type SectionsNewsletterSignupInput = z.input<typeof sectionsNewsletterSignupSchema>;
 
 /** `sections.pricing` */
 export const sectionsPricingSchema = z.object({
@@ -345,6 +357,28 @@ export const leadFormSubmissionSchema = z.object({
 });
 export type LeadFormSubmissionInput = z.input<typeof leadFormSubmissionSchema>;
 
+/** `api::newsletter-subscriber.newsletter-subscriber` */
+export const newsletterSubscriberSchema = z.object({
+  email: z.email().max(254), // unique: checked by the server
+  status: z.enum(["pending", "subscribed", "unsubscribed", "bounced"]).default("pending"),
+  source: z.enum(["footer", "section", "profile", "admin"]).default("admin"),
+  locale: z.string().max(20).optional(),
+  confirmedAt: z.iso.datetime({ offset: true, local: true }).optional(),
+  requestedAt: z.iso.datetime({ offset: true, local: true }).optional(),
+  unsubscribedAt: z.iso.datetime({ offset: true, local: true }).optional(),
+  user: z.string().optional(),
+  consentText: z.string().max(500).optional(),
+  consentVersion: z.string().max(50).optional(),
+  ipHash: z.string().optional(),
+  providerId: z.string().max(100).optional(),
+  lastSyncedAt: z.iso.datetime({ offset: true, local: true }).optional(),
+  syncError: z.string().optional(),
+  syncPending: z.boolean().default(false),
+  syncAttempts: z.number().int().min(0).default(0),
+  nextSyncAt: z.iso.datetime({ offset: true, local: true }).optional(),
+});
+export type NewsletterSubscriberInput = z.input<typeof newsletterSubscriberSchema>;
+
 /** `api::page.page` */
 export const pageSchema = z.object({
   shortName: z.string().optional(),
@@ -362,6 +396,7 @@ export const pageSchema = z.object({
       sectionsArticlesSectionSchema.extend({ __component: z.literal("sections.articles-section") }),
       sectionsEventsSectionSchema.extend({ __component: z.literal("sections.events-section") }),
       sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
+      sectionsNewsletterSignupSchema.extend({ __component: z.literal("sections.newsletter-signup") }),
     ])).optional(),
   slug: z.string().regex(new RegExp("^$|^[a-zA-Z/-]+$")).optional(),
 });
