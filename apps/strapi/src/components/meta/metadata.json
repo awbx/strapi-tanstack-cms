@@ -28,6 +28,14 @@
     },
     "twitterUsername": {
       "type": "string"
+    },
+    "noindex": {
+      "type": "boolean",
+      "default": false
+    },
+    "canonicalUrl": {
+      "type": "string",
+      "regex": "^(https?://|/)"
     }
   }
 }

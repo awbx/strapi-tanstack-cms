@@ -1118,6 +1118,13 @@ export interface components {
             twitterCardType: "summary" | "summary_large_image" | "app" | "player";
             /** @description A string field */
             twitterUsername?: string;
+            /**
+             * @description A boolean field
+             * @default false
+             */
+            noindex: boolean | null;
+            /** @description A string field */
+            canonicalUrl?: string;
             /** @description A media field */
             shareImage?: components["schemas"]["PluginUploadFileDocument"];
         };

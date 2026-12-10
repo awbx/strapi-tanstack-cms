@@ -116,6 +116,8 @@ export const metaMetadataSchema = z.object({
   shareImage: z.number().int().optional(),
   twitterCardType: z.enum(["summary", "summary_large_image", "app", "player"]).default("summary"),
   twitterUsername: z.string().optional(),
+  noindex: z.boolean().default(false),
+  canonicalUrl: z.string().regex(new RegExp("^(https?://|/)")).optional(),
 });
 export type MetaMetadataInput = z.input<typeof metaMetadataSchema>;
 

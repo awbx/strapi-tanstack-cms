@@ -206,8 +206,10 @@ export interface MetaMetadata extends Struct.ComponentSchema {
     name: 'Metadata';
   };
   attributes: {
+    canonicalUrl: Schema.Attribute.String;
     metaDescription: Schema.Attribute.Text & Schema.Attribute.Required;
     metaTitle: Schema.Attribute.String & Schema.Attribute.Required;
+    noindex: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     shareImage: Schema.Attribute.Media<'images'>;
     twitterCardType: Schema.Attribute.Enumeration<
       ['summary', 'summary_large_image', 'app', 'player']
