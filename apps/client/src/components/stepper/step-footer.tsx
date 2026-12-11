@@ -1,5 +1,7 @@
 import { SubmitButton } from '@/components/forms/fields/submit'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n/use-t'
+import type { Translator } from '@/lib/i18n/translate'
 
 export interface StepFooterLabels {
   back: string
@@ -9,12 +11,15 @@ export interface StepFooterLabels {
   loading: string
 }
 
-export const defaultStepFooterLabels: StepFooterLabels = {
-  back: 'Back',
-  next: 'Next',
-  skip: 'Skip',
-  saveAndReview: 'Save and review',
-  loading: 'Loading…',
+/** The footer's words in `t`'s language. */
+export function stepFooterLabels(t: Translator): StepFooterLabels {
+  return {
+    back: t('stepper.back'),
+    next: t('stepper.next'),
+    skip: t('stepper.skip'),
+    saveAndReview: t('stepper.saveAndReview'),
+    loading: t('stepper.loading'),
+  }
 }
 
 interface StepFooterProps {
@@ -26,7 +31,9 @@ interface StepFooterProps {
   onSkip?: () => void
 }
 
-export function StepFooter({ edit, isFirst, submitLabel, labels = defaultStepFooterLabels, onBack, onSkip }: StepFooterProps) {
+export function StepFooter({ edit, isFirst, submitLabel, labels: given, onBack, onSkip }: StepFooterProps) {
+  const t = useT()
+  const labels = given ?? stepFooterLabels(t)
   const label = edit ? labels.saveAndReview : (submitLabel ?? labels.next)
   return (
     <div className="flex w-full flex-wrap items-center justify-between gap-3">

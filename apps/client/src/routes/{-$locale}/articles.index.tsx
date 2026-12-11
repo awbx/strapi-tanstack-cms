@@ -24,6 +24,8 @@ import { seoHead } from '@/lib/utils/meta'
 import { categoryQueries } from '../-queries'
 import { homeCrumb, loadSeoSite } from '../-seo'
 import { articleQueries, articlesSearch } from '../articles/-queries'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 const serialize = createSerializer(articlesSearch)
 // Wrapped in an arrow below: passed directly, the generic call leaves the
@@ -45,15 +47,16 @@ export const Route = createFileRoute('/{-$locale}/articles/')({
     ])
     return { site, ...sharedPage('/articles', context) }
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: 'Articles' }] }
+  head: ({ loaderData, match }) => {
+    const t = translatorOf(match.context)
+    if (!loaderData) return { meta: [{ title: t('articles.title') }] }
     const { site, links } = loaderData
     return seoHead({
-      title: 'Articles',
-      description: 'Browse all articles.',
+      title: t('articles.title'),
+      description: t('articles.metaDescription'),
       languages: { links },
       site,
-      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site), { name: 'Articles', path: url }], site.origin))],
+      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site, t), { name: t('articles.title'), path: url }], site.origin))],
     })
   },
   component: ArticlesPage,
@@ -63,6 +66,7 @@ function ArticlesPage() {
   const [{ page, category }, setSearch] = useQueryStates(articlesSearch, { history: 'push' })
   const { locale, config } = useLocale()
   const localize = useLocalizeHref()
+  const t = useT()
   // Query with deferred params: React keeps the current list on screen while
   // the next one loads, instead of suspending to the route's fallback.
   const deferredPage = useDeferredValue(page)
@@ -80,7 +84,7 @@ function ArticlesPage() {
 
   return (
     <ContentContainer className="py-16 sm:py-24">
-      <ListHeader title="Articles" description="Notes, guides and news from the Acme team." />
+      <ListHeader title={t('articles.title')} description={t('articles.description')} />
       {/* A plain link: the feed is a server route, not a page of the app. */}
       <a
         href={feedPath(locale, config)}
@@ -88,7 +92,7 @@ function ArticlesPage() {
         className="group mt-6 inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <Rss aria-hidden className="size-4" />
-        RSS feed
+        {t('articles.rss')}
       </a>
       <div className="mt-10 mb-12 border-b pb-6 sm:mt-14">
         <CategoryFilter
@@ -102,8 +106,8 @@ function ArticlesPage() {
       <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
         {articles.length === 0 ? (
           <ListEmpty
-            title={categoryName ? `No articles in ${categoryName} yet` : 'No articles here yet'}
-            description="New articles appear here as soon as they are published. In the meantime, browse everything else."
+            title={categoryName ? t('articles.emptyIn', { category: categoryName }) : t('articles.empty')}
+            description={t('articles.emptyText')}
           >
             <Button asChild size="lg">
               <a
@@ -113,7 +117,7 @@ function ArticlesPage() {
                   void setSearch({ category: null, page: null })
                 }}
               >
-                Show all articles
+                {t('articles.showAll')}
               </a>
             </Button>
           </ListEmpty>

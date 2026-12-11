@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 
 import type { EntryState, SidebarEntry } from './steps'
 import type { StepperHandle } from './types'
+import { Trans } from '@/lib/i18n/use-t'
 
 interface StepperProgressProps<TId extends string> {
   /** The list's accessible name, e.g. "Profile steps". */
@@ -41,7 +42,14 @@ export function StepperProgress<TId extends string>({
     <nav aria-label={label} className={className}>
       {!vertical && activeIndex >= 0 && (
         <p className={cn('mb-3 text-sm font-medium sm:hidden', inverted ? 'text-secondary-foreground/75' : 'text-muted-foreground')}>
-          Step {activeIndex + 1} of {entries.length}: <span className={inverted ? 'text-secondary-foreground' : 'text-foreground'}>{entries[activeIndex]!.label}</span>
+          <Trans
+            k="stepper.stepOf"
+            values={{
+              current: activeIndex + 1,
+              total: entries.length,
+              label: <span className={inverted ? 'text-secondary-foreground' : 'text-foreground'}>{entries[activeIndex]!.label}</span>,
+            }}
+          />
         </p>
       )}
       <ol className={cn('flex', vertical ? 'flex-col' : 'items-center')}>

@@ -1,5 +1,4 @@
 import type { Back, GetState, Jump, Next, SetState } from '@formity/react'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { type ReactNode, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DefaultValues, FieldErrors, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
 import type { z } from 'zod'
@@ -10,6 +9,8 @@ import { useTypedForm } from '@/components/forms/use-typed-form'
 import { StepFooter, type StepFooterLabels } from './step-footer'
 import { StepLayout } from './step-layout'
 import type { StepParams } from './types'
+import { useT } from '@/lib/i18n/use-t'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 interface StepFormProps<T extends FieldValues, TValues extends object, TId extends string> {
   title: string
@@ -77,15 +78,16 @@ export function StepForm<T extends FieldValues, TValues extends object, TId exte
 }: StepFormProps<T, TValues, TId>) {
   // Announced to screen readers after a submit that did not pass (the first invalid field gets focus).
   const [announcement, setAnnouncement] = useState('')
+  const t = useT()
   const announce = (errors: FieldErrors<T>) => {
     const names = Object.keys(errors).filter((name) => name !== 'root')
     const labels = names.map((name) => fieldLabels?.[name as keyof T & string] ?? name)
-    setAnnouncement(labels.length ? `Check ${labels.length === 1 ? 'this field' : 'these fields'}: ${labels.join(', ')}.` : '')
+    setAnnouncement(labels.length ? t('forms.checkFields', { count: labels.length, fields: labels.join(', ') }) : '')
   }
 
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
-    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+    resolver: useSchemaResolver(schema) as Resolver<T, object, T>,
   })
 
   const notify = useRef(params.onValuesChange)

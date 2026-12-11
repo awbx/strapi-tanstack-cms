@@ -83,9 +83,3 @@ export function normalizeSearchParams(search: { q?: string | null; type?: Search
     page: Number.isFinite(page) ? Math.min(Math.max(page, 1), SEARCH_MAX_PAGE) : 1,
   }
 }
-
-export const TYPE_LABELS: Record<SearchContentType, { one: string; many: string }> = {
-  page: { one: 'Page', many: 'Pages' },
-  article: { one: 'Article', many: 'Articles' },
-  event: { one: 'Event', many: 'Events' },
-}

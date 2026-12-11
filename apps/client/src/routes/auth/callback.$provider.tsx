@@ -8,6 +8,8 @@ import { ExchangeStatus, useExchangeOnce } from '@/components/auth/exchange-stat
 import { providerName } from '@/components/auth/sign-in-forms'
 import { authClient } from '@/lib/auth/client'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 /*
  * Where the OAuth relay ends (Strapi's `grant.callback`,
@@ -24,7 +26,7 @@ export const Route = createFileRoute('/auth/callback/$provider')({
   beforeLoad: ({ params }) => {
     if (!AUTH_FEATURES.oauth.includes(params.provider as (typeof AUTH_FEATURES.oauth)[number])) throw notFound()
   },
-  head: () => ({ meta: [{ title: 'Signing in' }, { name: 'referrer', content: 'no-referrer' }] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('auth.magicLink.signingIn') }, { name: 'referrer', content: 'no-referrer' }] }),
   component: OAuthCallbackPage,
 })
 
@@ -32,6 +34,8 @@ function OAuthCallbackPage() {
   const { provider } = Route.useParams()
   const { error: providerError } = Route.useSearch()
   const afterSignIn = useAfterSignIn(undefined)
+  const t = useT()
+  const name = providerName(provider)
 
   const exchange = useCallback(async () => {
     if (providerError) return null
@@ -46,15 +50,13 @@ function OAuthCallbackPage() {
   return (
     <div className="space-y-8">
       <AuthHeader
-        eyebrow="Almost there"
-        title={`Signing in with ${providerName(provider)}`}
-        description={
-          providerError || error ? undefined : `One moment while we finish the sign-in with your ${providerName(provider)} account.`
-        }
+        eyebrow={t('auth.oauth.eyebrow')}
+        title={t('auth.oauth.title', { provider: name })}
+        description={providerError || error ? undefined : t('auth.oauth.text', { provider: name })}
       />
       <ExchangeStatus
-        error={providerError ? `${providerName(provider)} did not sign you in. Try again.` : error}
-        pendingText="Finishing the sign-in…"
+        error={providerError ? t('auth.oauth.failed', { provider: name }) : error}
+        pendingText={t('auth.oauth.pending')}
       />
     </div>
   )

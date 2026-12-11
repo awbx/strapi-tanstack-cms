@@ -9,6 +9,8 @@ import { authClient } from '@/lib/auth/client'
 import { LINK_EMAIL_CALLBACK, requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { nextUrlSchema } from '@/lib/session/next-url'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 /*
  * The page a magic link opens (`?token=…&callbackURL=…`, built by Strapi from
@@ -21,7 +23,7 @@ export const Route = createFileRoute('/auth/magic-link')({
     callbackURL: nextUrlSchema,
   }),
   beforeLoad: () => requireFeature(AUTH_FEATURES.magicLink),
-  head: () => ({ meta: [{ title: 'Signing in' }, { name: 'referrer', content: 'no-referrer' }] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('auth.magicLink.signingIn') }, { name: 'referrer', content: 'no-referrer' }] }),
   component: MagicLinkPage,
 })
 
@@ -29,6 +31,7 @@ function MagicLinkPage() {
   const { token, callbackURL } = Route.useSearch()
   const linking = callbackURL === LINK_EMAIL_CALLBACK
   const afterSignIn = useAfterSignIn(callbackURL)
+  const t = useT()
 
   const exchange = useCallback(async () => {
     if (!token) return null
@@ -42,13 +45,13 @@ function MagicLinkPage() {
   return (
     <div className="space-y-8">
       <AuthHeader
-        eyebrow="Email link"
-        title={linking ? 'Adding your email' : 'Signing in'}
-        description={token && !error ? 'One moment while we check the link from your inbox.' : undefined}
+        eyebrow={t('auth.magicLink.eyebrow')}
+        title={linking ? t('auth.magicLink.adding') : t('auth.magicLink.signingIn')}
+        description={token && !error ? t('auth.magicLink.checkingText') : undefined}
       />
       <ExchangeStatus
-        error={token ? error : 'This link is incomplete. Ask for a new one.'}
-        pendingText={linking ? 'Adding the email to your account…' : 'Checking your link…'}
+        error={token ? error : t('auth.magicLink.incomplete')}
+        pendingText={linking ? t('auth.magicLink.addingPending') : t('auth.magicLink.pending')}
       />
     </div>
   )

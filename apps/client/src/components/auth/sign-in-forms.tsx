@@ -9,7 +9,6 @@ import {
   type PhoneVerify,
   type SignInEmail,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Link } from '@tanstack/react-router'
 import { MailCheck, MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
@@ -26,6 +25,9 @@ import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
 import { SentNotice } from './auth-page'
 import { setAuthError } from './form-errors'
 import { OtpField } from './otp-field'
+import { useSchemaResolver } from '@/components/forms/resolver'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
 
 interface SignInProps {
   /** Called once a session exists. */
@@ -33,9 +35,10 @@ interface SignInProps {
 }
 
 export function PasswordSignInForm({ onSignedIn, nextUrl }: SignInProps & { nextUrl?: string }) {
+  const t = useT()
   const form = useTypedForm<SignInEmail>({
     defaultValues: { email: '', password: '' },
-    resolver: standardSchemaResolver(signInEmailSchema),
+    resolver: useSchemaResolver(signInEmailSchema),
   })
   return (
     <SuperForm
@@ -43,39 +46,39 @@ export function PasswordSignInForm({ onSignedIn, nextUrl }: SignInProps & { next
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { error } = await authClient.signIn.email(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         await onSignedIn()
       }}
     >
-      <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
+      <TextField control={form.control} name="email" label={t('auth.email')} type="email" autoComplete="email" required />
       <div className="space-y-2">
-        <TextField control={form.control} name="password" label="Password" type="password" autoComplete="current-password" required />
+        <TextField control={form.control} name="password" label={t('auth.password')} type="password" autoComplete="current-password" required />
         <div className="flex justify-end">
           <Link
             to="/auth/forgot-password"
             search={{ nextUrl }}
             className="text-muted-foreground hover:text-primary focus-visible:ring-ring rounded-sm text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
-            Forgot your password?
+            {t('auth.forgot')}
           </Link>
         </div>
       </div>
-      <SubmitButton size="lg" className="w-full" label="Sign in" loadingText="Signing in…" />
+      <SubmitButton size="lg" className="w-full" label={t('auth.signIn')} loadingText={t('auth.signingIn')} />
     </SuperForm>
   )
 }
 
 export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
   const [sentTo, setSentTo] = useState<string>()
+  const t = useT()
   const form = useTypedForm<MagicLinkSend>({
     defaultValues: { email: '', callbackURL },
-    resolver: standardSchemaResolver(magicLinkSendSchema),
+    resolver: useSchemaResolver(magicLinkSendSchema),
   })
   if (sentTo) {
     return (
-      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel="Use another address">
-        If <strong className="text-foreground font-semibold">{sentTo}</strong> can sign in, a link is on its way. It works once,
-        for 15 minutes.
+      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel={t('auth.useAnotherAddress')}>
+        <Trans k="auth.magicLink.sent" values={{ email: <strong className="text-foreground font-semibold">{sentTo}</strong> }} />
       </SentNotice>
     )
   }
@@ -85,20 +88,20 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { error } = await authClient.signIn.magicLink(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         setSentTo(values.email)
       }}
     >
       <TextField
         control={form.control}
         name="email"
-        label="Email"
+        label={t('auth.email')}
         type="email"
         autoComplete="email"
-        description={callbackURL === LINK_EMAIL_CALLBACK ? undefined : 'No password needed: we email you a link that signs you in.'}
+        description={callbackURL === LINK_EMAIL_CALLBACK ? undefined : t('auth.magicLink.help')}
         required
       />
-      <SubmitButton size="lg" className="w-full" label="Email me a sign-in link" loadingText="Sending…" />
+      <SubmitButton size="lg" className="w-full" label={t('auth.magicLink.submit')} loadingText={t('common.sending')} />
     </SuperForm>
   )
 }
@@ -109,13 +112,14 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
  */
 export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mode?: 'signIn' | 'link' }) {
   const [phoneNumber, setPhoneNumber] = useState<string>()
+  const t = useT()
   const phoneForm = useTypedForm<PhoneSendOtp>({
     defaultValues: { phoneNumber: '' },
-    resolver: standardSchemaResolver(phoneSendOtpSchema),
+    resolver: useSchemaResolver(phoneSendOtpSchema),
   })
   const codeForm = useTypedForm<PhoneVerify>({
     defaultValues: { phoneNumber: '', code: '' },
-    resolver: standardSchemaResolver(phoneVerifySchema),
+    resolver: useSchemaResolver(phoneVerifySchema),
   })
 
   if (!phoneNumber) {
@@ -125,7 +129,7 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
         formProps={{ className: 'space-y-4' }}
         onSubmit={async (values) => {
           const { error } = await authClient.phoneNumber.sendOtp(values)
-          if (error) return setAuthError(phoneForm, error)
+          if (error) return setAuthError(phoneForm, error, t)
           codeForm.reset({ phoneNumber: values.phoneNumber, code: '' })
           setPhoneNumber(values.phoneNumber)
         }}
@@ -133,11 +137,11 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
         <PhoneField
           control={phoneForm.control}
           name="phoneNumber"
-          label="Phone number"
-          description="Pick your country, then type your number. We text you a code."
+          label={t('auth.phone')}
+          description={t('auth.phoneOtp.help')}
           required
         />
-        <SubmitButton size="lg" className="w-full" label="Text me a code" loadingText="Sending…" />
+        <SubmitButton size="lg" className="w-full" label={t('auth.phoneOtp.submit')} loadingText={t('common.sending')} />
       </SuperForm>
     )
   }
@@ -151,21 +155,20 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
           mode === 'link'
             ? await authClient.phoneNumber.link({ phoneNumber: values.phoneNumber, code: values.code })
             : await authClient.phoneNumber.verify(values)
-        if (error) return setAuthError(codeForm, error)
+        if (error) return setAuthError(codeForm, error, t)
         await onSignedIn()
       }}
     >
       <p className="text-muted-foreground flex items-start gap-3 text-sm">
         <MessageSquareText aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
         <span>
-          We texted a 6-digit code to <span className="text-foreground font-medium tabular-nums">{phoneNumber}</span>. It is
-          valid for 5 minutes.
+          <Trans k="auth.phoneOtp.sent" values={{ phone: <span className="text-foreground font-medium tabular-nums">{phoneNumber}</span> }} />
         </span>
       </p>
-      <OtpField control={codeForm.control} name="code" label="Code" />
-      <SubmitButton size="lg" className="w-full" label={mode === 'link' ? 'Add number' : 'Sign in'} loadingText="Checking…" />
+      <OtpField control={codeForm.control} name="code" label={t('auth.code')} />
+      <SubmitButton size="lg" className="w-full" label={mode === 'link' ? t('auth.phoneOtp.add') : t('auth.signIn')} loadingText={t('auth.checking')} />
       <Button type="button" variant="link" className="h-auto w-full p-0 text-sm" onClick={() => setPhoneNumber(undefined)}>
-        Use a different number
+        {t('auth.useAnotherNumber')}
       </Button>
     </SuperForm>
   )
@@ -189,6 +192,7 @@ export function OAuthButtons({
   callbackURL?: string
   mode?: 'signIn' | 'link'
 }) {
+  const t = useT()
   if (!providers.length) return null
   return (
     <div className={mode === 'link' ? 'flex flex-wrap gap-2' : 'grid gap-3'}>
@@ -203,7 +207,7 @@ export function OAuthButtons({
             void (mode === 'link' ? authClient.linkSocial : authClient.signIn.social)({ provider, callbackURL })
           }
         >
-          {mode === 'link' ? `Link ${providerName(provider)}` : `Continue with ${providerName(provider)}`}
+          {mode === 'link' ? t('auth.oauth.link', { provider: providerName(provider) }) : t('auth.oauth.continue', { provider: providerName(provider) })}
         </Button>
       ))}
     </div>

@@ -10,7 +10,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { AUTH_FEATURES, CONSENT_FEATURES } from "@cms/shared";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { NotificationBanner } from "@/components/elements/notification-banner";
 import { isBannerDismissed, readBannerCookie, visibleAnnouncements } from "@/lib/banner-dismissal";
 import { Footer } from "@/components/layout/footer";
@@ -28,7 +28,8 @@ import { SiteConsent } from "@/components/consent/site-consent";
 import { readConsentRequest } from "@/lib/consent/cookie";
 import { Toaster } from "@/components/ui/sonner";
 import { normalizeStrapiUrl } from "@/lib/utils/url";
-import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, useLocale } from "@/lib/i18n/queries";
+import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, rememberPageLocale, unlocalizedPageLocale, useLocale } from "@/lib/i18n/queries";
+import { I18nProvider } from "@/lib/i18n/use-t";
 import { localizeHref, resolveLocale, setLocaleConfig } from "@/lib/i18n/locales";
 import { readSiteOrigin } from "@/lib/i18n/seo";
 import { readSiteIndexing, siteRobotsMeta } from "@/lib/seo/site-indexing";
@@ -56,11 +57,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    * - the page's language (lib/i18n): its URL prefix (`/fr/...`), else
    *   Strapi's default locale. Every content query is in it.
    */
-  beforeLoad: async ({ context: { queryClient }, location }) => {
+  beforeLoad: async (options) => {
+    const { context: { queryClient }, location } = options;
     const localeConfig = await queryClient.ensureQueryData(localeQueries.config());
     // What the router matches URLs against, kept up to date in the browser.
     setLocaleConfig(localeConfig);
-    const { locale, prefix, path } = resolveLocale(location.pathname, localeConfig);
+    const { locale: pathLocale, prefix, path } = resolveLocale(location.pathname, localeConfig);
     // The default locale has no prefix: /en/about → /about.
     if (prefix === localeConfig.defaultLocale) {
       throw redirect({ href: `${path}${location.searchStr}${location.hash ? `#${location.hash}` : ""}`, statusCode: 301 });
@@ -75,6 +77,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       }
     }
 
+    // Pages outside the localized routes (auth, account, requests) are in
+    // the language the visitor was reading (lib/i18n/queries.ts).
+    const localized = prefix !== null || (options as unknown as { matches: ReadonlyArray<{ routeId: string }> }).matches.some((m) => m.routeId.startsWith("/{-$locale}"));
+    // A preload (link hover) is not a visit: it writes nothing.
+    const locale = localized ? pathLocale : await unlocalizedPageLocale(localeConfig, { write: options.cause !== "preload" });
+
     const [session, profileSkippedFor, preview, siteOrigin, gone] = await Promise.all([
       AUTH_FEATURES.enabled
         ? queryClient
@@ -88,7 +96,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       // A path marked gone (410) in Strapi's redirects (lib/redirects): the "gone" page instead of the route's.
       readGone(),
     ]);
-    return { session, profileSkippedFor, preview, locale, localeConfig, siteOrigin, gone };
+    return { session, profileSkippedFor, preview, locale, localized, localeConfig, siteOrigin, gone };
   },
 
   /*
@@ -155,6 +163,11 @@ function RootComponent() {
   // useQuery, not useSuspenseQuery: without global data the layout renders
   // bare rather than failing every page (see the loader).
   const { locale, config } = useLocale();
+  const localized = Route.useRouteContext({ select: (c) => c.localized });
+  // What a link to an unlocalized page (sign-in, account) keeps (lib/i18n/queries.ts).
+  useEffect(() => {
+    if (localized) rememberPageLocale(locale);
+  }, [locale, localized]);
   const lang = { locale, defaultLocale: config.defaultLocale };
   const global = useQuery(globalQueries.settings(lang)).data?.data ?? null;
   const mainNav = useQuery(navigationQueries.menu("main-nav", locale, lang.defaultLocale)).data ?? [];
@@ -173,6 +186,7 @@ function RootComponent() {
         <SkipLink locale={locale} />
         <TopLoader />
         <LocalizeHrefContext.Provider value={localize}>
+        <I18nProvider locale={locale} defaultLocale={config.defaultLocale}>
         <NuqsAdapter>
         <SiteConsent lang={lang} request={consentRequest}>
           <PreviewBanner />
@@ -199,6 +213,7 @@ function RootComponent() {
           />
         </SiteConsent>
         </NuqsAdapter>
+        </I18nProvider>
         </LocalizeHrefContext.Provider>
 
         {/* Toasts (sonner): confirmations that outlive a navigation. */}

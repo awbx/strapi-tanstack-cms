@@ -16,11 +16,11 @@ import { Image } from '@/components/generic/image'
 import { ListEmpty } from '@/components/content/list-layout'
 import { ListPagination } from '@/components/lists/list-controls'
 import { Button } from '@/components/ui/button'
-import { TYPE_LABELS, SEARCH_QUERY_MAX_LENGTH, type SearchHit, type SearchResult } from '@/lib/site-search/schema'
+import { SEARCH_QUERY_MAX_LENGTH, type SearchHit, type SearchResult } from '@/lib/site-search/schema'
 import { cn } from '@/lib/utils'
-import { formatDate } from '@/lib/utils/date'
 
 import { Highlight } from './highlight'
+import { useT } from '@/lib/i18n/use-t'
 
 export interface SearchState {
   q: string
@@ -42,6 +42,7 @@ export interface SearchPageViewProps extends SearchState {
 
 function SearchForm({ q, action, onSubmit }: { q: string; action: string; onSubmit: (q: string) => void }) {
   const [value, setValue] = useState(q)
+  const t = useT()
   // Back and forward change the query in the URL: follow it.
   useEffect(() => setValue(q), [q])
   return (
@@ -56,7 +57,7 @@ function SearchForm({ q, action, onSubmit }: { q: string; action: string; onSubm
       className="relative max-w-2xl"
     >
       <label htmlFor="site-search-q" className="sr-only">
-        Search the site
+        {t('search.label')}
       </label>
       <Search aria-hidden className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-muted-foreground" />
       <input
@@ -66,7 +67,7 @@ function SearchForm({ q, action, onSubmit }: { q: string; action: string; onSubm
         value={value}
         onChange={(event) => setValue(event.target.value)}
         maxLength={SEARCH_QUERY_MAX_LENGTH}
-        placeholder="Search pages, articles and events"
+        placeholder={t('search.placeholder')}
         autoComplete="off"
         enterKeyHint="search"
         className={cn(
@@ -76,7 +77,7 @@ function SearchForm({ q, action, onSubmit }: { q: string; action: string; onSubm
         )}
       />
       <Button type="submit" className="absolute top-1/2 right-2 h-10 -translate-y-1/2 rounded-full px-5">
-        Search
+        {t('search.button')}
       </Button>
     </form>
   )
@@ -88,13 +89,14 @@ function TypeTabs({
   hrefFor,
   onNavigate,
 }: Pick<SearchPageViewProps, 'type' | 'hrefFor' | 'onNavigate'> & { result: Extract<SearchResult, { ok: true }> }) {
-  const all = SEARCH_CONTENT_TYPES.reduce((sum, t) => sum + result.facets[t], 0)
+  const t = useT()
+  const all = SEARCH_CONTENT_TYPES.reduce((sum, type) => sum + result.facets[type], 0)
   const tabs: Array<{ value: SearchContentType | null; label: string; count: number }> = [
-    { value: null, label: 'All', count: all },
-    ...SEARCH_CONTENT_TYPES.map((t) => ({ value: t, label: TYPE_LABELS[t].many, count: result.facets[t] })),
+    { value: null, label: t('common.all'), count: all },
+    ...SEARCH_CONTENT_TYPES.map((type) => ({ value: type, label: t(`search.typePlural.${type}`), count: result.facets[type] })),
   ]
   return (
-    <nav aria-label="Result types" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label={t('search.types')} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex gap-2 py-1">
         {tabs.map((tab) => {
           const active = tab.value === type
@@ -128,15 +130,16 @@ function TypeTabs({
 }
 
 export function SearchHitRow({ hit }: { hit: SearchHit }) {
+  const t = useT()
   return (
     <article className="group relative flex gap-6 rounded-2xl py-7 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-4 has-[a:focus-visible]:ring-offset-background">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          <span>{TYPE_LABELS[hit.type].one}</span>
+          <span>{t(`search.type.${hit.type}`)}</span>
           {hit.categoryName && <CategoryBadge className="normal-case tracking-normal">{hit.categoryName}</CategoryBadge>}
           {hit.publishedAt && hit.type !== 'page' && (
             <time dateTime={hit.publishedAt} className="font-medium tracking-normal normal-case">
-              {formatDate(hit.publishedAt)}
+              {t.date(hit.publishedAt)}
             </time>
           )}
         </p>
@@ -169,13 +172,15 @@ export function SearchHitRow({ hit }: { hit: SearchHit }) {
   )
 }
 
-function Unavailable({ message }: { message: string }) {
+function Unavailable() {
+  const t = useT()
   return (
     <div role="alert" className="flex items-start gap-4 rounded-2xl border border-destructive/30 bg-destructive/5 px-6 py-6">
       <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-destructive" />
       <div>
-        <h2 className="font-semibold">Search is unavailable</h2>
-        <p className="mt-1 text-pretty text-muted-foreground">{message}</p>
+        <h2 className="font-semibold">{t('search.unavailableTitle')}</h2>
+        {/* The server's message is English: the page's own words. */}
+        <p className="mt-1 text-pretty text-muted-foreground">{t('search.unavailable')}</p>
       </div>
     </div>
   )
@@ -186,11 +191,12 @@ function Section({ children, className }: { children: React.ReactNode; className
 }
 
 export function SearchPageView({ q, type, page, result, action, hrefFor, onNavigate, languageName, stale }: SearchPageViewProps) {
+  const t = useT()
   const header = (
     <header className="max-w-3xl">
-      <h1 className="text-5xl leading-[1.05] font-semibold sm:text-6xl">Search</h1>
+      <h1 className="text-5xl leading-[1.05] font-semibold sm:text-6xl">{t('search.title')}</h1>
       <p className="mt-5 max-w-xl text-pretty text-lg text-muted-foreground sm:text-xl">
-        Pages, articles and events{languageName ? ` in ${languageName}` : ''}.
+        {languageName ? t('search.introIn', { language: languageName }) : t('search.intro')}
       </p>
     </header>
   )
@@ -206,7 +212,7 @@ export function SearchPageView({ q, type, page, result, action, hrefFor, onNavig
         {header}
         {form}
         <Section>
-          <ListEmpty title="What are you looking for?" description="Type a word or two above. Results come from every published page, article and event." />
+          <ListEmpty title={t('search.emptyTitle')} description={t('search.emptyText')} />
         </Section>
       </>
     )
@@ -218,13 +224,15 @@ export function SearchPageView({ q, type, page, result, action, hrefFor, onNavig
         {header}
         {form}
         <Section>
-          <Unavailable message={result.message} />
+          <Unavailable />
         </Section>
       </>
     )
   }
 
-  const total = SEARCH_CONTENT_TYPES.reduce((sum, t) => sum + result.facets[t], 0)
+  const total = SEARCH_CONTENT_TYPES.reduce((sum, key) => sum + result.facets[key], 0)
+  const scope = type ? t(`search.scope.${type}`) : null
+  const query = result.query
   return (
     <>
       {header}
@@ -235,18 +243,18 @@ export function SearchPageView({ q, type, page, result, action, hrefFor, onNavig
       <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
         <p role="status" className="mt-6 text-sm text-muted-foreground">
           {result.totalHits === 0
-            ? `No results for “${result.query}”${type ? ` in ${TYPE_LABELS[type].many.toLowerCase()}` : ''}.`
-            : `${result.totalHits} result${result.totalHits === 1 ? '' : 's'} for “${result.query}”${type ? ` in ${TYPE_LABELS[type].many.toLowerCase()}` : ''}.`}
+            ? scope
+              ? t('search.noResultsForIn', { query, scope })
+              : t('search.noResultsFor', { query })
+            : scope
+              ? t('search.resultsForIn', { count: result.totalHits, query, scope })
+              : t('search.resultsFor', { count: result.totalHits, query })}
         </p>
         {result.hits.length === 0 ? (
           <Section className="mt-6">
             <ListEmpty
-              title={`No results for “${result.query}”`}
-              description={
-                type && total > 0
-                  ? `Nothing in ${TYPE_LABELS[type].many.toLowerCase()}, but ${total} result${total === 1 ? '' : 's'} elsewhere.`
-                  : 'Check the spelling, or try fewer or different words.'
-              }
+              title={t('search.noResultsTitle', { query })}
+              description={scope && total > 0 ? t('search.elsewhere', { scope, count: total }) : t('search.tryOther')}
             >
               {type && total > 0 && (
                 <Button asChild size="lg">
@@ -257,7 +265,7 @@ export function SearchPageView({ q, type, page, result, action, hrefFor, onNavig
                       onNavigate({ type: null, page: 1 })
                     }}
                   >
-                    Show all results
+                    {t('search.showAll')}
                   </a>
                 </Button>
               )}

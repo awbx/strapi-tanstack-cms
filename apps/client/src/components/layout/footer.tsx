@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { useLocalizeHref } from '@/lib/i18n/queries'
 import type { NavigationItem } from '@/lib/strapi/navigation'
 import type { Media as StrapiMedia } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 interface FooterProps {
   items: NavigationItem[]
@@ -25,10 +26,11 @@ interface FooterProps {
 
 function FooterNewsletter({ title, text }: { title?: string | null; text?: string | null }) {
   const titleId = useId()
+  const t = useT()
   return (
     <section aria-labelledby={titleId} className="mt-8 max-w-md">
       <h2 id={titleId} className="font-sans text-sm font-semibold text-secondary-foreground">
-        {title || 'Newsletter'}
+        {title || t('footer.newsletter')}
       </h2>
       {text && <p className="mt-1 text-sm text-secondary-foreground/70">{text}</p>}
       <NewsletterForm source="footer" tone="footer" labelledBy={titleId} className="mt-4" />
@@ -67,6 +69,7 @@ export function Footer({ items, logo, smallText, tagline, newsletter }: FooterPr
   // Top-level items with children become columns; top-level leaf items are flat links
   const columns = items.filter((i) => i.items && i.items.length > 0)
   const flatLinks = items.filter((i) => !i.items || i.items.length === 0)
+  const t = useT()
 
   return (
     <footer className="bg-secondary text-secondary-foreground">
@@ -76,7 +79,7 @@ export function Footer({ items, logo, smallText, tagline, newsletter }: FooterPr
           <div className="md:col-span-5 lg:col-span-6">
             <TanStackLink
               to="/{-$locale}"
-              aria-label="Home"
+              aria-label={t('nav.home')}
               className="-m-1 inline-flex p-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary"
             >
               {/* A logo drawn for paper reads as a light silhouette on the dark band. */}
@@ -113,7 +116,7 @@ export function Footer({ items, logo, smallText, tagline, newsletter }: FooterPr
 
         {/* Legal line, with the top-level leaf links (privacy, terms...) */}
         <div className="mt-16 flex flex-col gap-4 border-t border-secondary-foreground/15 pt-8 text-sm text-secondary-foreground/60 sm:flex-row sm:items-center sm:justify-between">
-          <p>{smallText || `© ${new Date().getFullYear()} All rights reserved.`}</p>
+          <p>{smallText || t('footer.rights', { year: String(new Date().getFullYear()) })}</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {flatLinks.map((item) => (
               <li key={item.id}>

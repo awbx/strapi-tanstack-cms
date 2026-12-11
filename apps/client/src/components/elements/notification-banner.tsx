@@ -21,6 +21,7 @@ import { bannerHash, visibleAnnouncements, writeBannerCookie } from '@/lib/banne
 import { useConsent } from '@/lib/consent/context'
 import type { Entity } from '@cms/strapi-client'
 import { toRichTextDoc, type RichTextNode } from '@cms/shared/rich-text'
+import { useT } from '@/lib/i18n/use-t'
 
 export type Announcement = Entity<'elements.notification-banner'>
 
@@ -152,6 +153,7 @@ function AnnouncementList({ items, copy, listRef }: { items: readonly Announceme
 /** Reduced motion: one announcement at a time, with previous and next. */
 function AnnouncementStepper({ items, className }: { items: readonly Announcement[]; className?: string }) {
   const [index, setIndex] = React.useState(0)
+  const t = useT()
   const step = (by: number) => setIndex((i) => (i + by + items.length) % items.length)
   const button = cn(
     focusRing,
@@ -160,7 +162,7 @@ function AnnouncementStepper({ items, className }: { items: readonly Announcemen
   return (
     <div className={cn('items-center justify-center gap-2 py-2', className)}>
       {items.length > 1 && (
-        <button type="button" className={button} onClick={() => step(-1)} aria-label="Previous announcement">
+        <button type="button" className={button} onClick={() => step(-1)} aria-label={t('banner.previous')}>
           <ChevronLeft className="size-4" aria-hidden="true" />
         </button>
       )}
@@ -168,7 +170,7 @@ function AnnouncementStepper({ items, className }: { items: readonly Announcemen
         <AnnouncementText item={items[index]} wrap />
       </p>
       {items.length > 1 && (
-        <button type="button" className={button} onClick={() => step(1)} aria-label="Next announcement">
+        <button type="button" className={button} onClick={() => step(1)} aria-label={t('banner.next')}>
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
       )}
@@ -194,6 +196,7 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
   ({ items, dismissed = false, className, dismissible = true, onDismiss }, ref) => {
     const [isDismissed, setIsDismissed] = React.useState(false)
     const [paused, setPaused] = React.useState(false)
+    const t = useT()
     const consent = useConsent()
     const shown = visibleAnnouncements(items)
     const frame = React.useRef<HTMLDivElement>(null)
@@ -220,7 +223,7 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
       <div
         ref={ref}
         role="region"
-        aria-label="Announcements"
+        aria-label={t('banner.announcements')}
         className={cn('bg-secondary text-sm text-secondary-foreground', className)}
       >
         <div className="mx-auto flex min-h-10 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -264,7 +267,7 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
               type="button"
               onClick={() => setPaused((value) => !value)}
               aria-pressed={paused}
-              aria-label="Pause announcements"
+              aria-label={t('banner.pause')}
               className={cn(controlButton, 'motion-reduce:hidden')}
             >
               {paused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
@@ -275,7 +278,7 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
             <button
               type="button"
               onClick={handleDismiss}
-              aria-label="Dismiss announcements"
+              aria-label={t('banner.dismiss')}
               className={cn(controlButton, '-mr-1.5')}
             >
               <X className="size-4" aria-hidden="true" />

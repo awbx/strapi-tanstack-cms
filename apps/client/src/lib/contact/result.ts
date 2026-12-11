@@ -2,6 +2,7 @@
  * What the contact form's server function answers, mapped from Strapi's reply
  * to POST /api/contact. Serializable, and already in words for the visitor.
  */
+import { getTranslator, type Translator } from '@/lib/i18n/translate'
 
 export interface ContactFieldError {
   path: string[]
@@ -17,12 +18,11 @@ export type ContactResult =
 export const GENERIC_CONTACT_ERROR =
   'Something went wrong and your message was not sent. Please try again in a moment.'
 
-/** "Too many messages, try again in 7 minutes." (hours past the hour). */
-export function tooManyMessages(seconds: number) {
+/** "Too many messages, try again in 7 minutes." (hours past the hour), in `t`'s language. */
+export function tooManyMessages(seconds: number, t: Translator = getTranslator('en')) {
   const minutes = Math.max(1, Math.ceil(seconds / 60))
-  if (minutes <= 60) return `Too many messages, try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`
-  const hours = Math.ceil(minutes / 60)
-  return `Too many messages, try again in ${hours} hour${hours === 1 ? '' : 's'}.`
+  if (minutes <= 60) return t('contact.tooManyMinutes', { count: minutes })
+  return t('contact.tooManyHours', { count: Math.ceil(minutes / 60) })
 }
 
 interface StrapiErrorBody {

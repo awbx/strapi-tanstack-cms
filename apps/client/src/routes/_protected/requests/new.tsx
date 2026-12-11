@@ -4,6 +4,7 @@ import { NewRequestPage, requestFormSearch } from '@/features/workflow-example/c
 import { loadFormOptions, loadRequest } from '@/features/workflow-example/loaders'
 import { isEditable } from '@/features/workflow-example/status'
 import { searchValidator } from '@/lib/search'
+import { translatorOf } from '@/lib/i18n/translate'
 
 const validate = searchValidator(requestFormSearch)
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/_protected/requests/new')({
     // Submitted already: its page, not the form.
     if (request && !isEditable(request)) throw redirect({ to: '/requests/$documentId', params: { documentId: request.documentId } })
   },
-  head: () => ({ meta: [{ title: 'File a request' }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('requests.meta.new') }, { name: 'robots', content: 'noindex' }] }),
   component: NewRequestRoute,
 })
 

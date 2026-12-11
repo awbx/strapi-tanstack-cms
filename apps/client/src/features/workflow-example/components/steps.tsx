@@ -30,8 +30,9 @@ import {
   type RequestFormValues,
   type StepId,
 } from '../schemas'
-import { formatDate, KIND_LABELS } from '../status'
+import { formatDate, kindLabel } from '../status'
 import { ItemsField, KindField, NativeSelectField, TagPickerField } from './fields'
+import { useT } from '@/lib/i18n/use-t'
 
 export interface ServerFieldError {
   path: (string | number)[]
@@ -75,10 +76,11 @@ const asForm = <F extends object>(form: UseFormReturn<F, object, F>) => form as 
 
 export function KindStep({ params, values, fields, ...flow }: Props<KindForm>) {
   const tags = useSuspenseQuery(requestQueries.tags()).data.data
+  const t = useT()
   return (
     <StepForm
-      title="What do you need?"
-      description="Pick the kind of request and give it a short title staff will recognise."
+      title={t('requests.form.kindTitle')}
+      description={t('requests.form.kindText')}
       schema={kindFormSchema}
       defaultValues={fields}
       isFirst
@@ -91,16 +93,16 @@ export function KindStep({ params, values, fields, ...flow }: Props<KindForm>) {
       {(form) => (
         <>
           <PendingErrors form={form} pending={params.pendingErrors} />
-          <KindField control={form.control} name="kind" label="Kind of request" />
+          <KindField control={form.control} name="kind" label={t('requests.form.kindLabel')} />
           <div className="md:col-span-2">
-            <TextField control={form.control} name="title" label="Title" placeholder="e.g. Quarterly planning, 12 people" required maxLength={120} />
+            <TextField control={form.control} name="title" label={t('requests.form.title')} placeholder={t('requests.form.titlePlaceholder')} required maxLength={120} />
           </div>
           <div className="md:col-span-2">
             <TextareaField
               control={form.control}
               name="description"
-              label="Description"
-              description="What it is for, anything staff should know. Optional."
+              label={t('requests.form.description')}
+              description={t('requests.form.descriptionHelp')}
               rows={4}
               maxLength={2000}
             />
@@ -108,8 +110,8 @@ export function KindStep({ params, values, fields, ...flow }: Props<KindForm>) {
           <TagPickerField
             control={form.control}
             name="tags"
-            label="Tags"
-            description="Optional: helps staff route the request."
+            label={t('requests.form.tags')}
+            description={t('requests.form.tagsHelp')}
             options={tags.map((tag) => ({ value: tag.documentId, label: tag.name }))}
           />
         </>
@@ -122,10 +124,11 @@ export function DetailsStep({ params, values, fields, ...flow }: Props<DetailsFo
   const sites = useSuspenseQuery(requestQueries.sites()).data.data
   const equipment = useSuspenseQuery(requestQueries.equipment()).data.data
   const kind = values.kind
+  const t = useT()
   return (
     <StepForm
-      title="The details"
-      description={kind === 'equipment' ? 'When you need it and what to bring.' : 'When and where.'}
+      title={t('requests.form.detailsTitle')}
+      description={kind === 'equipment' ? t('requests.form.detailsEquipment') : t('requests.form.detailsWhere')}
       schema={detailsFormSchema(kind)}
       defaultValues={fields}
       edit={params.reviewing}
@@ -137,7 +140,7 @@ export function DetailsStep({ params, values, fields, ...flow }: Props<DetailsFo
       {(form) => (
         <>
           <PendingErrors form={form} pending={params.pendingErrors} />
-          <TextField control={form.control} name="neededOn" label="Needed on" type="date" min={new Date().toISOString().slice(0, 10)} required />
+          <TextField control={form.control} name="neededOn" label={t('requests.form.neededOn')} type="date" min={new Date().toISOString().slice(0, 10)} required />
           <div className="hidden md:block" />
           {needsLocation(kind) && <LocationFields form={form} sites={sites} />}
           {kind === 'equipment' && <ItemsField control={form.control} equipment={equipment} />}
@@ -156,13 +159,14 @@ function LocationFields({
 }) {
   const siteId = useWatch({ control: form.control, name: 'site' })
   const site = sites.find((entry) => entry.documentId === siteId)
+  const t = useT()
   return (
     <>
       <NativeSelectField
         control={form.control}
         name="site"
-        label="Site"
-        placeholder="Choose a site"
+        label={t('requests.form.site')}
+        placeholder={t('requests.form.sitePlaceholder')}
         required
         description={site?.address ?? undefined}
         options={sites.map((entry) => ({ value: entry.documentId, label: entry.name }))}
@@ -171,13 +175,13 @@ function LocationFields({
       <NativeSelectField
         control={form.control}
         name="location"
-        label="Location"
-        placeholder={site ? 'Choose a location' : 'Choose a site first'}
+        label={t('requests.form.location')}
+        placeholder={site ? t('requests.form.locationPlaceholder') : t('requests.form.siteFirst')}
         required
         disabled={!site}
         options={(site?.locations ?? []).map((location) => ({
           value: location.documentId,
-          label: location.capacity ? `${location.name} · up to ${location.capacity}` : location.name,
+          label: location.capacity ? t('requests.form.upTo', { name: location.name, capacity: location.capacity }) : location.name,
         }))}
       />
     </>
@@ -185,10 +189,11 @@ function LocationFields({
 }
 
 export function ContactStep({ params, values, fields, ...flow }: Props<ContactForm>) {
+  const t = useT()
   return (
     <StepForm
-      title="Who to contact"
-      description="Staff reach out here with questions. Add colleagues who should follow the request."
+      title={t('requests.form.contactTitle')}
+      description={t('requests.form.contactText')}
       schema={contactFormSchema}
       defaultValues={fields}
       edit={params.reviewing}
@@ -200,26 +205,26 @@ export function ContactStep({ params, values, fields, ...flow }: Props<ContactFo
       {(form) => (
         <>
           <PendingErrors form={form} pending={params.pendingErrors} />
-          <TextField control={form.control} name="contactName" label="Name" autoComplete="name" required maxLength={100} />
-          <TextField control={form.control} name="contactEmail" label="Email" type="email" autoComplete="email" required />
+          <TextField control={form.control} name="contactName" label={t('requests.form.name')} autoComplete="name" required maxLength={100} />
+          <TextField control={form.control} name="contactEmail" label={t('requests.form.email')} type="email" autoComplete="email" required />
           <TextField
             control={form.control}
             name="contactPhone"
-            label="Phone"
+            label={t('requests.form.phone')}
             type="tel"
             autoComplete="tel"
             placeholder="+212600000000"
-            description="Optional, international format."
+            description={t('requests.form.phoneHelp')}
           />
           <div className="hidden md:block" />
           <div className="md:col-span-2">
             <TagsField
               control={form.control}
               name="watchers"
-              label="Watchers"
+              label={t('requests.form.watchers')}
               type="email"
-              placeholder="colleague@example.com, then Enter"
-              description="Colleagues with an account here can follow the request (read only)."
+              placeholder={t('requests.form.watchersPlaceholder')}
+              description={t('requests.form.watchersHelp')}
             />
           </div>
         </>
@@ -236,6 +241,7 @@ export function ReviewStep({ params, values, fields: _fields, ...flow }: Props<R
   const tags = useSuspenseQuery(requestQueries.tags()).data.data
   const site = sites.find((entry) => entry.documentId === values.site)
   const location = site?.locations.find((entry) => entry.documentId === values.location)
+  const t = useT()
 
   const edit = (step: FieldStepId) => {
     params.startReviewing()
@@ -244,8 +250,8 @@ export function ReviewStep({ params, values, fields: _fields, ...flow }: Props<R
 
   return (
     <StepForm
-      title="Review and submit"
-      description="Check everything once more. Staff see exactly this."
+      title={t('requests.form.reviewTitle')}
+      description={t('requests.form.reviewText')}
       schema={reviewSchema}
       defaultValues={{}}
       params={params}
@@ -255,32 +261,32 @@ export function ReviewStep({ params, values, fields: _fields, ...flow }: Props<R
     >
       {() => (
         <div className="space-y-4 md:col-span-2">
-          <ReviewSection title="Request" onEdit={() => edit('kind')}>
-            <ReviewRow label="Kind" value={values.kind ? KIND_LABELS[values.kind] : ''} />
-            <ReviewRow label="Title" value={values.title} />
-            <ReviewRow label="Description" value={values.description} />
+          <ReviewSection title={t('requests.form.request')} onEdit={() => edit('kind')}>
+            <ReviewRow label={t('requests.steps.kind')} value={values.kind ? kindLabel(t, values.kind) : ''} />
+            <ReviewRow label={t('requests.form.title')} value={values.title} />
+            <ReviewRow label={t('requests.form.description')} value={values.description} />
             <ReviewRow
-              label="Tags"
+              label={t('requests.form.tags')}
               value={values.tags.map((id) => tags.find((tag) => tag.documentId === id)?.name ?? id).join(', ')}
             />
           </ReviewSection>
-          <ReviewSection title="Details" onEdit={() => edit('details')}>
-            <ReviewRow label="Needed on" value={formatDate(values.neededOn)} />
-            {needsLocation(values.kind) && <ReviewRow label="Location" value={location && site ? `${location.name}, ${site.name}` : ''} />}
+          <ReviewSection title={t('requests.steps.details')} onEdit={() => edit('details')}>
+            <ReviewRow label={t('requests.form.neededOn')} value={formatDate(values.neededOn, false, t.locale)} />
+            {needsLocation(values.kind) && <ReviewRow label={t('requests.form.location')} value={location && site ? `${location.name}, ${site.name}` : ''} />}
             {values.kind === 'equipment' && (
               <ReviewRow
-                label="Items"
+                label={t('requests.form.items')}
                 value={values.items
-                  .map((item) => `${item.quantity} × ${equipment.find((entry) => entry.documentId === item.equipment)?.name ?? 'Unknown'}${item.note ? ` (${item.note})` : ''}`)
+                  .map((item) => `${item.quantity} × ${equipment.find((entry) => entry.documentId === item.equipment)?.name ?? t('requests.form.unknown')}${item.note ? ` (${item.note})` : ''}`)
                   .join('\n')}
               />
             )}
           </ReviewSection>
-          <ReviewSection title="Contact" onEdit={() => edit('contact')}>
-            <ReviewRow label="Name" value={values.contactName} />
-            <ReviewRow label="Email" value={values.contactEmail} />
-            <ReviewRow label="Phone" value={values.contactPhone} />
-            <ReviewRow label="Watchers" value={values.watchers.join(', ')} />
+          <ReviewSection title={t('requests.steps.contact')} onEdit={() => edit('contact')}>
+            <ReviewRow label={t('requests.form.name')} value={values.contactName} />
+            <ReviewRow label={t('requests.form.email')} value={values.contactEmail} />
+            <ReviewRow label={t('requests.form.phone')} value={values.contactPhone} />
+            <ReviewRow label={t('requests.form.watchers')} value={values.watchers.join(', ')} />
           </ReviewSection>
         </div>
       )}
@@ -289,13 +295,14 @@ export function ReviewStep({ params, values, fields: _fields, ...flow }: Props<R
 }
 
 function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
+  const t = useT()
   return (
     <section aria-label={title} className="rounded-xl border">
       <header className="flex items-center justify-between border-b px-4 py-2.5">
         <h3 className="text-sm font-semibold tracking-wide uppercase">{title}</h3>
-        <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`}>
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={t('requests.form.editSection', { section: title.toLowerCase() })}>
           <Pencil aria-hidden />
-          Edit
+          {t('requests.form.edit')}
         </Button>
       </header>
       <dl className="divide-y text-sm">{children}</dl>
@@ -304,10 +311,11 @@ function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () 
 }
 
 function ReviewRow({ label, value }: { label: string; value?: string | null }) {
+  const t = useT()
   return (
     <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[9rem_1fr] sm:gap-4">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium break-words whitespace-pre-line">{value || <span className="text-muted-foreground font-normal">Not given</span>}</dd>
+      <dd className="font-medium break-words whitespace-pre-line">{value || <span className="text-muted-foreground font-normal">{t('requests.form.notGiven')}</span>}</dd>
     </div>
   )
 }

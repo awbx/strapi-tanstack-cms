@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { requestEventsUrl, requestQueries, type RequestResponse, REQUESTS_KEY } from '../queries'
-import { STATUS_LABELS } from '../status'
+import { useT } from '@/lib/i18n/use-t'
+
+import { statusLabel } from '../status'
 import type { Comment, RequestStatus } from '@cms/strapi-schemas/workflow-example'
 import { type EventSourceState, useEventSource } from './use-event-source'
 
@@ -29,6 +31,7 @@ function isComment(data: unknown): data is Comment {
 export function useRequestLive(documentId: string, { enabled = true, EventSourceImpl }: { enabled?: boolean; EventSourceImpl?: typeof EventSource } = {}) {
   const queryClient = useQueryClient()
   const [announcement, setAnnouncement] = useState('')
+  const t = useT()
   const { queryKey } = requestQueries.detail(documentId)
 
   const connection: EventSourceState = useEventSource(enabled ? requestEventsUrl(documentId) : null, {
@@ -42,7 +45,7 @@ export function useRequestLive(documentId: string, { enabled = true, EventSource
           old ? { ...old, data: { ...old.data, status: data.status, lastNote: data.lastNote ?? null, updatedAt: data.updatedAt ?? old.data.updatedAt } } : old,
         )
         if (previous && previous.status !== data.status) {
-          setAnnouncement(`Status changed to ${STATUS_LABELS[data.status] ?? data.status}.`)
+          setAnnouncement(t('requests.detail.statusChanged', { status: statusLabel(t, data.status) }))
         }
         // The history entry and reviewer come with a refetch; the list's badge too.
         void queryClient.invalidateQueries({ queryKey })
@@ -56,7 +59,7 @@ export function useRequestLive(documentId: string, { enabled = true, EventSource
             if (comments.some((comment) => comment.documentId === data.documentId)) return old
             return { ...old, data: { ...old.data, comments: [...comments, data] } }
           })
-          if (data.authorType === 'staff') setAnnouncement('New comment from staff.')
+          if (data.authorType === 'staff') setAnnouncement(t('requests.detail.newStaffComment'))
         } else {
           void queryClient.invalidateQueries({ queryKey })
         }

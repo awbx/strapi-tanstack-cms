@@ -8,7 +8,6 @@ import {
   type ProfilePreferences,
   type ProfileWork,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Pencil } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { DefaultValues, FieldErrors, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
@@ -17,7 +16,7 @@ import { z } from 'zod'
 import { setAuthError } from '@/components/auth/form-errors'
 import { SuperForm } from '@/components/forms/super-form'
 import { useTypedForm } from '@/components/forms/use-typed-form'
-import { defaultStepFooterLabels, StepFooter, type StepFooterLabels } from '@/components/stepper/step-footer'
+import { StepFooter, stepFooterLabels, type StepFooterLabels } from '@/components/stepper/step-footer'
 import { StepLayout } from '@/components/stepper/step-layout'
 import type { SidebarEntry } from '@/components/stepper/steps'
 import type { StepperHandle } from '@/components/stepper/types'
@@ -33,7 +32,10 @@ import {
 } from '@/lib/auth/profile'
 import type { WireAuthResult } from '@/lib/auth/server-fns'
 
-import { AboutFields, FIELD_LABELS, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
+import { AboutFields, fieldLabels, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
+import { useSchemaResolver } from '@/components/forms/resolver'
+import { useT } from '@/lib/i18n/use-t'
+import type { Translator } from '@/lib/i18n/translate'
 
 /*
  * "Complete your profile": four steps driven by the URL (`?step=`), rendered
@@ -49,28 +51,23 @@ import { AboutFields, FIELD_LABELS, PreferencesFields, profileFormValues, profil
  * StepFooter, StepperProgress); the generic Formity stepper is unchanged.
  */
 
-export const PROFILE_STEP_LABELS: Record<ProfileStepId, string> = {
-  about: 'About you',
-  work: 'Work',
-  preferences: 'Preferences',
-  review: 'Review',
-}
+const stepLabel = (t: Translator, id: ProfileStepId) => t(`profile.steps.${id}`)
 
 /**
  * The sidebar: the current step is active; steps the saved profile answers
  * are done; the rest open once the required steps before them are saved.
  */
-export function profileEntries(user: SessionUser, current: ProfileStepId): SidebarEntry<ProfileStepId>[] {
+export function profileEntries(user: SessionUser, current: ProfileStepId, t: Translator): SidebarEntry<ProfileStepId>[] {
   const saved = savedSteps(user)
   const reachable = PROFILE_STEP_IDS.indexOf(reachableProfileStep(user))
   return PROFILE_STEP_IDS.map((id, index) => ({
     id,
-    label: PROFILE_STEP_LABELS[id],
+    label: stepLabel(t, id),
     state: id === current ? 'active' : index > reachable ? 'locked' : id !== 'review' && saved[id] ? 'done' : 'todo',
   }))
 }
 
-const footerLabels: StepFooterLabels = { ...defaultStepFooterLabels, skip: 'Skip this step', loading: 'Saving…' }
+const footerLabels = (t: Translator): StepFooterLabels => ({ ...stepFooterLabels(t), skip: t('profile.skipStep'), loading: t('common.saving') })
 
 type SaveResult = WireAuthResult<{ user: SessionUser; step: ProfileStepId }>
 
@@ -97,6 +94,7 @@ export interface CompleteProfileProps {
 
 export function CompleteProfile({ user, language, step, edit = false, goTo, save, onSaved, onComplete, renderProgress }: CompleteProfileProps) {
   const values = useMemo(() => profileFormValues(user, language), [user, language])
+  const t = useT()
   // Every step after the first one on screen takes focus as it mounts (not on page load).
   const focusHeading = useRef(false)
   useEffect(() => {
@@ -113,7 +111,7 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
   const submit = async <T extends FieldValues>(input: ProfileStepInput, form: UseFormReturn<T, object, T>) => {
     const { data, error } = await save(input)
     if (error) {
-      setAuthError(form, error)
+      setAuthError(form, error, t)
       return false
     }
     await onSaved?.(data.user)
@@ -134,8 +132,8 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
       node = (
         <ProfileStepForm<ProfileAbout>
           {...common}
-          title="About you"
-          description="Your name, and the username others see. Only your username is public."
+          title={stepLabel(t, 'about')}
+          description={t('profile.stepText.about')}
           schema={profileAboutSchema}
           defaultValues={{ firstName: values.firstName, lastName: values.lastName, username: values.username }}
           isFirst
@@ -149,8 +147,8 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
       node = (
         <ProfileStepForm<ProfileWork>
           {...common}
-          title="Work"
-          description="Optional. It helps us pick what to show you first."
+          title={stepLabel(t, 'work')}
+          description={t('profile.stepText.work')}
           schema={profileWorkSchema}
           defaultValues={{ jobTitle: values.jobTitle, company: values.company, teamSize: values.teamSize }}
           onSkip={edit ? undefined : () => void goTo('preferences')}
@@ -164,8 +162,8 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
       node = (
         <ProfileStepForm<ProfilePreferences>
           {...common}
-          title="Preferences"
-          description="The language you read Acme in, what you care about, and whether we may write to you."
+          title={stepLabel(t, 'preferences')}
+          description={t('profile.stepText.preferences')}
           schema={profilePreferencesSchema}
           defaultValues={{ language: values.language, newsletter: values.newsletter, interests: values.interests }}
           onSubmit={(fields, form) => submit({ step: 'preferences', values: fields }, form)}
@@ -179,12 +177,12 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
         <ProfileStepForm<Record<string, never>>
           {...common}
           edit={false}
-          title="Review"
-          description="Check your answers. You can change any of them later from your account."
+          title={stepLabel(t, 'review')}
+          description={t('profile.stepText.review')}
           schema={z.object({}) as unknown as z.ZodType<Record<string, never>, Record<string, never>>}
           defaultValues={{}}
-          submitLabel="Finish"
-          labels={{ ...footerLabels, loading: 'Finishing…' }}
+          submitLabel={t('profile.finish')}
+          labels={{ ...footerLabels(t), loading: t('profile.finishing') }}
           onSubmit={(_, form) => submit({ step: 'review' }, form)}
         >
           {() => (
@@ -192,8 +190,8 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
               {(['about', 'work', 'preferences'] as const).map((id) => (
                 <div key={id} className="flex items-start gap-4 px-4 py-4 sm:px-5">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{PROFILE_STEP_LABELS[id]}</dt>
-                    {profileSummary[id](values).map((line, index) => (
+                    <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{stepLabel(t, id)}</dt>
+                    {profileSummary[id](values, t).map((line, index) => (
                       <dd key={index} className={index === 0 ? 'font-medium break-words' : 'text-muted-foreground text-sm break-words'}>
                         {line}
                       </dd>
@@ -204,11 +202,11 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
                     variant="ghost"
                     size="sm"
                     className="text-primary shrink-0"
-                    aria-label={`Edit ${PROFILE_STEP_LABELS[id].toLowerCase()}`}
+                    aria-label={t('profile.editStep', { step: stepLabel(t, id).toLowerCase() })}
                     onClick={() => void goTo(id, { edit: true })}
                   >
                     <Pencil aria-hidden />
-                    Edit
+                    {t('profile.edit')}
                   </Button>
                 </div>
               ))}
@@ -221,7 +219,7 @@ export function CompleteProfile({ user, language, step, edit = false, goTo, save
 
   return (
     <>
-      {renderProgress({ entries: profileEntries(user, step), handle })}
+      {renderProgress({ entries: profileEntries(user, step, t), handle })}
       {/* One form per step: a new step mounts a new form with the saved values. */}
       <div key={step} className="min-w-0">
         {node}
@@ -256,7 +254,7 @@ function ProfileStepForm<T extends FieldValues>({
   isFirst = false,
   edit,
   submitLabel,
-  labels = footerLabels,
+  labels,
   focusOnMount,
   onBack,
   onSkip,
@@ -265,14 +263,16 @@ function ProfileStepForm<T extends FieldValues>({
 }: ProfileStepFormProps<T>) {
   // Announced to screen readers after a submit that did not pass (the first invalid field gets focus).
   const [announcement, setAnnouncement] = useState('')
+  const t = useT()
   const announce = (errors: FieldErrors<T>) => {
     const names = Object.keys(errors).filter((name) => name !== 'root')
-    const fieldNames = names.map((name) => FIELD_LABELS[name as keyof typeof FIELD_LABELS] ?? name)
-    setAnnouncement(fieldNames.length ? `Check ${fieldNames.length === 1 ? 'this field' : 'these fields'}: ${fieldNames.join(', ')}.` : '')
+    const labelsByName: Record<string, string> = fieldLabels(t)
+    const fieldNames = names.map((name) => labelsByName[name] ?? name)
+    setAnnouncement(fieldNames.length ? t('forms.checkFields', { count: fieldNames.length, fields: fieldNames.join(', ') }) : '')
   }
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
-    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+    resolver: useSchemaResolver(schema) as Resolver<T, object, T>,
   })
 
   return (
@@ -291,7 +291,7 @@ function ProfileStepForm<T extends FieldValues>({
         title={title}
         description={description}
         focusOnMount={focusOnMount}
-        footer={<StepFooter edit={edit} isFirst={isFirst} submitLabel={submitLabel} labels={labels} onBack={onBack} onSkip={onSkip} />}
+        footer={<StepFooter edit={edit} isFirst={isFirst} submitLabel={submitLabel} labels={labels ?? footerLabels(t)} onBack={onBack} onSkip={onSkip} />}
       >
         {children(form)}
       </StepLayout>

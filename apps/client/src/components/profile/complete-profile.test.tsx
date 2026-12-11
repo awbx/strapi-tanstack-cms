@@ -6,10 +6,13 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { StepperProgress } from '@/components/stepper/stepper-progress'
+import { getTranslator } from '@/lib/i18n/translate'
 import { resolveProfileStep, type ProfileStepId, type ProfileStepInput } from '@/lib/auth/profile'
 
 import { CompleteProfile, profileEntries, type CompleteProfileProps } from './complete-profile'
 import { suggestUsername } from './profile-fields'
+
+const en = getTranslator('en')
 
 const user: SessionUser = {
   id: 42,
@@ -202,10 +205,10 @@ describe('profile helpers', () => {
   })
 
   it('step states: done when saved, locked until the required steps are saved', () => {
-    expect(profileEntries(user, 'about').map((e) => e.state)).toEqual(['active', 'locked', 'locked', 'locked'])
+    expect(profileEntries(user, 'about', en).map((e) => e.state)).toEqual(['active', 'locked', 'locked', 'locked'])
     const about = { ...user, firstName: 'Ada', lastName: 'Lovelace' }
-    expect(profileEntries(about, 'work').map((e) => e.state)).toEqual(['done', 'active', 'todo', 'locked'])
+    expect(profileEntries(about, 'work', en).map((e) => e.state)).toEqual(['done', 'active', 'todo', 'locked'])
     const saved = { ...about, language: 'en' as const }
-    expect(profileEntries(saved, 'preferences').map((e) => e.state)).toEqual(['done', 'done', 'active', 'todo'])
+    expect(profileEntries(saved, 'preferences', en).map((e) => e.state)).toEqual(['done', 'done', 'active', 'todo'])
   })
 })

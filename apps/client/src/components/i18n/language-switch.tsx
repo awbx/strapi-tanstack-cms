@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { languageName, switchTarget } from '@/lib/i18n/locales'
 import { useLocale, writeLocaleCookie } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
 
 const LOCALIZED_ROUTES = '/{-$locale}'
 
@@ -56,20 +57,21 @@ export function LanguageSwitch({
   onNavigate?: () => void
 }) {
   const options = useLanguageOptions()
+  const t = useT()
   if (!options) return null
   const current = options.find((o) => o.current)
 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn('gap-1.5 rounded-full px-3 font-semibold', className)} aria-label={`Language: ${current?.name ?? ''}`}>
+        <Button variant="ghost" size="sm" className={cn('gap-1.5 rounded-full px-3 font-semibold', className)} aria-label={t('language.current', { name: current?.name ?? '' })}>
           <Globe aria-hidden className="size-4" />
           <span lang={current?.code}>{current?.name}</span>
           <ChevronDown aria-hidden className="size-3.5 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-44">
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Language</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t('language.label')}</DropdownMenuLabel>
         {options.map((option) => (
           <DropdownMenuItem key={option.code} asChild className="cursor-pointer justify-between gap-6">
             <Link

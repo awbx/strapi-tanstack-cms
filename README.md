@@ -471,8 +471,81 @@ admin and it shows up in the language switch within five minutes.
   `x-default`, lists one per locale. Absolute URLs use `SITE_URL` when set
   (client, runtime), else the request's origin (`X-Forwarded-Proto/Host`
   behind a proxy).
-- UI strings (buttons, labels) are English: the client has no string
-  translation system.
+- **UI strings**: the site's own words (header, footer, forms, auth pages,
+  errors) follow the page's language too. See [UI strings](#ui-strings).
+
+### UI strings
+
+Text written by editors comes from Strapi in the page's locale. The words
+the client writes itself (buttons, labels, `aria-label`s, validation
+messages, page titles, empty states, dates) come from typed catalogs in
+code: `apps/client/src/lib/i18n/messages/en.ts` (the reference) and
+`fr.ts`.
+
+- **Why catalogs in code, and why not Paraglide JS**: these strings change
+  with the components, so they are reviewed and typed with them, and a
+  missing key fails the build. Paraglide JS (3.5) compiles one message
+  function per key, which keeps bundles small. But it fixes the list of
+  locales at compile time and brings its own URL strategy and middleware,
+  and here the locales come from Strapi at run time and the routing
+  (`{-$locale}`, the `cms_locale` cookie) already exists. A small `t()`
+  fits that better (about 200 lines, `lib/i18n/translate.ts`): typed keys
+  and parameters, plurals through `Intl.PluralRules`, and a fallback for
+  any locale without a catalog. A Strapi `ui-strings` single type was
+  also left out: every label would cost a request and an editor round
+  trip, and most of these strings are tied to code anyway (field names,
+  error codes).
+- **Copy that stays in Strapi**: anything an editor already owns stays
+  editable and wins over the catalog: the cookie banner's texts (Cookie
+  consent single type, with the catalogs' `consent.*` as the fallback
+  when an entry is missing), the newsletter section's title, text and
+  button, and the contact form's title, consent and submit label. The
+  newsletter's fixed words (the old `lib/newsletter/copy.ts`) moved into
+  the catalogs.
+- **In a component**: `const t = useT()`, then `t('search.button')` or
+  `t('search.resultsFor', { count, query })`. Keys and parameters are
+  type-checked. `<Trans k="…" values={{ email: <strong>…</strong> }} />`
+  puts elements inside a sentence. In `head()` and loaders, use
+  `translatorOf(match.context)`. `t.date`, `t.dateTime`, `t.number` and
+  `t.list` format with `Intl` in the page's locale. Dates are shown in UTC,
+  so the server and the browser render the same text.
+- **Plurals**: a key whose value is `{ one, other }` (also `zero`, `two`,
+  `few`, `many` for languages that need them) is picked by
+  `Intl.PluralRules` on the `count` parameter:
+  `results: { one: '{count} result', other: '{count} results' }`.
+- **Fallback**: page locale, then its base language (`fr-CA` falls back to
+  `fr`), then the default locale's catalog, then English. Add Ukrainian in
+  Strapi and the site works at once, with its UI in the default language
+  until `uk.ts` exists.
+- **Validation messages**: the shared zod schemas (`@cms/strapi-schemas`,
+  also used by Strapi) keep their English messages. Those are message IDs:
+  `lib/i18n/messages/schema.ts` lists them (with `{n}` for numbers), and
+  each catalog translates them (`frSchema`). Forms use `useSchemaResolver`
+  (`components/forms/resolver.ts`): zod's built-in messages come from
+  `validation.*` by issue code, and written ones are translated by
+  `t.message()`. The form's error components translate Strapi's answers
+  the same way. A test fails if a schema writes a message that is not in
+  the list.
+- **Auth and account pages** have no locale in their URL. They use the
+  language of the page the visitor came from: following a link from a
+  French page sets `cms_locale=fr`, so a reload, or a link from an email,
+  renders French on the server as well.
+- **SSR and hydration**: the locale is decided once in the root route's
+  `beforeLoad` and sent with the page, and `<I18nProvider>` gives the same
+  translator to the server render and to hydration.
+
+**Add a language**: copy `fr.ts` to `<code>.ts`, translate it (its type
+is `Catalog`, so a missing key fails `tsc`, and `catalogs.test.ts` checks
+the keys, placeholders, plural forms and schema messages), then register it
+in `CATALOGS` and `SCHEMA_CATALOGS` in `lib/i18n/translate.ts`.
+
+**Add a string**: add the key to `en.ts` and to every other catalog, then
+use `t('your.key')`. `pnpm --filter client i18n:check` (also a unit test)
+lists text written straight into JSX or into the attributes people read
+(`aria-label`, `title`, `placeholder`, `label`, …). It is a regex scan, so
+it can be wrong. Mark a line that must stay as written (a brand name) with
+an `i18n-ignore` comment on that line or the line above. shadcn primitives
+in `components/ui/` are not scanned.
 
 ## 🗺️ Sitemap and robots
 
@@ -1817,9 +1890,8 @@ so set it as a build arg too (the Dockerfiles take `CMS_FEATURES_SEARCH`).
   was empty, otherwise run `pnpm search:reindex`. In production
   (`NODE_ENV=production`) Strapi refuses to boot with search on and no
   `MEILISEARCH_HOST` / `MEILISEARCH_ADMIN_KEY`.
-- UI labels of the search page and dialog are English, like the rest of the
-  client's UI strings: translating them is out of scope (see
-  [Languages](#-languages)); the results themselves are in the page's language.
+- The search page's and dialog's labels follow the page's language (see
+  [UI strings](#ui-strings)), as do the results.
 
 ### Keys and variables
 

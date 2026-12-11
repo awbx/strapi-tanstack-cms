@@ -12,11 +12,13 @@ import { Logos } from '@/components/elements/logos'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
 import type { SectionOf } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 export function TestimonialsGroup(props: SectionOf<'sections.testimonials-group'>) {
   const { description, link, logos, testimonials, title } = props
   const quotes = testimonials ?? []
   const single = quotes.length === 1
+  const t = useT()
 
   return (
     <SectionContainer>
@@ -47,7 +49,7 @@ export function TestimonialsGroup(props: SectionOf<'sections.testimonials-group'
 
       {logos && Array.isArray(logos) && logos.length > 0 && (
         <ul
-          aria-label="Our customers"
+          aria-label={t('content.customers')}
           className="mt-16 flex flex-wrap items-center justify-center gap-x-10 gap-y-8 border-t border-border pt-12 md:mt-20 md:gap-x-16"
         >
           {logos.map((logoItem, idx) => (

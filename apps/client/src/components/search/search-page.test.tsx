@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { I18nProvider } from '@/lib/i18n/use-t'
 import type { SearchResult } from '@/lib/site-search/schema'
 
 import { SearchPageView, type SearchPageViewProps } from './search-page'
@@ -40,7 +41,7 @@ const results = (overrides: Partial<Extract<SearchResult, { ok: true }>> = {}): 
   ...overrides,
 })
 
-async function renderView(props: Partial<SearchPageViewProps>) {
+async function renderView(props: Partial<SearchPageViewProps>, locale = 'en') {
   const onNavigate = vi.fn()
   const all: SearchPageViewProps = {
     q: 'solar',
@@ -53,7 +54,13 @@ async function renderView(props: Partial<SearchPageViewProps>) {
     languageName: 'English',
     ...props,
   }
-  const rootRoute = createRootRoute({ component: () => <SearchPageView {...all} /> })
+  const rootRoute = createRootRoute({
+    component: () => (
+      <I18nProvider locale={locale}>
+        <SearchPageView {...all} />
+      </I18nProvider>
+    ),
+  })
   // The hits link to these (a link to an unknown route has no href).
   const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => rootRoute, path: '/search' }),
@@ -62,7 +69,7 @@ async function renderView(props: Partial<SearchPageViewProps>) {
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/search'] }) })
   const view = render(<RouterProvider router={router} />)
   await router.load()
-  await screen.findByRole('heading', { level: 1, name: 'Search' })
+  await screen.findByRole('heading', { level: 1, name: locale === 'fr' ? 'Recherche' : 'Search' })
   return { ...view, onNavigate }
 }
 
@@ -128,5 +135,13 @@ describe('SearchPageView', () => {
     fireEvent.change(box, { target: { value: '  wind  ' } })
     fireEvent.submit(box.closest('form')!)
     expect(onNavigate).toHaveBeenCalledWith({ q: 'wind', type: null, page: 1 })
+  })
+
+  it('speaks French on French pages: labels, plurals and type tabs', async () => {
+    await renderView({ languageName: 'français' }, 'fr')
+    expect(screen.getByRole('searchbox', { name: 'Rechercher sur le site' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('2 résultats pour « solar ».')
+    const tabs = within(screen.getByRole('navigation', { name: 'Types de résultats' })).getAllByRole('link')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Tout3', 'Pages1', 'Articles2', 'Événements0'])
   })
 })

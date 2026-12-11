@@ -2,7 +2,6 @@
  * A request's page: everything that was filed, the status with its history,
  * the staff note, the comment thread, kept live over Server-Sent Events.
  */
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Eye, MessageSquare, MessageSquareWarning, Pencil } from 'lucide-react'
@@ -19,17 +18,21 @@ import { cn } from '@/lib/utils'
 
 import { useRequestLive } from '../hooks/use-request-live'
 import { requestQueries, type RequestResponse } from '../queries'
-import { isEditable, KIND_LABELS, STATUS_DESCRIPTIONS, STATUS_LABELS } from '../status'
+import { isEditable, kindLabel, statusLabel, statusText } from '../status'
 import type { WorkflowRequest } from '@cms/strapi-schemas/workflow-example'
 
 import { $api } from '@/lib/api'
 import { DateTime, StatusBadge } from './status-badge'
+import { useSchemaResolver } from '@/components/forms/resolver'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
 
 export function RequestDetail({ documentId }: { documentId: string }) {
   const { connection, announcement } = useRequestLive(documentId)
   // Without a live connection, a return to the tab refetches instead.
   const request = useSuspenseQuery({ ...requestQueries.detail(documentId), refetchOnWindowFocus: connection !== 'open' }).data.data
   const owner = request.access === 'owner'
+  const t = useT()
 
   return (
     <div className="relative isolate">
@@ -40,13 +43,13 @@ export function RequestDetail({ documentId }: { documentId: string }) {
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
         >
           <ArrowLeft aria-hidden className="size-4" />
-          All requests
+          {t('requests.all')}
         </Link>
 
         <header className="mt-6 space-y-4 border-b pb-8">
           <p className="text-primary flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase">
             <span aria-hidden className="bg-primary h-px w-6" />
-            {KIND_LABELS[request.kind]}
+            {kindLabel(t, request.kind)}
           </p>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <h1 className="text-3xl font-semibold text-balance sm:text-5xl">{request.title}</h1>
@@ -54,14 +57,14 @@ export function RequestDetail({ documentId }: { documentId: string }) {
               {request.access === 'watcher' && (
                 <Badge variant="outline" className="text-muted-foreground">
                   <Eye aria-hidden />
-                  Watching
+                  {t('requests.watching')}
                 </Badge>
               )}
               <StatusBadge status={request.status} className="px-3 py-1 text-sm" data-testid="request-status" />
             </div>
           </div>
           <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span>{STATUS_DESCRIPTIONS[request.status]}</span>
+            <span>{statusText(t, request.status)}</span>
             <LiveIndicator connection={connection} />
           </p>
           <p aria-live="polite" aria-atomic="true" className="sr-only" data-testid="status-announcement">
@@ -73,28 +76,30 @@ export function RequestDetail({ documentId }: { documentId: string }) {
 
         <div className="grid gap-8 pt-8 lg:grid-cols-[1fr_20rem] lg:gap-12">
           <div className="min-w-0 space-y-6">
-            <Card title="Details">
+            <Card id="details" title={t('requests.detail.details')}>
               <dl className="divide-y text-sm">
-                <Row label="Needed on" value={request.neededOn ? <DateTime value={request.neededOn} withTime={false} /> : null} />
+                <Row label={t('requests.form.neededOn')} value={request.neededOn ? <DateTime value={request.neededOn} withTime={false} /> : null} />
                 {request.location && (
                   <Row
-                    label="Location"
+                    label={t('requests.form.location')}
                     value={
                       <>
                         {request.location.name}
                         {request.location.site && <span className="text-muted-foreground font-normal">, {request.location.site.name}</span>}
                         {request.location.capacity ? (
-                          <span className="text-muted-foreground block text-xs font-normal">Up to {request.location.capacity} people</span>
+                          <span className="text-muted-foreground block text-xs font-normal">
+                            {t('requests.detail.upToPeople', { count: request.location.capacity })}
+                          </span>
                         ) : null}
                       </>
                     }
                   />
                 )}
-                <Row label="Description" value={request.description} multiline />
+                <Row label={t('requests.form.description')} value={request.description} multiline />
               </dl>
               {request.items.length > 0 && (
                 <div className="mt-2">
-                  <h3 className="mb-2 text-sm font-semibold">Equipment</h3>
+                  <h3 className="mb-2 text-sm font-semibold">{t('requests.form.equipment')}</h3>
                   <ul className="divide-y rounded-xl border text-sm">
                     {request.items.map((item, index) => (
                       <li key={`${item.equipment?.documentId ?? 'removed'}-${index}`} className="flex items-start gap-3 px-4 py-3">
@@ -102,7 +107,7 @@ export function RequestDetail({ documentId }: { documentId: string }) {
                           {item.quantity}×
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block font-medium">{item.equipment?.name ?? 'Equipment removed'}</span>
+                          <span className="block font-medium">{item.equipment?.name ?? t('requests.detail.removed')}</span>
                           {item.equipment?.sku && <span className="text-muted-foreground block text-xs">{item.equipment.sku}</span>}
                           {item.note && <span className="text-muted-foreground block">{item.note}</span>}
                         </span>
@@ -117,18 +122,18 @@ export function RequestDetail({ documentId }: { documentId: string }) {
           </div>
 
           <aside className="space-y-6">
-            <Card title="Timeline">
+            <Card id="timeline" title={t('requests.detail.timeline')}>
               <Timeline request={request} />
             </Card>
-            <Card title="People">
+            <Card id="people" title={t('requests.detail.people')}>
               <dl className="divide-y text-sm">
-                <Row label="Contact" value={[request.contactName, request.contactEmail, request.contactPhone].filter(Boolean).join('\n')} multiline stacked />
-                <Row label="Reviewer" value={request.reviewer?.name} stacked />
-                <Row label="Watchers" value={request.watchers.map((watcher) => (watcher.email ? `${watcher.name} (${watcher.email})` : watcher.name)).join('\n')} multiline stacked />
+                <Row label={t('requests.steps.contact')} value={[request.contactName, request.contactEmail, request.contactPhone].filter(Boolean).join('\n')} multiline stacked />
+                <Row label={t('requests.detail.reviewer')} value={request.reviewer?.name} stacked />
+                <Row label={t('requests.form.watchers')} value={request.watchers.map((watcher) => (watcher.email ? `${watcher.name} (${watcher.email})` : watcher.name)).join('\n')} multiline stacked />
               </dl>
             </Card>
             {request.tags.length > 0 && (
-              <Card title="Tags">
+              <Card id="tags" title={t('requests.form.tags')}>
                 <ul className="flex flex-wrap gap-1.5">
                   {request.tags.map((tag) => (
                     <li key={tag.documentId}>
@@ -147,26 +152,28 @@ export function RequestDetail({ documentId }: { documentId: string }) {
 
 function LiveIndicator({ connection }: { connection: string }) {
   const live = connection === 'open'
+  const t = useT()
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs" title={live ? 'Status updates appear here as they happen' : 'Reconnecting'}>
+    <span className="inline-flex items-center gap-1.5 text-xs" title={live ? t('requests.detail.liveTitle') : t('requests.detail.reconnectingTitle')}>
       <span aria-hidden className={cn('relative flex size-2', !live && 'opacity-50')}>
         {live && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:hidden" />}
         <span className={cn('relative inline-flex size-2 rounded-full', live ? 'bg-emerald-500' : 'bg-muted-foreground')} />
       </span>
-      {live ? 'Live' : connection === 'retrying' ? 'Reconnecting…' : 'Connecting…'}
+      {live ? t('requests.detail.live') : connection === 'retrying' ? t('requests.detail.reconnecting') : t('requests.detail.connecting')}
     </span>
   )
 }
 
 function StaffNote({ request, owner }: { request: WorkflowRequest; owner: boolean }) {
+  const t = useT()
   if (request.status === 'draft' && owner) {
     return (
-      <Callout tone="muted" title="This request is still a draft">
-        <p>Finish the steps and submit it when you are ready.</p>
+      <Callout tone="muted" title={t('requests.detail.draftTitle')}>
+        <p>{t('requests.detail.draftText')}</p>
         <Button asChild className="mt-4">
           <Link to="/requests/new" search={{ id: request.documentId }}>
             <Pencil aria-hidden />
-            Continue the draft
+            {t('requests.detail.continueDraft')}
           </Link>
         </Button>
       </Callout>
@@ -175,7 +182,7 @@ function StaffNote({ request, owner }: { request: WorkflowRequest; owner: boolea
   if (!request.lastNote || (request.status !== 'changes_requested' && request.status !== 'rejected' && request.status !== 'approved')) return null
   const changes = request.status === 'changes_requested'
   return (
-    <Callout tone={changes ? 'warning' : request.status === 'rejected' ? 'destructive' : 'muted'} title={changes ? 'Staff asked for changes' : 'Note from staff'}>
+    <Callout tone={changes ? 'warning' : request.status === 'rejected' ? 'destructive' : 'muted'} title={changes ? t('requests.form.staffChanges') : t('requests.form.staffNote')}>
       <blockquote className="text-base whitespace-pre-line" data-testid="staff-note">
         {request.lastNote}
       </blockquote>
@@ -183,7 +190,7 @@ function StaffNote({ request, owner }: { request: WorkflowRequest; owner: boolea
         <Button asChild className="mt-4">
           <Link to="/requests/$documentId/edit" params={{ documentId: request.documentId }}>
             <Pencil aria-hidden />
-            Edit and resubmit
+            {t('requests.detail.editResubmit')}
           </Link>
         </Button>
       )}
@@ -211,8 +218,8 @@ function Callout({ tone, title, children }: { tone: 'warning' | 'destructive' | 
   )
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  const id = `card-${title.toLowerCase().replace(/\s+/g, '-')}`
+function Card({ id: name, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const id = `card-${name}`
   return (
     <section aria-labelledby={id} className="bg-card text-card-foreground rounded-2xl border shadow-xs">
       <h2 id={id} className="px-5 pt-5 text-xl font-semibold sm:px-6">
@@ -224,11 +231,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function Row({ label, value, multiline, stacked }: { label: string; value: React.ReactNode; multiline?: boolean; stacked?: boolean }) {
+  const t = useT()
   return (
     <div className={cn('grid gap-1 py-2.5', !stacked && 'sm:grid-cols-[8rem_1fr] sm:gap-4')}>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn('font-medium break-words', multiline && 'whitespace-pre-line')}>
-        {value || <span className="text-muted-foreground font-normal">None</span>}
+        {value || <span className="text-muted-foreground font-normal">{t('requests.detail.none')}</span>}
       </dd>
     </div>
   )
@@ -236,11 +244,16 @@ function Row({ label, value, multiline, stacked }: { label: string; value: React
 
 function Timeline({ request }: { request: WorkflowRequest }) {
   const entries = request.history
+  const t = useT()
   if (entries.length === 0) {
-    return <p className="text-muted-foreground text-sm">Created <DateTime value={request.createdAt} />.</p>
+    return (
+      <p className="text-muted-foreground text-sm">
+        <Trans k="requests.detail.created" values={{ date: <DateTime value={request.createdAt} /> }} />
+      </p>
+    )
   }
   return (
-    <ol className="relative space-y-5 text-sm" aria-label="Status history">
+    <ol className="relative space-y-5 text-sm" aria-label={t('requests.detail.history')}>
       {entries.map((entry, index) => {
         const last = index === entries.length - 1
         return (
@@ -252,8 +265,8 @@ function Timeline({ request }: { request: WorkflowRequest }) {
             />
             <div className="min-w-0">
               <p className="font-medium">
-                {STATUS_LABELS[entry.to] ?? entry.to}
-                <span className="text-muted-foreground font-normal"> · {entry.by === 'staff' ? 'staff' : 'you'}</span>
+                {statusLabel(t, entry.to)}
+                <span className="text-muted-foreground font-normal"> · {entry.by === 'staff' ? t('requests.detail.byStaff') : t('requests.detail.byYou')}</span>
               </p>
               <p className="text-muted-foreground text-xs">
                 <DateTime value={entry.at} />
@@ -272,22 +285,23 @@ const commentSchema = z.object({ body: z.string().trim().min(1, 'Write a comment
 function Comments({ request }: { request: WorkflowRequest }) {
   const queryClient = useQueryClient()
   const comments = request.comments
-  const form = useTypedForm<z.infer<typeof commentSchema>>({ defaultValues: { body: '' }, resolver: standardSchemaResolver(commentSchema) })
+  const form = useTypedForm<z.infer<typeof commentSchema>>({ defaultValues: { body: '' }, resolver: useSchemaResolver(commentSchema) })
   const post = $api.useMutation('post', '/workflow-example/requests/{documentId}/comments')
   const { queryKey } = requestQueries.detail(request.documentId)
+  const t = useT()
 
   return (
-    <Card title="Comments">
+    <Card id="comments" title={t('requests.detail.comments')}>
       {comments.length === 0 ? (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <MessageSquare aria-hidden className="size-4" />
-          No comments yet. Ask staff a question here.
+          {t('requests.detail.noComments')}
         </p>
       ) : (
-        <ol className="space-y-4" aria-label="Comment thread">
+        <ol className="space-y-4" aria-label={t('requests.detail.thread')}>
           {comments.map((comment) => {
             const staff = comment.authorType === 'staff'
-            const name = comment.mine ? 'You' : comment.authorName
+            const name = comment.mine ? t('requests.detail.you') : comment.authorName
             return (
               <li key={comment.documentId} className={cn('flex gap-3', staff && 'flex-row-reverse text-right')}>
                 <span
@@ -302,7 +316,7 @@ function Comments({ request }: { request: WorkflowRequest }) {
                 <div className={cn('min-w-0 max-w-[85%] rounded-2xl px-4 py-2.5', staff ? 'bg-secondary/5 border' : 'bg-muted')}>
                   <p className="text-xs">
                     <span className="font-semibold">{name}</span>
-                    {staff && <span className="text-muted-foreground"> · staff</span>}
+                    {staff && <span className="text-muted-foreground"> · {t('requests.detail.byStaff')}</span>}
                     <span className="text-muted-foreground"> · <DateTime value={comment.createdAt} /></span>
                   </p>
                   <p className="mt-1 text-sm break-words whitespace-pre-line text-left">{comment.body}</p>
@@ -315,7 +329,7 @@ function Comments({ request }: { request: WorkflowRequest }) {
 
       <SuperForm
         form={form}
-        formProps={{ 'aria-label': 'Post a comment', className: 'space-y-3 border-t pt-4' }}
+        formProps={{ 'aria-label': t('requests.detail.postForm'), className: 'space-y-3 border-t pt-4' }}
         onSubmit={async ({ body }) => {
           try {
             const created = await post.mutateAsync({ params: { path: { documentId: request.documentId } }, body: { data: { body } } })
@@ -325,13 +339,13 @@ function Comments({ request }: { request: WorkflowRequest }) {
             })
             form.reset({ body: '' })
           } catch (error) {
-            setStrapiErrors(form, error, 'Your comment could not be posted. Try again.')
+            setStrapiErrors(form, error, t('requests.detail.postFailed'))
           }
         }}
       >
-        <TextareaField control={form.control} name="body" label="Your comment" rows={3} maxLength={2000} />
+        <TextareaField control={form.control} name="body" label={t('requests.detail.yourComment')} rows={3} maxLength={2000} />
         <div className="flex justify-end">
-          <SubmitButton label="Post comment" loadingText="Posting…" className="min-w-36" />
+          <SubmitButton label={t('requests.detail.post')} loadingText={t('requests.detail.posting')} className="min-w-36" />
         </div>
       </SuperForm>
     </Card>

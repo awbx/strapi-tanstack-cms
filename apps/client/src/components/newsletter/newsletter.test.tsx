@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { NewsletterSignup } from '@/components/sections/newsletter-signup'
+import { I18nProvider } from '@/lib/i18n/use-t'
 import type { SectionOf } from '@/lib/strapi/types'
 
 import { NewsletterForm, type NewsletterSubmit } from './newsletter-form'
@@ -23,7 +24,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 function wrap(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={client}>
+      <I18nProvider locale={locale.current}>{ui}</I18nProvider>
+    </QueryClientProvider>,
+  )
 }
 
 const email = () => screen.getByRole('textbox', { name: /Email address/ })
@@ -80,6 +85,16 @@ describe('NewsletterForm', () => {
     wrap(<NewsletterForm source="footer" submit={vi.fn()} />)
     expect(screen.getByRole('textbox', { name: /Adresse e-mail/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: "S'inscrire" })).toBeTruthy()
+  })
+
+  it('gives validation errors in French on French pages', async () => {
+    locale.current = 'fr'
+    const submit = vi.fn<NewsletterSubmit>()
+    wrap(<NewsletterForm source="footer" submit={submit} />)
+    fireEvent.change(screen.getByRole('textbox', { name: /Adresse e-mail/ }), { target: { value: 'nope' } })
+    fireEvent.click(screen.getByRole('button', { name: "S'inscrire" }))
+    expect(await screen.findByText('Saisissez une adresse e-mail valide, comme nom@exemple.com')).toBeTruthy()
+    expect(submit).not.toHaveBeenCalled()
   })
 
   it('keeps the honeypot out of the accessibility tree', () => {

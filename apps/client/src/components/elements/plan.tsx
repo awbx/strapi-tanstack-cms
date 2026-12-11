@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Feature } from '@/components/elements/feature'
 import { cn } from '@/lib/utils'
 import type { SectionOf } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 type ElementsPlan = SectionOf<'sections.pricing'>['plans'][number]
 
@@ -17,16 +18,17 @@ export interface PlanProps extends ElementsPlan {
   className?: string
 }
 
-const priceFormat = new Intl.NumberFormat('en-US', {
+const PRICE_FORMAT: Intl.NumberFormatOptions = {
   style: 'currency',
   currency: 'USD',
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
-})
+}
 
 export const Plan = React.forwardRef<HTMLDivElement, PlanProps>(
   ({ description, features, isRecommended, name, price, pricePeriod, className }, ref) => {
     const hasPrice = price !== null && price !== undefined
+    const t = useT()
 
     return (
       <div
@@ -41,14 +43,14 @@ export const Plan = React.forwardRef<HTMLDivElement, PlanProps>(
       >
         <div className="flex items-start justify-between gap-4">
           {name && <h3 className="font-display text-2xl font-medium">{name}</h3>}
-          {isRecommended && <Badge className="shrink-0 rounded-full px-2.5">Recommended</Badge>}
+          {isRecommended && <Badge className="shrink-0 rounded-full px-2.5">{t('content.recommended')}</Badge>}
         </div>
         {description && <p className="mt-2 text-sm text-pretty text-muted-foreground">{description}</p>}
 
         {hasPrice && (
           <p className="mt-8 flex flex-wrap items-baseline gap-x-2">
             <span className="font-display text-5xl font-medium tracking-tight tabular-nums">
-              {priceFormat.format(price)}
+              {t.number(price, PRICE_FORMAT)}
             </span>
             {pricePeriod && <span className="text-sm text-muted-foreground">{pricePeriod}</span>}
           </p>

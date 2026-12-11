@@ -22,6 +22,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
+import { intlLocale } from '@/lib/i18n/translate'
 
 export type PhoneInputSize = 'sm' | 'default' | 'lg'
 export type PhoneValue = BasePhoneInput.Value | ''
@@ -46,6 +48,30 @@ export type PhoneInputProps = Omit<React.ComponentProps<'input'>, 'onChange' | '
     scrollAreaClassName?: string
   }
 
+/** Country names in the page's language (Intl), English where the runtime has none. */
+function useCountryLabels(): Record<string, string> {
+  const { locale } = useT()
+  return useMemo(() => {
+    let names: Intl.DisplayNames | undefined
+    try {
+      names = new Intl.DisplayNames([intlLocale(locale)], { type: 'region' })
+    } catch {
+      return en
+    }
+    const labels: Record<string, string> = { ...en }
+    for (const code of Object.keys(en)) {
+      if (!/^[A-Z]{2}$/.test(code) || code === 'ZZ') continue
+      try {
+        const name = names.of(code)
+        if (name && name !== code) labels[code] = name
+      } catch {
+        // Not a region Intl knows: the library's English name.
+      }
+    }
+    return labels
+  }, [locale])
+}
+
 /**
  * The browser's region (`fr-FR` -> `FR`), if the library knows it; else
  * `fallback`. Call it in the browser only.
@@ -63,12 +89,13 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   ref,
 ) {
   const invalid = props['aria-invalid'] === true || props['aria-invalid'] === 'true'
+  const labels = useCountryLabels()
   return (
     <PhoneInputContext.Provider value={{ variant, invalid, popupClassName, scrollAreaClassName }}>
       <BasePhoneInput.default
         ref={ref as never}
         className={cn('flex w-full', className)}
-        labels={en}
+        labels={labels}
         flagComponent={FlagComponent}
         countrySelectComponent={CountrySelect}
         inputComponent={InputComponent}
@@ -117,7 +144,9 @@ function CountrySelect({ disabled, readOnly, value: selected, options, onChange 
     () => options.flatMap((option) => (option.value ? [{ value: option.value, label: option.label }] : [])),
     [options],
   )
-  const selectedLabel = selected ? `${en[selected] ?? selected} (+${BasePhoneInput.getCountryCallingCode(selected)})` : 'No country'
+  const t = useT()
+  const labels = useCountryLabels()
+  const selectedLabel = selected ? `${labels[selected] ?? selected} (+${BasePhoneInput.getCountryCallingCode(selected)})` : t('forms.noCountrySelected')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -126,7 +155,7 @@ function CountrySelect({ disabled, readOnly, value: selected, options, onChange 
           type="button"
           variant="outline"
           disabled={disabled || readOnly}
-          aria-label={`Country: ${selectedLabel}`}
+          aria-label={t('forms.countryValue', { country: selectedLabel })}
           aria-haspopup="listbox"
           aria-expanded={open}
           className={cn(
@@ -153,9 +182,9 @@ function CountrySelect({ disabled, readOnly, value: selected, options, onChange 
             return haystack.includes(query) ? 0.5 : 0
           }}
         >
-          <CommandInput placeholder="Search a country or code" aria-label="Search countries" />
+          <CommandInput placeholder={t('forms.searchCountry')} aria-label={t('forms.searchCountries')} />
           <CommandList className={cn('max-h-72', scrollAreaClassName)}>
-            <CommandEmpty>No country found.</CommandEmpty>
+            <CommandEmpty>{t('forms.noCountry')}</CommandEmpty>
             <CommandGroup>
               {countries.map(({ value, label }) => {
                 const code = BasePhoneInput.getCountryCallingCode(value)

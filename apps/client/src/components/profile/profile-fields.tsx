@@ -19,6 +19,8 @@ import { SelectField } from '@/components/forms/fields/select'
 import { SwitchField } from '@/components/forms/fields/switch'
 import { TextField } from '@/components/forms/fields/text'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n/use-t'
+import type { Translator } from '@/lib/i18n/translate'
 
 /*
  * The profile's fields, one group per step of the "complete your profile"
@@ -29,30 +31,13 @@ import { Button } from '@/components/ui/button'
 
 export const LANGUAGE_LABELS: Record<ProfileLanguage, string> = { en: 'English', fr: 'Français', uk: 'Українська' }
 
-export const TEAM_SIZE_LABELS: Record<TeamSize, string> = {
-  solo: 'Just me',
-  small: '2–10 people',
-  medium: '11–50 people',
-  large: '51–250 people',
-  enterprise: 'More than 250',
-}
+const teamSizeLabel = (t: Translator, size: TeamSize) => t(`profile.teamSizes.${size}`)
+const interestLabel = (t: Translator, interest: ProfileInterest) => t(`profile.interests.${interest}`)
 
-export const INTEREST_LABELS: Record<ProfileInterest, string> = {
-  technology: 'Technology',
-  business: 'Business',
-  community: 'Community',
-}
-
-export const FIELD_LABELS: Record<keyof ProfileForm, string> = {
-  firstName: 'First name',
-  lastName: 'Last name',
-  username: 'Username',
-  jobTitle: 'Job title',
-  company: 'Company',
-  teamSize: 'Team size',
-  language: 'Language',
-  newsletter: 'Newsletter',
-  interests: 'Interests',
+/** The fields' labels in `t`'s language (for "check these fields" announcements). */
+export function fieldLabels(t: Translator): Record<keyof ProfileForm, string> {
+  const names = ['firstName', 'lastName', 'username', 'jobTitle', 'company', 'teamSize', 'language', 'newsletter', 'interests'] as const
+  return Object.fromEntries(names.map((name) => [name, t(`profile.fields.${name}`)])) as Record<keyof ProfileForm, string>
 }
 
 /**
@@ -95,6 +80,7 @@ export function suggestUsername(firstName: string, lastName: string) {
 }
 
 export function AboutFields({ form }: { form: UseFormReturn<ProfileAbout, object, ProfileAbout> }) {
+  const t = useT()
   const suggest = () => {
     const { firstName, lastName } = form.getValues()
     const suggestion = suggestUsername(firstName, lastName)
@@ -102,20 +88,20 @@ export function AboutFields({ form }: { form: UseFormReturn<ProfileAbout, object
   }
   return (
     <>
-      <TextField control={form.control} name="firstName" label="First name" autoComplete="given-name" required />
-      <TextField control={form.control} name="lastName" label="Last name" autoComplete="family-name" required />
+      <TextField control={form.control} name="firstName" label={t('profile.fields.firstName')} autoComplete="given-name" required />
+      <TextField control={form.control} name="lastName" label={t('profile.fields.lastName')} autoComplete="family-name" required />
       <div className="space-y-2 md:col-span-2">
         <TextField
           control={form.control}
           name="username"
-          label="Username"
+          label={t('profile.fields.username')}
           autoComplete="username"
-          description="How you appear on Acme. It must be unique."
+          description={t('profile.usernameHelp')}
           required
         />
         <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={suggest}>
           <Sparkles aria-hidden />
-          Suggest one from my name
+          {t('profile.suggest')}
         </Button>
       </div>
     </>
@@ -123,29 +109,37 @@ export function AboutFields({ form }: { form: UseFormReturn<ProfileAbout, object
 }
 
 export function WorkFields({ form }: { form: UseFormReturn<ProfileWork, object, ProfileWork> }) {
+  const t = useT()
   return (
     <>
-      <TextField control={form.control} name="jobTitle" label="Job title" autoComplete="organization-title" placeholder="e.g. Product designer" />
-      <TextField control={form.control} name="company" label="Company" autoComplete="organization" placeholder="e.g. Acme" />
+      <TextField
+        control={form.control}
+        name="jobTitle"
+        label={t('profile.fields.jobTitle')}
+        autoComplete="organization-title"
+        placeholder={t('profile.jobTitlePlaceholder')}
+      />
+      <TextField control={form.control} name="company" label={t('profile.fields.company')} autoComplete="organization" placeholder={t('profile.companyPlaceholder')} />
       <SelectField
         control={form.control}
         name="teamSize"
-        label="Team size"
-        placeholder="Choose a size"
-        options={TEAM_SIZES.map((value) => ({ value, label: TEAM_SIZE_LABELS[value] }))}
+        label={t('profile.fields.teamSize')}
+        placeholder={t('profile.teamSizePlaceholder')}
+        options={TEAM_SIZES.map((value) => ({ value, label: teamSizeLabel(t, value) }))}
       />
     </>
   )
 }
 
 export function PreferencesFields({ form }: { form: UseFormReturn<ProfilePreferences, object, ProfilePreferences> }) {
+  const t = useT()
   return (
     <>
       <SelectField
         control={form.control}
         name="language"
-        label="Language"
-        placeholder="Choose a language"
+        label={t('profile.fields.language')}
+        placeholder={t('profile.languagePlaceholder')}
         options={PROFILE_LANGUAGES.map((value) => ({ value, label: LANGUAGE_LABELS[value] }))}
         required
       />
@@ -153,33 +147,36 @@ export function PreferencesFields({ form }: { form: UseFormReturn<ProfilePrefere
         <ChoiceChipsField
           control={form.control}
           name="interests"
-          label="Interests"
-          description="We will put articles and events on these first."
-          options={PROFILE_INTERESTS.map((value) => ({ value, label: INTEREST_LABELS[value] }))}
+          label={t('profile.fields.interests')}
+          description={t('profile.interestsHelp')}
+          options={PROFILE_INTERESTS.map((value) => ({ value, label: interestLabel(t, value) }))}
         />
       </div>
       <div className="md:col-span-2">
         <SwitchField
           control={form.control}
           name="newsletter"
-          label="Newsletter"
-          description="One email a month with the best of Acme. If your address is not verified yet, we email you a link to confirm. Unsubscribe at any time."
+          label={t('profile.fields.newsletter')}
+          description={t('profile.newsletterHelp')}
         />
       </div>
     </>
   )
 }
 
-/** One line per step, for the review step and the account page. */
+/** One line per step, for the review step and the account page, in `t`'s language. */
 export const profileSummary = {
-  about: (values: ProfileForm) => [`${values.firstName} ${values.lastName}`.trim() || 'No name yet', `@${values.username}`],
-  work: (values: ProfileForm) => {
-    const line = [values.jobTitle, values.company].filter(Boolean).join(' at ')
-    return [line || 'Not given', values.teamSize ? TEAM_SIZE_LABELS[values.teamSize] : null].filter((v): v is string => Boolean(v))
+  about: (values: ProfileForm, t: Translator) => [`${values.firstName} ${values.lastName}`.trim() || t('profile.summary.noName'), `@${values.username}`],
+  work: (values: ProfileForm, t: Translator) => {
+    const line =
+      values.jobTitle && values.company
+        ? t('profile.summary.at', { title: values.jobTitle, company: values.company })
+        : values.jobTitle || values.company
+    return [line || t('profile.summary.notGiven'), values.teamSize ? teamSizeLabel(t, values.teamSize) : null].filter((v): v is string => Boolean(v))
   },
-  preferences: (values: ProfileForm) => [
+  preferences: (values: ProfileForm, t: Translator) => [
     LANGUAGE_LABELS[values.language] ?? values.language,
-    values.interests.length ? values.interests.map((i) => INTEREST_LABELS[i]).join(', ') : 'No interests picked',
-    values.newsletter ? 'Newsletter: yes' : 'Newsletter: no',
+    values.interests.length ? t.list(values.interests.map((i) => interestLabel(t, i))) : t('profile.summary.noInterests'),
+    values.newsletter ? t('profile.summary.newsletterYes') : t('profile.summary.newsletterNo'),
   ],
 }

@@ -40,6 +40,8 @@ import type { RequestKind, WorkflowRequest } from '@cms/strapi-schemas/workflow-
 import { $api } from '@/lib/api'
 import { DateTime } from './status-badge'
 import { ContactStep, DetailsStep, KindStep, type RequestFlowParams, ReviewStep, type ServerFieldError } from './steps'
+import { useT } from '@/lib/i18n/use-t'
+import { getTranslator, type Translator } from '@/lib/i18n/translate'
 
 type FlowSchema = {
   render: StepRender<StepId>
@@ -121,13 +123,13 @@ const flow: Flow<FlowSchema> = [
 const URL_KEYS = { id: parseAsString }
 
 /** The steps as the sidebar lists them; Details' rules depend on the kind. */
-export function requestSteps(kind: RequestKind | ''): StepDefinition<RequestFormValues, StepId>[] {
+export function requestSteps(kind: RequestKind | '', t: Translator = getTranslator('en')): StepDefinition<RequestFormValues, StepId>[] {
   return [
-    { id: 'kind', label: 'Kind', schema: kindFormSchema },
-    { id: 'details', label: 'Details', schema: detailsFormSchema(kind) },
-    { id: 'contact', label: 'Contact', schema: contactFormSchema },
+    { id: 'kind', label: t('requests.steps.kind'), schema: kindFormSchema },
+    { id: 'details', label: t('requests.steps.details'), schema: detailsFormSchema(kind) },
+    { id: 'contact', label: t('requests.steps.contact'), schema: contactFormSchema },
     // Never "done": reviewing is the last thing, not a step to complete.
-    { id: 'review', label: 'Review', schema: z.custom(() => false) },
+    { id: 'review', label: t('requests.steps.review'), schema: z.custom(() => false) },
   ]
 }
 
@@ -172,6 +174,7 @@ export interface RequestStepperProps {
 export function RequestStepper({ request, values: initialValues, step, submitLabel, syncId = false }: RequestStepperProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const t = useT()
   const handle = useRef<StepperHandle<StepId>>(null)
   const draftId = useRef<string | null>(request?.documentId ?? null)
   const pendingErrors = useRef<ServerFieldError[]>([])
@@ -210,11 +213,11 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
         }
         return true
       } catch (error) {
-        setStrapiErrors(form, formErrorBody(error), 'Your draft could not be saved. Try again.')
+        setStrapiErrors(form, formErrorBody(error), t('requests.steps.saveFailed'))
         return false
       }
     },
-    [create, update, remember],
+    [create, update, remember, t],
   )
 
   const submit = useCallback(
@@ -235,11 +238,11 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
           handle.current?.jump(first)
           return false
         }
-        setStrapiErrors(form, error, 'The request could not be submitted. Try again.')
+        setStrapiErrors(form, error, t('requests.steps.submitFailed'))
         return false
       }
     },
-    [submitRequest, remember, navigate],
+    [submitRequest, remember, navigate, t],
   )
 
   const onValuesChange = useCallback((patch: Partial<RequestFormValues>) => setValues((previous) => ({ ...previous, ...patch })), [])
@@ -266,7 +269,7 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
   const history = useStepHistory({ render: rendered, stepIds: STEP_IDS, handle, resume, storageKey: 'workflow-example:request', keep: URL_KEYS, keepValues })
   historyRef.current = history
 
-  const steps = requestSteps(values.kind)
+  const steps = requestSteps(values.kind, t)
   const entries = sidebarEntries(steps, values, rendered.id)
   const position = STEP_IDS.indexOf(rendered.id)
 
@@ -274,7 +277,7 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
     <div className="grid gap-8 lg:grid-cols-[13rem_1fr] lg:gap-12">
       <aside className="hidden lg:block">
         <div className="sticky top-24 space-y-6">
-          <StepperSidebar title="Steps" entries={entries} handle={handle} />
+          <StepperSidebar title={t('requests.steps.label')} entries={entries} handle={handle} />
           <SavedNote savedAt={savedAt} />
         </div>
       </aside>
@@ -283,14 +286,14 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
         <div className="lg:hidden">
           <div className="flex items-baseline justify-between text-sm">
             <p className="font-medium">
-              Step {position + 1} of {STEP_IDS.length}
+              {t('requests.steps.stepOf', { current: position + 1, total: STEP_IDS.length })}
               <span className="text-muted-foreground"> · {steps[position]?.label}</span>
             </p>
             <SavedNote savedAt={savedAt} compact />
           </div>
           <div
             role="progressbar"
-            aria-label="Progress"
+            aria-label={t('requests.steps.progress')}
             aria-valuemin={1}
             aria-valuemax={STEP_IDS.length}
             aria-valuenow={position + 1}
@@ -306,11 +309,12 @@ export function RequestStepper({ request, values: initialValues, step, submitLab
 }
 
 function SavedNote({ savedAt, compact = false }: { savedAt: string | null; compact?: boolean }) {
-  if (!savedAt) return compact ? null : <p className="text-muted-foreground px-3 text-xs">Each step is saved as a draft.</p>
+  const t = useT()
+  if (!savedAt) return compact ? null : <p className="text-muted-foreground px-3 text-xs">{t('requests.steps.eachSaved')}</p>
   return (
     <p className="text-muted-foreground flex items-center gap-1.5 text-xs sm:px-3" role="status">
       <CircleCheck aria-hidden className="size-3.5 text-emerald-600" />
-      Draft saved
+      {t('requests.steps.saved')}
       {!compact && (
         <>
           {' '}

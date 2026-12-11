@@ -2,7 +2,6 @@ import { AUTH_FEATURES, type OAuthProvider } from '@cms/shared'
 import { isStrapiError } from '@cms/strapi-client'
 import type { SessionUser, StrapiAuthError } from '@cms/strapi-client/auth'
 import { accountReauthRequestSchema, type AccountReauthRequest } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { CircleAlert, Download, MailCheck, ShieldAlert, Trash2 } from 'lucide-react'
@@ -39,16 +38,17 @@ import { useReloadSession } from '@/lib/auth/use-after-sign-in'
 import { accountQueries, SettingsCard } from './account-sections'
 import { setAuthError } from './form-errors'
 import { OAuthButtons, PhoneOtpForm } from './sign-in-forms'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
+import type { Translator } from '@/lib/i18n/translate'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 /** What deleting the account removes, in the dialog and the card. */
-const DELETED = [
-  'your profile, sign-in methods and every signed-in device',
-  'your newsletter subscription',
-  'the messages and forms you sent us with this email',
-]
+const deleted = (t: Translator) => [t('account.data.deleted.profile'), t('account.data.deleted.newsletter'), t('account.data.deleted.messages')]
 
 /** Words for any failure: Strapi's (with its auth code), or the network's. */
-const messageOf = (error: unknown) => (isStrapiError(error) ? authErrorMessage(error as StrapiAuthError) : 'Something went wrong. Try again.')
+const messageOf = (error: unknown, t: Translator) =>
+  isStrapiError(error) ? authErrorMessage(error as StrapiAuthError, t) : t('auth.errors.generic')
 
 /** Phone sign-ups carry a placeholder address no mail reaches. */
 const deliverable = (email: string | null | undefined) => !!email && !/\.invalid$/i.test(email)
@@ -70,34 +70,31 @@ function ErrorLine({ children }: { children: React.ReactNode }) {
 export function YourDataSection({ user, confirmDelete = false }: { user: SessionUser; confirmDelete?: boolean }) {
   const [open, setOpen] = useState(confirmDelete)
   const download = useMutation({ mutationFn: downloadMyData })
+  const t = useT()
 
   return (
     <SettingsCard
       id="your-data"
-      title="Your data"
-      description="Get a copy of everything we hold about you, or delete your account and the data that comes with it."
+      title={t('account.sectionData')}
+      description={t('account.data.text')}
       tone="destructive"
     >
       <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1 text-sm">
-          <p className="font-medium">Download my data</p>
-          <p className="text-muted-foreground text-pretty">
-            A JSON file with your profile, sign-in methods, devices, newsletter subscription and the messages you sent us.
-          </p>
+          <p className="font-medium">{t('account.data.download')}</p>
+          <p className="text-muted-foreground text-pretty">{t('account.data.downloadText')}</p>
         </div>
         <Button variant="outline" className="shrink-0" disabled={download.isPending} onClick={() => download.mutate()}>
           <Download aria-hidden />
-          {download.isPending ? 'Preparing…' : 'Download my data'}
+          {download.isPending ? t('account.data.preparing') : t('account.data.download')}
         </Button>
       </div>
-      {download.error && <ErrorLine>{messageOf(download.error)}</ErrorLine>}
+      {download.error && <ErrorLine>{messageOf(download.error, t)}</ErrorLine>}
 
       <div className="border-destructive/30 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1 text-sm">
-          <p className="font-medium">Delete my account</p>
-          <p className="text-muted-foreground text-pretty">
-            Removes {DELETED.join(', ')}. This cannot be undone.
-          </p>
+          <p className="font-medium">{t('account.data.delete')}</p>
+          <p className="text-muted-foreground text-pretty">{t('account.data.deleteText', { items: t.list(deleted(t)) })}</p>
         </div>
         <Button
           variant="outline"
@@ -105,7 +102,7 @@ export function YourDataSection({ user, confirmDelete = false }: { user: Session
           onClick={() => setOpen(true)}
         >
           <Trash2 aria-hidden />
-          Delete my account
+          {t('account.data.delete')}
         </Button>
       </div>
 
@@ -127,6 +124,7 @@ export function DeleteAccountDialog({
   const reauth = useQuery({ ...accountDataQueries.reauth(), enabled: open })
   const confirmed = reauth.data?.recentSignIn === true
   const minutes = Math.round((reauth.data?.maxAgeSeconds ?? 600) / 60)
+  const t = useT()
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -134,25 +132,25 @@ export function DeleteAccountDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
             <ShieldAlert aria-hidden className="text-destructive size-5" />
-            Delete your account?
+            {t('account.data.dialogTitle')}
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
-              <p>This is permanent. Once deleted, your account cannot be recovered. We remove:</p>
+              <p>{t('account.data.permanent')}</p>
               <ul className="list-disc space-y-1 ps-5">
-                {DELETED.map((item) => (
+                {deleted(t).map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <p>Requests you filed stay with the team, without your name and contact details.</p>
+              <p>{t('account.data.requestsStay')}</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         {reauth.isPending ? (
-          <p className="text-muted-foreground text-sm">Checking your session…</p>
+          <p className="text-muted-foreground text-sm">{t('account.data.checkingSession')}</p>
         ) : reauth.error ? (
-          <ErrorLine>{messageOf(reauth.error)}</ErrorLine>
+          <ErrorLine>{messageOf(reauth.error, t)}</ErrorLine>
         ) : confirmed ? (
           <FinalConfirmation onCancel={() => onOpenChange(false)} onReauthNeeded={() => void reauth.refetch()} />
         ) : reauth.data.method === 'password' ? (
@@ -163,7 +161,7 @@ export function DeleteAccountDialog({
 
         {!confirmed && (
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('account.data.cancel')}</AlertDialogCancel>
           </AlertDialogFooter>
         )}
       </AlertDialogContent>
@@ -173,9 +171,10 @@ export function DeleteAccountDialog({
 
 /** Accounts with a password type it again. */
 function PasswordStep({ minutes, onConfirmed }: { minutes: number; onConfirmed: () => void }) {
+  const t = useT()
   const form = useTypedForm<AccountReauthRequest>({
     defaultValues: { password: '' },
-    resolver: standardSchemaResolver(accountReauthRequestSchema),
+    resolver: useSchemaResolver(accountReauthRequestSchema),
   })
   return (
     <SuperForm
@@ -183,13 +182,13 @@ function PasswordStep({ minutes, onConfirmed }: { minutes: number; onConfirmed: 
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { error } = await confirmPassword(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         onConfirmed()
       }}
     >
-      <p className="text-sm">To continue, enter your password. You then have {minutes} minutes to confirm.</p>
-      <TextField control={form.control} name="password" label="Password" type="password" autoComplete="current-password" required />
-      <SubmitButton label="Continue" loadingText="Checking…" className="w-full sm:w-auto" />
+      <p className="text-sm">{t('account.data.passwordStep', { count: minutes })}</p>
+      <TextField control={form.control} name="password" label={t('auth.password')} type="password" autoComplete="current-password" required />
+      <SubmitButton label={t('account.data.continue')} loadingText={t('auth.checking')} className="w-full sm:w-auto" />
     </SuperForm>
   )
 }
@@ -204,6 +203,7 @@ function SignInAgainStep({ user, minutes, onSignedIn }: { user: SessionUser; min
   const email = deliverable(user.email) ? user.email : undefined
   const oauth = AUTH_FEATURES.oauth.filter((provider) => providers.has(provider)) as OAuthProvider[]
   const phone = AUTH_FEATURES.phoneOtp && (providers.has('phone') || !!user.phoneNumber)
+  const t = useT()
 
   const sendLink = useMutation({
     mutationFn: async () => {
@@ -211,25 +211,23 @@ function SignInAgainStep({ user, minutes, onSignedIn }: { user: SessionUser; min
       if (sendError) throw sendError
     },
     onSuccess: () => setSentTo(email),
-    onError: (sendError) => setError(messageOf(sendError)),
+    onError: (sendError) => setError(messageOf(sendError, t)),
   })
 
   return (
     <div className="space-y-4">
-      <p className="text-sm">
-        For your security, sign in again first. The confirmation stays open for {minutes} minutes.
-      </p>
+      <p className="text-sm">{t('account.data.signInAgain', { count: minutes })}</p>
       {AUTH_FEATURES.magicLink && email && (
         sentTo ? (
           <p role="status" className="bg-accent/60 flex items-start gap-3 rounded-xl p-4 text-sm">
             <MailCheck aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
             <span>
-              We emailed a sign-in link to <strong>{sentTo}</strong>. Open it on this device: it brings you back here to finish.
+              <Trans k="account.data.linkSent" values={{ email: <strong>{sentTo}</strong> }} />
             </span>
           </p>
         ) : (
           <Button className="w-full" disabled={sendLink.isPending} onClick={() => sendLink.mutate()}>
-            {sendLink.isPending ? 'Sending…' : 'Email me a sign-in link'}
+            {sendLink.isPending ? t('common.sending') : t('auth.magicLink.submit')}
           </Button>
         )
       )}
@@ -254,6 +252,7 @@ function SignInAgainStep({ user, minutes, onSignedIn }: { user: SessionUser; min
 function FinalConfirmation({ onCancel, onReauthNeeded }: { onCancel: () => void; onReauthNeeded: () => void }) {
   const [understood, setUnderstood] = useState(false)
   const checkboxId = useId()
+  const t = useT()
   const router = useRouter()
   const reloadSession = useReloadSession()
   const remove = useMutation({
@@ -276,17 +275,17 @@ function FinalConfirmation({ onCancel, onReauthNeeded }: { onCancel: () => void;
       <div className="flex items-start gap-3">
         <Checkbox id={checkboxId} checked={understood} onCheckedChange={(value) => setUnderstood(value === true)} className="mt-0.5" />
         <Label htmlFor={checkboxId} className="text-sm leading-snug font-normal">
-          I understand that my account and data are deleted for good.
+          {t('account.data.understood')}
         </Label>
       </div>
-      {remove.error && <ErrorLine>{messageOf(remove.error)}</ErrorLine>}
+      {remove.error && <ErrorLine>{messageOf(remove.error, t)}</ErrorLine>}
       <AlertDialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={remove.isPending}>
-          Cancel
+          {t('account.data.cancel')}
         </Button>
         <Button variant="destructive" disabled={!understood || remove.isPending} onClick={() => remove.mutate()}>
           <Trash2 aria-hidden />
-          {remove.isPending ? 'Deleting…' : 'Delete my account'}
+          {remove.isPending ? t('account.data.deleting') : t('account.data.delete')}
         </Button>
       </AlertDialogFooter>
     </div>

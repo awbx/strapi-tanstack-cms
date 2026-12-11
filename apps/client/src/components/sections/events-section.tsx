@@ -12,11 +12,13 @@ import { ContentContainer } from '@/components/layout/content-container'
 import { useLocale } from '@/lib/i18n/queries'
 import type { SectionOf } from '@/lib/strapi/types'
 import { eventQueries } from '@/routes/events/-queries'
+import { useT } from '@/lib/i18n/use-t'
 
 export function EventsSection(data: SectionOf<'sections.events-section'>) {
   const { locale } = useLocale()
   // Not prefetched by the page loader: loads after the page, behind a skeleton.
   const { data: result, isPending } = useQuery(eventQueries.list({ page: 1, category: null, locale }))
+  const t = useT()
   const count = data.eventsCount ?? 3
   const events = (result?.data ?? []).filter((event) => !data.upcomingOnly || !isPastEvent(event)).slice(0, count)
   if (!isPending && events.length === 0 && !data.title) return null
@@ -37,7 +39,7 @@ export function EventsSection(data: SectionOf<'sections.events-section'>) {
           </ul>
         ) : (
           <p className="text-muted-foreground">
-            {data.upcomingOnly ? 'No upcoming events right now. New dates are announced here first.' : 'New events will appear here.'}
+            {data.upcomingOnly ? t('events.sectionEmptyUpcoming') : t('events.sectionEmpty')}
           </p>
         )}
       </ContentContainer>

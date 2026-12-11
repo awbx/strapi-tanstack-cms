@@ -12,6 +12,7 @@ import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
 import { cn } from '@/lib/utils'
 
 import { MagicLinkForm, OAuthButtons, PhoneOtpForm, providerName } from './sign-in-forms'
+import { useT } from '@/lib/i18n/use-t'
 
 const unwrap = async <T,>(result: Promise<AuthResult<T>>) => {
   const { data, error } = await result
@@ -31,15 +32,10 @@ export const accountQueryKeys = {
   sessions: ['get', '/auth/sessions', { account: true }] as const,
 }
 
-const IDENTITY_LABELS: Record<string, string> = {
-  local: 'Email and password',
-  magic_link: 'Email link',
-  phone: 'Phone',
-}
+const IDENTITY_PROVIDERS = ['local', 'magic_link', 'phone'] as const
 
 const IDENTITY_ICONS: Record<string, typeof Mail> = { local: KeyRound, magic_link: Mail, phone: Phone }
 
-const date = (value?: string | null) => (value ? new Date(value).toLocaleString() : undefined)
 
 /** One settings card on the account page: a title, a line on what it is for, then its content. */
 export function SettingsCard({
@@ -77,11 +73,12 @@ export function SettingsCard({
 }
 
 function ListState({ error }: { error?: unknown }) {
-  if (!error) return <p className="text-muted-foreground text-sm">Loading…</p>
+  const t = useT()
+  if (!error) return <p className="text-muted-foreground text-sm">{t('common.loading')}</p>
   return (
     <p role="alert" className="text-destructive flex items-center gap-2 text-sm">
       <CircleAlert aria-hidden className="size-4 shrink-0" />
-      {authErrorMessage(error as never)}
+      {authErrorMessage(error as never, t)}
     </p>
   )
 }
@@ -108,18 +105,23 @@ export function IdentitiesSection() {
   const identities = useQuery(accountQueries.identities())
   const linked = new Set(identities.data?.map((identity) => identity.provider))
   const linkable = AUTH_FEATURES.oauth.filter((provider) => !linked.has(provider))
+  const t = useT()
+  const identityLabel = (provider: string) => {
+    const known = IDENTITY_PROVIDERS.find((p) => p === provider)
+    return known ? t(`account.identity.${known}`) : providerName(provider)
+  }
 
   return (
     <SettingsCard
       id="sign-in-methods"
-      title="Sign-in methods"
-      description="The ways you can get into this account. Add another so you are never locked out."
+      title={t('account.methods')}
+      description={t('account.methodsText')}
     >
       {identities.isPending || identities.error ? (
         <ListState error={identities.error} />
       ) : identities.data.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-center text-sm">
-          No linked sign-in methods yet.
+          {t('account.noMethods')}
         </p>
       ) : (
         <ul className="divide-y rounded-xl border">
@@ -127,12 +129,12 @@ export function IdentitiesSection() {
             <li key={identity.documentId} className="flex items-center gap-4 px-4 py-3">
               <RowIcon icon={IDENTITY_ICONS[identity.provider] ?? KeyRound} />
               <span className="min-w-0 flex-1 text-sm">
-                <span className="block font-medium">{IDENTITY_LABELS[identity.provider] ?? providerName(identity.provider)}</span>
+                <span className="block font-medium">{identityLabel(identity.provider)}</span>
                 <span className="text-muted-foreground block truncate"> {identity.email ?? identity.phone ?? ''}</span>
               </span>
               {identity.verifiedAt && (
                 <Badge variant="outline" className="text-muted-foreground shrink-0 font-medium">
-                  Verified
+                  {t('account.verified')}
                 </Badge>
               )}
             </li>
@@ -150,7 +152,7 @@ export function IdentitiesSection() {
               onClick={() => setAdding(adding === 'phone' ? null : 'phone')}
             >
               {adding === 'phone' ? <X aria-hidden /> : <Plus aria-hidden />}
-              Add a phone number
+              {t('account.addPhone')}
             </Button>
           )}
           {AUTH_FEATURES.magicLink && (
@@ -161,7 +163,7 @@ export function IdentitiesSection() {
               onClick={() => setAdding(adding === 'email' ? null : 'email')}
             >
               {adding === 'email' ? <X aria-hidden /> : <Plus aria-hidden />}
-              Add an email
+              {t('account.addEmail')}
             </Button>
           )}
           <OAuthButtons providers={linkable} callbackURL="/account" mode="link" />
@@ -180,7 +182,7 @@ export function IdentitiesSection() {
       )}
       {adding === 'email' && (
         <div className="bg-muted/50 space-y-4 rounded-xl border p-5">
-          <p className="text-muted-foreground text-sm">We will email a link to the new address; opening it adds the address.</p>
+          <p className="text-muted-foreground text-sm">{t('account.addEmailText')}</p>
           <MagicLinkForm callbackURL={LINK_EMAIL_CALLBACK} />
         </div>
       )}
@@ -195,12 +197,13 @@ export function SessionsSection() {
     mutationFn: (id: string) => unwrap(authClient.revokeSession({ id })),
     meta: { invalidates: [['get', '/auth/sessions']] },
   })
+  const t = useT()
 
   return (
     <SettingsCard
       id="devices"
-      title="Devices"
-      description="Where your account is signed in right now. Sign out any device you do not recognise."
+      title={t('account.devices')}
+      description={t('account.devicesText')}
     >
       {sessions.isPending || sessions.error ? (
         <ListState error={sessions.error} />
@@ -217,12 +220,12 @@ export function SessionsSection() {
               />
               <span className="min-w-0 flex-1 text-sm">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
-                  {session.deviceName ?? 'Unknown device'}
-                  {session.current && <Badge className="hover:bg-primary">This device</Badge>}
+                  {session.deviceName ?? t('account.unknownDevice')}
+                  {session.current && <Badge className="hover:bg-primary">{t('account.thisDevice')}</Badge>}
                 </span>
                 <span className="text-muted-foreground block text-xs">
-                  {session.loginAt && `Signed in ${date(session.loginAt)}`}
-                  {session.lastActiveAt && ` · active ${date(session.lastActiveAt)}`}
+                  {session.loginAt && t('account.signedInAt', { date: t.dateTime(session.loginAt) })}
+                  {session.lastActiveAt && ` · ${t('account.activeAt', { date: t.dateTime(session.lastActiveAt) })}`}
                 </span>
               </span>
               {!session.current && (
@@ -234,7 +237,7 @@ export function SessionsSection() {
                   onClick={() => revoke.mutate(session.id)}
                 >
                   <LogOut aria-hidden />
-                  Sign out
+                  {t('account.signOut')}
                 </Button>
               )}
             </li>

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n/use-t'
 
 /*
  * The status pages' layout (errors, not found, empty states): a large figure
@@ -47,17 +48,19 @@ export function ErrorPage({
 }
 
 export function HomeButton({ variant = 'outline' }: { variant?: 'default' | 'outline' }) {
+  const t = useT()
   return (
     <Button asChild size="lg" variant={variant}>
-      <Link to="/{-$locale}">Go to the home page</Link>
+      <Link to="/{-$locale}">{t('common.homePage')}</Link>
     </Button>
   )
 }
 
 /** A path marked gone (410) in Strapi's redirects: the content was removed for good. */
 export function GonePage() {
+  const t = useT()
   return (
-    <ErrorPage code="410" title="This page is gone" description="The content that was here has been removed and will not come back.">
+    <ErrorPage code="410" title={t('status.goneTitle')} description={t('status.goneText')}>
       <HomeButton variant="default" />
     </ErrorPage>
   )
@@ -65,8 +68,8 @@ export function GonePage() {
 
 /** "Not found" for a route: the page, article or event does not exist. */
 export function NotFoundPage({
-  title = 'Page not found',
-  description = 'This page does not exist or is no longer available.',
+  title,
+  description,
   back,
 }: {
   title?: string
@@ -74,8 +77,9 @@ export function NotFoundPage({
   /** A list to go back to (in the page's language), e.g. { to: '/{-$locale}/articles', label: 'All articles' }. */
   back?: { to: '/{-$locale}/articles' | '/{-$locale}/events'; label: string }
 }) {
+  const t = useT()
   return (
-    <ErrorPage code="404" title={title} description={description}>
+    <ErrorPage code="404" title={title ?? t('status.notFound')} description={description ?? t('status.notFoundText')}>
       {back && (
         <Button asChild size="lg">
           <Link to={back.to}>{back.label}</Link>

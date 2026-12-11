@@ -8,6 +8,7 @@ import { authClient } from '@/lib/auth/client'
 import { reportError } from '@/lib/error-tracking'
 
 import { ErrorPage, HomeButton } from './error-page'
+import { useT } from '@/lib/i18n/use-t'
 
 /** The HTTP status behind a route error: a Strapi error body (`$api`), or an error carrying `status`. */
 export function errorStatus(error: unknown): number | undefined {
@@ -42,6 +43,7 @@ export function isStaleChunkError(error: unknown) {
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const status = errorStatus(error)
   const stale = isStaleChunkError(error)
+  const t = useT()
   useEffect(() => {
     if (!isExpected(status) && !stale) reportError(error, { mechanism: 'error-boundary' })
   }, [error, status, stale])
@@ -51,7 +53,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   if (status === 403) return AUTH_FEATURES.enabled ? <ForbiddenWithSession /> : <Forbidden signedIn={false} />
   if (status === 404) {
     return (
-      <ErrorPage code="404" title="Page not found" description="This page does not exist or is no longer available.">
+      <ErrorPage code="404" title={t('status.notFound')} description={t('status.notFoundText')}>
         <HomeButton />
       </ErrorPage>
     )
@@ -63,18 +65,20 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 
 function SignInButton() {
   const { href } = useLocation()
+  const t = useT()
   return (
     <Button asChild size="lg">
       <Link to="/auth/sign-in" search={{ nextUrl: href }}>
-        Sign in
+        {t('status.signIn')}
       </Link>
     </Button>
   )
 }
 
 function SignInRequired() {
+  const t = useT()
   return (
-    <ErrorPage code="401" title="Sign in to continue" description="This page is only available to signed-in users.">
+    <ErrorPage code="401" title={t('status.signInTitle')} description={t('status.signInText')}>
       {AUTH_FEATURES.enabled && <SignInButton />}
       <HomeButton />
     </ErrorPage>
@@ -89,17 +93,12 @@ function ForbiddenWithSession() {
 }
 
 function Forbidden({ signedIn }: { signedIn: boolean }) {
+  const t = useT()
   return (
     <ErrorPage
       code="403"
-      title="You don't have access to this page"
-      description={
-        signedIn
-          ? 'Your account does not have permission to view it. If you think it should, ask an administrator.'
-          : AUTH_FEATURES.enabled
-            ? 'You may need to sign in with an account that has access.'
-            : 'This content is not public.'
-      }
+      title={t('status.forbiddenTitle')}
+      description={signedIn ? t('status.forbiddenSignedIn') : AUTH_FEATURES.enabled ? t('status.forbiddenSignIn') : t('status.forbiddenPrivate')}
     >
       {!signedIn && AUTH_FEATURES.enabled && <SignInButton />}
       <HomeButton variant={signedIn ? 'default' : 'outline'} />
@@ -108,14 +107,11 @@ function Forbidden({ signedIn }: { signedIn: boolean }) {
 }
 
 function NewVersion() {
+  const t = useT()
   return (
-    <ErrorPage
-      code="New"
-      title="A new version of the site is available"
-      description="This page changed while you had it open. Reload to get the latest version."
-    >
+    <ErrorPage code={t('status.newVersionCode')} title={t('status.newVersionTitle')} description={t('status.newVersionText')}>
       <Button size="lg" onClick={() => window.location.reload()}>
-        Reload the page
+        {t('status.reload')}
       </Button>
       <HomeButton />
     </ErrorPage>
@@ -124,17 +120,18 @@ function NewVersion() {
 
 function UnexpectedError({ error, reset }: Pick<ErrorComponentProps, 'error' | 'reset'>) {
   const router = useRouter()
+  const t = useT()
   const message = isStrapiError(error) ? error.error.message : error instanceof Error ? error.message : String(error)
   return (
     <ErrorPage
       code="500"
-      title="Something went wrong"
-      description="The page could not be loaded. Try again in a moment."
+      title={t('status.errorTitle')}
+      description={t('status.errorText')}
       details={
         import.meta.env.DEV && (
           <details className="mt-12 w-full rounded-xl border bg-card text-left">
             <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground">
-              Error details (development only)
+              {t('status.errorDetails')}
             </summary>
             <pre className="overflow-x-auto border-t px-4 py-3 text-xs whitespace-pre-wrap break-words">{message}</pre>
           </details>
@@ -148,7 +145,7 @@ function UnexpectedError({ error, reset }: Pick<ErrorComponentProps, 'error' | '
           void router.invalidate()
         }}
       >
-        Try again
+        {t('status.tryAgain')}
       </Button>
       <HomeButton />
     </ErrorPage>

@@ -7,7 +7,6 @@ import {
   type ProfilePreferences,
   type ProfileWork,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, Check, UserRoundPen } from 'lucide-react'
@@ -28,11 +27,12 @@ import { COMPLETE_PROFILE_PATH, isProfileComplete, profileProgress } from '@/lib
 import { cn } from '@/lib/utils'
 
 import { AboutFields, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
-
-const PART_LABELS = { about: 'About you', work: 'Work', preferences: 'Preferences' } as const
+import { useSchemaResolver } from '@/components/forms/resolver'
+import { useT } from '@/lib/i18n/use-t'
 
 /** On the account page while the profile is incomplete: how far along, and the way back into the flow. */
 export function CompleteProfileCard({ user }: { user: SessionUser }) {
+  const t = useT()
   if (isProfileComplete(user)) return null
   const progress = profileProgress(user)
   const labelId = 'complete-profile-progress'
@@ -50,11 +50,9 @@ export function CompleteProfileCard({ user }: { user: SessionUser }) {
           </span>
           <div className="min-w-0 space-y-1">
             <h2 id="complete-profile-title" className="text-2xl font-semibold">
-              Complete your profile
+              {t('profile.card.title')}
             </h2>
-            <p className="text-muted-foreground text-sm text-pretty">
-              A few details about you and your work, so Acme can show you what matters.
-            </p>
+            <p className="text-muted-foreground text-sm text-pretty">{t('profile.card.text')}</p>
           </div>
         </div>
         <Link
@@ -62,20 +60,18 @@ export function CompleteProfileCard({ user }: { user: SessionUser }) {
           search={{ nextUrl: '/account' }}
           className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-md px-5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:self-auto"
         >
-          {progress.done === 0 ? 'Start' : 'Continue'}
+          {progress.done === 0 ? t('profile.card.start') : t('profile.card.continue')}
           <ArrowRight aria-hidden className="size-4" />
         </Link>
       </div>
       <div className="mt-6 space-y-3">
         <div className="flex items-center justify-between text-sm">
           <span id={labelId} className="font-medium">
-            Profile progress
+            {t('profile.card.progress')}
           </span>
-          <span className="text-muted-foreground tabular-nums">
-            {progress.done} of {progress.total} parts
-          </span>
+          <span className="text-muted-foreground tabular-nums">{t('profile.card.parts', { done: progress.done, count: progress.total })}</span>
         </div>
-        <Progress value={progress.percent} aria-labelledby={labelId} aria-valuetext={`${progress.percent}%`} className="bg-primary/15 h-2" />
+        <Progress value={progress.percent} aria-labelledby={labelId} aria-valuetext={t.number(progress.percent / 100, { style: 'percent' })} className="bg-primary/15 h-2" />
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {progress.parts.map((part) => (
             <li key={part.id} className={cn('flex items-center gap-1.5', part.done ? 'text-foreground' : 'text-muted-foreground')}>
@@ -88,8 +84,8 @@ export function CompleteProfileCard({ user }: { user: SessionUser }) {
               >
                 {part.done && <Check className="size-3" strokeWidth={3} />}
               </span>
-              {PART_LABELS[part.id]}
-              <span className="sr-only">{part.done ? ', done' : ', to do'}</span>
+              {t(`profile.steps.${part.id}`)}
+              <span className="sr-only">{part.done ? t('profile.card.done') : t('profile.card.todo')}</span>
             </li>
           ))}
         </ul>
@@ -109,9 +105,10 @@ function ProfileGroupForm<T extends FieldValues>({
   children: (form: UseFormReturn<T, object, T>) => ReactNode
 }) {
   const queryClient = useQueryClient()
+  const t = useT()
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
-    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+    resolver: useSchemaResolver(schema) as Resolver<T, object, T>,
   })
   return (
     <SuperForm
@@ -119,14 +116,14 @@ function ProfileGroupForm<T extends FieldValues>({
       formProps={{ className: 'space-y-5' }}
       onSubmit={async (values) => {
         const { data, error } = await authClient.updateProfile(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         queryClient.setQueryData(authClient.sessionQueryKey, { user: data.user })
         form.reset(values)
-        toast.success('Profile saved')
+        toast.success(t('profile.saved'))
       }}
     >
       <div className="grid gap-5 md:grid-cols-2">{children(form)}</div>
-      <SubmitButton label="Save changes" loadingText="Saving…" className="w-full sm:w-auto" />
+      <SubmitButton label={t('profile.save')} loadingText={t('common.saving')} className="w-full sm:w-auto" />
     </SuperForm>
   )
 }
@@ -135,11 +132,12 @@ function ProfileGroupForm<T extends FieldValues>({
 export function ProfileDetailsSection({ user }: { user: SessionUser }) {
   const values = profileFormValues(user)
   const [open, setOpen] = useState<string>('')
+  const t = useT()
   const groups = [
     {
       id: 'about',
-      label: 'About you',
-      summary: profileSummary.about(values).join(' · '),
+      label: t('profile.steps.about'),
+      summary: profileSummary.about(values, t).join(' · '),
       form: (
         <ProfileGroupForm<ProfileAbout> schema={profileAboutSchema} defaultValues={{ firstName: values.firstName, lastName: values.lastName, username: values.username }}>
           {(form) => <AboutFields form={form} />}
@@ -148,8 +146,8 @@ export function ProfileDetailsSection({ user }: { user: SessionUser }) {
     },
     {
       id: 'work',
-      label: 'Work',
-      summary: profileSummary.work(values).join(' · '),
+      label: t('profile.steps.work'),
+      summary: profileSummary.work(values, t).join(' · '),
       form: (
         <ProfileGroupForm<ProfileWork> schema={profileWorkSchema} defaultValues={{ jobTitle: values.jobTitle, company: values.company, teamSize: values.teamSize }}>
           {(form) => <WorkFields form={form} />}
@@ -158,8 +156,8 @@ export function ProfileDetailsSection({ user }: { user: SessionUser }) {
     },
     {
       id: 'preferences',
-      label: 'Preferences',
-      summary: user.language ? profileSummary.preferences(values).join(' · ') : 'Not set yet',
+      label: t('profile.steps.preferences'),
+      summary: user.language ? profileSummary.preferences(values, t).join(' · ') : t('profile.summary.notSet'),
       form: (
         <ProfileGroupForm<ProfilePreferences>
           schema={profilePreferencesSchema}
@@ -172,7 +170,7 @@ export function ProfileDetailsSection({ user }: { user: SessionUser }) {
   ]
 
   return (
-    <SettingsCard id="profile-details" title="Profile details" description="Your name, your work and how Acme talks to you.">
+    <SettingsCard id="profile-details" title={t('profile.details')} description={t('profile.detailsText')}>
       <Accordion type="single" collapsible value={open} onValueChange={setOpen} className="rounded-xl border">
         {groups.map((group) => (
           <AccordionItem key={group.id} value={group.id} className="px-4 last:border-b-0 sm:px-5">

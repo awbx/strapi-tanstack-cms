@@ -27,7 +27,8 @@ function collectErrors(page: Page) {
   return errors
 }
 
-const languageButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Language:/ })
+// "Language: English", "Langue : Français" (the header speaks the page's language).
+const languageButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^(Language|Langue) ?:/ })
 
 async function switchTo(page: Page, language: 'Français' | 'English') {
   await languageButton(page).click()
@@ -50,8 +51,9 @@ test('switching to French and back, on the home page and on an article', async (
   await expect(page).toHaveURL(/\/fr$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
   await expect(page.getByRole('heading', { level: 1, name: 'Le logiciel qui fait avancer votre équipe au même rythme' })).toBeVisible()
-  // The menu is the French one, its links in French URLs.
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Événements' })).toHaveAttribute('href', '/fr/events')
+  // The menu is the French one, its links in French URLs; the header's own words are French too.
+  await expect(languageButton(page)).toHaveAccessibleName('Langue : Français')
+  await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Événements' })).toHaveAttribute('href', '/fr/events')
   // The choice is remembered: `/` now leads to the French home (server redirect).
   expect((await context.cookies()).find((c) => c.name === 'cms_locale')?.value).toBe('fr')
   const remembered = await page.goto('/')
@@ -91,7 +93,7 @@ test('switching to French and back, on the home page and on an article', async (
 test("a French article's related articles are French ones, under the prefix", async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(ARTICLE.fr.path)
-  const links = page.getByRole('region', { name: 'Related articles' }).getByRole('link')
+  const links = page.getByRole('region', { name: 'Articles similaires' }).getByRole('link')
   await expect(links).toHaveCount(3)
   // No picks in French (the seed's are the English version's): the same
   // category's first, the French version of the case study.
@@ -104,10 +106,10 @@ test('content missing in French shows the English version with a notice; unknown
   const errors = collectErrors(page)
   const response = await page.goto('/fr/articles/introducing-scheduled-publishing')
   expect(response?.status()).toBe(200)
-  await expect(page.getByRole('status').filter({ hasText: 'This article isn’t available in Français yet' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Cet article n’est pas encore disponible en Français' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'Introducing scheduled publishing' })).toBeVisible()
   // Its related articles are English ones too, under the French prefix.
-  const related = page.getByRole('region', { name: 'Related articles' })
+  const related = page.getByRole('region', { name: 'Articles similaires' })
   await expect(related).toHaveAttribute('lang', 'en')
   await expect(related.getByRole('link').first()).toHaveAttribute('href', /^\/fr\/articles\//)
 

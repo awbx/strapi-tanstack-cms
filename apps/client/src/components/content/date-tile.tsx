@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
+import { intlLocale } from '@/lib/i18n/translate'
 
 /*
  * Same fixed locale and time zone as `lib/utils/date`: the server and the
@@ -7,18 +9,19 @@ import { cn } from '@/lib/utils'
 const LOCALE = 'en-US'
 const TIME_ZONE = 'UTC'
 
-function part(value: string, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, ...options }).format(new Date(value))
+/** `locale`: the page's language (`t.locale`). */
+function part(value: string, options: Intl.DateTimeFormatOptions, locale = LOCALE) {
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: TIME_ZONE, ...options }).format(new Date(value))
 }
 
 /** "9:00 AM UTC" */
-export function formatTime(value: string) {
-  return `${part(value, { timeStyle: 'short' })} ${TIME_ZONE}`
+export function formatTime(value: string, locale?: string) {
+  return `${part(value, { timeStyle: 'short' }, locale)} ${TIME_ZONE}`
 }
 
 /** "Mon, Jun 15" */
-export function formatDay(value: string) {
-  return part(value, { weekday: 'short', month: 'short', day: 'numeric' })
+export function formatDay(value: string, locale?: string) {
+  return part(value, { weekday: 'short', month: 'short', day: 'numeric' }, locale)
 }
 
 /** True when both dates fall on the same calendar day (UTC). */
@@ -41,6 +44,7 @@ export function DateTile({
   muted?: boolean
   className?: string
 }) {
+  const { locale } = useT()
   return (
     <time
       dateTime={date}
@@ -51,7 +55,7 @@ export function DateTile({
       )}
     >
       <span className="text-sm font-semibold tracking-wide text-muted-foreground [font-variant-caps:all-small-caps]">
-        {part(date, { month: 'short' })}
+        {part(date, { month: 'short' }, locale)}
       </span>
       <span
         className={cn(
@@ -60,9 +64,9 @@ export function DateTile({
           muted ? 'text-muted-foreground' : 'text-primary',
         )}
       >
-        {part(date, { day: 'numeric' })}
+        {part(date, { day: 'numeric' }, locale)}
       </span>
-      <span className="mt-0.5 text-xs text-muted-foreground">{part(date, { year: 'numeric' })}</span>
+      <span className="mt-0.5 text-xs text-muted-foreground">{part(date, { year: 'numeric' }, locale)}</span>
     </time>
   )
 }

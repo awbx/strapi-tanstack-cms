@@ -6,7 +6,7 @@ import { useForm, type UseFormProps } from 'react-hook-form'
  *
  *   const form = useTypedForm<z.input<typeof schema>, z.output<typeof schema>>({
  *     defaultValues,
- *     resolver: standardSchemaResolver(schema),
+ *     resolver: useSchemaResolver(schema), // messages in the page's language (forms/resolver.ts)
  *   })
  */
 export function useTypedForm<I extends object, O extends object = I>(props: UseFormProps<I, object, O>) {

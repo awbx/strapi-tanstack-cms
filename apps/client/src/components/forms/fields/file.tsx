@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 
 import { type UploadedMedia, uploadToStrapi } from '../upload'
 import { type BaseFieldProps, FieldLabel } from './field-label'
+import { useT } from '@/lib/i18n/use-t'
 
 /*
  * File fields upload as soon as files are picked, through the BFF to Strapi's
@@ -118,6 +119,7 @@ function FileFieldBody({ field, label, description, options, multiple, maxFiles 
   const { acceptedTypes, maxFileSize = 10 * MB, required, hidden, className, upload = uploadToStrapi } = options
   const [uploading, setUploading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const t = useT()
 
   async function onPick(list: FileList | null, input: HTMLInputElement) {
     const files = Array.from(list ?? [])
@@ -126,17 +128,17 @@ function FileFieldBody({ field, label, description, options, multiple, maxFiles 
     setProblem(null)
 
     const tooBig = files.find((file) => file.size > maxFileSize)
-    if (tooBig) return setProblem(`${tooBig.name} is larger than ${Math.round(maxFileSize / MB)} MB`)
+    if (tooBig) return setProblem(t('forms.tooBig', { name: tooBig.name, size: Math.round(maxFileSize / MB) }))
     const wrongType = acceptedTypes?.length ? files.find((file) => !acceptedTypes.includes(file.type)) : undefined
-    if (wrongType) return setProblem(`${wrongType.name} is not an accepted file type`)
-    if (multiple && media.length + files.length > maxFiles) return setProblem(`At most ${maxFiles} files`)
+    if (wrongType) return setProblem(t('forms.wrongType', { name: wrongType.name }))
+    if (multiple && media.length + files.length > maxFiles) return setProblem(t('forms.maxFiles', { count: maxFiles }))
 
     setUploading(true)
     try {
       const uploaded = await upload(multiple ? files : files.slice(0, 1))
       onMediaChange(multiple ? [...media, ...uploaded] : uploaded)
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Upload failed')
+      setProblem(error instanceof Error ? t.message(error.message) : t('forms.uploadFailed'))
     } finally {
       setUploading(false)
       field.onBlur()
@@ -161,7 +163,7 @@ function FileFieldBody({ field, label, description, options, multiple, maxFiles 
       </FormControl>
       {uploading && (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <LoaderCircle className="size-4 animate-spin" /> Uploading…
+          <LoaderCircle className="size-4 animate-spin" /> {t('forms.uploading')}
         </p>
       )}
       {media.length > 0 && (
@@ -176,7 +178,7 @@ function FileFieldBody({ field, label, description, options, multiple, maxFiles 
               <span className="max-w-40 truncate">{item.name}</span>
               <button
                 type="button"
-                aria-label={`Remove ${item.name}`}
+                aria-label={t('forms.remove', { name: item.name })}
                 disabled={field.disabled || uploading}
                 onClick={() => onMediaChange(media.filter((other) => other.id !== item.id))}
               >

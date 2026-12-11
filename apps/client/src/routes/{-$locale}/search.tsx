@@ -18,6 +18,7 @@ import { sharedPage } from '@/lib/i18n/routing'
 import { searchValidator } from '@/lib/search'
 import { searchQueries } from '@/lib/site-search/queries'
 import { normalizeSearchParams, searchPageParsers, SEARCH_PAGE_SIZE } from '@/lib/site-search/schema'
+import { translatorOf } from '@/lib/i18n/translate'
 
 const serialize = createSerializer(searchPageParsers)
 const validate = searchValidator(searchPageParsers)
@@ -31,15 +32,18 @@ export const Route = createFileRoute('/{-$locale}/search')({
     if (deps.q) await queryClient.ensureQueryData(searchQueries.results({ ...deps, locale, pageSize: SEARCH_PAGE_SIZE }))
     return { ...sharedPage('/search', context), q: deps.q }
   },
-  head: ({ loaderData }) => ({
+  head: ({ loaderData, match }) => {
+    const t = translatorOf(match.context)
+    return {
     links: loaderData?.links,
     meta: [
-      { title: loaderData?.q ? `Search: ${loaderData.q}` : 'Search' },
-      { name: 'description', content: 'Search the site’s pages, articles and events.' },
+      { title: loaderData?.q ? t('search.metaQuery', { query: loaderData.q }) : t('search.title') },
+      { name: 'description', content: t('search.metaDescription') },
       // Result pages are endless and thin: never in a search engine's index.
       { name: 'robots', content: 'noindex, follow' },
     ],
-  }),
+    }
+  },
   component: SearchPage,
 })
 

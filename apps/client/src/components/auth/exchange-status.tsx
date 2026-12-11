@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { authErrorMessage } from '@/lib/auth/errors'
+import { useT } from '@/lib/i18n/use-t'
 
 /**
  * Runs a single-use exchange (magic-link token, OAuth grant) once on mount:
@@ -23,6 +24,7 @@ export function useExchangeOnce(exchange: () => Promise<StrapiAuthError | null>)
 }
 
 export function ExchangeStatus({ error, pendingText }: { error: StrapiAuthError | string | null; pendingText: string }) {
+  const t = useT()
   if (!error) {
     return (
       <p role="status" className="bg-muted text-muted-foreground flex items-center gap-3 rounded-xl p-5 text-sm">
@@ -34,11 +36,11 @@ export function ExchangeStatus({ error, pendingText }: { error: StrapiAuthError 
     <div role="alert" className="border-destructive/30 bg-destructive/5 flex gap-3 rounded-xl border p-5 text-sm">
       <CircleAlert aria-hidden className="text-destructive mt-0.5 size-4 shrink-0" />
       <div className="space-y-3">
-        <p className="text-destructive font-medium">{typeof error === 'string' ? error : authErrorMessage(error)}</p>
+        <p className="text-destructive font-medium">{typeof error === 'string' ? error : authErrorMessage(error, t)}</p>
         <Button asChild size="sm" variant="outline">
           <Link to="/auth/sign-in">
             <ArrowLeft aria-hidden />
-            Back to sign in
+            {t('auth.backToSignIn')}
           </Link>
         </Button>
       </div>

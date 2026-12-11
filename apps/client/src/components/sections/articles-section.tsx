@@ -12,11 +12,13 @@ import { ContentContainer } from '@/components/layout/content-container'
 import { useLocale } from '@/lib/i18n/queries'
 import type { SectionOf } from '@/lib/strapi/types'
 import { articleQueries } from '@/routes/articles/-queries'
+import { useT } from '@/lib/i18n/use-t'
 
 export function ArticlesSection(data: SectionOf<'sections.articles-section'>) {
   const { locale } = useLocale()
   // Not prefetched by the page loader: loads after the page, behind a skeleton.
   const { data: result, isPending } = useQuery(articleQueries.list({ page: 1, category: null, locale }))
+  const t = useT()
   const count = data.articlesCount ?? 3
   const articles = result?.data.slice(0, count) ?? []
   if (!isPending && articles.length === 0 && !data.title) return null
@@ -34,7 +36,7 @@ export function ArticlesSection(data: SectionOf<'sections.articles-section'>) {
             ))}
           </div>
         ) : (
-          <p className="text-muted-foreground">New articles will appear here.</p>
+          <p className="text-muted-foreground">{t('articles.sectionEmpty')}</p>
         )}
       </ContentContainer>
     </section>

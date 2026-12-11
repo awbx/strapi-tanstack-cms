@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { T } from '@/lib/i18n/use-t'
 
 const Sheet = SheetPrimitive.Root
 
@@ -67,7 +68,7 @@ const SheetContent = React.forwardRef<
       {children}
       <SheetPrimitive.Close className="absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-full text-muted-foreground ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">
         <X className="size-5" />
-        <span className="sr-only">Close</span>
+        <span className="sr-only"><T k="common.close" /></span>
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>

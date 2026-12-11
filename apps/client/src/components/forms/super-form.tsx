@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import type { FieldValues, FormProviderProps, SubmitErrorHandler, UseFormReturn } from 'react-hook-form'
 
 import { Form } from '@/components/ui/form'
+import { useT } from '@/lib/i18n/use-t'
 
 interface SuperFormProps<TFieldValues extends FieldValues, TContext, TTransformedValues extends FieldValues> {
   form: UseFormReturn<TFieldValues, TContext, TTransformedValues>
@@ -28,6 +29,7 @@ export function SuperForm<TFieldValues extends FieldValues, TContext, TTransform
   formProps,
 }: SuperFormProps<TFieldValues, TContext, TTransformedValues>) {
   const rootError = form.formState.errors.root
+  const t = useT()
   return (
     <Form {...form}>
       <form
@@ -45,7 +47,7 @@ export function SuperForm<TFieldValues extends FieldValues, TContext, TTransform
       >
         {rootError?.message ? (
           <p role="alert" className="text-destructive text-center text-sm">
-            {rootError.message}
+            {t.message(rootError.message)}
           </p>
         ) : null}
         {children}
