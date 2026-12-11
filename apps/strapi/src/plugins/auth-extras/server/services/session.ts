@@ -10,7 +10,7 @@
  */
 import { buildSessionMetadata, errors } from '@strapi/utils';
 
-import { AUTH_ERROR_CODES, USER_UID, authError } from '../utils';
+import { AUTH_ERROR_CODES, USER_UID } from '../utils';
 import { profileOf } from './profile';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,7 +46,8 @@ export default ({ strapi }: { strapi: any }) => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async issue(ctx: Ctx, user: Record<string, any>) {
     if (user.blocked) {
-      throw authError('forbidden', AUTH_ERROR_CODES.blocked, 'Your account has been blocked by an administrator');
+      // A PolicyError: Strapi answers a handler's plain ForbiddenError with a bare 403, without the code.
+      throw new errors.PolicyError('Your account has been blocked by an administrator', { code: AUTH_ERROR_CODES.blocked });
     }
     const sessions = strapi.sessionManager('users-permissions');
     const metadata = buildSessionMetadata({ userAgent: ctx.request.headers['user-agent'] });

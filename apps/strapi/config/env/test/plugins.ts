@@ -14,6 +14,7 @@ import {
 } from '../../../src/plugins/auth-extras/builder';
 
 const mockOAuth = process.env.MOCK_OAUTH_URL ?? 'http://127.0.0.1:9';
+const mockOidc = process.env.MOCK_OIDC_URL ?? 'http://127.0.0.1:9';
 
 /** Keeps sent links for the tests (`sendMagicLink.sent`). */
 const memoryMailer = (): SendMagicLink & { sent: Array<{ email: string; url: string; token: string }> } => {
@@ -52,7 +53,20 @@ export default () => ({
       clientURL: 'http://client.test',
       emailAndPassword: { enabled: true, requireEmailVerification: true },
       socialProviders: { mock: mockProvider, untrusted: mockProvider },
-      accountLinking: { trustedProviders: ['mock'] },
+      // OpenID Connect against the fake provider of tests/mock-oidc.ts
+      // (MOCK_OIDC_URL); `oidc` is left out of trustedProviders on purpose.
+      oidcProviders: {
+        google: { clientId: 'google-client', clientSecret: 'google-secret', issuer: `${mockOidc}/google` },
+        microsoft: {
+          clientId: 'ms-client',
+          clientSecret: 'ms-secret',
+          tenant: '11111111-2222-3333-4444-555555555555',
+          authority: `${mockOidc}/ms`,
+        },
+        msorgs: { type: 'microsoft', clientId: 'msorgs-client', clientSecret: 'msorgs-secret', tenant: 'organizations', authority: `${mockOidc}/ms` },
+        oidc: { clientId: 'oidc-client', clientSecret: 'oidc-secret', issuer: `${mockOidc}/generic` },
+      },
+      accountLinking: { trustedProviders: ['mock', 'google', 'microsoft', 'msorgs'] },
       plugins: [
         magicLink({ url: 'http://client.test/auth/magic-link', sendMagicLink: memoryMailer() }),
         phoneNumber({ sendOTP: consoleSms(), signUpOnVerify: true }),
@@ -65,7 +79,7 @@ export default () => ({
         },
         defaultRole: 'member',
       },
-      rateLimit: { window: 60, maxPerIdentifier: 3, maxPerIp: 50 },
+      rateLimit: { window: 60, maxPerIdentifier: 3, maxPerIp: 50, oauthStartsPerIp: 60 },
     }),
   },
   // Site search only in its own tests (tests/search.test.ts, against a real
