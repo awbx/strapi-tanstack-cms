@@ -107,10 +107,14 @@ export function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => XML_ESCAPES[char]!)
 }
 
+/** Browsers render the sitemap through it as a table (public/sitemap.xsl); crawlers ignore it. */
+export const SITEMAP_STYLESHEET = '/sitemap.xsl'
+
 /** The `<urlset>` document. */
 export function sitemapXml(urls: readonly SitemapUrl[]): string {
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
+    `<?xml-stylesheet type="text/xsl" href="${SITEMAP_STYLESHEET}"?>`,
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
   ]
   for (const url of urls) {
