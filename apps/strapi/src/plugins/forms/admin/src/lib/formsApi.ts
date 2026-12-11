@@ -74,6 +74,11 @@ const formsApi = adminApi.enhanceEndpoints({ addTagTypes: [TAG, DELIVERIES] }).i
       query: ({ formId, id }) => ({ url: `${API}/forms/${formId}/deliveries/${id}/retry`, method: 'POST' }),
       invalidatesTags: (_result, _error, { formId }) => [{ type: DELIVERIES, id: formId }],
     }),
+    /** No request: marks a form (and the list) stale after the builder saved, published or scheduled with its own requests. */
+    formsPluginInvalidate: build.mutation<null, number>({
+      queryFn: () => ({ data: null }),
+      invalidatesTags: (_result, _error, id) => [{ type: TAG, id }, { type: TAG, id: 'LIST' }],
+    }),
   }),
   overrideExisting: false,
 });
@@ -89,6 +94,7 @@ export const {
   useFormsPluginDuplicateMutation,
   useFormsPluginDeleteMutation,
   useFormsPluginRetryDeliveryMutation,
+  useFormsPluginInvalidateMutation,
 } = formsApi;
 
 /** Lines of a failed request, from useFetchClient (`error.response.data.error`) or the data layer (the error body itself). */

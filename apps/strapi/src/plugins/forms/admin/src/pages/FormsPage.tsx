@@ -22,6 +22,7 @@ import { createDefinition, translate } from '@cms/forms';
 
 import { ACTIONS, PLUGIN_ID } from '../../../shared/constants';
 import { formatDate, type FormListItem } from '../api';
+import { ScheduleBadge } from '../components/ScheduleBadge';
 import { apiErrorLines, fieldErrors, useFormsPluginCreateMutation, useFormsPluginDeleteMutation, useFormsPluginDuplicateMutation, useFormsPluginListQuery } from '../lib/formsApi';
 import { filterForms, paginate, readFilters, SLUG_PATTERN, slugify, sortForms } from '../lib/formsList';
 import { useT, type Translate } from '../utils/i18n';
@@ -49,31 +50,6 @@ function statusOf(form: FormListItem, t: Translate): { variant: StatusVariant; l
   if (form.formStatus === 'draft') return { variant: 'secondary', label: t('status.draft', 'Draft') };
   if (form.hasChanges) return { variant: 'alternative', label: t('list.modified', 'Modified') };
   return { variant: 'success', label: t('status.published', 'Published') };
-}
-
-/**
- * `nextSchedule` of the list API once scheduled publishing lands (feat/forms-schedule); absent on older servers.
- * TODO(merge): swap ScheduleBadge for the builder's components/ScheduleBadge.tsx (same `{ nextSchedule }` props).
- */
-interface NextSchedule {
-  action: 'publish' | 'close' | 'open';
-  publishAt: string;
-}
-type ScheduledListItem = FormListItem & { nextSchedule?: NextSchedule | null };
-
-const shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-function ScheduleBadge({ nextSchedule }: { nextSchedule?: NextSchedule | null }) {
-  const { t } = useT();
-  if (!nextSchedule?.publishAt) return null;
-  const at = new Date(nextSchedule.publishAt);
-  if (Number.isNaN(at.getTime())) return null;
-  const action = { publish: t('list.schedulePublish', 'publish'), close: t('list.scheduleClose', 'close'), open: t('list.scheduleOpen', 'open') }[nextSchedule.action] ?? nextSchedule.action;
-  return (
-    <Badge variant="alternative" title={t('list.scheduledTitle', 'Scheduled to {action} on {at}', { action, at: formatDate(nextSchedule.publishAt) })}>
-      {t('list.scheduled', 'Scheduled · {at}', { at: shortDate.format(at) })}
-    </Badge>
-  );
 }
 
 const accessLabel = (mode: FormListItem['access'], t: Translate) => ({ public: t('access.public', 'Public'), 'signed-in': t('access.signedIn', 'Signed-in'), unlisted: t('access.unlisted', 'Unlisted') })[mode];
@@ -296,7 +272,7 @@ function FormRow({
             </Typography>
           </Status>
           {form.formStatus === 'published' && form.availability !== 'open' && <Badge>{t(`availability.${form.availability}`, form.availability)}</Badge>}
-          <ScheduleBadge nextSchedule={(form as ScheduledListItem).nextSchedule} />
+          <ScheduleBadge nextSchedule={form.nextSchedule} />
         </Flex>
       </Table.Cell>
       <Table.Cell>

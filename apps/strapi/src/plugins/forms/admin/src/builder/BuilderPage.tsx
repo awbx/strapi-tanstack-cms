@@ -16,7 +16,7 @@ import * as React from 'react';
 import { Box, Button, Dialog, Flex, Grid, IconButton, Menu, Typography } from '@strapi/design-system';
 import { ArrowClockwise, ArrowsCounterClockwise, Clock, Eye, More, WarningCircle } from '@strapi/icons';
 import { ConfirmDialog, Page, useFetchClient, useNotification, useRBAC } from '@strapi/strapi/admin';
-import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { findReferences, validateDefinition, type FormDefinition } from '@cms/forms';
 
@@ -24,10 +24,12 @@ import { ACTIONS, PLUGIN_ID } from '../../../shared/constants';
 import { API, errorCode, errorLines, formatDate, type FormAdmin, type ScheduleAction, type ScheduleLists, type SiteConfig } from '../api';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FormHeader, type FormTab } from '../components/FormHeader';
+import { UnsavedChangesProvider, useUnsavedChanges } from '../components/UnsavedChanges';
 import { backupDiffers, clearBackup, readBackup, writeBackup } from '../lib/backup';
 import { canRedo, canUndo, initialState, isDirty, type Selection } from '../lib/history';
 import { serverErrorPointers } from '../lib/marks';
 import { AUTOSAVE_MS, classifySaveFailure, retryDelay } from '../lib/save';
+import { useFormsPluginConfigQuery, useFormsPluginInvalidateMutation } from '../lib/formsApi';
 import { headerSchedule } from '../lib/schedule';
 import { removeSelection } from '../lib/tree';
 import { useT } from '../utils/i18n';
@@ -49,6 +51,10 @@ const BACKUP_MS = 300;
 const BUILDER_TABS = ['build', 'logic', 'json', 'settings', 'share'] as const;
 type BuilderTab = (typeof BUILDER_TABS)[number];
 type SaveState = 'saved' | 'dirty' | 'saving' | 'retrying' | 'invalid' | 'conflict' | 'error';
+
+const RBAC = [{ action: ACTIONS.manage, subject: null }, { action: ACTIONS.read, subject: null }];
+
+const FALLBACK_CONFIG: SiteConfig = { siteUrl: null, auth: true, turnstile: false };
 
 const EMPTY: FormDefinition = { version: 1, defaultLocale: 'en', locales: ['en'], schema: { type: 'object', properties: {} }, uischema: { type: 'VerticalLayout', elements: [] } };
 
@@ -84,7 +90,9 @@ export function BuilderPage() {
   if (!form) return <Page.Loading />;
   return (
     <BuilderStoreProvider value={store}>
-      <Builder form={form} setForm={setForm} restored={restored} />
+      <UnsavedChangesProvider>
+        <Builder form={form} setForm={setForm} restored={restored} />
+      </UnsavedChangesProvider>
     </BuilderStoreProvider>
   );
 }
@@ -101,13 +109,19 @@ function Builder({ form, setForm, restored }: BuilderProps) {
   const store = useBuilderStore();
   const { get, put, post, del } = useFetchClient();
   const { toggleNotification } = useNotification();
-  const { allowedActions } = useRBAC({ manage: [{ action: ACTIONS.manage, subject: null }], read: [{ action: ACTIONS.read, subject: null }] });
+  // canManage (forms.manage), canRead (submissions.read).
+  const { allowedActions } = useRBAC(RBAC);
   const canManage = allowedActions.canManage;
   const [search, setSearch] = useSearchParams();
   const requested = search.get('tab');
   const tab: BuilderTab = (BUILDER_TABS as readonly string[]).includes(requested ?? '') ? (requested as BuilderTab) : 'build';
 
-  const [config, setConfig] = React.useState<SiteConfig | null>(null);
+  // Shared with the Settings and Share panels (the admin's data layer caches it).
+  const { data: configData, isError: configFailed } = useFormsPluginConfigQuery();
+  const config: SiteConfig | null = configData ?? (configFailed ? FALLBACK_CONFIG : null);
+  // The list and other screens refetch the form after the builder changed it.
+  const [invalidate] = useFormsPluginInvalidateMutation();
+  const touched = React.useCallback(() => void invalidate(form.id), [invalidate, form.id]);
   const [locale, setLocale] = React.useState(() => store.getState().definition.defaultLocale);
   const [saveState, setSaveState] = React.useState<SaveState>(() => (isDirty(store.getState()) ? 'dirty' : 'saved'));
   const [conflictAt, setConflictAt] = React.useState<string | null>(null);
@@ -124,14 +138,6 @@ function Builder({ form, setForm, restored }: BuilderProps) {
   const stateRef = React.useRef(saveState);
   stateRef.current = saveState;
   const scheduleApi = useScheduleApi(form.id);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    get<{ data: SiteConfig }>(`${API}/config`, { signal: controller.signal })
-      .then(({ data }) => setConfig(data?.data ?? { siteUrl: null, auth: true, turnstile: false }))
-      .catch(() => !controller.signal.aborted && setConfig({ siteUrl: null, auth: true, turnstile: false }));
-    return () => controller.abort();
-  }, [get]);
 
   React.useEffect(() => {
     if (restored) toggleNotification({ type: 'info', message: t('backup.restored', 'Unsaved changes from this tab were restored.') });
@@ -164,6 +170,7 @@ function Builder({ form, setForm, restored }: BuilderProps) {
           if (saved?.updatedAt) updatedAt.current = saved.updatedAt;
           setForm((current) => (current ? { ...current, ...(saved ?? {}), definition: current.definition } : current));
           store.dispatch({ type: 'saved', revision });
+          touched();
           attempt.current = 0;
           setServerPointers((current) => (current.length ? [] : current));
           setConflictAt(null);
@@ -204,7 +211,7 @@ function Builder({ form, setForm, restored }: BuilderProps) {
         saving.current = null;
       }
     },
-    [canManage, form.id, put, setForm, store, toggleNotification],
+    [canManage, form.id, put, setForm, store, toggleNotification, touched],
   );
 
   const saveRef = React.useRef(save);
@@ -241,15 +248,8 @@ function Builder({ form, setForm, restored }: BuilderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, canManage, form.id]);
 
-  // Leaving the page with unsaved changes: the browser asks (reload, close); in-app links ask with a dialog.
-  React.useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (isDirty(store.getState())) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [store]);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && isDirty(store.getState()));
+  // Leaving with unsaved changes asks first (one guard for the builder and the settings).
+  useUnsavedChanges(() => isDirty(store.getState()));
 
   // Undo / redo from the keyboard (outside text inputs, which have their own).
   React.useEffect(() => {
@@ -292,6 +292,7 @@ function Builder({ form, setForm, restored }: BuilderProps) {
       const { data } = await post<{ data: FormAdmin & { newVersion: boolean } }>(`${API}/forms/${form.id}/publish`);
       setForm((current) => (current ? { ...current, ...data.data, definition: current.definition } : current));
       if (data.data.updatedAt) updatedAt.current = data.data.updatedAt;
+      touched();
       toggleNotification({ type: 'success', message: data.data.newVersion ? t('builder.published', 'Published as version {n}', { n: data.data.version }) : t('builder.reopened', 'Published (no change since the last version)') });
     } catch (failure) {
       setServerPointers(serverErrorPointers(errorCode(failure).details));
@@ -300,7 +301,10 @@ function Builder({ form, setForm, restored }: BuilderProps) {
     }
   };
 
-  const onSchedules = (lists: ScheduleLists) => setForm((current) => (current ? { ...current, ...lists } : current));
+  const onSchedules = (lists: ScheduleLists) => {
+    setForm((current) => (current ? { ...current, ...lists } : current));
+    touched();
+  };
   const schedulePublish = async (at: Date) => {
     if (isDirty(store.getState()) && !(await save())) return false;
     const lists = await scheduleApi.create('publish', at);
@@ -417,6 +421,7 @@ function Builder({ form, setForm, restored }: BuilderProps) {
                     config={config}
                     canManage={canManage}
                     onSaved={(data: FormAdmin) => {
+                      touched();
                       if (data.updatedAt) updatedAt.current = data.updatedAt;
                       setForm((current) => (current ? { ...current, ...data, definition: current.definition } : current));
                     }}
@@ -477,13 +482,6 @@ function Builder({ form, setForm, restored }: BuilderProps) {
             </ConfirmDialog>
           </Dialog.Root>
 
-          {blocker.state === 'blocked' && (
-            <Dialog.Root open onOpenChange={(open: boolean) => !open && blocker.reset?.()}>
-              <ConfirmDialog onConfirm={() => blocker.proceed?.()} onCancel={() => blocker.reset?.()}>
-                {t('builder.leave', 'Some changes are not saved yet. Leave anyway? (They stay in this tab and come back when you return.)')}
-              </ConfirmDialog>
-            </Dialog.Root>
-          )}
         </Page.Main>
       </CheckProvider>
     </EditorProvider>

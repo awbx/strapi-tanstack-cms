@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { CLIENT_URL, STRAPI_ADMIN, STRAPI_URL } from './helpers/env'
 
@@ -42,6 +42,17 @@ async function signIn(page: Page) {
 async function pick(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+/** Tomorrow at 10:00 in the scheduling time pickers (the design system's DateTimePicker). */
+async function schedulePick(page: Page, scope: Locator) {
+  const tomorrow = new Date(Date.now() + 86_400_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const date = scope.getByRole('combobox', { name: 'Date' })
+  await date.fill(`${pad(tomorrow.getMonth() + 1)}/${pad(tomorrow.getDate())}/${tomorrow.getFullYear()}`)
+  await date.press('Enter')
+  await scope.getByRole('combobox', { name: 'Time' }).click()
+  await page.getByRole('option', { name: '10:00', exact: true }).click()
 }
 
 test('build a form with a condition, publish, submit, see it in the table, export CSV', async ({ page }) => {
@@ -153,6 +164,18 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await shot(page, '06-publish')
   await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Published as version 1')).toBeVisible()
+
+  // Schedule the next publication for tomorrow, see it in the header, cancel it.
+  await page.getByTestId('publish').click()
+  const publishDialog = page.getByRole('dialog')
+  await publishDialog.getByRole('radio', { name: 'Schedule' }).click()
+  await schedulePick(page, publishDialog)
+  await publishDialog.getByTestId('publish-confirm').click()
+  await expect(page.getByTestId('schedule-indicator')).toContainText('Publishes')
+  await shot(page, '06b-scheduled')
+  await page.getByTestId('schedule-indicator').click()
+  await page.getByTestId('schedule-popover').getByRole('button', { name: 'Cancel the schedule' }).click()
+  await expect(page.getByTestId('schedule-indicator')).toHaveCount(0)
 
   // On the site: a wrong SIRET shows the form's own message, a right one is sent.
   await page.goto(`${CLIENT_URL}/forms/${slug}`)

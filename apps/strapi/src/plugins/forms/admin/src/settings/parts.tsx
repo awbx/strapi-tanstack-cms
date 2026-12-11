@@ -9,6 +9,7 @@ import { Box, Button, DateTimePicker, Dialog, Field, Flex, MultiSelect, MultiSel
 import { WarningCircle } from '@strapi/icons';
 import { useBlocker } from 'react-router-dom';
 
+import { useHasUnsavedChangesProvider, useUnsavedChanges } from '../components/UnsavedChanges';
 import type { Reader } from '../lib/formsApi';
 import { useT } from '../utils/i18n';
 
@@ -86,7 +87,17 @@ export function StaffPicker({ name, label, value, readers, disabled, error, onCh
  * view: another page, and closing or reloading the browser tab. Switching
  * tabs of the same form is let through (the settings keep their draft).
  */
-export function UnsavedChangesGuard({ when, onLeave }: { when: () => boolean; onLeave?: () => void }) {
+export function UnsavedChangesGuard(props: { when: () => boolean; onLeave?: () => void }) {
+  // Inside a screen with its own guard (the builder): one blocker for both (React Router allows one).
+  return useHasUnsavedChangesProvider() ? <RegisteredGuard {...props} /> : <StandaloneGuard {...props} />;
+}
+
+function RegisteredGuard({ when, onLeave }: { when: () => boolean; onLeave?: () => void }) {
+  useUnsavedChanges(when, onLeave);
+  return null;
+}
+
+function StandaloneGuard({ when, onLeave }: { when: () => boolean; onLeave?: () => void }) {
   const { t } = useT();
   const check = React.useRef(when);
   check.current = when;
