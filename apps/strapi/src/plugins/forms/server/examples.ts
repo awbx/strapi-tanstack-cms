@@ -163,7 +163,8 @@ function quoteRequest(): FormDefinition {
     display: 'currency',
     currency: 'EUR',
   });
-  d.element('paragraph', t('{{name}}, here is our first estimate for {{company}}: €{{estimate}}. We will confirm it by email.', '{{name}}, voici notre première estimation pour {{company}} : {{estimate}} €. Nous vous la confirmerons par e-mail.'));
+  // The estimate is piped formatted as currency (€2,000.00): no symbol around it.
+  d.element('paragraph', t('{{name}}, here is our first estimate for {{company}}: {{estimate}}. We will confirm it by email.', '{{name}}, voici notre première estimation pour {{company}} : {{estimate}}. Nous vous la confirmerons par e-mail.'));
   d.field('longText', 'notes', t('Anything else?', 'Autre chose ?'));
   // Only websites have extras: the others go straight to the summary.
   d.definition = setStepNext(d.definition, 1, [{ when: condition('service', 'notEquals', 'web'), goto: 'summary' }]);

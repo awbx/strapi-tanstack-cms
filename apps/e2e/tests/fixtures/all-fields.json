@@ -1905,8 +1905,8 @@
           {
             "type": "Label",
             "text": {
-              "en": "{{name.first}}, your total is €{{total}}.",
-              "fr": "{{name.first}}, votre total est de {{total}} €."
+              "en": "{{name.first}}, your total is {{total}}.",
+              "fr": "{{name.first}}, votre total est de {{total}}."
             },
             "x-cms": {
               "widget": "paragraph"

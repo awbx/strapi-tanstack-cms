@@ -135,7 +135,7 @@ export function allFieldsDefinition(): FormDefinition {
   d.element('divider')
   d.field('color', 'favourite', t('Colour', 'Couleur'))
   d.field('hidden', 'campaign', t('Campaign', 'Campagne'), { prefill: { param: 'utm_campaign' } })
-  d.element('paragraph', t('{{name.first}}, your total is €{{total}}.', '{{name.first}}, votre total est de {{total}} €.'))
+  d.element('paragraph', t('{{name.first}}, your total is {{total}}.', '{{name.first}}, votre total est de {{total}}.'))
   d.field('consent', 'terms', t('I agree to the terms.', 'J’accepte les conditions.'), { required: true })
   d.element('captcha')
 
