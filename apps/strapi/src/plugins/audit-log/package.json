@@ -1,0 +1,17 @@
+{
+  "name": "audit-log",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Who did what in the admin: content, media and admin account changes, admin logins; read-only list with filters and CSV export",
+  "exports": {
+    "./strapi-admin": {
+      "import": "./admin/src/index.ts"
+    }
+  },
+  "strapi": {
+    "name": "audit-log",
+    "displayName": "Audit log",
+    "description": "Who created, changed, published or deleted what, and admin logins",
+    "kind": "plugin"
+  }
+}

@@ -653,6 +653,71 @@ an editor picks, per language. Local plugin `apps/strapi/src/plugins/publish-sch
   failures, and the same middleware calls, events and webhooks as a manual
   publish).
 
+## 🕵️ Audit log
+
+Who created, changed, published or deleted what, and when; admin sign-ins too.
+Strapi's own Audit Logs are an Enterprise feature. Local plugin
+`apps/strapi/src/plugins/audit-log`.
+
+- **Where**: **Audit log** in the admin's left menu: time, actor, action,
+  content type, entry (a link to it in the Content Manager) and locale, newest
+  first. Filters by actor, action, content type and date range (days in your
+  time zone; the URL keeps them, so a filtered view can be shared), pagination,
+  and **Export CSV** of what the filters select (at most 50,000 rows). The
+  homepage widget **Recent activity** (in "Add widget") shows the last six.
+- **Who may read it**: super admins, and roles given **Audit log > Read the
+  audit log** (Settings > Administration panel > Roles > Plugins). The page,
+  the widget, the routes and the export all check it. No one can edit the log:
+  it is hidden from the Content Manager, has no Content API or GraphQL, and
+  writes to it through the Document Service are refused.
+- **What is recorded**:
+  - content: create, update, delete, publish, unpublish and discard draft of
+    every `api::` content type (a Document Service middleware, so the Content
+    Manager, scheduled publishing, scripts and the Content API alike). A new
+    locale shows as a create. Bulk actions give one row per document. An
+    update lists the **names** of the fields that changed (components,
+    dynamic zones and relations compared deep); a save that changed nothing is
+    not recorded;
+  - media files: upload, update (changed fields: name, alt text, caption,
+    focal point, folder, file replaced) and delete;
+  - admin accounts and roles: account created, updated (changed fields, e.g.
+    `roles`, `isActive`, `password`), deleted; role created, updated, deleted;
+  - admin sign-ins: success, failure (only for an existing account) and
+    sign-out.
+- **Each row**: time; actor (`Ada Admin (ada@example.com)`, `api token
+  <name>`, `user #12` for a signed-in site user, `public`, or `system` when
+  there is no request: cron, scheduled publishing, scripts); action; content
+  type; entry id (documentId, or the id of a file, admin user or role); locale
+  (`*` for all); the entry's title (its Content Manager main field) at the
+  time; changed field names; the client IP (`IS_PROXIED` must be on behind a
+  proxy for the real one).
+- **Not recorded**: values (no before/after, so no personal data in the log
+  beyond the admins themselves); form submissions, sign-ups and consent proofs
+  made by visitors (contact messages, lead form, newsletter subscribers,
+  consent records: only admin and API token actions on them, without their
+  title, which may be a name or an email); the seed and anything else while
+  Strapi boots; internal tables (sessions, permissions, the log itself).
+- **Never in the way**: a failed audit write is logged as a warning and
+  dropped; the action goes on. Rows are queued and written after the action's
+  transaction commits (nothing for a rolled-back one), so bulk actions and
+  scheduled publishing are not slowed by an insert per document.
+- **Retention**: a daily Strapi cron job (03:40) deletes rows older than
+  `AUDIT_LOG_RETENTION_DAYS` (default `180`; `0` keeps everything). It runs
+  where cron runs (`CRON_ENABLED`, on by default), on every replica (deleting
+  twice is harmless).
+- **Turning it off**: `SKIP_AUDIT=1` stops recording on that process (e.g. a
+  one-off import); the page still lists what was recorded.
+- **Why not a plugin**: `strapi-plugin-audit-logs` 2.1.4 (one maintainer)
+  records every HTTP request with its body (redacting a denylist of keys, so
+  personal data in other fields is stored), runs its cleanup with
+  `node-schedule` on every replica whatever `CRON_ENABLED` says, and sees
+  content through the `entry.*` events, which carry no changed fields.
+- **Tests**: `apps/strapi/tests/audit-log.test.ts` (actor, title, locale and
+  changed fields of Content Manager actions, bulk publish, system actions,
+  rollback, a failing write, private inboxes, media, admin sign-ins and
+  accounts, retention, read permission and CSV) and the unit tests next to
+  the plugin's `diff.ts` and `csv.ts`.
+
 ## 🍪 Cookie consent and analytics
 
 A cookie banner asks visitors before anything optional is stored or loaded,
