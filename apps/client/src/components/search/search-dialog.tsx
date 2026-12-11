@@ -23,17 +23,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Kbd } from '@/components/ui/kbd'
 import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
 import { searchQueries } from '@/lib/site-search/queries'
-import {
-  SEARCH_INSTANT_SIZE,
-  SEARCH_QUERY_MAX_LENGTH,
-  searchPageParsers,
-  TYPE_LABELS,
-  type SearchHit,
-  type SearchResult,
-} from '@/lib/site-search/schema'
+import { SEARCH_INSTANT_SIZE, SEARCH_QUERY_MAX_LENGTH, searchPageParsers, type SearchHit, type SearchResult } from '@/lib/site-search/schema'
+import type { Translator } from '@/lib/i18n/translate'
 import { cn } from '@/lib/utils'
 
 import { Highlight } from './highlight'
+import { useT } from '@/lib/i18n/use-t'
 
 const serialize = createSerializer(searchPageParsers)
 
@@ -63,16 +58,17 @@ function useModifierLabel() {
   return label
 }
 
-function statusText(q: string, result: SearchResult | undefined, fetching: boolean) {
-  if (!q) return 'Type to search pages, articles and events.'
-  if (!result) return fetching ? 'Searching…' : ''
-  if (!result.ok) return result.message
-  if (result.totalHits === 0) return `No results for “${result.query}”.`
-  return `${result.totalHits} result${result.totalHits === 1 ? '' : 's'} for “${result.query}”.`
+function statusText(t: Translator, q: string, result: SearchResult | undefined, fetching: boolean) {
+  if (!q) return t('search.typeToSearch')
+  if (!result) return fetching ? t('search.searching') : ''
+  if (!result.ok) return t('search.unavailable')
+  if (result.totalHits === 0) return t('search.noResultsFor', { query: result.query })
+  return t('search.resultsFor', { count: result.totalHits, query: result.query })
 }
 
 function HitOption({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) {
   const Icon = TYPE_ICONS[hit.type]
+  const t = useT()
   return (
     <CommandItem value={hit.id} onSelect={onSelect} className="items-start gap-3 rounded-lg px-3 py-2.5">
       <Icon aria-hidden className="mt-0.5 text-muted-foreground" />
@@ -86,7 +82,7 @@ function HitOption({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) 
           </p>
         )}
       </div>
-      <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{TYPE_LABELS[hit.type].one}</span>
+      <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{t(`search.type.${hit.type}`)}</span>
     </CommandItem>
   )
 }
@@ -112,6 +108,7 @@ export function SearchDialog({
   const { locale } = useLocale()
   const localize = useLocalizeHref()
   const navigate = useNavigate()
+  const t = useT()
   const { data: result, isFetching } = useQuery({
     ...searchQueries.results({ q, locale, pageSize: SEARCH_INSTANT_SIZE }),
     enabled: open && !!q,
@@ -152,24 +149,22 @@ export function SearchDialog({
           }
         }}
         className="top-[10vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-[2%] data-[state=open]:slide-in-from-top-[2%] sm:max-w-xl sm:rounded-2xl">
-        <DialogTitle className="sr-only">Search the site</DialogTitle>
-        <DialogDescription className="sr-only">
-          Results appear as you type. Use the arrow keys to move through them and Enter to open one.
-        </DialogDescription>
-        <Command shouldFilter={false} loop value={active} onValueChange={setActive} label="Search the site" className="rounded-none bg-background">
+        <DialogTitle className="sr-only">{t('search.label')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('search.help')}</DialogDescription>
+        <Command shouldFilter={false} loop value={active} onValueChange={setActive} label={t('search.label')} className="rounded-none bg-background">
           <CommandInput
             value={query}
             onValueChange={(value) => setQuery(value.slice(0, SEARCH_QUERY_MAX_LENGTH))}
-            placeholder="Search pages, articles and events"
+            placeholder={t('search.placeholder')}
             maxLength={SEARCH_QUERY_MAX_LENGTH}
             className="h-14 pr-12 text-base"
           />
           <p role="status" aria-live="polite" className="border-b px-4 py-2 text-xs text-muted-foreground empty:hidden">
-            {statusText(q, current, isFetching)}
+            {statusText(t, q, current, isFetching)}
           </p>
           <CommandList className={cn('max-h-[min(60vh,26rem)] p-2', !q && 'hidden')}>
             {hits.length > 0 && (
-              <CommandGroup heading="Results" className="p-0">
+              <CommandGroup heading={t('search.heading')} className="p-0">
                 {hits.map((hit) => (
                   <HitOption key={hit.id} hit={hit} onSelect={() => go(hit.url)} />
                 ))}
@@ -179,7 +174,7 @@ export function SearchDialog({
               <CommandGroup className="p-0">
                 <CommandItem value={ALL_RESULTS} onSelect={() => go(allHref)} className="gap-3 rounded-lg px-3 py-2.5 font-medium">
                   <ArrowRight aria-hidden />
-                  <span className="truncate">See all results for “{q}”</span>
+                  <span className="truncate">{t('search.seeAll', { query: q })}</span>
                 </CommandItem>
               </CommandGroup>
             )}
@@ -206,6 +201,7 @@ export function SiteSearch({ className, shortcut = true }: { className?: string;
     if (next) remember()
     setOpen(next)
   }
+  const t = useT()
 
   useEffect(() => {
     if (!SEARCH_FEATURES.enabled || !shortcut) return
@@ -238,7 +234,7 @@ export function SiteSearch({ className, shortcut = true }: { className?: string;
       >
         <Search aria-hidden className="!size-[1.125rem] md:!size-4" />
         {/* The button's name, shown from md up (no aria-label: a name must contain the visible text). */}
-        <span className="sr-only text-sm font-normal md:not-sr-only">Search</span>
+        <span className="sr-only text-sm font-normal md:not-sr-only">{t('search.button')}</span>
         {modifier && (
           <span aria-hidden className="hidden items-center gap-0.5 md:inline-flex">
             <Kbd>{modifier}</Kbd>

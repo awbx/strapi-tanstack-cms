@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type * as React from 'react'
 
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
 
 function NavLink({
   href,
@@ -69,14 +70,15 @@ export function ListPagination({
   hrefFor: (page: number) => string
   onSelect: (page: number) => void
 }) {
+  const t = useT()
   if (pageCount <= 1) return null
   const step = 'h-10 gap-1.5 px-4 text-muted-foreground hover:bg-muted hover:text-foreground'
   return (
-    <nav aria-label="Pagination" className="mt-16 flex items-center justify-between gap-4 border-t pt-8">
+    <nav aria-label={t('lists.pagination')} className="mt-16 flex items-center justify-between gap-4 border-t pt-8">
       {page > 1 ? (
         <NavLink href={hrefFor(page - 1)} rel="prev" onSelect={() => onSelect(page - 1)} className={step}>
           <ChevronLeft aria-hidden className="size-4" />
-          <span>Previous</span>
+          <span>{t('common.previous')}</span>
         </NavLink>
       ) : (
         <span />
@@ -92,7 +94,7 @@ export function ListPagination({
               <NavLink
                 href={hrefFor(n)}
                 active={n === page}
-                aria-label={`Page ${n}`}
+                aria-label={t('lists.page', { page: n })}
                 onSelect={() => onSelect(n)}
                 className={cn(
                   pageClasses,
@@ -107,7 +109,7 @@ export function ListPagination({
       </ol>
       {page < pageCount ? (
         <NavLink href={hrefFor(page + 1)} rel="next" onSelect={() => onSelect(page + 1)} className={step}>
-          <span>Next</span>
+          <span>{t('common.next')}</span>
           <ChevronRight aria-hidden className="size-4" />
         </NavLink>
       ) : (
@@ -129,6 +131,7 @@ export function CategoryFilter({
   onSelect: (category: string | null) => void
 }) {
   const withSlug = categories.filter((c): c is { name: string; slug: string } => !!c.slug)
+  const t = useT()
   if (withSlug.length === 0) return null
   const pill = (active: boolean) =>
     cn(
@@ -139,11 +142,11 @@ export function CategoryFilter({
     )
   return (
     // Scrolls sideways on narrow screens rather than wrapping into a wall of pills.
-    <nav aria-label="Categories" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label={t('lists.categories')} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex gap-2 py-1 sm:flex-wrap">
         <li>
           <NavLink href={hrefFor(null)} active={value === null} onSelect={() => onSelect(null)} className={pill(value === null)}>
-            All
+            {t('common.all')}
           </NavLink>
         </li>
         {withSlug.map((category) => (
