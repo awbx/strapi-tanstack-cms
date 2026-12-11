@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { uniqueEmail } from './helpers/data'
 import { CLIENT_URL } from './helpers/env'
 import { headersOf, mailTo } from './helpers/mailpit'
+import { saveInAdmin } from './helpers/strapi'
 
 /** The site's origin as a literal inside a RegExp (the links in the email start with it: CLIENT_URL). */
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
@@ -48,6 +49,10 @@ test('subscribe from the footer, confirm by email, unsubscribe with one click', 
   await page.getByRole('button', { name: 'Unsubscribe' }).click()
   await expect(page).toHaveURL(/\/newsletter\/unsubscribed$/)
   await expect(page.getByRole('heading', { level: 1, name: 'You are unsubscribed' })).toBeVisible()
+
+  // An editor can still save the subscriber in the admin (`status` is reserved in Strapi 5: the attribute is `subscriptionStatus`).
+  const saved = await saveInAdmin('api::newsletter-subscriber.newsletter-subscriber', { email }, { subscriptionStatus: 'subscribed' })
+  expect(saved.subscriptionStatus).toBe('subscribed')
 })
 
 test('a broken confirmation link lands on the error page', async ({ page }) => {

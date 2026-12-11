@@ -102,7 +102,7 @@ describe('a valid message', () => {
     const [row] = await stored({ email: 'ada.lovelace@example.com' });
     assert.ok(row, 'stored with the email trimmed and lower-cased');
     assert.equal(row.name, 'Ada Lovelace');
-    assert.equal(row.status, 'new');
+    assert.equal(row.inboxStatus, 'new');
     assert.equal(row.consent, true);
     assert.equal(row.pagePath, '/contact');
     assert.equal(row.pageLocale, 'en');
@@ -145,7 +145,7 @@ describe('a valid message', () => {
     assert.equal((await post(message({ email }))).status, 200);
     await new Promise((r) => setTimeout(r, 100));
     const [row] = await stored({ email: email.toLowerCase() });
-    assert.equal(row.status, 'new');
+    assert.equal(row.inboxStatus, 'new');
   });
 
   it('sends a fixed acknowledgement to the sender only when CONTACT_SEND_ACK is on', async () => {
@@ -207,7 +207,7 @@ describe('spam signals', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(await json(res), { data: { ok: true } });
     const [row] = await stored({ email: email.toLowerCase() });
-    assert.equal(row.status, 'spam');
+    assert.equal(row.inboxStatus, 'spam');
     assert.equal(row.spamReason, 'honeypot');
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(sent.length, 0);
@@ -328,7 +328,7 @@ describe('access', () => {
       ['POST', '/api/contact-messages'],
       ['GET', '/api/contact'],
     ]) {
-      const res = await api.request(method, path, method === 'PUT' || method === 'POST' ? { body: { data: { status: 'read' } } } : {});
+      const res = await api.request(method, path, method === 'PUT' || method === 'POST' ? { body: { data: { inboxStatus: 'read' } } } : {});
       assert.ok([404, 405].includes(res.status), `${method} ${path} answered ${res.status}`);
     }
   });

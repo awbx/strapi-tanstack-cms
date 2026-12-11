@@ -295,7 +295,7 @@ export const consentRecordSchema = z.object({
   analytics: z.boolean().default(false),
   marketing: z.boolean().default(false),
   gpc: z.boolean().default(false),
-  locale: z.string().max(20).optional(),
+  pageLocale: z.string().max(20).optional(),
 });
 export type ConsentRecordInput = z.input<typeof consentRecordSchema>;
 
@@ -307,7 +307,7 @@ export const contactMessageSchema = z.object({
   subject: z.string().max(150).optional(),
   message: z.string().min(1).max(5000),
   consent: z.boolean().default(false),
-  status: z.enum(["new", "read", "answered", "spam"]).default("new"),
+  inboxStatus: z.enum(["new", "read", "answered", "spam"]).default("new"),
   pagePath: z.string().max(300).optional(),
   pageLocale: z.string().max(20).optional(),
 });
@@ -367,7 +367,7 @@ export type GlobalInput = z.input<typeof globalSchema>;
 /** `api::lead-form-submission.lead-form-submission` */
 export const leadFormSubmissionSchema = z.object({
   email: z.string().optional(),
-  status: z.enum(["seen", "contacted", "ignored"]).optional(),
+  inboxStatus: z.enum(["seen", "contacted", "ignored"]).optional(),
   location: z.string().optional(),
 });
 export type LeadFormSubmissionInput = z.input<typeof leadFormSubmissionSchema>;
@@ -375,9 +375,9 @@ export type LeadFormSubmissionInput = z.input<typeof leadFormSubmissionSchema>;
 /** `api::newsletter-subscriber.newsletter-subscriber` */
 export const newsletterSubscriberSchema = z.object({
   email: z.email().max(254), // unique: checked by the server
-  status: z.enum(["pending", "subscribed", "unsubscribed", "bounced"]).default("pending"),
+  subscriptionStatus: z.enum(["pending", "subscribed", "unsubscribed", "bounced"]).default("pending"),
   source: z.enum(["footer", "section", "profile", "admin"]).default("admin"),
-  locale: z.string().max(20).optional(),
+  preferredLocale: z.string().max(20).optional(),
   confirmedAt: z.iso.datetime({ offset: true, local: true }).optional(),
   requestedAt: z.iso.datetime({ offset: true, local: true }).optional(),
   unsubscribedAt: z.iso.datetime({ offset: true, local: true }).optional(),

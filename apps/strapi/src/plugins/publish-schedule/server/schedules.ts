@@ -32,7 +32,7 @@ export const toItem = (row: Row): ScheduleItem => ({
   locale: row.entryLocale ?? null,
   action: row.action,
   at: iso(row.at)!,
-  status: row.status as ScheduleItem['status'],
+  status: row.runStatus as ScheduleItem['status'],
   error: row.error ?? null,
   scheduledBy: row.scheduledBy ?? null,
   finishedAt: iso(row.finishedAt),
@@ -113,9 +113,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const check = checker(ability, uid);
       if (check.cannot.read(entry)) throw new errors.ForbiddenError('You cannot read this entry.');
       const where = { contentType: uid, entryDocumentId: entry.documentId, entryLocale: locale };
-      const pending: Row[] = await rows().findMany({ where: { ...where, status: { $in: ['pending', 'running'] } }, orderBy: [{ at: 'asc' }, { id: 'asc' }] });
+      const pending: Row[] = await rows().findMany({ where: { ...where, runStatus: { $in: ['pending', 'running'] } }, orderBy: [{ at: 'asc' }, { id: 'asc' }] });
       const history: Row[] = await rows().findMany({
-        where: { ...where, status: { $in: ['done', 'failed', 'cancelled'] } },
+        where: { ...where, runStatus: { $in: ['done', 'failed', 'cancelled'] } },
         orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
         limit: HISTORY_SIZE,
       });
@@ -140,8 +140,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const scheduledBy = user ? [user.firstname, user.lastname].filter(Boolean).join(' ') || user.email || null : null;
       const key = { contentType: uid, entryDocumentId: entry.documentId, entryLocale: locale, action: body.action };
       const row: Row = await strapi.db.transaction(async () => {
-        await rows().updateMany({ where: { ...key, status: 'pending' }, data: { status: 'cancelled', finishedAt: new Date() } });
-        return rows().create({ data: { ...key, at, status: 'pending', attempts: 0, scheduledBy, scheduledById: user?.id ?? null } });
+        await rows().updateMany({ where: { ...key, runStatus: 'pending' }, data: { runStatus: 'cancelled', finishedAt: new Date() } });
+        return rows().create({ data: { ...key, at, runStatus: 'pending', attempts: 0, scheduledBy, scheduledById: user?.id ?? null } });
       });
       return toItem(row);
     },
@@ -153,10 +153,10 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const entry = await findEntry(row.contentType, row.entryDocumentId, row.entryLocale);
       // An entry deleted in the meantime: the type-level right is enough.
       await assertCanPublish(ability, row.contentType, entry ?? undefined);
-      if (row.status !== 'pending') throw new errors.ValidationError(`This schedule is ${row.status}, not pending.`);
-      const { count } = await rows().updateMany({ where: { id: row.id, status: 'pending' }, data: { status: 'cancelled', finishedAt: new Date() } });
+      if (row.runStatus !== 'pending') throw new errors.ValidationError(`This schedule is ${row.runStatus}, not pending.`);
+      const { count } = await rows().updateMany({ where: { id: row.id, runStatus: 'pending' }, data: { runStatus: 'cancelled', finishedAt: new Date() } });
       if (count !== 1) throw new errors.ValidationError('This schedule has just started running.');
-      return toItem({ ...row, status: 'cancelled', finishedAt: new Date() });
+      return toItem({ ...row, runStatus: 'cancelled', finishedAt: new Date() });
     },
 
     /** Pending in the next `days`, and failures of the last 7 days, of the types the user can read. */
@@ -167,12 +167,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
       );
       if (!types.length) throw new errors.ForbiddenError('You cannot read any content that can be scheduled.');
       const pending: Row[] = await rows().findMany({
-        where: { contentType: { $in: types }, status: { $in: ['pending', 'running'] }, at: { $lte: new Date(now + days * DAY) } },
+        where: { contentType: { $in: types }, runStatus: { $in: ['pending', 'running'] }, at: { $lte: new Date(now + days * DAY) } },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
         limit: 50,
       });
       const failed: Row[] = await rows().findMany({
-        where: { contentType: { $in: types }, status: 'failed', finishedAt: { $gte: new Date(now - 7 * DAY) } },
+        where: { contentType: { $in: types }, runStatus: 'failed', finishedAt: { $gte: new Date(now - 7 * DAY) } },
         orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
         limit: 20,
       });
@@ -193,10 +193,10 @@ export default ({ strapi }: { strapi: Strapi }) => {
       if (!documentId) return;
       const left: Array<{ locale: string | null }> = await strapi.db.query(uid).findMany({ where: { documentId }, select: isLocalized(strapi, uid) ? ['locale'] : ['id'] });
       const locales = [...new Set(left.map((e) => e.locale ?? null))];
-      const where: Record<string, unknown> = { contentType: uid, entryDocumentId: documentId, status: 'pending' };
+      const where: Record<string, unknown> = { contentType: uid, entryDocumentId: documentId, runStatus: 'pending' };
       if (left.length && isLocalized(strapi, uid)) where.entryLocale = { $notIn: locales };
       else if (left.length) return;
-      await rows().updateMany({ where, data: { status: 'cancelled', finishedAt: new Date(), error: 'The entry was deleted.' } });
+      await rows().updateMany({ where, data: { runStatus: 'cancelled', finishedAt: new Date(), error: 'The entry was deleted.' } });
     },
   };
 };

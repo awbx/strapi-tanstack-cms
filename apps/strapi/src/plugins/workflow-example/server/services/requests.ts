@@ -3,7 +3,7 @@
  * only place a request changes, for the Content API and the admin alike.
  *
  * - The state machine is `TRANSITIONS` of @cms/strapi-schemas/workflow-example;
- *   a transition is applied with a guarded update (`WHERE status = from`), so
+ *   a transition is applied with a guarded update (`WHERE request_status = from`), so
  *   two staff members (or replicas) cannot both move the same request.
  * - Relations are read with an explicit populate (`POPULATE`) and serialized
  *   to safe fields: names, never the email of another user.
@@ -99,7 +99,7 @@ export function serialize(row: Row, viewer: Viewer): WorkflowRequest {
     contactPhone: row.contactPhone || null,
     tags: (row.tags ?? []).map((tag: Row) => ({ documentId: tag.documentId, name: tag.name, slug: tag.slug ?? null })),
     watchers: (row.watchers ?? []).map((user: Row) => (owner ? { name: user.username, email: user.email } : { name: user.username })),
-    status: row.status,
+    status: row.requestStatus,
     lastNote: row.lastNote ?? null,
     history: Array.isArray(row.history) ? row.history : [],
     reviewer: row.reviewer ? { name: adminName(row.reviewer) } : null,
@@ -239,14 +239,14 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async create(userId: number, data: RequestDraft & { kind: string }): Promise<Row> {
       const resolved = await resolveRelations(data, userId);
       const created = await documents().create({
-        data: { ...resolved, status: 'draft', history: [], submitter: userId },
+        data: { ...resolved, requestStatus: 'draft', history: [], submitter: userId },
       });
       return load(created.documentId);
     },
 
     /** Changes the fields present; only the submitter, only in draft or changes_requested. */
     async update(row: Row, userId: number, data: RequestDraft): Promise<Row> {
-      if (!canEdit(row.status)) throw refused('not_editable', `A request that is ${row.status.replace('_', ' ')} cannot be edited`);
+      if (!canEdit(row.requestStatus)) throw refused('not_editable', `A request that is ${row.requestStatus.replace('_', ' ')} cannot be edited`);
       const resolved = await resolveRelations(data, userId);
       await documents().update({ documentId: row.documentId, data: resolved });
       events().notify(row.documentId);
@@ -273,27 +273,27 @@ export default ({ strapi }: { strapi: Strapi }) => {
      * current status, so a concurrent change makes this one fail (409-like 400).
      */
     async transition(row: Row, to: RequestStatus, actor: Actor, options: { note?: string; adminId?: number } = {}): Promise<Row> {
-      const transition = findTransition(row.status, to, actor);
+      const transition = findTransition(row.requestStatus, to, actor);
       if (!transition) {
-        throw refused('invalid_transition', `A request that is ${row.status.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}`);
+        throw refused('invalid_transition', `A request that is ${row.requestStatus.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}`);
       }
       const note = options.note?.trim() || undefined;
       if (transition.note === 'required' && !note) throw refused('note_required', 'Add a note for the requester');
 
-      const entry: HistoryEntry = { from: row.status, to, at: new Date().toISOString(), by: actor, ...(note ? { note } : {}) };
+      const entry: HistoryEntry = { from: row.requestStatus, to, at: new Date().toISOString(), by: actor, ...(note ? { note } : {}) };
       const history = [...(Array.isArray(row.history) ? row.history : []), entry];
-      const data: Record<string, unknown> = { status: to, history, updatedAt: new Date() };
+      const data: Record<string, unknown> = { requestStatus: to, history, updatedAt: new Date() };
       // The note the user sees: set by staff, cleared when the user resubmits.
       if (actor === 'staff') data.lastNote = note ?? null;
       else data.lastNote = null;
 
-      const { count } = await strapi.db.query(REQUEST_UID).updateMany({ where: { documentId: row.documentId, status: row.status }, data });
+      const { count } = await strapi.db.query(REQUEST_UID).updateMany({ where: { documentId: row.documentId, requestStatus: row.requestStatus }, data });
       if (!count) throw refused('conflict', 'The request changed in the meantime: reload it');
       if (to === 'in_review' && options.adminId) {
         await documents().update({ documentId: row.documentId, data: { reviewer: options.adminId } });
       }
       events().notify(row.documentId);
-      strapi.log.info(`[workflow-example] ${row.documentId}: ${row.status} -> ${to} (${actor})`);
+      strapi.log.info(`[workflow-example] ${row.documentId}: ${row.requestStatus} -> ${to} (${actor})`);
       return load(row.documentId);
     },
 
@@ -317,12 +317,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
     /** Admin list: filters by status, newest first, paginated. */
     async listForStaff({ status, page = 1, pageSize = 20 }: { status?: string; page?: number; pageSize?: number }) {
-      const filters = status ? { status } : {};
+      const filters = status ? { requestStatus: status } : {};
       const [rows, total] = await Promise.all([
         documents().findMany({
           filters,
           sort: ['updatedAt:desc', 'id:desc'],
-          fields: ['documentId', 'kind', 'title', 'status', 'neededOn', 'createdAt', 'updatedAt'],
+          fields: ['documentId', 'kind', 'title', 'requestStatus', 'neededOn', 'createdAt', 'updatedAt'],
           populate: { submitter: { fields: ['username', 'email'] }, location: { fields: ['name'] } },
           start: (page - 1) * pageSize,
           limit: pageSize,
@@ -336,13 +336,13 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async stats() {
       const counts = await strapi.db
         .connection(strapi.db.metadata.get(REQUEST_UID).tableName)
-        .select('status')
+        .select('request_status as status')
         .count({ count: '*' })
-        .groupBy('status');
+        .groupBy('request_status');
       const byStatus: Record<string, number> = {};
       for (const row of counts) byStatus[row.status] = Number(row.count);
       const newest = await documents().findMany({
-        filters: { status: 'submitted' },
+        filters: { requestStatus: 'submitted' },
         sort: ['updatedAt:desc', 'id:desc'],
         fields: ['documentId', 'kind', 'title', 'updatedAt'],
         populate: { submitter: { fields: ['username'] } },

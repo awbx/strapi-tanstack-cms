@@ -42,9 +42,9 @@ export interface Subscriber {
   id: number;
   documentId: string;
   email: string;
-  status: NewsletterStatus;
+  subscriptionStatus: NewsletterStatus;
   source: NewsletterSource;
-  locale?: string | null;
+  preferredLocale?: string | null;
   requestedAt?: string | Date | null;
   confirmedAt?: string | Date | null;
   unsubscribedAt?: string | Date | null;
@@ -99,7 +99,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
 
   async function linksFor(subscriber: Subscriber, withConfirm: boolean) {
     const settings = config();
-    const { locale, defaultLocale } = await siteLocale(subscriber.locale);
+    const { locale, defaultLocale } = await siteLocale(subscriber.preferredLocale);
     const prefix = locale === defaultLocale ? '' : `/${locale}`;
     return newsletterLinks(settings.clientUrl, prefix, {
       unsubscribe: unsubscribeToken(settings.tokenSecret, subscriber.documentId),
@@ -127,17 +127,17 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
 
   async function sendConfirmation(subscriber: Subscriber) {
     const links = await linksFor(subscriber, true);
-    await send(subscriber, confirmationEmail(subscriber.locale, links, config().confirmTtlSeconds));
+    await send(subscriber, confirmationEmail(subscriber.preferredLocale, links, config().confirmTtlSeconds));
   }
 
   async function sendWelcome(subscriber: Subscriber) {
     if (!config().sendWelcome) return;
-    await send(subscriber, welcomeEmail(subscriber.locale, await linksFor(subscriber, false)));
+    await send(subscriber, welcomeEmail(subscriber.preferredLocale, await linksFor(subscriber, false)));
   }
 
   /** Queue fields for a status change (none without a provider, or for `pending`). */
   function queueFields(data: Record<string, unknown>) {
-    if (!provider() || data.status === 'pending') return data;
+    if (!provider() || data.subscriptionStatus === 'pending') return data;
     data.syncPending = true;
     data.syncAttempts = 0;
     data.nextSyncAt = new Date();
@@ -149,7 +149,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
   /** One provider sync of one record; failures are stored and retried later with backoff. */
   async function syncOne(subscriber: Subscriber): Promise<'synced' | 'retry' | 'failed' | 'skipped'> {
     const adapter = provider();
-    if (!adapter || subscriber.status === 'pending') {
+    if (!adapter || subscriber.subscriptionStatus === 'pending') {
       await rows().update({ where: { id: subscriber.id }, data: { syncPending: false, nextSyncAt: null } });
       return 'skipped';
     }
@@ -158,9 +158,9 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     try {
       const { providerId } = await adapter.sync({
         email: subscriber.email,
-        locale: subscriber.locale,
+        locale: subscriber.preferredLocale,
         providerId: subscriber.providerId,
-        status: subscriber.status === 'subscribed' ? 'subscribed' : 'unsubscribed',
+        status: subscriber.subscriptionStatus === 'subscribed' ? 'subscribed' : 'unsubscribed',
       });
       await rows().update({
         where: { id: subscriber.id },
@@ -198,7 +198,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
 
   /** Right after a status change, without waiting for the cron (its failure is the cron's to retry). */
   function syncSoon(subscriber: Subscriber) {
-    if (!provider() || subscriber.status === 'pending') return;
+    if (!provider() || subscriber.subscriptionStatus === 'pending') return;
     void syncOne(subscriber).catch((error) => strapi.log.error(`[newsletter] sync failed: ${(error as Error).message}`));
   }
 
@@ -229,14 +229,14 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       const email = input.email.trim().toLowerCase();
       const { locale } = await siteLocale(input.locale);
       const existing = await byEmail(email);
-      if (existing?.status === 'subscribed') return 'subscribed';
+      if (existing?.subscriptionStatus === 'subscribed') return 'subscribed';
 
       const now = new Date();
-      const lastSent = existing?.status === 'pending' && existing.requestedAt ? new Date(existing.requestedAt).getTime() : 0;
+      const lastSent = existing?.subscriptionStatus === 'pending' && existing.requestedAt ? new Date(existing.requestedAt).getTime() : 0;
       const cooldown = lastSent > 0 && now.getTime() - lastSent < settings.rateLimit.emailCooldown * 1000;
 
       const fields = {
-        locale,
+        preferredLocale: locale,
         consentText: input.consentText || null,
         consentVersion: settings.consentVersion,
         ipHash: input.ipHash ?? null,
@@ -245,12 +245,12 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       const subscriber: Subscriber = existing
         ? await update(existing, {
             ...fields,
-            status: 'pending',
+            subscriptionStatus: 'pending',
             source,
-            confirmedAt: existing.status === 'pending' ? existing.confirmedAt : null,
+            confirmedAt: existing.subscriptionStatus === 'pending' ? existing.confirmedAt : null,
             syncPending: false,
           })
-        : await rows().create({ data: { email, status: 'pending', source, ...fields, requestedAt: now, syncPending: false } });
+        : await rows().create({ data: { email, subscriptionStatus: 'pending', source, ...fields, requestedAt: now, syncPending: false } });
 
       if (cooldown) return 'cooldown';
       await sendConfirmation(subscriber);
@@ -264,12 +264,12 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       if (!verified.ok) throw new NewsletterTokenError((verified as { reason: TokenError }).reason);
       const subscriber = await byDocumentId(verified.value.documentId);
       if (!subscriber) throw new NewsletterTokenError('invalid');
-      if (subscriber.status === 'subscribed') return subscriber;
+      if (subscriber.subscriptionStatus === 'subscribed') return subscriber;
       // Only the latest sign-up's link: an older one (or one from before an unsubscribe) is retired.
       const current = subscriber.requestedAt ? confirmExpiry(subscriber.requestedAt, settings.confirmTtlSeconds) : NaN;
-      if (subscriber.status !== 'pending' || current !== verified.value.expires) throw new NewsletterTokenError('invalid');
+      if (subscriber.subscriptionStatus !== 'pending' || current !== verified.value.expires) throw new NewsletterTokenError('invalid');
 
-      const confirmed = await update(subscriber, queueFields({ status: 'subscribed', confirmedAt: new Date(), unsubscribedAt: null, syncError: null }));
+      const confirmed = await update(subscriber, queueFields({ subscriptionStatus: 'subscribed', confirmedAt: new Date(), unsubscribedAt: null, syncError: null }));
       strapi.log.info(`[newsletter] subscriber ${confirmed.documentId} confirmed`);
       syncSoon(confirmed);
       void sendWelcome(confirmed);
@@ -292,9 +292,9 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     },
 
     async unsubscribeRecord(subscriber: Subscriber): Promise<Subscriber> {
-      if (subscriber.status === 'unsubscribed' || subscriber.status === 'bounced') return subscriber;
-      const wasSynced = subscriber.status === 'subscribed';
-      const data: Record<string, unknown> = { status: 'unsubscribed', unsubscribedAt: new Date() };
+      if (subscriber.subscriptionStatus === 'unsubscribed' || subscriber.subscriptionStatus === 'bounced') return subscriber;
+      const wasSynced = subscriber.subscriptionStatus === 'subscribed';
+      const data: Record<string, unknown> = { subscriptionStatus: 'unsubscribed', unsubscribedAt: new Date() };
       // A pending address was never sent to the provider.
       if (wasSynced) queueFields(data);
       else data.syncPending = false;
@@ -320,7 +320,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         if (existing) await this.unsubscribeRecord(existing);
         return false;
       }
-      if (existing?.status === 'subscribed') {
+      if (existing?.subscriptionStatus === 'subscribed') {
         await update(existing, { user: user.id, syncPending: existing.syncPending ?? false });
         return true;
       }
@@ -330,28 +330,28 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         email: email!,
         user: user.id,
         source: 'profile',
-        locale,
+        preferredLocale: locale,
         consentText: 'Newsletter switch in the account profile',
         consentVersion: settings.consentVersion,
         requestedAt: new Date(),
       };
       if (user.confirmed) {
         // The address is proven (sign-up confirmation, magic link or a trusted OAuth provider): no second opt-in.
-        const data = queueFields({ ...base, status: 'subscribed', confirmedAt: new Date(), unsubscribedAt: null });
+        const data = queueFields({ ...base, subscriptionStatus: 'subscribed', confirmedAt: new Date(), unsubscribedAt: null });
         const subscriber: Subscriber = existing ? await update(existing, data) : await rows().create({ data: { syncPending: false, ...data } });
         syncSoon(subscriber);
         return true;
       }
-      const data = { ...base, status: 'pending', confirmedAt: null, syncPending: false };
+      const data = { ...base, subscriptionStatus: 'pending', confirmedAt: null, syncPending: false };
       const subscriber: Subscriber = existing ? await update(existing, data) : await rows().create({ data });
       await sendConfirmation(subscriber);
       return true;
     },
 
     /** The user with this address: `newsletter` true while pending or subscribed. */
-    async mirrorUser(subscriber: Pick<Subscriber, 'email' | 'status'>) {
+    async mirrorUser(subscriber: Pick<Subscriber, 'email' | 'subscriptionStatus'>) {
       if (!subscriber.email) return;
-      const wants = WANTS.has(subscriber.status);
+      const wants = WANTS.has(subscriber.subscriptionStatus);
       const user = await strapi.db.query(USER_UID).findOne({ where: { email: subscriber.email.toLowerCase() }, select: ['id', 'newsletter'] });
       if (user && Boolean(user.newsletter) !== wants) {
         await strapi.db.query(USER_UID).update({ where: { id: user.id }, data: { newsletter: wants } });
@@ -365,9 +365,9 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         const subscriber = await byEmail(event.email);
         if (!subscriber) continue;
         const status = event.event === 'bounced' ? 'bounced' : 'unsubscribed';
-        if (subscriber.status === status) continue;
+        if (subscriber.subscriptionStatus === status) continue;
         await update(subscriber, {
-          status,
+          subscriptionStatus: status,
           unsubscribedAt: new Date(),
           // The provider already knows: nothing to send back.
           syncPending: false,
@@ -400,7 +400,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     async purgePending(now = new Date()): Promise<number> {
       const before = new Date(now.getTime() - config().pendingRetentionDays * 24 * 3600 * 1000);
       const stale = await rows().findMany({
-        where: { status: 'pending', $or: [{ requestedAt: { $lt: before } }, { requestedAt: { $null: true }, createdAt: { $lt: before } }] },
+        where: { subscriptionStatus: 'pending', $or: [{ requestedAt: { $lt: before } }, { requestedAt: { $null: true }, createdAt: { $lt: before } }] },
         select: ['id'],
       });
       if (stale.length === 0) return 0;
@@ -410,10 +410,10 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     },
 
     /** GDPR erasure on the provider's side (the record's delete calls it). Errors are logged. */
-    async removeFromProvider(row: Pick<Subscriber, 'email' | 'status' | 'providerId'>) {
+    async removeFromProvider(row: Pick<Subscriber, 'email' | 'subscriptionStatus' | 'providerId'>) {
       const adapter = provider();
       // Never sent there: a pending address without a provider id.
-      if (!adapter || (row.status === 'pending' && !row.providerId)) return;
+      if (!adapter || (row.subscriptionStatus === 'pending' && !row.providerId)) return;
       try {
         await adapter.remove({ email: row.email, providerId: row.providerId });
       } catch (error) {
@@ -443,8 +443,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
             email,
             user: user.id,
             source: 'profile',
-            locale,
-            status: user.confirmed ? 'subscribed' : 'pending',
+            preferredLocale: locale,
+            subscriptionStatus: user.confirmed ? 'subscribed' : 'pending',
             consentText: 'Newsletter switch in the account profile (before double opt-in)',
             consentVersion: 'migrated',
             requestedAt: now,
@@ -458,7 +458,13 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       return created;
     },
 
-    /** Every subscriber as CSV (the admin's export), oldest first. */
+    /**
+     * Every subscriber as CSV (the admin's export), oldest first. The
+     * `status` and `locale` columns keep their names from before the
+     * attributes were renamed (`subscriptionStatus`, `preferredLocale`:
+     * Strapi 5 reserves `status` and `locale`), so imports built on the
+     * file keep working.
+     */
     async exportCsv(): Promise<string> {
       const columns = [
         'email',
@@ -481,11 +487,12 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
+      const field: Partial<Record<(typeof columns)[number], string>> = { status: 'subscriptionStatus', locale: 'preferredLocale' };
       const lines = [columns.join(',')];
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const page = (await rows().findMany({ orderBy: { id: 'asc' }, offset, limit: pageSize })) as Array<Record<string, unknown>>;
-        for (const row of page) lines.push(columns.map((column) => cell(row[column])).join(','));
+        for (const row of page) lines.push(columns.map((column) => cell(row[field[column] ?? column])).join(','));
         if (page.length < pageSize) break;
       }
       return `${lines.join('\r\n')}\r\n`;
@@ -494,7 +501,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     /** Counts per status, for the dashboard. */
     async counts(): Promise<Record<NewsletterStatus, number>> {
       const statuses: NewsletterStatus[] = ['pending', 'subscribed', 'unsubscribed', 'bounced'];
-      const values = await Promise.all(statuses.map((status) => rows().count({ where: { status } })));
+      const values = await Promise.all(statuses.map((status) => rows().count({ where: { subscriptionStatus: status } })));
       return Object.fromEntries(statuses.map((status, i) => [status, Number(values[i]) || 0])) as Record<NewsletterStatus, number>;
     },
 

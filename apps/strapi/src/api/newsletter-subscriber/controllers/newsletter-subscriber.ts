@@ -151,7 +151,8 @@ export default {
       ctx.redirect(`${config().clientUrl}/newsletter/unsubscribe?token=${encodeURIComponent(token)}`);
       return;
     }
-    ctx.body = { data: { valid: true, status: subscriber.status } };
+    // Public answer: `status`, as before the attribute became `subscriptionStatus`.
+    ctx.body = { data: { valid: true, status: subscriber.subscriptionStatus } };
   },
 
   /** POST: `{ token }` (the site's button) or `?token=` with `List-Unsubscribe=One-Click` (RFC 8058). */

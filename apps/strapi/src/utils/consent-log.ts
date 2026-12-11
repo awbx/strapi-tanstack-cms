@@ -55,7 +55,8 @@ export interface ConsentRecordInput {
   marketing: boolean;
   /** The browser sent Global Privacy Control. */
   gpc: boolean;
-  locale: string | null;
+  /** The site locale of the page (the request body's `locale`). */
+  pageLocale: string | null;
 }
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -80,7 +81,7 @@ export function parseConsentRecord(body: unknown): ConsentRecordInput | null {
     analytics: choices.analytics as boolean,
     marketing: choices.marketing as boolean,
     gpc: b.gpc === true,
-    locale: typeof b.locale === 'string' ? b.locale : null,
+    pageLocale: typeof b.locale === 'string' ? b.locale : null,
   };
 }
 

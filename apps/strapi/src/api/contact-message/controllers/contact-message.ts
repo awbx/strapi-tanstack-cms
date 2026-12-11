@@ -127,7 +127,7 @@ export default {
         subject: input.subject || null,
         message: input.message,
         consent: input.consent,
-        status: reason ? 'spam' : 'new',
+        inboxStatus: reason ? 'spam' : 'new',
         spamReason: reason,
         pagePath: input.pagePath ?? null,
         pageLocale: input.pageLocale ?? null,

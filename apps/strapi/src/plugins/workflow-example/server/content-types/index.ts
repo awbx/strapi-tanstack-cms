@@ -99,7 +99,8 @@ const request = {
       contactName: { type: 'string', maxLength: 100 },
       contactEmail: { type: 'email' },
       contactPhone: { type: 'string', maxLength: 16 },
-      status: {
+      /** Not `status`: reserved in Strapi 5 (draft/published). The routes answer it as `status`. */
+      requestStatus: {
         type: 'enumeration',
         enum: ['draft', 'submitted', 'in_review', 'changes_requested', 'approved', 'rejected'],
         required: true,

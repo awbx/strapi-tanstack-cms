@@ -109,7 +109,7 @@ export default () => {
       ctx.body = stream;
 
       const send = (event: string, data: unknown) => stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-      let last = { status: first.status, lastNote: first.lastNote ?? null };
+      let last = { status: first.requestStatus, lastNote: first.lastNote ?? null };
       const seen = new Set<string>((first.comments ?? []).map((c: { documentId: string }) => c.documentId));
       // Reconnect after 3 s if the connection drops (EventSource default otherwise).
       stream.write('retry: 3000\n\n');
@@ -134,8 +134,8 @@ export default () => {
               close(); // deleted, or no longer watched
               return;
             }
-            if (row.status !== last.status || (row.lastNote ?? null) !== last.lastNote) {
-              last = { status: row.status, lastNote: row.lastNote ?? null };
+            if (row.requestStatus !== last.status || (row.lastNote ?? null) !== last.lastNote) {
+              last = { status: row.requestStatus, lastNote: row.lastNote ?? null };
               send(SSE_EVENTS.status, { ...last, updatedAt: new Date(row.updatedAt).toISOString() });
             }
             for (const comment of row.comments ?? []) {

@@ -22,7 +22,7 @@
       "unique": true,
       "maxLength": 254
     },
-    "status": {
+    "subscriptionStatus": {
       "type": "enumeration",
       "enum": ["pending", "subscribed", "unsubscribed", "bounced"],
       "default": "pending",
@@ -34,7 +34,7 @@
       "default": "admin",
       "required": true
     },
-    "locale": {
+    "preferredLocale": {
       "type": "string",
       "maxLength": 20
     },

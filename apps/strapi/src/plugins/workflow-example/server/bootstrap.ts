@@ -68,7 +68,7 @@ function registerE2ERoutes(strapi: Strapi) {
           const admin = await strapi.db.query('admin::user').findOne({ select: ['id'], orderBy: { id: 'asc' } });
           const row = await getService('requests').findForStaff(ctx.params.documentId);
           const updated = await getService('requests').transition(row, to, 'staff', { note, adminId: admin?.id });
-          ctx.body = { data: { documentId: updated.documentId, status: updated.status } };
+          ctx.body = { data: { documentId: updated.documentId, status: updated.requestStatus } };
         },
       },
     ],

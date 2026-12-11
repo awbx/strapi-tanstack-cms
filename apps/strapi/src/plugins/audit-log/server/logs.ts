@@ -18,7 +18,7 @@ interface Row {
   actorId: string | null;
   actorLabel: string | null;
   contentType: string | null;
-  entryId: string | null;
+  entryRef: string | null;
   entryLocale: string | null;
   label: string | null;
   changedFields: string[] | null;
@@ -44,7 +44,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
   /** Where the entry is in the admin (react-router path), while it exists. */
   function urlOf(row: Row): string | null {
-    const { contentType: uid, entryId: id, entryLocale: locale } = row;
+    const { contentType: uid, entryRef: id, entryLocale: locale } = row;
     if (!uid || row.action === 'delete') return null;
     if (uid === 'plugin::upload.file') return '/plugins/upload';
     if (uid === 'admin::user') return id ? `/settings/users/${id}` : null;
@@ -65,7 +65,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     actor: row.actorLabel ?? row.actorType,
     contentType: row.contentType ?? null,
     typeLabel: typeLabel(row.contentType),
-    entryId: row.entryId ?? null,
+    entryId: row.entryRef ?? null,
     locale: row.entryLocale ?? null,
     label: row.label ?? null,
     changedFields: Array.isArray(row.changedFields) ? row.changedFields : null,

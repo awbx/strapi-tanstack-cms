@@ -131,9 +131,9 @@ describe('POST /api/newsletter/subscribe', () => {
 
     const record = await find(email);
     assert.equal(record.email, email.toLowerCase());
-    assert.equal(record.status, 'pending');
+    assert.equal(record.subscriptionStatus, 'pending');
     assert.equal(record.source, 'footer');
-    assert.equal(record.locale, 'fr');
+    assert.equal(record.preferredLocale, 'fr');
     assert.equal(record.consentText, 'Je veux la newsletter');
     assert.equal(record.consentVersion, '1');
     assert.match(record.ipHash, /^[0-9a-f]{64}$/);
@@ -157,7 +157,7 @@ describe('POST /api/newsletter/subscribe', () => {
     // Already subscribed: nothing sent, nothing changed.
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(mailsTo(email).length, 0);
-    assert.equal((await find(email)).status, 'subscribed');
+    assert.equal((await find(email)).subscriptionStatus, 'subscribed');
   });
 
   it('one confirmation per address per cooldown, the same answer', async () => {
@@ -217,7 +217,7 @@ describe('GET /api/newsletter/confirm', () => {
     assert.equal(ok.status, 200);
     assert.deepEqual(await json(ok), { data: { status: 'subscribed' } });
     const record = await find(email);
-    assert.equal(record.status, 'subscribed');
+    assert.equal(record.subscriptionStatus, 'subscribed');
     assert.ok(record.confirmedAt);
     // No provider: nothing queued.
     assert.equal(record.syncPending, false);
@@ -234,7 +234,7 @@ describe('GET /api/newsletter/confirm', () => {
     const res = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`);
     assert.equal(res.status, 400);
     assert.equal((await json(res)).error.details.reason, 'expired');
-    assert.equal((await find(email)).status, 'pending');
+    assert.equal((await find(email)).subscriptionStatus, 'pending');
   });
 
   it('only the latest sign-up confirms: an older link is retired', async () => {
@@ -272,7 +272,7 @@ describe('unsubscribe', () => {
     });
     assert.equal(browser.status, 303);
     assert.equal(browser.headers.get('location'), `${CLIENT}/newsletter/unsubscribe?token=${encodeURIComponent(unsubscribe)}`);
-    assert.equal((await find(email)).status, 'subscribed');
+    assert.equal((await find(email)).subscriptionStatus, 'subscribed');
 
     const bad = await fetch(`${app.url}/api/newsletter/unsubscribe?token=u.nobody.xxxxxxxxxxxxxxxx`);
     assert.equal(bad.status, 400);
@@ -284,7 +284,7 @@ describe('unsubscribe', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { data: { status: 'unsubscribed' } });
     const record = await find(email);
-    assert.equal(record.status, 'unsubscribed');
+    assert.equal(record.subscriptionStatus, 'unsubscribed');
     assert.ok(record.unsubscribedAt);
     assert.equal((await api.post('/api/newsletter/unsubscribe', { token: unsubscribe })).status, 200);
   });
@@ -297,7 +297,7 @@ describe('unsubscribe', () => {
       body: 'List-Unsubscribe=One-Click',
     });
     assert.equal(res.status, 200);
-    assert.equal((await find(email)).status, 'unsubscribed');
+    assert.equal((await find(email)).subscriptionStatus, 'unsubscribed');
   });
 
   it('signing up again after unsubscribing needs a new confirmation', async () => {
@@ -305,7 +305,7 @@ describe('unsubscribe', () => {
     await api.post('/api/newsletter/unsubscribe', { token: unsubscribe });
     sent = [];
     await signUp({ email });
-    assert.equal((await find(email)).status, 'pending');
+    assert.equal((await find(email)).subscriptionStatus, 'pending');
     assert.ok(await waitFor(() => mailsTo(email).length));
   });
 });
@@ -327,21 +327,21 @@ describe('signed-in users', () => {
     assert.equal(on.status, 200, JSON.stringify(on.body));
     assert.equal(on.body.user.newsletter, true);
     const record = await find(email);
-    assert.equal(record.status, 'subscribed');
+    assert.equal(record.subscriptionStatus, 'subscribed');
     assert.equal(record.source, 'profile');
     // Confirmed address: no double opt-in email.
     assert.equal(mailsTo(email).filter((mail) => /Confirm/.test(mail.subject)).length, 0);
 
     const off = await api.request('PUT', '/api/auth/profile', { body: { newsletter: false }, token: jwt });
     assert.equal(off.body.user.newsletter, false);
-    assert.equal((await find(email)).status, 'unsubscribed');
+    assert.equal((await find(email)).subscriptionStatus, 'unsubscribed');
   });
 
   it('an unconfirmed address gets a confirmation; the user field follows the subscriber', async () => {
     const email = uniqueEmail('unconfirmed').toLowerCase();
     const user = await createUser({ email, confirmed: false, newsletter: true });
     assert.equal(await service().setUserPreference(user, true), true);
-    assert.equal((await find(email)).status, 'pending');
+    assert.equal((await find(email)).subscriptionStatus, 'pending');
     const mail = await waitFor(() => mailsTo(email)[0]);
     assert.ok(mail);
 
@@ -363,9 +363,9 @@ describe('signed-in users', () => {
     const phone = await createUser({ email: `${Date.now()}@phone.invalid`, confirmed: true, newsletter: true });
     const created = await service().migrateUserFlags();
     assert.ok(created >= 2);
-    assert.equal((await find(confirmed.email)).status, 'subscribed');
+    assert.equal((await find(confirmed.email)).subscriptionStatus, 'subscribed');
     assert.equal((await find(confirmed.email)).consentVersion, 'migrated');
-    assert.equal((await find(unconfirmed.email)).status, 'pending');
+    assert.equal((await find(unconfirmed.email)).subscriptionStatus, 'pending');
     assert.equal(await find(phone.email), null);
     assert.equal(mailsTo(unconfirmed.email).length, 0, 'no mass mailing at boot');
     assert.equal(await service().migrateUserFlags(), 0);
@@ -472,13 +472,13 @@ describe('webhooks, purge, delete, export', () => {
     const b = await subscribed();
     providerCalls = [];
     assert.equal((await hook({ event: 'unsubscribed', email: a.email }, 'wrong')).status, 401);
-    assert.equal((await find(a.email)).status, 'subscribed');
+    assert.equal((await find(a.email)).subscriptionStatus, 'subscribed');
 
     const res = await hook([{ event: 'unsubscribed', email: a.email }, { event: 'hard_bounce', email: b.email.toUpperCase() }, { event: 'opened', email: b.email }]);
     assert.equal(res.status, 200);
     assert.deepEqual(await json(res), { data: { received: 2, applied: 2 } });
-    assert.equal((await find(a.email)).status, 'unsubscribed');
-    assert.equal((await find(b.email)).status, 'bounced');
+    assert.equal((await find(a.email)).subscriptionStatus, 'unsubscribed');
+    assert.equal((await find(b.email)).subscriptionStatus, 'bounced');
     // Nothing sent back to the provider: it already knows.
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(providerCalls.filter((c) => c.method !== 'DELETE').length, 0);
@@ -518,7 +518,7 @@ describe('webhooks, purge, delete, export', () => {
   it('CSV export: admins only; one row per subscriber, formulas neutralized', async () => {
     assert.equal((await fetch(`${app.url}/admin/newsletter-subscribers/export.csv`)).status, 401);
     const { email } = await subscribed();
-    await app.strapi.db.query(UID).create({ data: { email: `x${Date.now()}@example.com`, status: 'pending', source: 'admin', consentText: '=HYPERLINK("x")' } });
+    await app.strapi.db.query(UID).create({ data: { email: `x${Date.now()}@example.com`, subscriptionStatus: 'pending', source: 'admin', consentText: '=HYPERLINK("x")' } });
     const csv: string = await service().exportCsv();
     const [header, ...lines] = csv.trim().split('\r\n');
     assert.equal(header, 'email,status,source,locale,requestedAt,confirmedAt,unsubscribedAt,consentVersion,consentText,providerId,lastSyncedAt,syncError');

@@ -39,7 +39,7 @@
       "type": "boolean",
       "default": false
     },
-    "locale": {
+    "pageLocale": {
       "type": "string",
       "maxLength": 20
     },

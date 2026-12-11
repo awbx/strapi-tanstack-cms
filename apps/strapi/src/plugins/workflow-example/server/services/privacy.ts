@@ -69,7 +69,7 @@ export default ({ strapi }: { strapi: any }) => {
           contactName: row.contactName ?? null,
           contactEmail: row.contactEmail ?? null,
           contactPhone: row.contactPhone ?? null,
-          status: row.status,
+          status: row.requestStatus,
           history: row.history ?? [],
           lastNote: row.lastNote ?? null,
           createdAt: iso(row.createdAt),
