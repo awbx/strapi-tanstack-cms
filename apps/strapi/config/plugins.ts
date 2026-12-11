@@ -43,7 +43,7 @@ export default ({ env }: { env: any }) => {
   // Blank entries in .env (`OIDC_BUTTON_COLOR=`) must mean "unset", not "".
   const optional = (key: string): string | undefined => env(key) || undefined;
 
-  // Both read process.env (the Secrets s3 and glitchtip on the platform).
+  // Both read process.env (on the platform: the platform's bucket and smtp Secrets).
   const upload = uploadConfig(process.env);
   const email = emailConfig(process.env);
   return {

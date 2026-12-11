@@ -8,7 +8,9 @@
 #   // workflow-example:begin ... // workflow-example:end   a block (also <!-- --> and #), with the blank line before it
 #   ... // workflow-example                                  a line
 #   ... // workflow-example: drop NAME                       a line keeping everything but `, NAME`
-#   CMS_FEATURES_WORKFLOW_EXAMPLE                            a line (Dockerfiles, compose, .env examples)
+#   CMS_FEATURES_WORKFLOW_EXAMPLE=...                        the switch: its line when nothing else is on it
+#                                                            (Dockerfiles, compose, .env examples), else the
+#                                                            token only (CI build-args); its lines in Markdown
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,20 +35,34 @@ rmdir apps/client/src/features 2>/dev/null || true
 # Client: the header link and the account page card (JSX, so not marked; their imports are).
 perl -0pi -e 's/\n *<RequestsLink \/>//; s/\n *<div onClick=\{close\}>\n *<RequestsLink\n.*?\/>\n *<\/div>//s' \
   apps/client/src/components/layout/navbar.tsx
-perl -0pi -e 's/\n *<RequestsAccountCard \/>\n//' apps/client/src/routes/_protected/account.tsx
+perl -0pi -e 's/\n *<RequestsAccountCard \/>\n//' apps/client/src/routes/_protected/account/index.tsx
 
 # ─── Marked registrations ─────────────────────────────────────────────────────
 files=$(git grep -l -E 'workflow-example(:begin| *$|: drop )|CMS_FEATURES_WORKFLOW_EXAMPLE|example request approval workflow' -- \
-  ':!scripts/remove-workflow-example.sh' || true)
+  ':!scripts/remove-workflow-example.sh' ':!scripts/test-remove-workflow-example.sh' || true)
 for file in $files; do
   [ -f "$file" ] || continue
   case "$file" in *.json) continue ;; esac # edited below
   perl -0pi -e '
+    # The switch on a line: the line goes when the switch is all it holds
+    # (besides an ARG/ENV keyword, a list dash, a trailing comma or backslash,
+    # a comment: an ARG, a Dockerfile env line, a YAML or object key, a
+    # commented .env example); otherwise only `CMS_FEATURES_WORKFLOW_EXAMPLE=<value>` goes
+    # (a CI build-args list keeps its other arguments). In Markdown a line
+    # naming the switch is about the example: it goes.
+    sub strip_switch {
+      my ($line) = @_;
+      return "" if $ARGV =~ m{\.md$};
+      (my $rest = $line) =~ s{[ \t]*\bCMS_FEATURES_WORKFLOW_EXAMPLE(?:=|:[ \t]*)(?:"[^"]*"|\x27[^\x27]*\x27|\S*)}{}g;
+      return "" if $rest =~ m{^[ \t]*(?:\#[ \t]*)?(?:-[ \t]*)?(?:(?:ARG|ENV|export)\b)?[ \t]*,?[ \t]*\\?[ \t]*(?:\#.*|//.*)?$};
+      return "$rest\n";
+    }
     s{(?:^[ \t]*\n)?^[ \t]*(?://|<!--|\#) workflow-example:begin.*?(?://|<!--|\#) workflow-example:end[^\n]*\n}{}gms;
     s{^[ \t]*CMS_FEATURES_AUTH="\$CMS_FEATURES_AUTH" \\\n}{}gm if $ARGV =~ m{^apps/strapi/Dockerfile};
     s{^([^\n]*?), (\w+)([^\n]*?) // workflow-example: drop \2[ \t]*$}{$1$3}gm;
     s{^[^\n]*// workflow-example[ \t]*\n}{}gm;
-    s{^[^\n]*(CMS_FEATURES_WORKFLOW_EXAMPLE|example request approval workflow)[^\n]*\n}{}gm;
+    s{^([^\n]*\bCMS_FEATURES_WORKFLOW_EXAMPLE\b[^\n]*)\n}{strip_switch($1)}gme;
+    s{^[^\n]*example request approval workflow[^\n]*\n}{}gm;
   ' "$file"
 done
 
@@ -63,13 +79,16 @@ node -e '
     delete p.typesVersions["*"]["workflow-example"];
     p.description = p.description.replace(", contact and workflow-example routes", " and contact routes");
   });
-  edit("package.json", (p) => delete p.scripts["workflow-example:remove"]);
+  edit("package.json", (p) => {
+    delete p.scripts["workflow-example:remove"];
+    delete p.scripts["workflow-example:test"];
+  });
 '
 perl -pi -e 's/, "CMS_FEATURES_WORKFLOW_EXAMPLE"//' turbo.json
 sed -i.bak '/src\/workflow-example/d' packages/strapi-schemas/src/index.ts && rm packages/strapi-schemas/src/index.ts.bak
 
-# The admin UI's dependencies (no other admin code uses them).
-pnpm --filter strapi remove @strapi/design-system @strapi/icons
+# @strapi/design-system and @strapi/icons stay: the other local plugins'
+# admin pages (forms, audit-log, dashboard-stats, ...) use them too.
 
 # ─── Regenerate ───────────────────────────────────────────────────────────────
 pnpm install
@@ -91,7 +110,7 @@ pnpm cms-types
   "
 )
 
-rm -- "$0"
+rm -f -- scripts/test-remove-workflow-example.sh "$0"
 echo
 echo "Done. Review \`git status\`, run the tests (README, \"Example workflow\"), commit."
 echo "Tables workflow_example_* stay in existing databases: drop them when you no longer need the data."

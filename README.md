@@ -1,6 +1,6 @@
 # Type-Safe CMS: Strapi + TanStack Start
 
-A fully type-safe, component-driven CMS built with **Strapi 5.53** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
+A fully type-safe, component-driven CMS built with **Strapi 5.66** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
 
 Coding agents (and people new to the repo): start with [AGENTS.md](AGENTS.md), a map of every feature, its switches, code, tests and pitfalls.
 
@@ -263,7 +263,8 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
   `off` drops it. `vite dev` sends none.
 - In production a route error reaches the browser without its message
   (`lib/security/dehydrated-error.ts`); the server still reports it in full.
-  Source maps are only built when CI uploads them to GlitchTip.
+  Source maps are only built when the build can upload them to GlitchTip
+  (not on the platform today, see "Running on the platform"); they are never served.
 
 **Uploads.** Media are served from the site's own origin (compose:
 `/strapi/uploads/`, the platform: the bucket behind `<site>/uploads`), so a file a
@@ -324,49 +325,67 @@ replaced by the connection's scheme. The real client IP is recovered from
 
 ## ☸️ Running on the platform
 
-On the platform (`dev-team/cms`, production only, deployed from `main` by
-`.forgejo/workflows/ci.yml`) Strapi and the client have their own hosts,
-without the `/strapi` prefix the compose stack uses:
+On the platform the template runs as the project `cms` (runtime
+`cms`, production only). Its shape (services, hosts, buckets,
+database, secrets, volumes) is `deploy/the platform/cms.yaml`;
+change the file, then apply it with
+`the platform CLI project update cms -f deploy/the platform/cms.yaml`
+(`--dry-run` first). CI is `.axis-ci/gitlab-ci.yml` on the platform's GitLab: merge
+requests and pushes run the tests, the generated-types check and the E2E
+stack; a push to `main` also builds both images from `apps/*/Dockerfile.axis`
+(the platform component `platform/ci/build-image`), pushes them to the registry
+(`example.com/axis/cms-{strapi,client}:<sha8>`) and writes the tag into
+the GitOps repository, which deploys it. Strapi and the client have their own
+hosts, without the `/strapi` prefix the compose stack uses:
 
 | | production |
 | --- | --- |
-| client | `https://example.com` |
-| Strapi (admin, API) | `https://example.com` |
-| media | `https://example.com/uploads/…` |
+| client | `https://cms.example.com` |
+| Strapi (admin, API) | `https://cms-api.example.com` |
+| media | `https://cms.example.com/uploads/…` (the `uploads` bucket) |
 
+Secrets are set with `the platform CLI secret set
+cms/production/<secret> KEY=value` (merged per
+key); the spec lists `app` (Strapi), `client` and `search` (Meilisearch).
 What each service reads there:
 
 - **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
-  database); `PUBLIC_URL`, `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`,
-  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, `JWT_SECRET`
-  (Vault).
-  - **Media Library** in the environment's RustFS bucket
+  database, `databases: [main]`); `PUBLIC_URL`, `IS_PROXIED=true`;
+  `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`,
+  `ENCRYPTION_KEY`, `JWT_SECRET` (the `app` secret).
+  - **Media Library** in the project's `uploads` bucket
     (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
     `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
-    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE`. Files are
-    linked as `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a
-    bucket, the local provider (compose).
+    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE` (the platform's
+    bucket Secret, `uses: buckets`). Files are linked as
+    `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a bucket,
+    the local provider (compose).
   - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
-    set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`, `POD_NAME`.
+    set (the platform's `glitchtip` Secret): `SENTRY_ENVIRONMENT`, release
+    `APP_VERSION`, `POD_NAME`.
 - **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
-  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (Vault), see
+  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (`app` and `client` secrets), see
   [Preview](#️-preview-draft-pages-in-the-admin).
 - **Purge on publish**: Strapi `CLIENT_REVALIDATE_URL` (spec) and
-  `REVALIDATE_SECRET` (Vault, `app` secret); client `REVALIDATE_SECRET`
-  (Vault, `client` secret, same value), `PAGE_CACHE_TTL` (spec); see
-  [Caching](#-caching).
+  `REVALIDATE_SECRET` (`app` secret); client `REVALIDATE_SECRET` (`client`
+  secret, same value), `PAGE_CACHE_TTL` (spec); see [Caching](#-caching).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
-  served at runtime as `/app-config`). Source maps are uploaded by CI and never
-  served. `SITE_URL` and `SITE_INDEXING=true` on production only, see
+  served at runtime as `/app-config`). Source maps: the build makes and
+  uploads them only when it is given `SENTRY_URL`, `SENTRY_ORG`,
+  `SENTRY_PROJECT` and the `sentry_auth_token` BuildKit secret; `.axis-ci`
+  passes none of them, so the the platform images have no source maps and nothing
+  is uploaded (browser errors arrive minified). Maps are never served either
+  way. `SITE_URL` and `SITE_INDEXING=true` on production only, see
   [Sitemap and robots](#️-sitemap-and-robots).
 - Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
   the registry, under the image's accessories, and uploaded to Dependency-Track
-  (project `dev-team/cms-<app>`, version the environment):
-  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/dev-team/cms-strapi:<sha8>`.
+  (project `axis/cms-<app>`, version the environment):
+  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/axis/cms-strapi:<sha8>`.
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
-  through the Gateway, with `X-Forwarded-For`, gets 404).
+  through the Gateway, with `X-Forwarded-For`, gets 404). The the platform spec
+  sets `noMetrics: true`, so the platform does not scrape them.
 
 ## 👁️ Preview (draft pages in the admin)
 
@@ -761,8 +780,10 @@ Every public page renders schema.org JSON-LD and OpenGraph/Twitter tags on the
 server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
 
 - **JSON-LD**: `Organization` and `WebSite` on every page, from Global (site
-  name from the title suffix, navbar logo or favicon; no `SearchAction`, the
-  site has no search). `Article` on articles (headline, description, images,
+  name from the title suffix, navbar logo or favicon). While site search is on
+  (`SEARCH_FEATURES`), `WebSite` carries a `SearchAction` whose target is the
+  page's language's search page (`/search?q={search_term_string}`,
+  `/fr/search?q={search_term_string}`). `Article` on articles (headline, description, images,
   dates, each author as a `Person` with their page's URL, publisher, language,
   section), `ProfilePage` (its `Person`: role, bio, photo, `sameAs` from
   the social links) on author pages, `CollectionPage` (an `ItemList` of the
@@ -1960,8 +1981,10 @@ pnpm workflow-example:remove
 
 On a clean tree, the script deletes the folders above and the registrations,
 which are marked in the code (`// workflow-example:begin` / `:end` blocks,
-lines ending in `// workflow-example`, lines naming
-`CMS_FEATURES_WORKFLOW_EXAMPLE`):
+lines ending in `// workflow-example`, and the switch
+`CMS_FEATURES_WORKFLOW_EXAMPLE`: its whole line where nothing else is on it,
+else the `CMS_FEATURES_WORKFLOW_EXAMPLE=...` token alone, so the CI
+`build-args:` lists keep their other arguments):
 
 - `apps/strapi/config/plugins.ts`: the `workflow-example` entry and its import;
   `apps/strapi/config/env/test/plugins.ts`: its test entry
@@ -1969,15 +1992,18 @@ lines ending in `// workflow-example`, lines naming
   `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
 - `packages/strapi-schemas/package.json`: the `./workflow-example` export
 - `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
-  `docker-compose.e2e.yml`, the `.env.example` files and `apps/client/vite.config.ts`
-- `@strapi/design-system` and `@strapi/icons` from `apps/strapi/package.json`
+  `docker-compose.yml`, `docker-compose.e2e.yml`, `.axis-ci/gitlab-ci.yml`,
+  `deploy/the platform/cms.yaml`, the `.env.example` files and
+  `apps/client/vite.config.ts`
 - the client's feature folder and routes, the header link
   (`components/layout/navbar.tsx`) and the account page card
-  (`routes/_protected/account.tsx`), then the route tree is regenerated; the
+  (`routes/_protected/account/index.tsx`), then the route tree is regenerated; the
   stepper's `onValid` gate and URL `keep` options stay (they are generic)
 - the Playwright spec `apps/e2e/tests/workflow-example.spec.ts` and its staff
   helpers in `apps/e2e/tests/helpers/strapi.ts`
-- this README section and the `workflow-example:remove` script
+- this README section, the `workflow-example:remove` script and its test
+  (`pnpm workflow-example:test`: the removal on a throwaway worktree, then
+  the typechecks, the Strapi build and every test suite)
 
 It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
 itself. Review `git status`, run the tests,
@@ -2166,7 +2192,7 @@ The Strapi admin can sign in through any OpenID Connect provider (Microsoft
 Entra ID, Google, Keycloak, Okta, Auth0, …) using
 [`strapi-plugin-oidc-sso`](https://github.com/awbx/strapi-plugin-oidc-sso).
 It is installed and **disabled by default** (`OIDC_ENABLED=false`). Requires
-Strapi ≥ 5.24.1 (this project runs 5.53.0).
+Strapi ≥ 5.24.1 (this project runs 5.66.0).
 
 ### Enable it
 
@@ -2279,10 +2305,18 @@ the old one: keep the data with a migration in `apps/strapi/database/migrations`
 ### Modifying Existing Components
 
 1. **Update Schema** in Strapi admin
-2. **Run Sync** to update types
+2. **Regenerate** the types
    ```bash
-   pnpm --filter client cms-types  # Faster, types only
+   pnpm cms-types
    ```
+   It builds the workspace packages Strapi loads (`@cms/shared`,
+   `@cms/strapi-schemas`, `@cms/forms`), boots Strapi on a throwaway SQLite
+   database and writes the OpenAPI spec, the `$api` types, the populate
+   presets and the zod schemas. `pnpm --filter client cms-types` runs the same
+   generator (`@cms/sync-tool`'s `types-only` script, an alias of its
+   `cms-types`) without that build step: it is not "types only" and only
+   saves the few seconds of an up-to-date `turbo` build; on a fresh clone it
+   fails until those packages are built.
 3. **Fix TypeScript Errors** - The type system will guide you
 
 ### Adding Pages
@@ -2494,14 +2528,17 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
 ### Deploying
 
 - **the platform** (`deploy/the platform/cms.yaml`): a `meilisearch`
-  service (port 7700, the same pinned image, non-root, 512Mi) and the search
-  variables on Strapi and the client. The project spec has no volumes, so the
-  index lives in the pod: after a restart it is rebuilt by Strapi's check
-  within 10 minutes (or `pnpm search:reindex`). Secrets, before deploying:
+  service (port 7700, the same pinned image, non-root uid 1000, 512Mi,
+  `Recreate`) and the search variables on Strapi and the client. Its data is
+  on the 5Gi `meilisearch-data` PersistentVolumeClaim (mounted at
+  `/meili_data`), so the index and the keys survive a restart. Its master key
+  is in the project's `search` secret, which the pod reads as `secret-search`
+  (`MEILI_MASTER_KEY: secret:secret-search/MEILISEARCH_MASTER_KEY`, and the
+  only Secret it gets). Secrets, before the first deploy:
 
   ```bash
   P=cms/production
-  the platform CLI secret set $P/meilisearch MEILISEARCH_MASTER_KEY=<master key>
+  the platform CLI secret set $P/search MEILISEARCH_MASTER_KEY=<master key>
   # Keys made from it (fixed uids, so they can be computed before Meilisearch runs):
   printf %s 2f6a1c3e-9b7d-4e21-8c55-0d3e7a9b1c01 | openssl dgst -sha256 -hmac '<master key>'  # admin
   printf %s 7c4e2a91-3f5b-4d8e-a6c2-5b1d9e0f2a02 | openssl dgst -sha256 -hmac '<master key>'  # search
@@ -2510,9 +2547,11 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
   ```
 
   The keys must also exist in Meilisearch: once it runs, create them with
-  `scripts/meilisearch-keys.sh` (e.g. from a port-forward to the service), and
-  again after each restart since its data is not kept.
-- **the platform**: give Strapi and the client the same variables (a Meilisearch
+  `scripts/meilisearch-keys.sh` (e.g. from a port-forward to the service).
+  They are kept on the volume; run it again only on a new (empty) volume. If
+  the index is lost or stale, Strapi's check rebuilds it within 10 minutes (or
+  `pnpm search:reindex`).
+- **Elsewhere**: give Strapi and the client the same variables (a Meilisearch
   service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
   client's build arg; without either, production Strapi stops at boot.
 
@@ -2643,7 +2682,7 @@ NVDA).
 ### Client
 - `pnpm --filter client dev` - Start dev server
 - `pnpm --filter client cms-sync` - Sync components
-- `pnpm --filter client cms-types` - Generate types only (faster)
+- `pnpm --filter client cms-types` - The same generator as `pnpm cms-types` (spec, types, presets, zod), without building `@cms/shared`, `@cms/strapi-schemas` and `@cms/forms` first
 - `pnpm --filter client build` - Production build
 
 ### Sync Tool

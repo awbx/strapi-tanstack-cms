@@ -57,6 +57,12 @@ services:
         CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
         # Form builder on or off (FEATURES.forms); unset: on.
         CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
+        # workflow-example:begin
+        # The example workflow's admin pages are bundled only when it is on
+        # (it needs auth on too).
+        CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
+        CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
+        # workflow-example:end
     image: cms-strapi
     init: true
     env_file:
@@ -135,9 +141,14 @@ services:
       args:
         # Inlined into the browser bundle: rebuild after changing STRAPI_URL.
         VITE_STRAPI_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
-        # Inlined into the bundle: the same value as Strapi's.
+        # Feature switches, inlined into the bundle: the same values as
+        # Strapi's (it reads them from .env at boot). Rebuild after a change.
+        CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
+        CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
         CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
         CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
+        CMS_FEATURES_NEWSLETTER: ${CMS_FEATURES_NEWSLETTER:-}
+        CMS_FEATURES_CONSENT: ${CMS_FEATURES_CONSENT:-}
     image: cms-client
     init: true
     # No env_file: the client must not receive database or Strapi secrets.

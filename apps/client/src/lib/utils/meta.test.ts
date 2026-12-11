@@ -234,20 +234,27 @@ describe('seoSiteOf', () => {
       favicon: { url: 'https://cdn.test/favicon.png' },
       metadata: { shareImage: { url: 'https://cdn.test/share.png' }, twitterUsername: 'acme' },
     } as unknown as Global
-    expect(seoSiteOf(global, { siteOrigin: 'https://x.test', locale: 'fr', localeConfig: config })).toEqual({
+    expect(seoSiteOf(global, { siteOrigin: 'https://x.test', locale: 'fr', localeConfig: config, searchEnabled: true })).toEqual({
       origin: 'https://x.test',
       name: 'Acme',
       locale: 'fr',
       homePath: '/fr',
+      searchPath: '/fr/search',
       logoUrl: 'https://cdn.test/logo.png',
       defaultImage: { url: 'https://cdn.test/share.png' },
       twitterUsername: 'acme',
     })
-    expect(seoSiteOf(null, { siteOrigin: 'https://x.test', locale: 'en', localeConfig: config })).toMatchObject({
+    expect(seoSiteOf(null, { siteOrigin: 'https://x.test', locale: 'en', localeConfig: config, searchEnabled: true })).toMatchObject({
       name: 'Acme',
       homePath: '/',
+      searchPath: '/search',
       logoUrl: null,
     })
+  })
+
+  it('has no search path when site search is off', () => {
+    const config = { defaultLocale: 'en', locales: [{ code: 'en', name: 'English' }] }
+    expect(seoSiteOf(null, { siteOrigin: 'https://x.test', locale: 'en', localeConfig: config, searchEnabled: false }).searchPath).toBeNull()
   })
 })
 

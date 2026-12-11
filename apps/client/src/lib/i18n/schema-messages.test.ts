@@ -16,7 +16,7 @@ import { newsletterFieldsSchema } from '@cms/strapi-schemas/newsletter'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 
-import { contactFormSchema, detailsFormSchema, kindFormSchema } from '@/features/workflow-example/schemas'
+import { contactFormSchema, detailsFormSchema, kindFormSchema } from '@/features/workflow-example/schemas' // workflow-example
 
 import { matchSchemaMessage } from './messages/schema'
 
@@ -43,10 +43,12 @@ const SCHEMAS: Array<[string, z.ZodType]> = [
   ['profile about', profileAboutSchema],
   ['profile work', profileWorkSchema],
   ['profile preferences', profilePreferencesSchema],
+  // workflow-example:begin
   ['request kind', kindFormSchema],
   ['request details (room)', detailsFormSchema('room')],
   ['request details (equipment)', detailsFormSchema('equipment')],
   ['request contact', contactFormSchema],
+  // workflow-example:end
 ]
 
 /** Inputs that break as many rules as possible: missing, too short, too long, wrong shape. */

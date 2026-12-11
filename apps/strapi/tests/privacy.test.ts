@@ -16,8 +16,8 @@ const NEWSLETTER = 'api::newsletter-subscriber.newsletter-subscriber';
 const CONTACT = 'api::contact-message.contact-message';
 const LEAD = 'api::lead-form-submission.lead-form-submission';
 const CONSENT = 'api::consent-record.consent-record';
-const REQUEST = 'plugin::workflow-example.request';
-const COMMENT = 'plugin::workflow-example.comment';
+const REQUEST = 'plugin::workflow-example.request'; // workflow-example
+const COMMENT = 'plugin::workflow-example.comment'; // workflow-example
 const SESSION = 'admin::session';
 
 let app: Awaited<ReturnType<typeof startStrapi>>;
@@ -76,11 +76,15 @@ async function leaveTraces(email: string, userId: number) {
   await app.strapi.db.query(NEWSLETTER).create({
     data: { email, subscriptionStatus: 'subscribed', source: 'profile', user: userId, providerId: 'brevo-42', ipHash: 'iphash-secret', syncPending: false },
   });
+  const traces: { requestId?: number } = {};
+  // workflow-example:begin
   const request = await app.strapi.db.query(REQUEST).create({
     data: { kind: 'room', title: 'Offsite', requestStatus: 'draft', history: [], contactName: 'Ada Lovelace', contactEmail: email, contactPhone: '+212612345678', submitter: userId },
   });
   await app.strapi.db.query(COMMENT).create({ data: { body: 'Any update?', authorType: 'user', author: userId, request: request.id } });
-  return { requestId: request.id as number };
+  traces.requestId = request.id as number;
+  // workflow-example:end
+  return traces;
 }
 
 const withBrevo = () =>
@@ -136,8 +140,8 @@ describe('GET /auth/me/export', () => {
     assert.equal(body.data.contactMessages.length, 1);
     assert.equal(body.data.contactMessages[0].message, 'Call me back');
     assert.equal(body.data.leadFormSubmissions[0].location, 'footer');
-    assert.equal(body.data.workflowRequests.requests[0].contactName, 'Ada Lovelace');
-    assert.equal(body.data.workflowRequests.comments[0].body, 'Any update?');
+    assert.equal(body.data.workflowRequests.requests[0].contactName, 'Ada Lovelace'); // workflow-example
+    assert.equal(body.data.workflowRequests.comments[0].body, 'Any update?'); // workflow-example
 
     // No secrets and nobody else's data.
     const user = await app.strapi.db.query(USER).findOne({ where: { id: session.user.id } });
@@ -214,7 +218,7 @@ describe('DELETE /auth/me', () => {
   it('erases the account and every trace; workflow requests are anonymized', async () => {
     withBrevo();
     const session = await magicLinkSession();
-    const { requestId } = await leaveTraces(session.user.email, session.user.id);
+    const traces = await leaveTraces(session.user.email, session.user.id);
     const other = `${unique('keep')}@example.com`;
     await app.strapi.db.query(CONTACT).create({ data: { name: 'Bob', email: other, message: 'Keep me', consent: true, inboxStatus: 'new' } });
     providerCalls = [];
@@ -234,15 +238,17 @@ describe('DELETE /auth/me', () => {
     assert.equal(await app.strapi.db.query(LEAD).count({ where: { email } }), 0);
     assert.equal(await app.strapi.db.query(CONTACT).count({ where: { email: other } }), 1);
 
-    const request = await app.strapi.db.query(REQUEST).findOne({ where: { id: requestId }, populate: ['submitter', 'comments'] });
+    // workflow-example:begin
+    const request = await app.strapi.db.query(REQUEST).findOne({ where: { id: traces.requestId }, populate: ['submitter', 'comments'] });
     assert.ok(request, 'the request stays');
     assert.equal(request.submitter, null);
     assert.equal(request.contactName, null);
     assert.equal(request.contactEmail, null);
     assert.equal(request.contactPhone, null);
-    const comment = await app.strapi.db.query(COMMENT).findOne({ where: { request: requestId }, populate: ['author'] });
+    const comment = await app.strapi.db.query(COMMENT).findOne({ where: { request: traces.requestId }, populate: ['author'] });
     assert.equal(comment.author, null);
     assert.equal(comment.body, 'Any update?');
+    // workflow-example:end
 
     // The tokens are dead.
     assert.equal((await api.get('/api/auth/me', { token: session.jwt })).status, 401);

@@ -69,6 +69,16 @@ function richResultProblems(data: Record<string, unknown>): string[] {
       else if (location['@type'] === 'VirtualLocation' && !location.url) problems.push('Event.location.url')
       break
     }
+    case 'WebSite': {
+      const action = data.potentialAction as Record<string, unknown> | undefined
+      if (action) {
+        const template = (action.target as Record<string, unknown> | undefined)?.urlTemplate
+        if (action['@type'] !== 'SearchAction') problems.push('WebSite.potentialAction @type')
+        if (!absolute(template) || !String(template).includes('{search_term_string}')) problems.push('SearchAction.target.urlTemplate')
+        if (action['query-input'] !== 'required name=search_term_string') problems.push('SearchAction.query-input')
+      }
+      break
+    }
     case 'BreadcrumbList': {
       const items = data.itemListElement as Array<Record<string, unknown>>
       if (!items?.length) problems.push('BreadcrumbList.itemListElement')
@@ -121,9 +131,21 @@ describe('Organization and WebSite', () => {
     })
   })
 
-  it('has no SearchAction (the site has no search)', () => {
+  it('has no SearchAction when site search is off (no search path)', () => {
     expect(JSON.stringify(siteJsonLd(site))).not.toContain('SearchAction')
+    expect(JSON.stringify(siteJsonLd({ ...site, searchPath: null }))).not.toContain('SearchAction')
     expect(siteJsonLd(site).map((m) => richResultProblems(m['script:ld+json'] as never))).toEqual([[], []])
+  })
+
+  it("points its SearchAction at the page's language's search page", () => {
+    expect(webSiteJsonLd({ ...site, searchPath: '/fr/search' }).potentialAction).toEqual({
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: 'https://www.example.com/fr/search?q={search_term_string}' },
+      'query-input': 'required name=search_term_string',
+    })
+    const english = { ...site, locale: 'en', homePath: '/', searchPath: '/search' }
+    expect(webSiteJsonLd(english).potentialAction?.target.urlTemplate).toBe('https://www.example.com/search?q={search_term_string}')
+    expect(siteJsonLd(english).map((m) => richResultProblems(m['script:ld+json'] as never))).toEqual([[], []])
   })
 
   it('makes a Strapi upload path absolute', () => {
