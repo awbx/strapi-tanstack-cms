@@ -48,7 +48,8 @@ const DROPPED_RESPONSE_HEADERS = new Set([
 /*
  * Routes whose responses carry tokens (or end the session). The browser never
  * gets tokens: sign-in, verify, refresh and sign-out are server functions that
- * keep them in the cookies.
+ * keep them in the cookies. Matched on the normalized path (routePath): Strapi's
+ * router ignores case and a trailing slash, so `auth/LOCAL/` is `auth/local`.
  */
 const SERVER_ONLY_ROUTES = [
   /^auth\/local(\/register)?$/,
@@ -76,6 +77,65 @@ const SERVER_ONLY_METHOD_ROUTES: Array<{ method: string; route: RegExp }> = [{ m
 const MAX_BUFFERED_BODY = 1024 * 1024
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/*
+ * Writes carry JSON; only the upload routes take multipart: Strapi's upload
+ * (components/forms/upload.ts) and a form's file field (features/forms/api.ts,
+ * POST forms/<slug>/files).
+ */
+const JSON_TYPE = /^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i
+const MULTIPART_ROUTES = [/^upload$/, /^forms\/[^/]+\/files$/]
+
+/**
+ * The path as Strapi's router matches it: decoded, lower-cased, without empty
+ * segments (doubled or trailing slashes). For the server-only checks only;
+ * the request goes upstream as it came.
+ */
+export function routePath(path: string) {
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    return null
+  }
+  return decoded.toLowerCase().split('/').filter(Boolean).join('/')
+}
+
+/*
+ * Cross-site request forgery: a write must come from this site's own pages.
+ * Sec-Fetch-Site says so (`same-origin`; `none` is the user typing or a
+ * bookmark). `same-site` is refused: a sibling subdomain (*example.com) is
+ * another site whose requests still carry the SameSite=Lax cookies. Browsers
+ * without the header send Origin on writes: its host must be this one (as
+ * start.ts checks server functions; behind the TLS ingress this server sees
+ * http:// while the page is https://).
+ */
+export function isSameOriginWrite(request: Request) {
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null) return site === 'same-origin' || site === 'none'
+  const origin = request.headers.get('origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).host === new URL(request.url).host
+  } catch {
+    return false
+  }
+}
+
+/*
+ * A write's body: JSON (which a cross-site form cannot send without a CORS
+ * preflight), multipart for the upload route, or none.
+ */
+function acceptsBody(request: Request, route: string) {
+  const type = request.headers.get('content-type')
+  if (type === null) {
+    // No type, no body: a DELETE, a bare POST. (Node's server gives every write a body stream, empty or not.)
+    const length = request.headers.get('content-length')
+    return (length === null || length === '0') && !request.headers.has('transfer-encoding')
+  }
+  if (JSON_TYPE.test(type)) return true
+  return /^multipart\/form-data\s*;/i.test(type) && MULTIPART_ROUTES.some((pattern) => pattern.test(route))
+}
 
 export interface StrapiProxyOptions {
   session: StrapiSession
@@ -123,17 +183,19 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/', readCache 
     const path = pathname.slice(prefix.length)
     const url = upstreamUrl(session.base, path, search)
     if (!url) return strapiError(400, 'BadRequestError', 'Invalid path')
-    if (SERVER_ONLY_ROUTES.some((route) => route.test(decodeURIComponent(path)))) {
+    const route = routePath(path)
+    if (route === null) return strapiError(400, 'BadRequestError', 'Invalid path')
+    if (SERVER_ONLY_ROUTES.some((pattern) => pattern.test(route))) {
       return strapiError(404, 'NotFoundError', 'Not Found')
     }
 
     const method = request.method.toUpperCase()
-    if (SERVER_ONLY_METHOD_ROUTES.some((entry) => entry.method === method && entry.route.test(decodeURIComponent(path)))) {
+    if (SERVER_ONLY_METHOD_ROUTES.some((entry) => entry.method === method && entry.route.test(route))) {
       return strapiError(404, 'NotFoundError', 'Not Found')
     }
-    // SameSite=Lax already keeps the cookies off cross-site POSTs; this refuses them outright.
-    if (!SAFE_METHODS.has(method) && request.headers.get('sec-fetch-site') === 'cross-site') {
-      return strapiError(403, 'ForbiddenError', 'Cross-site request refused')
+    if (!SAFE_METHODS.has(method)) {
+      if (!isSameOriginWrite(request)) return strapiError(403, 'ForbiddenError', 'Cross-site request refused')
+      if (!acceptsBody(request, route)) return strapiError(415, 'UnsupportedMediaTypeError', 'Send JSON')
     }
 
     const headers = new Headers()
