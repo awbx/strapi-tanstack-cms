@@ -109,7 +109,7 @@ code {
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.02 270);
   /* Vermilion, the brand colour: calls to action, links, focus. */
-  --primary: oklch(0.6 0.2 33);
+  --primary: oklch(0.555 0.2 33);
   --primary-foreground: oklch(0.99 0.005 80);
   /* Deep ink navy: secondary actions and dark bands. */
   --secondary: oklch(0.27 0.05 270);
@@ -122,20 +122,20 @@ code {
   --destructive: oklch(0.55 0.22 25);
   --border: oklch(0.9 0.012 80);
   --input: oklch(0.9 0.012 80);
-  --ring: oklch(0.6 0.2 33);
-  --chart-1: oklch(0.6 0.2 33);
+  --ring: oklch(0.555 0.2 33);
+  --chart-1: oklch(0.555 0.2 33);
   --chart-2: oklch(0.27 0.05 270);
   --chart-3: oklch(0.72 0.13 60);
   --chart-4: oklch(0.6 0.1 200);
   --chart-5: oklch(0.8 0.08 45);
   --sidebar: oklch(0.97 0.008 80);
   --sidebar-foreground: oklch(0.2 0.02 270);
-  --sidebar-primary: oklch(0.6 0.2 33);
+  --sidebar-primary: oklch(0.555 0.2 33);
   --sidebar-primary-foreground: oklch(0.99 0.005 80);
   --sidebar-accent: oklch(0.94 0.035 45);
   --sidebar-accent-foreground: oklch(0.42 0.13 33);
   --sidebar-border: oklch(0.9 0.012 80);
-  --sidebar-ring: oklch(0.6 0.2 33);
+  --sidebar-ring: oklch(0.555 0.2 33);
   /* The top loading bar: amber, apart from the brand vermilion. */
   --progress: oklch(0.8 0.16 80);
 }
@@ -190,5 +190,23 @@ code {
   }
   ::selection {
     @apply bg-primary/20;
+  }
+}
+
+/*
+ * prefers-reduced-motion (WCAG 2.3.3): no sliding, zooming or fading. Dialog
+ * and menu animations (tw-animate-css), transitions and smooth scrolling end
+ * at once; the components that move on their own (the announcement ticker,
+ * the top loader) also switch to a still version. Spinners stop too: each
+ * comes with a text ("Uploading…", "Signing in…").
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

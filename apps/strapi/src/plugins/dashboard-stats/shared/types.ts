@@ -185,6 +185,12 @@ export interface HealthStats {
   };
   /** Null without read access to navigation. */
   navigation: null | { checked: number; broken: BrokenNavItem[]; url: string };
+  /**
+   * Media library images without usable alternative text (none, empty, or a
+   * file name), and how many of them are attached to content. Null without
+   * read access to the media library.
+   */
+  altText: null | { images: number; missing: number; inUse: number; url: string };
   /** Sum of the problems above. */
   issues: number;
 }

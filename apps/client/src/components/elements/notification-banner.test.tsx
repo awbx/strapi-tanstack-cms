@@ -91,6 +91,8 @@ describe('NotificationBanner (server render)', () => {
     expect(html).toContain('href="/events"')
     expect(html).toContain('href="https://example.com/pricing"')
     expect(html).toContain('aria-label="Next announcement"')
+    // WCAG 2.2.2: a pause button while it moves, gone under reduced motion (the stepper instead).
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Pause announcements"[^>]*motion-reduce:hidden/)
   })
 
   it('shows a single announcement still and centred, without a copy', async () => {
@@ -99,6 +101,7 @@ describe('NotificationBanner (server render)', () => {
     expect(html).not.toMatch(/<ul[^>]*aria-hidden="true"/)
     expect(html.match(/See the dates/g)).toHaveLength(1)
     expect(html).toContain('justify-center')
+    expect(html).not.toContain('Pause announcements') // nothing moves
   })
 
   it('is not rendered when the cookie holds the current announcements; an older hash shows it again', async () => {

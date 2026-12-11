@@ -11,7 +11,7 @@
  */
 
 import * as React from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react'
 import { Link as TanStackLink } from '@tanstack/react-router'
 
 import { useLocalizeHref } from '@/lib/i18n/queries'
@@ -193,6 +193,7 @@ function useOverflows(frame: React.RefObject<HTMLElement | null>, content: React
 export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationBannerProps>(
   ({ items, dismissed = false, className, dismissible = true, onDismiss }, ref) => {
     const [isDismissed, setIsDismissed] = React.useState(false)
+    const [paused, setPaused] = React.useState(false)
     const consent = useConsent()
     const shown = visibleAnnouncements(items)
     const frame = React.useRef<HTMLDivElement>(null)
@@ -210,6 +211,10 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
     }
 
     const moving = shown.length > 1 || singleOverflows
+    const controlButton = cn(
+      focusRing,
+      'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-secondary-foreground/70 transition-colors hover:bg-secondary-foreground/10 hover:text-secondary-foreground',
+    )
 
     return (
       <div
@@ -230,7 +235,10 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
             {moving ? (
               <>
                 <div
-                  className="flex w-max animate-marquee py-2.5 group-focus-within/ticker:[animation-play-state:paused] group-hover/ticker:[animation-play-state:paused] motion-reduce:hidden"
+                  className={cn(
+                    'flex w-max animate-marquee py-2.5 group-focus-within/ticker:[animation-play-state:paused] group-hover/ticker:[animation-play-state:paused] motion-reduce:hidden',
+                    paused && '[animation-play-state:paused]',
+                  )}
                   style={{ '--marquee-duration': `${marqueeDuration(shown)}s` } as React.CSSProperties}
                 >
                   <AnnouncementList items={shown} listRef={shown.length === 1 ? single : undefined} />
@@ -249,15 +257,26 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
             )}
           </div>
 
+          {/* WCAG 2.2.2: moving text gets a pause button (hover and focus pause it too).
+              Under prefers-reduced-motion nothing moves: the stepper shows instead. */}
+          {moving && (
+            <button
+              type="button"
+              onClick={() => setPaused((value) => !value)}
+              aria-pressed={paused}
+              aria-label="Pause announcements"
+              className={cn(controlButton, 'motion-reduce:hidden')}
+            >
+              {paused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
+            </button>
+          )}
+
           {dismissible && (
             <button
               type="button"
               onClick={handleDismiss}
               aria-label="Dismiss announcements"
-              className={cn(
-                focusRing,
-                '-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-secondary-foreground/70 transition-colors hover:bg-secondary-foreground/10 hover:text-secondary-foreground',
-              )}
+              className={cn(controlButton, '-mr-1.5')}
             >
               <X className="size-4" aria-hidden="true" />
             </button>

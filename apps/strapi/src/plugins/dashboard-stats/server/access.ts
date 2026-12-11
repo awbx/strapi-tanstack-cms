@@ -30,6 +30,8 @@ export interface Scope {
   types?: string[];
   leads?: boolean;
   navigation?: boolean;
+  /** Read access to the media library (health: images without alternative text). */
+  media?: boolean;
   tokens?: boolean;
 }
 
@@ -47,7 +49,11 @@ export function scopeFor(strapi: Strapi, ability: Ability, widget: StatsWidgetId
     case 'health': {
       const types = readableContentTypes(strapi, ability);
       if (!types.length) return null;
-      return { types, navigation: Boolean(strapi.plugin('navigation')) && can(ability, { action: ACTION.navigationRead }) };
+      return {
+        types,
+        navigation: Boolean(strapi.plugin('navigation')) && can(ability, { action: ACTION.navigationRead }),
+        media: can(ability, { action: ACTION.mediaRead }),
+      };
     }
     case 'events':
       return readable(strapi, ability, UID.event) ? {} : null;

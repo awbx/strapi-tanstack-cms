@@ -38,6 +38,8 @@ const RECENT = 5;
 const AUTH_IDENTITY = 'plugin::auth-extras.auth-identity';
 const NEWSLETTER_SUBSCRIBER = 'api::newsletter-subscriber.newsletter-subscriber';
 const NAVIGATION_ITEM = 'plugin::navigation.navigation-item';
+/** Alternative text ending in one of these, without a space, is a file name, not a description. */
+const IMAGE_EXTENSIONS = ['avif', 'bmp', 'gif', 'heic', 'heif', 'ico', 'jfif', 'jpg', 'jpeg', 'png', 'svg', 'tif', 'tiff', 'webp'];
 
 export const listUrl = (uid: string) => `/content-manager/collection-types/${uid}`;
 export const entryUrl = (uid: string, documentId: string, locale?: string | null) =>
@@ -405,6 +407,44 @@ export default ({ strapi }: { strapi: Strapi }) => {
     };
   }
 
+  /**
+   * Images of the media library without usable alternative text: none, empty,
+   * the file's own name, or a file name ("IMG_2041.jpg", the client shows
+   * those as decorative too: apps/client/src/lib/utils/alt-text.ts).
+   */
+  function imagesWithoutAlt() {
+    const uid = 'plugin::upload.file';
+    const k = knex();
+    const t = table(uid);
+    const alt = column(uid, 'alternativeText');
+    const name = column(uid, 'name');
+    return k(t)
+      .where(column(uid, 'mime'), 'like', 'image/%')
+      .andWhere((q: Knex) => {
+        q.whereNull(alt)
+          .orWhereRaw(`TRIM(??) = ''`, [alt])
+          .orWhereRaw('LOWER(TRIM(??)) = LOWER(TRIM(??))', [alt, name])
+          .orWhere((file: Knex) => {
+            file.whereRaw(`?? NOT LIKE '% %'`, [alt]).andWhere((ext: Knex) => {
+              for (const e of IMAGE_EXTENSIONS) ext.orWhereRaw('LOWER(??) LIKE ?', [alt, `%.${e}`]);
+            });
+          });
+      });
+  }
+
+  /** Of those, the ones attached to an entry or a component (files_related_mph). */
+  function inUse(query: Knex) {
+    const uid = 'plugin::upload.file';
+    const t = table(uid);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const joinTable = (strapi.db.metadata.get(uid).attributes.related as any)?.joinTable;
+    const morph: string = joinTable?.name ?? 'files_related_mph';
+    const fileColumn: string = joinTable?.joinColumn?.name ?? 'file_id';
+    return query.whereExists((sub: Knex) => {
+      sub.select(knex().raw('1')).from(morph).whereRaw('??.?? = ??.??', [morph, fileColumn, t, 'id']);
+    });
+  }
+
   async function media(): Promise<MediaStats> {
     const uid = 'plugin::upload.file';
     const k = knex();
@@ -418,7 +458,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     const [kindRows, largestRows, imagesMissingAlt] = await Promise.all([
       k(t).select(k.raw(`${KIND} AS kind`)).count({ n: '*' }).sum({ size: 'size' }).groupBy(k.raw(KIND)),
       k(t).select('document_id', 'name', 'mime', 'size', 'url').orderBy('size', 'desc').limit(3),
-      count(uid, { mime: { $startsWith: 'image/' }, $or: [{ alternativeText: { $null: true } }, { alternativeText: '' }] }),
+      countOf(imagesWithoutAlt()),
     ]);
     // Strapi stores sizes in kB.
     const bytes = (kb: unknown) => Math.round((Number(kb) || 0) * 1000);
@@ -519,7 +559,17 @@ export default ({ strapi }: { strapi: Strapi }) => {
     return { checked: items.length, broken };
   }
 
-  async function health({ types = [], navigation }: Scope): Promise<HealthStats> {
+  async function altText(): Promise<NonNullable<HealthStats['altText']>> {
+    const uid = 'plugin::upload.file';
+    const [images, missing, used] = await Promise.all([
+      countOf(knex()(table(uid)).where(column(uid, 'mime'), 'like', 'image/%')),
+      countOf(imagesWithoutAlt()),
+      countOf(inUse(imagesWithoutAlt())),
+    ]);
+    return { images, missing, inUse: used, url: '/plugins/upload' };
+  }
+
+  async function health({ types = [], navigation, media: mediaAccess }: Scope): Promise<HealthStats> {
     const k = knex();
     const attributes = (uid: string) => model(uid).attributes ?? {};
     const empty = (field: string) => [{ [field]: { $null: true } }, { [field]: '' }];
@@ -529,7 +579,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     const allLocales = await locales();
     const localizedTypes = allLocales.length > 1 ? types.filter(isLocalized) : [];
 
-    const [seo, withoutCover, singleLocale, nav] = await Promise.all([
+    const [seo, withoutCover, singleLocale, nav, alt] = await Promise.all([
       Promise.all(
         seoTypes.map(async (uid) => {
           const [entries, missingMeta, missingShareImage] = await Promise.all([
@@ -561,19 +611,22 @@ export default ({ strapi }: { strapi: Strapi }) => {
         }),
       ),
       navigation && strapi.contentTypes[NAVIGATION_ITEM] ? brokenNavigation() : null,
+      mediaAccess ? altText() : null,
     ]);
 
     const issues =
       seo.reduce((a, s) => a + s.missingMeta + s.missingShareImage, 0) +
       withoutCover.reduce((a, c) => a + c.count, 0) +
       singleLocale.reduce((a, s) => a + s.count, 0) +
-      (nav?.broken.length ?? 0);
+      (nav?.broken.length ?? 0) +
+      (alt?.missing ?? 0);
 
     return {
       seo,
       withoutCover,
       singleLocale: allLocales.length > 1 ? { locales: allLocales.length, types: singleLocale } : null,
       navigation: nav ? { ...nav, url: '/plugins/navigation' } : null,
+      altText: alt,
       issues,
     };
   }

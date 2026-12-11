@@ -8,6 +8,7 @@
 import * as React from 'react'
 import { Image } from '@/components/generic/image'
 import { cn } from '@/lib/utils'
+import { altTextOf } from '@/lib/utils/alt-text'
 import type { Media, SectionOf } from '@/lib/strapi/types'
 
 type ElementsLogos = SectionOf<'sections.testimonials-group'>['logos'][number]
@@ -29,7 +30,7 @@ export const Logos = React.forwardRef<HTMLDivElement, LogosProps>(
           <Image
             key={idx}
             media={logoItem}
-            alt={title ?? logoItem.alternativeText ?? ''}
+            alt={title || altTextOf(logoItem)}
             objectFit="contain"
             className="h-7 w-auto max-w-36 opacity-60 grayscale transition-opacity hover:opacity-90 sm:h-8 dark:invert"
           />

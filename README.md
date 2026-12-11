@@ -1756,6 +1756,73 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
   service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
   client's build arg; without either, production Strapi stops at boot.
 
+## ♿ Accessibility
+
+The site targets [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. What the
+template covers:
+
+- **Structure.** `<html lang>` follows the page's language. One `main`
+  (`#main-content`), one banner (the navbar's `header`), one contentinfo (the
+  footer); every `nav` has its own name (Main navigation, Mobile navigation,
+  each footer column by its title, Pagination, Categories...).
+- **Skip link.** "Skip to content" ("Aller au contenu" on French pages) is the
+  first Tab stop, hidden until focused, and moves focus to the main content
+  (`components/layout/skip-link.tsx`).
+- **Keyboard.** Every control is reachable with Tab and has a visible focus
+  ring. The search dialog (button or ⌘K / Ctrl+K), the cookie settings dialog
+  and the mobile menu keep focus inside while open, close with Escape and give
+  focus back to what opened them (after opening a search result: to the new
+  page's content). The language switch is a menu (arrow keys, Escape).
+- **Forms.** A form sent with errors focuses its first invalid field; each
+  field points at its error with `aria-describedby` and has `aria-invalid`.
+  Form-wide results and errors are `role="status"` / `role="alert"`.
+- **Motion.** Under `prefers-reduced-motion: reduce` nothing slides, zooms or
+  fades (`styles.css`), the announcement bar shows one announcement at a time
+  with previous and next buttons instead of the ticker, and the top loading
+  bar jumps instead of gliding. With motion on, the ticker has a pause button
+  (and pauses on hover and focus).
+- **Colour.** Text and the brand colour meet 4.5:1 on their backgrounds in
+  the light and the dark theme (`:root` and `.dark` in `styles.css`). When you
+  rebrand, re-run the check below: the brand vermilion was darkened for it.
+- **Images.** An image's `alt` is its alternative text from the media library.
+  Without one the image is decorative (`alt=""`, screen readers skip it); the
+  file name is never used, and alternative text that is a file name
+  ("IMG_2041.jpg") counts as none (`lib/utils/alt-text.ts`).
+
+### Automated check
+
+`apps/e2e/tests/a11y.spec.ts` runs [axe-core](https://github.com/dequelabs/axe-core)
+(`@axe-core/playwright`, rules for WCAG 2.0 to 2.2 A/AA plus best practices)
+on the home page (English and French), the article and event lists and
+details, search results, sign-in, sign-up, a 404, the open cookie settings and
+search dialogs and the mobile menu, in the light and the dark theme. It fails
+on any serious or critical violation and lists the moderate and minor ones in
+the report. It also checks the skip link, the landmarks, focus in the dialogs
+and menus, form errors and reduced motion. No axe rule is switched off; if one
+ever has to be, list it in `DISABLED_RULES` at the top of the spec with the
+reason.
+
+```bash
+pnpm e2e tests/a11y.spec.ts                                  # in the E2E stack (Docker)
+E2E_BASE_URL=http://localhost:3000 pnpm --filter @cms/e2e exec playwright test tests/a11y.spec.ts  # against a running site
+```
+
+Automated checks find about a third of the problems. Before a launch, also go
+through the pages with the keyboard only and with a screen reader (VoiceOver,
+NVDA).
+
+### What editors must do
+
+- **Describe every image that carries meaning** in the media library
+  (Media Library > the image > "Alternative text"): what it shows, in a short
+  sentence, in the page's language. Leave it empty only for decorative images.
+  Never paste the file name.
+- The admin homepage's **Content health** widget counts the images without
+  alternative text (empty, or a file name) and how many of them are used in
+  content; the **Media library** widget shows the same total.
+- Write link text that makes sense alone ("Read the 2026 report", not "click
+  here"), and use headings in order in rich text (no jumping from H2 to H4).
+
 ## 🛠️ Available Scripts
 
 ### Root

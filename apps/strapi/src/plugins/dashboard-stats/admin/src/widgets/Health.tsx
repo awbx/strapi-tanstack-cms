@@ -85,6 +85,7 @@ function Body({ data }: { data: HealthStats }) {
   const single = data.singleLocale;
   const singleTotal = single?.types.reduce((a, t) => a + t.count, 0) ?? 0;
   const nav = data.navigation;
+  const alt = data.altText;
 
   return (
     <Stack gap={3}>
@@ -136,6 +137,22 @@ function Body({ data }: { data: HealthStats }) {
             .filter((t) => t.count > 0)
             .map((t) => `${t.label} ${n(t.count)}/${n(t.documents)}`)
             .join(' · ') || `${single.locales} locales`}
+        </Line>
+      )}
+
+      {alt && (
+        <Line
+          ok={alt.missing === 0}
+          title={alt.missing ? `${n(alt.missing)} images without alternative text` : 'Every image has alternative text'}
+        >
+          {alt.missing ? (
+            <>
+              {`${n(alt.inUse)} used in content (a file name does not count) · `}
+              <TextLink to={alt.url}>Describe them in the library</TextLink>
+            </>
+          ) : (
+            `${n(alt.images)} images described`
+          )}
         </Line>
       )}
 

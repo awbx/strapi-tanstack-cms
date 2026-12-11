@@ -23,6 +23,7 @@ import { SiteHeadContent } from "@/components/meta/site-head-content";
 import { ogLocale, seoSiteOf, siteNameOf } from "@/lib/utils/meta";
 import { siteJsonLd } from "@/lib/utils/json-ld";
 import { TopLoader } from "@/components/layout/top-loader";
+import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
 import { SiteConsent } from "@/components/consent/site-consent";
 import { readConsentRequest } from "@/lib/consent/cookie";
 import { Toaster } from "@/components/ui/sonner";
@@ -168,6 +169,8 @@ function RootComponent() {
         <SiteHeadContent siteName={siteNameOf(global?.metaTitleSuffix)} />
       </head>
       <body>
+        {/* The first Tab stop: past the banners and menus to the content. */}
+        <SkipLink locale={locale} />
         <TopLoader />
         <LocalizeHrefContext.Provider value={localize}>
         <NuqsAdapter>
@@ -184,7 +187,7 @@ function RootComponent() {
             button={global?.navbar?.button ?? null}
           />
 
-          <main>
+          <main id={MAIN_CONTENT_ID} tabIndex={-1} className="outline-none">
             {gone ? <GonePage /> : <Outlet />}
           </main>
 
