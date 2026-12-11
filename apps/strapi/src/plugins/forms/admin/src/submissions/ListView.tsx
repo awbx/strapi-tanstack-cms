@@ -1,6 +1,7 @@
 /**
- * A form's submissions, as the Content Manager's list view: the header
- * (form name, count, Export menu, back), the actions row (search as you
+ * A form's submissions, as the Content Manager's list view: the form's
+ * header (shared FormHeader: name, status, tabs; here the count and the
+ * Export menu), the actions row (search as you
  * type, Filters popover and tags, the statistics toggle, view settings),
  * the table (sortable headers, selection with bulk actions, a status badge,
  * each answer drawn for its type, a row opens the submission) and Strapi's
@@ -13,17 +14,18 @@ import * as React from 'react';
 import { Box, Button, Dialog, EmptyStateLayout, Flex, Loader, Menu, Th, Tooltip, Typography, VisuallyHidden } from '@strapi/design-system';
 import { CaretDown, ChartPie, Download, Trash } from '@strapi/icons';
 import { EmptyDocuments } from '@strapi/icons/symbols';
-import { BackButton, ConfirmDialog, Layouts, Page, Pagination, Table, useAuth, useFetchClient, useNotification, useTable } from '@strapi/strapi/admin';
+import { ConfirmDialog, Layouts, Page, Pagination, Table, useAuth, useFetchClient, useNotification, useTable } from '@strapi/strapi/admin';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { API, errorLines, saveBlob, type SubmissionItem } from '../api';
+import { FormHeader } from '../components/FormHeader';
 import { apiErrorLines } from '../lib/formsApi';
 import { activeFilters, arrange, columnsOf, nextSort, parseSearch, prefsKey, readPrefs, toSearch, writePrefs, type Column, type ColumnPrefs, type TableField, type TableQuery } from '../lib/table';
 import { useT } from '../utils/i18n';
 import { SubmissionRow } from './Cells';
 import { FiltersTrigger, FilterTags } from './Filters';
 import { SearchBox } from './Search';
-import { HOME, listPath, useCan, useForm, useStableT, type Can } from './shared';
+import { listPath, useCan, useForm, useStableT, type Can } from './shared';
 import { columnLabel, ViewSettings } from './TableTools';
 import { useFormsPluginBulkSubmissionsMutation, useFormsPluginSubmissionsQuery } from './submissionsApi';
 
@@ -264,13 +266,7 @@ export default function ListView() {
 
   return (
     <Page.Main>
-      <Page.Title>{t('submissions.title', 'Submissions: {name}', { name: form.name })}</Page.Title>
-      <Layouts.Header
-        title={form.name}
-        subtitle={subtitle}
-        navigationAction={<BackButton fallback={`${HOME}/forms/${id}`} />}
-        primaryAction={can.export ? <ExportMenu formId={id} slug={form.slug} query={query} /> : undefined}
-      />
+      <FormHeader form={form} active="submissions" subtitle={subtitle} actions={can.export ? <ExportMenu formId={id} slug={form.slug} query={query} /> : undefined} />
       <Layouts.Action
         startActions={
           <>
