@@ -1795,6 +1795,51 @@ Strapi's env (`config/server.ts`; timeouts `STRAPI_MCP_CONNECT_TIMEOUT_MS`,
 Media deletes through MCP are permanent (they dry-run unless told not to).
 Writes land in Content History under the token's owner.
 
+## 🎨 Admin login
+
+The admin's unauthenticated screens (login, first-admin registration,
+invitation, forgot and reset password, the SSO button) use the site's
+sign-in design: the form on the left with the wordmark, an eyebrow, a
+Fraunces heading, 44px fields and a vermilion pill button; the ink-navy brand
+panel on the right from 1024px; light and dark (they follow the admin theme,
+"system" by default); English and French (the language menu on the screen).
+
+How: Strapi 5 has no way to replace these pages. `/auth/:authType` is one of
+the admin's immutable routes (`addRoute` cannot override it, there is no
+injection zone), and `config.auth.logo` plus translations are all it offers.
+Patching `@strapi/admin` (pnpm patch) was ruled out: it breaks on every
+upgrade. Instead `apps/strapi/src/admin/extensions/auth-screens/` runs from
+`bootstrap` in `app.tsx`: while an auth screen shows, it sets
+`data-acme-auth="<screen>"` and the colour tokens on `<html>`, tags Strapi's
+own elements by structure (header, form, h1; never its generated class
+names), adds the wordmark and the brand panel next to the app root, and
+`auth-screens.css` styles all of it, scoped to `html[data-acme-auth]`. It also
+gives Strapi's password fields a valid `autocomplete` (`current-password`,
+`new-password`) and the "show password" button a 32px target, which axe
+flagged.
+
+To change:
+
+- **Colours**: `src/admin/theme.ts` (the whole admin); the brand panel's navy
+  is `PANEL` in `extensions/auth-screens/tokens.ts`.
+- **Logo**: `extensions/auth-screens/wordmark.svg` (the site's `logo.svg` with
+  `fill="currentColor"` for the text, so it follows the theme);
+  `config.auth.logo` and `menu.logo` in `app.tsx` stay the square mark.
+- **Copy**: headings, subtitles and button labels are Strapi translation ids
+  in `app.tsx` (`config.translations.en` / `.fr`, e.g.
+  `Auth.form.welcome.title`); the eyebrows, the panel's tagline and text and
+  the "or continue with" divider are in `extensions/auth-screens/copy.ts`.
+  The SSO button's label is `OIDC_BUTTON_LABEL`.
+
+On a Strapi upgrade: if the screens' markup changes, they fall back to
+Strapi's own layout in the admin theme, still working (nothing replaces
+Strapi's forms or their logic). `apps/e2e/tests/admin-login.spec.ts` is the
+alarm: it checks the brand elements, runs axe (serious or critical fail) in
+light and dark at 1440 and 390 px, registers the first admin through the form
+on an empty database, and signs in. Unit tests:
+`node --test src/admin/extensions/auth-screens/auth-screens.test.ts` (screen
+detection, copy, contrast of every token pair, CSS scoping).
+
 ## 🔐 Admin SSO (OIDC)
 
 The Strapi admin can sign in through any OpenID Connect provider (Microsoft
