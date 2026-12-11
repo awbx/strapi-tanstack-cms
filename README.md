@@ -1,6 +1,6 @@
 # Type-Safe CMS: Strapi + TanStack Start
 
-A fully type-safe, component-driven CMS built with **Strapi 5.53** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
+A fully type-safe, component-driven CMS built with **Strapi 5.66** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
 
 Coding agents (and people new to the repo): start with [AGENTS.md](AGENTS.md), a map of every feature, its switches, code, tests and pitfalls.
 
@@ -2166,7 +2166,7 @@ The Strapi admin can sign in through any OpenID Connect provider (Microsoft
 Entra ID, Google, Keycloak, Okta, Auth0, …) using
 [`strapi-plugin-oidc-sso`](https://github.com/awbx/strapi-plugin-oidc-sso).
 It is installed and **disabled by default** (`OIDC_ENABLED=false`). Requires
-Strapi ≥ 5.24.1 (this project runs 5.53.0).
+Strapi ≥ 5.24.1 (this project runs 5.66.0).
 
 ### Enable it
 
