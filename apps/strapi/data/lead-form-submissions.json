@@ -1,17 +1,17 @@
 {
   "leadFormSubmissions": [
     {
-      "email": "johne@thebeatles.com",
+      "email": "johne@example.com",
       "inboxStatus": "seen",
       "location": "Home Page Bottom"
     },
     {
-      "email": "paul@thebeatles.com",
+      "email": "paul@example.com",
       "inboxStatus": "contacted",
       "location": "Home Page Bottom"
     },
     {
-      "email": "george@thebeatles.com",
+      "email": "george@example.com",
       "inboxStatus": "ignored",
       "location": "Home Page Bottom"
     }
