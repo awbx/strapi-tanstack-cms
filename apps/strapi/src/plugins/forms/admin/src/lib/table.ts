@@ -184,6 +184,31 @@ export function toSearch(query: TableQuery, { forExport = false } = {}): string 
   return params.toString();
 }
 
+/** The table's state from the page's query string (the reverse of `toSearch`). */
+export function parseSearch(search: string | URLSearchParams): TableQuery {
+  const params = typeof search === 'string' ? new URLSearchParams(search) : search;
+  const query: TableQuery = {};
+  for (const key of LIST_KEYS) {
+    const value = params.get(key);
+    if (value) query[key] = value;
+  }
+  const answers: Record<string, string> = {};
+  for (const [key, value] of params) {
+    const match = /^answers\[(.+)\]$/.exec(key);
+    if (match && value !== '') answers[match[1]] = value;
+  }
+  if (Object.keys(answers).length) query.answers = answers;
+  return query;
+}
+
+/** A per-field filter changed: back to the first page. */
+export function withAnswerFilter(query: TableQuery, path: string, value: string): TableQuery {
+  const answers = { ...(query.answers ?? {}) };
+  if (value === '') delete answers[path];
+  else answers[path] = value;
+  return { ...query, answers, page: '1' };
+}
+
 /** Active filters, for the chips above the table. */
 export function activeFilters(query: TableQuery, fields: TableField[]): Array<{ key: string; label: string; value: string }> {
   const chips: Array<{ key: string; label: string; value: string }> = [];

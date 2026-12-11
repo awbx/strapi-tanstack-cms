@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { embedUrl, iframeSnippet, publicUrls, scriptSnippet } from './share.ts';
-import { activeFilters, arrange, bars, columnsOf, filterInput, moveColumn, nextSort, prefsKey, readPrefs, toggleColumn, toSearch, withoutFilter, writePrefs, type TableField } from './table.ts';
+import { activeFilters, arrange, parseSearch, withAnswerFilter, bars, columnsOf, filterInput, moveColumn, nextSort, prefsKey, readPrefs, toggleColumn, toSearch, withoutFilter, writePrefs, type TableField } from './table.ts';
 
 const fields: TableField[] = [
   { path: 'name', label: 'Name', type: 'shortText', removed: false },
@@ -65,6 +65,16 @@ describe('filters and query', () => {
     assert.deepEqual(chips.map((chip) => `${chip.label}=${chip.value}`), ['submissionStatus=new', 'Topic=Sales']);
     assert.deepEqual(withoutFilter(query, 'answers.topic').answers, { name: '' });
     assert.equal(withoutFilter(query, 'submissionStatus').submissionStatus, undefined);
+  });
+
+  it('reads the query string back, answer filters included', () => {
+    const query = { q: 'a&b', submissionStatus: 'new', page: '2', answers: { topic: 'sales', 'attendees.name': 'Bob' } };
+    assert.deepEqual(parseSearch(toSearch(query)), { ...query, pageSize: '25' });
+    assert.deepEqual(parseSearch('answers[topic]=&q='), {});
+    const next = withAnswerFilter(query, 'topic', '');
+    assert.deepEqual(next.answers, { 'attendees.name': 'Bob' });
+    assert.equal(next.page, '1');
+    assert.deepEqual(withAnswerFilter({}, 'age', '42').answers, { age: '42' });
   });
 
   it('scales per-day bars to the chart', () => {
