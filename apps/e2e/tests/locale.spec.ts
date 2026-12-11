@@ -91,7 +91,8 @@ test('switching to French and back, on the home page and on an article', async (
 test("a French article's related articles are French ones, under the prefix", async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(ARTICLE.fr.path)
-  const links = page.getByRole('region', { name: 'Related articles' }).getByRole('link')
+  // The cards' titles (each card also links its tags and authors).
+  const links = page.getByRole('region', { name: 'Related articles' }).getByRole('heading', { level: 3 }).getByRole('link')
   await expect(links).toHaveCount(3)
   // No picks in French (the seed's are the English version's): the same
   // category's first, the French version of the case study.
@@ -109,7 +110,7 @@ test('content missing in French shows the English version with a notice; unknown
   // Its related articles are English ones too, under the French prefix.
   const related = page.getByRole('region', { name: 'Related articles' })
   await expect(related).toHaveAttribute('lang', 'en')
-  await expect(related.getByRole('link').first()).toHaveAttribute('href', /^\/fr\/articles\//)
+  await expect(related.getByRole('heading', { level: 3 }).getByRole('link').first()).toHaveAttribute('href', /^\/fr\/articles\//)
 
   expect((await page.goto('/xx/about'))?.status()).toBe(404)
   // The default locale has no prefix.
