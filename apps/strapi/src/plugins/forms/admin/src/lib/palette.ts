@@ -87,3 +87,18 @@ export const isDataField = (type: PaletteType): type is DataFieldType => (DATA_F
 
 /** Admin language of a name: `fr` for French admins, else English. */
 export const typeName = (type: PaletteType, adminLocale: string) => (adminLocale.startsWith('fr') ? TYPE_LABELS[type].fr : TYPE_LABELS[type].en);
+
+const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/**
+ * The palette for a search: a group whose name matches keeps all its types,
+ * otherwise only the types whose name (English, French) or id matches.
+ */
+export function filterPalette(query: string): PaletteGroup[] {
+  const needle = fold(query);
+  if (!needle) return PALETTE;
+  return PALETTE.map((group) => {
+    if ([group.label.en, group.label.fr].some((label) => fold(label).includes(needle))) return group;
+    return { ...group, types: group.types.filter((type) => [type, TYPE_LABELS[type].en, TYPE_LABELS[type].fr].some((name) => fold(name).includes(needle))) };
+  }).filter((group) => group.types.length > 0);
+}
