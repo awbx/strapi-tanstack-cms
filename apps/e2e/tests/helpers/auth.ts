@@ -33,7 +33,7 @@ export async function fillMoroccanPhone(page: Page, phoneNumber: string) {
   await country.click()
   await page.getByRole('combobox').fill('Morocco')
   await page.getByRole('option', { name: /Morocco/ }).click()
-  await expect(country).toHaveAccessibleName('Country: Morocco (+212)')
+  await expect(country).toHaveAccessibleName('Country: Morocco, +212')
   await page.getByRole('textbox', { name: 'Phone number', exact: true }).fill(`0${phoneNumber.replace(/^\+212/, '')}`)
 }
 

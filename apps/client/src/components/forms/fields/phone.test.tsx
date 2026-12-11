@@ -30,7 +30,7 @@ describe('PhoneField', () => {
   it('formats a national number as you type and submits E.164', async () => {
     const onSubmit = vi.fn()
     render(<PhoneForm onSubmit={onSubmit} defaultCountry="FR" />)
-    const country = await screen.findByRole('button', { name: 'Country: France (+33)' })
+    const country = await screen.findByRole('button', { name: 'Country: France, +33' })
     expect(country.getAttribute('aria-haspopup')).toBe('listbox')
 
     const input = screen.getByRole('textbox', { name: /Phone number/ }) as HTMLInputElement
@@ -61,7 +61,7 @@ describe('PhoneField', () => {
     const options = await screen.findAllByRole('option')
     expect(options[0]!.textContent).toContain('Morocco')
     fireEvent.click(options[0]!)
-    expect(await screen.findByRole('button', { name: 'Country: Morocco (+212)' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Country: Morocco, +212' })).toBeTruthy()
 
     fireEvent.change(screen.getByRole('textbox', { name: /Phone number/ }), { target: { value: '0612345678' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
