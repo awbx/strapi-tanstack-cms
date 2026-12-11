@@ -28,7 +28,8 @@ export interface FeedArticle {
   title?: string | null
   slug?: string | null
   excerpt?: string | null
-  author?: string | null
+  /** The byline, in order (the Author relation). */
+  authors?: ReadonlyArray<{ name?: string | null }> | null
   publishedAt?: string | null
   updatedAt?: string | null
   category?: { name?: string | null } | null
@@ -130,7 +131,9 @@ export function rssXml(channel: FeedChannel, articles: readonly FeedArticle[], p
     if (article.excerpt?.trim()) lines.push(`      <description>${xmlText(article.excerpt.trim())}</description>`)
     if (article.category?.name?.trim()) lines.push(`      <category>${xmlText(article.category.name.trim())}</category>`)
     // RSS's <author> is an email address; a name goes in dc:creator.
-    if (article.author?.trim()) lines.push(`      <dc:creator>${xmlText(article.author.trim())}</dc:creator>`)
+    for (const author of article.authors ?? []) {
+      if (author.name?.trim()) lines.push(`      <dc:creator>${xmlText(author.name.trim())}</dc:creator>`)
+    }
     const cover = article.coverImage
     if (cover?.url && cover.mime?.startsWith('image/')) {
       lines.push(`      <enclosure url="${xmlText(paths.media(cover.url))}" length="${enclosureLength(cover.size)}" type="${xmlText(cover.mime)}"/>`)
