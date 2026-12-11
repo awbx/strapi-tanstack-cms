@@ -336,6 +336,24 @@ export interface SectionsFeatureRowsGroup extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsForm extends Struct.ComponentSchema {
+  collectionName: 'components_sections_forms';
+  info: {
+    description: 'A form of the form builder (Forms in the menu), by its slug; answers land in its submissions';
+    displayName: 'Form';
+    icon: 'layout';
+  };
+  attributes: {
+    formSlug: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    intro: Schema.Attribute.Text;
+    title: Schema.Attribute.String;
+  };
+}
+
 export interface SectionsHero extends Struct.ComponentSchema {
   collectionName: 'components_slices_heroes';
   info: {
@@ -518,6 +536,7 @@ declare module '@strapi/strapi' {
       'sections.events-section': SectionsEventsSection;
       'sections.feature-columns-group': SectionsFeatureColumnsGroup;
       'sections.feature-rows-group': SectionsFeatureRowsGroup;
+      'sections.form': SectionsForm;
       'sections.hero': SectionsHero;
       'sections.large-video': SectionsLargeVideo;
       'sections.lead-form': SectionsLeadForm;

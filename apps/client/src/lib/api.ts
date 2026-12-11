@@ -22,6 +22,18 @@ const withSession = createIsomorphicFn()
     for (const [name, value] of Object.entries(await getServerAuthHeaders())) {
       request.headers.set(name, value)
     }
+    // The form builder's routes count requests per visitor IP: the visitor's, not this server's
+    // (every page render would otherwise share one limit).
+    if (new URL(request.url).pathname.includes('/api/forms/')) {
+      const { getRequestHeader, getRequestIP } = await import('@tanstack/react-start/server')
+      const { visitorIp } = await import('./contact/send.server')
+      try {
+        const ip = visitorIp(getRequestHeader('x-forwarded-for'), getRequestIP())
+        if (ip) request.headers.set('x-forwarded-for', ip)
+      } catch {
+        // Outside a request (no visitor): this server's address.
+      }
+    }
     return request
   })
   .client(async (request: Request) => request)

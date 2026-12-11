@@ -20,6 +20,7 @@ const paths: SitemapPaths = {
   event: (slug) => `/events/${encodeURIComponent(slug)}`,
   tag: (slug) => `/tags/${encodeURIComponent(slug)}`,
   author: (slug) => `/authors/${encodeURIComponent(slug)}`,
+  form: (slug) => `/forms/${slug}`,
 }
 
 const content: SitemapContent = {
@@ -47,6 +48,11 @@ const content: SitemapContent = {
     { documentId: 'p1', locale: 'en', slug: 'maya-okafor', updatedAt: '2026-12-01T08:00:00.000Z' },
     { documentId: 'p1', locale: 'fr', slug: 'maya-okafor', updatedAt: '2026-12-01T08:00:00.000Z' },
   ],
+  // Public forms only (Strapi never lists unlisted or signed-in ones); `de` is not a language of the site.
+  forms: [
+    { slug: 'quote-request', locales: ['en', 'fr', 'de'], updatedAt: '2026-12-05T08:00:00.000Z' },
+    { slug: 'survey', locales: ['fr'], updatedAt: null },
+  ],
 }
 
 const { urls, truncated } = sitemapUrls(content, paths, `${ORIGIN}/`)
@@ -71,6 +77,9 @@ describe('sitemapUrls', () => {
         `${ORIGIN}/fr/tags/planification`,
         `${ORIGIN}/authors/maya-okafor`,
         `${ORIGIN}/fr/authors/maya-okafor`,
+        `${ORIGIN}/forms/quote-request`,
+        `${ORIGIN}/fr/forms/quote-request`,
+        `${ORIGIN}/fr/forms/survey`,
       ].sort(),
     )
     expect(truncated).toBe(false)
@@ -122,6 +131,14 @@ describe('sitemapUrls', () => {
     expect(byLoc.get(`${ORIGIN}/fr/articles`)!.lastmod).toBe('2026-12-03T08:00:00.000Z')
     expect(byLoc.get(`${ORIGIN}/events`)!.lastmod).toBeUndefined()
     expect(byLoc.get(`${ORIGIN}/articles`)!.alternates.map((a) => a.hreflang)).toEqual(['en', 'fr', 'x-default'])
+  })
+
+  it('lists each public form in the languages it is written in', () => {
+    expect(byLoc.get(`${ORIGIN}/forms/quote-request`)!.lastmod).toBe('2026-12-05T08:00:00.000Z')
+    expect(byLoc.get(`${ORIGIN}/fr/forms/quote-request`)!.alternates.map((a) => a.hreflang)).toEqual(['en', 'fr', 'x-default'])
+    expect(byLoc.has(`${ORIGIN}/fr/forms/survey`)).toBe(true)
+    expect(byLoc.has(`${ORIGIN}/forms/survey`)).toBe(false)
+    expect(urls.some((url) => url.loc.includes('/de/'))).toBe(false)
   })
 
   it('stops at the protocol limit', () => {

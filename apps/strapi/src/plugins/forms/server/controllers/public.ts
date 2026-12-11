@@ -97,6 +97,12 @@ async function receive(ctx: Ctx) {
 }
 
 export default {
+  /** Public forms (the site's sitemap): never unlisted or signed-in ones. */
+  list: withRefusals(async (ctx: Ctx) => {
+    checkAttempts(ctx);
+    ctx.body = { data: await getService('forms').publicList() };
+  }),
+
   find: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const query = parse(formQuerySchema, ctx.query);

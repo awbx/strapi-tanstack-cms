@@ -4,6 +4,8 @@ import { readSiteOrigin } from '@/lib/i18n/seo'
 import { sitemapUrls, sitemapXml } from '@/lib/seo/sitemap'
 import { loadSitemapContent } from '@/lib/seo/sitemap.server'
 
+import { formPath } from '@/features/forms/page'
+
 import { pagePath } from './-page'
 import { articlePath } from './articles/-queries'
 import { authorPath } from './authors/-queries'
@@ -24,7 +26,7 @@ export const Route = createFileRoute('/sitemap.xml')({
             headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60', 'cache-control': 'no-store' },
           })
         }
-        const { urls, truncated } = sitemapUrls(content, { page: pagePath, article: articlePath, event: eventPath, tag: tagPath, author: authorPath }, await readSiteOrigin())
+        const { urls, truncated } = sitemapUrls(content, { page: pagePath, article: articlePath, event: eventPath, tag: tagPath, author: authorPath, form: formPath }, await readSiteOrigin())
         if (truncated) console.warn(`[sitemap] More than ${urls.length} URLs: the rest are left out (split it into a sitemap index).`)
         return new Response(sitemapXml(urls), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' },

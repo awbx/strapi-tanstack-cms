@@ -69,6 +69,13 @@ describe('pagePolicy', () => {
     expect(pagePolicy(visit('/newsletter/confirmed')).cache).toBe(true)
   })
 
+  it("never caches an unlisted form's secret link; caches a public form's page and embed", () => {
+    expect(pagePolicy(visit('/forms/survey?token=s3cret'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/fr/forms/survey/embed?token=s3cret'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/forms/survey')).cache).toBe(true)
+    expect(pagePolicy(visit('/fr/forms/survey/embed')).cache).toBe(true)
+  })
+
   it('leaves non-pages and other methods alone', () => {
     for (const path of ['/api/strapi/articles', '/api/revalidate', '/_serverFn/abc', '/metrics', '/app-config']) {
       expect(pagePolicy(visit(path))).toEqual({ cache: false, private: false })

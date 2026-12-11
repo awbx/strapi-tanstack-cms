@@ -146,7 +146,8 @@ function CountrySelect({ disabled, readOnly, value: selected, options, onChange 
   )
   const t = useT()
   const labels = useCountryLabels()
-  const selectedLabel = selected ? `${labels[selected] ?? selected} (+${BasePhoneInput.getCountryCallingCode(selected)})` : t('forms.noCountrySelected')
+  // "France, +33": the visible "+33" is a word of the name (WCAG 2.5.3; in parentheses it is not, for axe).
+  const selectedLabel = selected ? `${labels[selected] ?? selected}, +${BasePhoneInput.getCountryCallingCode(selected)}` : t('forms.noCountrySelected')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

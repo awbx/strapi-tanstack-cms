@@ -6,6 +6,7 @@ import {
   Outlet,
   redirect,
   Scripts,
+  useMatches,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { AUTH_FEATURES, CONSENT_FEATURES } from "@cms/shared";
@@ -175,6 +176,8 @@ function RootComponent() {
   const announcements = visibleAnnouncements(global?.notificationBanner);
   const { bannerCookie, consentRequest, gone } = Route.useLoaderData();
   const localize = useMemo(() => localizerFor(locale, config), [locale, config]);
+  // A route without the site's chrome (a form's embed: staticData.bare).
+  const bare = useMatches({ select: (matches) => matches.some((match) => match.staticData?.bare === true) });
 
   return (
     // suppressHydrationWarning: the head's theme script (lib/theme) sets
@@ -185,12 +188,18 @@ function RootComponent() {
       </head>
       <body>
         {/* The first Tab stop: past the banners and menus to the content. */}
-        <SkipLink locale={locale} />
-        <TopLoader />
+        {!bare && <SkipLink locale={locale} />}
+        {!bare && <TopLoader />}
         <LocalizeHrefContext.Provider value={localize}>
         <I18nProvider locale={locale} defaultLocale={config.defaultLocale}>
         <NuqsAdapter>
-        <SiteConsent lang={lang} request={consentRequest}>
+        <SiteConsent lang={lang} request={consentRequest} banner={!bare}>
+          {bare ? (
+            <main id={MAIN_CONTENT_ID} tabIndex={-1} className="outline-none">
+              <Outlet />
+            </main>
+          ) : (
+          <>
           <PreviewBanner />
 
           {announcements.length > 0 && (
@@ -215,6 +224,8 @@ function RootComponent() {
             smallText={global?.footer?.smallText ?? null}
             newsletter={global?.footer ? { enabled: global.footer.newsletterEnabled, title: global.footer.newsletterTitle, text: global.footer.newsletterText } : null}
           />
+          </>
+          )}
         </SiteConsent>
         </NuqsAdapter>
         </I18nProvider>

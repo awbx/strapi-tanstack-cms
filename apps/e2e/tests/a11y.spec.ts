@@ -79,6 +79,9 @@ const PAGES: [name: string, path: string][] = [
   ['sign in', '/auth/sign-in'],
   ['sign up', '/auth/sign-up'],
   ['not found', '/this-page-does-not-exist'],
+  ['a form (steps)', '/forms/quote-request'],
+  ['a form (uploads)', '/forms/job-application'],
+  ['a page with a form section', '/about'],
 ]
 
 for (const theme of ['light', 'dark'] as const) {

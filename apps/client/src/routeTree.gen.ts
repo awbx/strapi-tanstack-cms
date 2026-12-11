@@ -24,6 +24,7 @@ import { Route as AuthMagicLinkRouteImport } from './routes/auth/magic-link'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
+import { Route as FormsEmbedDotjsRouteImport } from './routes/forms/embed[.]js'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125SlugRouteImport } from './routes/{-$locale}/$slug'
 import { Route as Char123LocaleChar125RssDotxmlRouteImport } from './routes/{-$locale}/rss[.]xml'
@@ -52,6 +53,8 @@ import { Route as Char123LocaleChar125NewsletterUnsubscribedRouteImport } from '
 import { Route as Char123LocaleChar125TagsTagSlugRouteImport } from './routes/{-$locale}/tags.$tagSlug'
 import { Route as ProtectedRequestsDocumentIdEditRouteImport } from './routes/_protected/requests/$documentId_.edit'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
+import { Route as Char123LocaleChar125FormsFormSlugIndexRouteImport } from './routes/{-$locale}/forms.$formSlug.index'
+import { Route as Char123LocaleChar125FormsFormSlugEmbedRouteImport } from './routes/{-$locale}/forms.$formSlug.embed'
 
 const ProtectedRoute = ProtectedRouteImport.update({
   id: '/_protected',
@@ -127,6 +130,11 @@ const AuthSignUpRoute = AuthSignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
   getParentRoute: () => AuthRouteRoute,
+} as any)
+const FormsEmbedDotjsRoute = FormsEmbedDotjsRouteImport.update({
+  id: '/forms/embed.js',
+  path: '/forms/embed.js',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LocaleChar125IndexRoute =
   Char123LocaleChar125IndexRouteImport.update({
@@ -288,6 +296,18 @@ const ApiOauthProviderCallbackRoute =
     path: '/api/oauth/$provider/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const Char123LocaleChar125FormsFormSlugIndexRoute =
+  Char123LocaleChar125FormsFormSlugIndexRouteImport.update({
+    id: '/forms/$formSlug/',
+    path: '/forms/$formSlug/',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125FormsFormSlugEmbedRoute =
+  Char123LocaleChar125FormsFormSlugEmbedRouteImport.update({
+    id: '/forms/$formSlug/embed',
+    path: '/forms/$formSlug/embed',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -305,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
+  '/forms/embed.js': typeof FormsEmbedDotjsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
   '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
@@ -333,6 +354,8 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/events/': typeof Char123LocaleChar125EventsIndexRoute
   '/requests/$documentId/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/{-$locale}/forms/$formSlug/embed': typeof Char123LocaleChar125FormsFormSlugEmbedRoute
+  '/{-$locale}/forms/$formSlug/': typeof Char123LocaleChar125FormsFormSlugIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -348,6 +371,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
+  '/forms/embed.js': typeof FormsEmbedDotjsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
   '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
@@ -376,6 +400,8 @@ export interface FileRoutesByTo {
   '/{-$locale}/events': typeof Char123LocaleChar125EventsIndexRoute
   '/requests/$documentId/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/{-$locale}/forms/$formSlug/embed': typeof Char123LocaleChar125FormsFormSlugEmbedRoute
+  '/{-$locale}/forms/$formSlug': typeof Char123LocaleChar125FormsFormSlugIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -394,6 +420,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
+  '/forms/embed.js': typeof FormsEmbedDotjsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
   '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
@@ -422,6 +449,8 @@ export interface FileRoutesById {
   '/{-$locale}/events/': typeof Char123LocaleChar125EventsIndexRoute
   '/_protected/requests/$documentId_/edit': typeof ProtectedRequestsDocumentIdEditRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/{-$locale}/forms/$formSlug/embed': typeof Char123LocaleChar125FormsFormSlugEmbedRoute
+  '/{-$locale}/forms/$formSlug/': typeof Char123LocaleChar125FormsFormSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -441,6 +470,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
+    | '/forms/embed.js'
     | '/{-$locale}/$slug'
     | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
@@ -469,6 +499,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/events/'
     | '/requests/$documentId/edit'
     | '/api/oauth/$provider/callback'
+    | '/{-$locale}/forms/$formSlug/embed'
+    | '/{-$locale}/forms/$formSlug/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -484,6 +516,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
+    | '/forms/embed.js'
     | '/{-$locale}/$slug'
     | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
@@ -512,6 +545,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/events'
     | '/requests/$documentId/edit'
     | '/api/oauth/$provider/callback'
+    | '/{-$locale}/forms/$formSlug/embed'
+    | '/{-$locale}/forms/$formSlug'
   id:
     | '__root__'
     | '/auth'
@@ -529,6 +564,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/sign-in'
     | '/auth/sign-up'
+    | '/forms/embed.js'
     | '/{-$locale}/$slug'
     | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
@@ -557,6 +593,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/events/'
     | '/_protected/requests/$documentId_/edit'
     | '/api/oauth/$provider/callback'
+    | '/{-$locale}/forms/$formSlug/embed'
+    | '/{-$locale}/forms/$formSlug/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -568,6 +606,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiImageRoute: typeof ApiImageRoute
   ApiRevalidateRoute: typeof ApiRevalidateRoute
+  FormsEmbedDotjsRoute: typeof FormsEmbedDotjsRoute
   ApiNewsletterUnsubscribeRoute: typeof ApiNewsletterUnsubscribeRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
   ApiStrapiSplatRoute: typeof ApiStrapiSplatRoute
@@ -681,6 +720,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/sign-up'
       preLoaderRoute: typeof AuthSignUpRouteImport
       parentRoute: typeof AuthRouteRoute
+    }
+    '/forms/embed.js': {
+      id: '/forms/embed.js'
+      path: '/forms/embed.js'
+      fullPath: '/forms/embed.js'
+      preLoaderRoute: typeof FormsEmbedDotjsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/{-$locale}/': {
       id: '/{-$locale}/'
@@ -878,6 +924,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthProviderCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/{-$locale}/forms/$formSlug/': {
+      id: '/{-$locale}/forms/$formSlug/'
+      path: '/forms/$formSlug'
+      fullPath: '/{-$locale}/forms/$formSlug/'
+      preLoaderRoute: typeof Char123LocaleChar125FormsFormSlugIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/forms/$formSlug/embed': {
+      id: '/{-$locale}/forms/$formSlug/embed'
+      path: '/forms/$formSlug/embed'
+      fullPath: '/{-$locale}/forms/$formSlug/embed'
+      preLoaderRoute: typeof Char123LocaleChar125FormsFormSlugEmbedRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
   }
 }
 
@@ -923,6 +983,8 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125TagsTagSlugRoute: typeof Char123LocaleChar125TagsTagSlugRoute
   Char123LocaleChar125ArticlesIndexRoute: typeof Char123LocaleChar125ArticlesIndexRoute
   Char123LocaleChar125EventsIndexRoute: typeof Char123LocaleChar125EventsIndexRoute
+  Char123LocaleChar125FormsFormSlugEmbedRoute: typeof Char123LocaleChar125FormsFormSlugEmbedRoute
+  Char123LocaleChar125FormsFormSlugIndexRoute: typeof Char123LocaleChar125FormsFormSlugIndexRoute
 }
 
 const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChildren =
@@ -951,6 +1013,10 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125ArticlesIndexRoute:
       Char123LocaleChar125ArticlesIndexRoute,
     Char123LocaleChar125EventsIndexRoute: Char123LocaleChar125EventsIndexRoute,
+    Char123LocaleChar125FormsFormSlugEmbedRoute:
+      Char123LocaleChar125FormsFormSlugEmbedRoute,
+    Char123LocaleChar125FormsFormSlugIndexRoute:
+      Char123LocaleChar125FormsFormSlugIndexRoute,
   }
 
 const Char123LocaleChar125RouteRouteWithChildren =
@@ -1003,6 +1069,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiImageRoute: ApiImageRoute,
   ApiRevalidateRoute: ApiRevalidateRoute,
+  FormsEmbedDotjsRoute: FormsEmbedDotjsRoute,
   ApiNewsletterUnsubscribeRoute: ApiNewsletterUnsubscribeRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,
   ApiStrapiSplatRoute: ApiStrapiSplatRoute,

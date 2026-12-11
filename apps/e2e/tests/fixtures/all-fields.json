@@ -1,0 +1,1932 @@
+{
+  "version": 1,
+  "defaultLocale": "en",
+  "locales": [
+    "en",
+    "fr"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": {
+          "en": "Your name",
+          "fr": "Votre nom"
+        },
+        "$ref": "#/$defs/cms.fullName",
+        "x-cms": {
+          "type": "fullName"
+        }
+      },
+      "nickname": {
+        "title": {
+          "en": "Nickname",
+          "fr": "Surnom"
+        },
+        "type": "string",
+        "maxLength": 200,
+        "x-cms": {
+          "type": "shortText"
+        }
+      },
+      "bio": {
+        "title": {
+          "en": "Short bio",
+          "fr": "Courte biographie"
+        },
+        "type": "string",
+        "maxLength": 500,
+        "x-cms": {
+          "type": "longText"
+        }
+      },
+      "story": {
+        "title": {
+          "en": "Your story",
+          "fr": "Votre histoire"
+        },
+        "$ref": "#/$defs/cms.richText",
+        "x-cms": {
+          "type": "richText"
+        }
+      },
+      "email": {
+        "title": {
+          "en": "Email",
+          "fr": "E-mail"
+        },
+        "type": "string",
+        "format": "email",
+        "maxLength": 254,
+        "x-cms": {
+          "type": "email",
+          "prefill": {
+            "param": "email"
+          }
+        }
+      },
+      "phone": {
+        "title": {
+          "en": "Phone",
+          "fr": "Téléphone"
+        },
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{6,14}$",
+        "maxLength": 16,
+        "x-cms": {
+          "type": "phone",
+          "defaultCountry": "FR"
+        }
+      },
+      "website": {
+        "title": {
+          "en": "Website",
+          "fr": "Site web"
+        },
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "maxLength": 2000,
+        "x-cms": {
+          "type": "url"
+        }
+      },
+      "pin": {
+        "title": {
+          "en": "PIN",
+          "fr": "Code PIN"
+        },
+        "type": "string",
+        "pattern": "^[0-9]{4,8}$",
+        "writeOnly": true,
+        "x-cms": {
+          "type": "password",
+          "pin": true
+        }
+      },
+      "quantity": {
+        "title": {
+          "en": "Quantity",
+          "fr": "Quantité"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "x-cms": {
+          "type": "number"
+        }
+      },
+      "budget": {
+        "title": {
+          "en": "Budget",
+          "fr": "Budget"
+        },
+        "type": "number",
+        "minimum": 0,
+        "multipleOf": 0.01,
+        "x-cms": {
+          "type": "currency",
+          "currency": "EUR"
+        }
+      },
+      "volume": {
+        "title": {
+          "en": "Volume",
+          "fr": "Volume"
+        },
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10,
+        "multipleOf": 1,
+        "default": 0,
+        "x-cms": {
+          "type": "slider"
+        }
+      },
+      "share": {
+        "title": {
+          "en": "Share",
+          "fr": "Part"
+        },
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100,
+        "x-cms": {
+          "type": "percentage"
+        }
+      },
+      "total": {
+        "title": {
+          "en": "Total (€)",
+          "fr": "Total (€)"
+        },
+        "type": "number",
+        "readOnly": true,
+        "x-cms": {
+          "type": "calculated",
+          "formula": "quantity * 25 + budget",
+          "display": "currency"
+        }
+      },
+      "day": {
+        "title": {
+          "en": "Day",
+          "fr": "Jour"
+        },
+        "type": "string",
+        "format": "date",
+        "x-cms": {
+          "type": "date"
+        }
+      },
+      "hour": {
+        "title": {
+          "en": "Time",
+          "fr": "Heure"
+        },
+        "type": "string",
+        "format": "time",
+        "x-cms": {
+          "type": "time"
+        }
+      },
+      "meeting": {
+        "title": {
+          "en": "Meeting",
+          "fr": "Rendez-vous"
+        },
+        "type": "string",
+        "format": "date-time",
+        "x-cms": {
+          "type": "datetime"
+        }
+      },
+      "stay": {
+        "title": {
+          "en": "Stay",
+          "fr": "Séjour"
+        },
+        "$ref": "#/$defs/cms.dateRange",
+        "x-cms": {
+          "type": "dateRange"
+        }
+      },
+      "length": {
+        "title": {
+          "en": "Length",
+          "fr": "Durée"
+        },
+        "type": "string",
+        "format": "duration",
+        "maxLength": 40,
+        "x-cms": {
+          "type": "duration"
+        }
+      },
+      "plan": {
+        "title": {
+          "en": "Plan",
+          "fr": "Formule"
+        },
+        "type": "string",
+        "anyOf": [
+          {
+            "oneOf": [
+              {
+                "const": "basic",
+                "title": {
+                  "en": "Basic",
+                  "fr": "Basique"
+                }
+              },
+              {
+                "const": "pro",
+                "title": {
+                  "en": "Pro",
+                  "fr": "Pro"
+                }
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        ],
+        "x-cms": {
+          "type": "select",
+          "allowOther": true
+        }
+      },
+      "city": {
+        "title": {
+          "en": "City",
+          "fr": "Ville"
+        },
+        "type": "string",
+        "oneOf": [
+          {
+            "const": "paris",
+            "title": {
+              "en": "Paris",
+              "fr": "Paris"
+            }
+          },
+          {
+            "const": "lyon",
+            "title": {
+              "en": "Lyon",
+              "fr": "Lyon"
+            }
+          },
+          {
+            "const": "nantes",
+            "title": {
+              "en": "Nantes",
+              "fr": "Nantes"
+            }
+          }
+        ],
+        "x-cms": {
+          "type": "select",
+          "searchable": true
+        }
+      },
+      "topics": {
+        "title": {
+          "en": "Topics",
+          "fr": "Sujets"
+        },
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "design",
+              "title": {
+                "en": "Design",
+                "fr": "Design"
+              }
+            },
+            {
+              "const": "code",
+              "title": {
+                "en": "Code",
+                "fr": "Code"
+              }
+            },
+            {
+              "const": "ops",
+              "title": {
+                "en": "Operations",
+                "fr": "Exploitation"
+              }
+            }
+          ]
+        },
+        "x-cms": {
+          "type": "multiSelect"
+        }
+      },
+      "size": {
+        "title": {
+          "en": "Size",
+          "fr": "Taille"
+        },
+        "type": "string",
+        "anyOf": [
+          {
+            "oneOf": [
+              {
+                "const": "s",
+                "title": {
+                  "en": "Small",
+                  "fr": "Petit"
+                }
+              },
+              {
+                "const": "m",
+                "title": {
+                  "en": "Medium",
+                  "fr": "Moyen"
+                }
+              },
+              {
+                "const": "l",
+                "title": {
+                  "en": "Large",
+                  "fr": "Grand"
+                }
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        ],
+        "x-cms": {
+          "type": "radio",
+          "allowOther": true
+        }
+      },
+      "days": {
+        "title": {
+          "en": "Days",
+          "fr": "Jours"
+        },
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "mon",
+              "title": {
+                "en": "Monday",
+                "fr": "Lundi"
+              }
+            },
+            {
+              "const": "tue",
+              "title": {
+                "en": "Tuesday",
+                "fr": "Mardi"
+              }
+            }
+          ]
+        },
+        "x-cms": {
+          "type": "checkboxes"
+        }
+      },
+      "wantsMore": {
+        "title": {
+          "en": "Tell us more?",
+          "fr": "En dire plus ?"
+        },
+        "type": "boolean",
+        "x-cms": {
+          "type": "yesNo"
+        }
+      },
+      "details": {
+        "title": {
+          "en": "Details",
+          "fr": "Détails"
+        },
+        "type": "string",
+        "maxLength": 5000,
+        "x-cms": {
+          "type": "longText"
+        }
+      },
+      "event": {
+        "title": {
+          "en": "Event",
+          "fr": "Événement"
+        },
+        "type": "string",
+        "maxLength": 100,
+        "x-cms": {
+          "type": "collection",
+          "source": {
+            "collection": "events"
+          },
+          "searchable": true
+        }
+      },
+      "colour": {
+        "title": {
+          "en": "Favourite colour",
+          "fr": "Couleur préférée"
+        },
+        "type": "string",
+        "oneOf": [
+          {
+            "const": "red",
+            "title": {
+              "en": "Red",
+              "fr": "Rouge"
+            },
+            "x-cms": {
+              "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23c0392b%22%2F%3E%3C%2Fsvg%3E",
+              "alt": {
+                "en": "A red swatch",
+                "fr": "Un carré rouge"
+              }
+            }
+          },
+          {
+            "const": "blue",
+            "title": {
+              "en": "Blue",
+              "fr": "Bleu"
+            },
+            "x-cms": {
+              "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%232c6fbb%22%2F%3E%3C%2Fsvg%3E",
+              "alt": {
+                "en": "A blue swatch",
+                "fr": "Un carré bleu"
+              }
+            }
+          }
+        ],
+        "x-cms": {
+          "type": "imageChoice"
+        }
+      },
+      "extras": {
+        "title": {
+          "en": "Extras",
+          "fr": "Options"
+        },
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "support",
+              "title": {
+                "en": "Priority support",
+                "fr": "Support prioritaire"
+              }
+            },
+            {
+              "const": "sso",
+              "title": {
+                "en": "Single sign-on",
+                "fr": "Authentification unique"
+              }
+            }
+          ]
+        },
+        "x-cms": {
+          "type": "checkboxes"
+        }
+      },
+      "stars": {
+        "title": {
+          "en": "Rating",
+          "fr": "Note"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "x-cms": {
+          "type": "rating"
+        }
+      },
+      "nps": {
+        "title": {
+          "en": "Recommend us?",
+          "fr": "Nous recommanderiez-vous ?"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10,
+        "x-cms": {
+          "type": "scale",
+          "nps": true,
+          "minLabel": {
+            "en": "Not at all likely",
+            "fr": "Pas du tout probable"
+          },
+          "maxLabel": {
+            "en": "Extremely likely",
+            "fr": "Très probable"
+          }
+        }
+      },
+      "aspects": {
+        "title": {
+          "en": "Rate each aspect",
+          "fr": "Notez chaque aspect"
+        },
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "speed": {
+            "type": "string",
+            "title": {
+              "en": "Speed",
+              "fr": "Rapidité"
+            },
+            "oneOf": [
+              {
+                "const": "1",
+                "title": {
+                  "en": "Poor",
+                  "fr": "Mauvais"
+                }
+              },
+              {
+                "const": "2",
+                "title": {
+                  "en": "Good",
+                  "fr": "Bon"
+                }
+              },
+              {
+                "const": "3",
+                "title": {
+                  "en": "Great",
+                  "fr": "Excellent"
+                }
+              }
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "title": {
+              "en": "Quality",
+              "fr": "Qualité"
+            },
+            "oneOf": [
+              {
+                "const": "1",
+                "title": {
+                  "en": "Poor",
+                  "fr": "Mauvais"
+                }
+              },
+              {
+                "const": "2",
+                "title": {
+                  "en": "Good",
+                  "fr": "Bon"
+                }
+              },
+              {
+                "const": "3",
+                "title": {
+                  "en": "Great",
+                  "fr": "Excellent"
+                }
+              }
+            ]
+          }
+        },
+        "x-cms": {
+          "type": "matrix"
+        }
+      },
+      "priorities": {
+        "title": {
+          "en": "Rank these",
+          "fr": "Classez-les"
+        },
+        "type": "array",
+        "uniqueItems": true,
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "price",
+              "title": {
+                "en": "Price",
+                "fr": "Prix"
+              }
+            },
+            {
+              "const": "quality",
+              "title": {
+                "en": "Quality",
+                "fr": "Qualité"
+              }
+            },
+            {
+              "const": "speed",
+              "title": {
+                "en": "Speed",
+                "fr": "Rapidité"
+              }
+            }
+          ]
+        },
+        "x-cms": {
+          "type": "ranking"
+        }
+      },
+      "address": {
+        "title": {
+          "en": "Address",
+          "fr": "Adresse"
+        },
+        "$ref": "#/$defs/cms.address",
+        "x-cms": {
+          "type": "address"
+        }
+      },
+      "country": {
+        "title": {
+          "en": "Country",
+          "fr": "Pays"
+        },
+        "$ref": "#/$defs/cms.country",
+        "x-cms": {
+          "type": "country",
+          "searchable": true
+        }
+      },
+      "language": {
+        "title": {
+          "en": "Language",
+          "fr": "Langue"
+        },
+        "$ref": "#/$defs/cms.language",
+        "x-cms": {
+          "type": "language",
+          "searchable": true
+        }
+      },
+      "guests": {
+        "title": {
+          "en": "Guests",
+          "fr": "Invités"
+        },
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "title": {
+                "en": "Guest name",
+                "fr": "Nom de l’invité"
+              },
+              "type": "string",
+              "maxLength": 200,
+              "x-cms": {
+                "type": "shortText"
+              }
+            },
+            "age": {
+              "title": {
+                "en": "Age",
+                "fr": "Âge"
+              },
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120,
+              "x-cms": {
+                "type": "number"
+              }
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "x-cms": {
+          "type": "repeater",
+          "addLabel": {
+            "en": "Add",
+            "fr": "Ajouter"
+          },
+          "removeLabel": {
+            "en": "Remove",
+            "fr": "Retirer"
+          }
+        }
+      },
+      "attachment": {
+        "title": {
+          "en": "Attachment",
+          "fr": "Pièce jointe"
+        },
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/cms.fileRef"
+        },
+        "maxItems": 2,
+        "x-cms": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/png"
+          ],
+          "maxFileSize": 10485760
+        }
+      },
+      "photo": {
+        "title": {
+          "en": "Photo",
+          "fr": "Photo"
+        },
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/cms.fileRef"
+        },
+        "maxItems": 1,
+        "x-cms": {
+          "type": "imageCapture",
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/heic"
+          ],
+          "maxFileSize": 10485760
+        }
+      },
+      "signature": {
+        "title": {
+          "en": "Signature",
+          "fr": "Signature"
+        },
+        "$ref": "#/$defs/cms.fileRef",
+        "x-cms": {
+          "type": "signature",
+          "accept": [
+            "image/png"
+          ],
+          "maxFileSize": 524288
+        }
+      },
+      "spot": {
+        "title": {
+          "en": "Meeting point",
+          "fr": "Point de rendez-vous"
+        },
+        "$ref": "#/$defs/cms.geoPoint",
+        "x-cms": {
+          "type": "mapPin",
+          "center": {
+            "lat": 48.8566,
+            "lng": 2.3522
+          },
+          "zoom": 12
+        }
+      },
+      "favourite": {
+        "title": {
+          "en": "Colour",
+          "fr": "Couleur"
+        },
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$",
+        "x-cms": {
+          "type": "color"
+        }
+      },
+      "terms": {
+        "title": {
+          "en": "I agree to the terms.",
+          "fr": "J’accepte les conditions."
+        },
+        "type": "boolean",
+        "const": true,
+        "x-cms": {
+          "type": "consent"
+        }
+      },
+      "campaign": {
+        "title": {
+          "en": "Campaign",
+          "fr": "Campagne"
+        },
+        "type": "string",
+        "maxLength": 1000,
+        "x-cms": {
+          "type": "hidden",
+          "prefill": {
+            "param": "utm_campaign"
+          }
+        }
+      }
+    },
+    "required": [
+      "name",
+      "email",
+      "terms"
+    ],
+    "$defs": {
+      "cms.fullName": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "title": {
+              "en": "First name",
+              "fr": "Prénom"
+            }
+          },
+          "last": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "title": {
+              "en": "Last name",
+              "fr": "Nom"
+            }
+          }
+        },
+        "required": [
+          "first",
+          "last"
+        ]
+      },
+      "cms.richText": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "doc"
+          },
+          "content": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/$defs/cms.richTextNode"
+            }
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "cms.richTextMark": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "bold",
+              "italic",
+              "underline",
+              "link"
+            ]
+          },
+          "attrs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^(https?://|mailto:)"
+              }
+            }
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "cms.richTextNode": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "paragraph",
+              "bulletList",
+              "orderedList",
+              "listItem",
+              "hardBreak",
+              "text"
+            ]
+          },
+          "content": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/$defs/cms.richTextNode"
+            }
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "marks": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/$defs/cms.richTextMark"
+            }
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "cms.dateRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": {
+              "en": "From",
+              "fr": "Du"
+            }
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": {
+              "en": "To",
+              "fr": "Au"
+            }
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "cms.address": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "line1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "title": {
+              "en": "Address",
+              "fr": "Adresse"
+            }
+          },
+          "line2": {
+            "type": "string",
+            "maxLength": 200,
+            "title": {
+              "en": "Address line 2",
+              "fr": "Complément d'adresse"
+            }
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "title": {
+              "en": "City",
+              "fr": "Ville"
+            }
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "title": {
+              "en": "Postal code",
+              "fr": "Code postal"
+            }
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 100,
+            "title": {
+              "en": "State / region",
+              "fr": "Région"
+            }
+          },
+          "country": {
+            "$ref": "#/$defs/cms.country",
+            "title": {
+              "en": "Country",
+              "fr": "Pays"
+            }
+          }
+        },
+        "required": [
+          "line1",
+          "city",
+          "country"
+        ]
+      },
+      "cms.country": {
+        "type": "string",
+        "enum": [
+          "AD",
+          "AE",
+          "AF",
+          "AG",
+          "AI",
+          "AL",
+          "AM",
+          "AO",
+          "AQ",
+          "AR",
+          "AS",
+          "AT",
+          "AU",
+          "AW",
+          "AX",
+          "AZ",
+          "BA",
+          "BB",
+          "BD",
+          "BE",
+          "BF",
+          "BG",
+          "BH",
+          "BI",
+          "BJ",
+          "BL",
+          "BM",
+          "BN",
+          "BO",
+          "BQ",
+          "BR",
+          "BS",
+          "BT",
+          "BV",
+          "BW",
+          "BY",
+          "BZ",
+          "CA",
+          "CC",
+          "CD",
+          "CF",
+          "CG",
+          "CH",
+          "CI",
+          "CK",
+          "CL",
+          "CM",
+          "CN",
+          "CO",
+          "CR",
+          "CU",
+          "CV",
+          "CW",
+          "CX",
+          "CY",
+          "CZ",
+          "DE",
+          "DJ",
+          "DK",
+          "DM",
+          "DO",
+          "DZ",
+          "EC",
+          "EE",
+          "EG",
+          "EH",
+          "ER",
+          "ES",
+          "ET",
+          "FI",
+          "FJ",
+          "FK",
+          "FM",
+          "FO",
+          "FR",
+          "GA",
+          "GB",
+          "GD",
+          "GE",
+          "GF",
+          "GG",
+          "GH",
+          "GI",
+          "GL",
+          "GM",
+          "GN",
+          "GP",
+          "GQ",
+          "GR",
+          "GS",
+          "GT",
+          "GU",
+          "GW",
+          "GY",
+          "HK",
+          "HM",
+          "HN",
+          "HR",
+          "HT",
+          "HU",
+          "ID",
+          "IE",
+          "IL",
+          "IM",
+          "IN",
+          "IO",
+          "IQ",
+          "IR",
+          "IS",
+          "IT",
+          "JE",
+          "JM",
+          "JO",
+          "JP",
+          "KE",
+          "KG",
+          "KH",
+          "KI",
+          "KM",
+          "KN",
+          "KP",
+          "KR",
+          "KW",
+          "KY",
+          "KZ",
+          "LA",
+          "LB",
+          "LC",
+          "LI",
+          "LK",
+          "LR",
+          "LS",
+          "LT",
+          "LU",
+          "LV",
+          "LY",
+          "MA",
+          "MC",
+          "MD",
+          "ME",
+          "MF",
+          "MG",
+          "MH",
+          "MK",
+          "ML",
+          "MM",
+          "MN",
+          "MO",
+          "MP",
+          "MQ",
+          "MR",
+          "MS",
+          "MT",
+          "MU",
+          "MV",
+          "MW",
+          "MX",
+          "MY",
+          "MZ",
+          "NA",
+          "NC",
+          "NE",
+          "NF",
+          "NG",
+          "NI",
+          "NL",
+          "NO",
+          "NP",
+          "NR",
+          "NU",
+          "NZ",
+          "OM",
+          "PA",
+          "PE",
+          "PF",
+          "PG",
+          "PH",
+          "PK",
+          "PL",
+          "PM",
+          "PN",
+          "PR",
+          "PS",
+          "PT",
+          "PW",
+          "PY",
+          "QA",
+          "RE",
+          "RO",
+          "RS",
+          "RU",
+          "RW",
+          "SA",
+          "SB",
+          "SC",
+          "SD",
+          "SE",
+          "SG",
+          "SH",
+          "SI",
+          "SJ",
+          "SK",
+          "SL",
+          "SM",
+          "SN",
+          "SO",
+          "SR",
+          "SS",
+          "ST",
+          "SV",
+          "SX",
+          "SY",
+          "SZ",
+          "TC",
+          "TD",
+          "TF",
+          "TG",
+          "TH",
+          "TJ",
+          "TK",
+          "TL",
+          "TM",
+          "TN",
+          "TO",
+          "TR",
+          "TT",
+          "TV",
+          "TW",
+          "TZ",
+          "UA",
+          "UG",
+          "UM",
+          "US",
+          "UY",
+          "UZ",
+          "VA",
+          "VC",
+          "VE",
+          "VG",
+          "VI",
+          "VN",
+          "VU",
+          "WF",
+          "WS",
+          "YE",
+          "YT",
+          "ZA",
+          "ZM",
+          "ZW"
+        ]
+      },
+      "cms.language": {
+        "type": "string",
+        "enum": [
+          "aa",
+          "ab",
+          "ae",
+          "af",
+          "ak",
+          "am",
+          "an",
+          "ar",
+          "as",
+          "av",
+          "ay",
+          "az",
+          "ba",
+          "be",
+          "bg",
+          "bi",
+          "bm",
+          "bn",
+          "bo",
+          "br",
+          "bs",
+          "ca",
+          "ce",
+          "ch",
+          "co",
+          "cr",
+          "cs",
+          "cu",
+          "cv",
+          "cy",
+          "da",
+          "de",
+          "dv",
+          "dz",
+          "ee",
+          "el",
+          "en",
+          "eo",
+          "es",
+          "et",
+          "eu",
+          "fa",
+          "ff",
+          "fi",
+          "fj",
+          "fo",
+          "fr",
+          "fy",
+          "ga",
+          "gd",
+          "gl",
+          "gn",
+          "gu",
+          "gv",
+          "ha",
+          "he",
+          "hi",
+          "ho",
+          "hr",
+          "ht",
+          "hu",
+          "hy",
+          "hz",
+          "ia",
+          "id",
+          "ie",
+          "ig",
+          "ii",
+          "ik",
+          "io",
+          "is",
+          "it",
+          "iu",
+          "ja",
+          "jv",
+          "ka",
+          "kg",
+          "ki",
+          "kj",
+          "kk",
+          "kl",
+          "km",
+          "kn",
+          "ko",
+          "kr",
+          "ks",
+          "ku",
+          "kv",
+          "kw",
+          "ky",
+          "la",
+          "lb",
+          "lg",
+          "li",
+          "ln",
+          "lo",
+          "lt",
+          "lu",
+          "lv",
+          "mg",
+          "mh",
+          "mi",
+          "mk",
+          "ml",
+          "mn",
+          "mr",
+          "ms",
+          "mt",
+          "my",
+          "na",
+          "nb",
+          "nd",
+          "ne",
+          "ng",
+          "nl",
+          "nn",
+          "no",
+          "nr",
+          "nv",
+          "ny",
+          "oc",
+          "oj",
+          "om",
+          "or",
+          "os",
+          "pa",
+          "pi",
+          "pl",
+          "ps",
+          "pt",
+          "qu",
+          "rm",
+          "rn",
+          "ro",
+          "ru",
+          "rw",
+          "sa",
+          "sc",
+          "sd",
+          "se",
+          "sg",
+          "si",
+          "sk",
+          "sl",
+          "sm",
+          "sn",
+          "so",
+          "sq",
+          "sr",
+          "ss",
+          "st",
+          "su",
+          "sv",
+          "sw",
+          "ta",
+          "te",
+          "tg",
+          "th",
+          "ti",
+          "tk",
+          "tl",
+          "tn",
+          "to",
+          "tr",
+          "ts",
+          "tt",
+          "tw",
+          "ty",
+          "ug",
+          "uk",
+          "ur",
+          "uz",
+          "ve",
+          "vi",
+          "vo",
+          "wa",
+          "wo",
+          "xh",
+          "yi",
+          "yo",
+          "za",
+          "zh",
+          "zu"
+        ]
+      },
+      "cms.fileRef": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{32}$"
+      },
+      "cms.geoPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      }
+    }
+  },
+  "uischema": {
+    "type": "Categorization",
+    "elements": [
+      {
+        "type": "Category",
+        "label": {
+          "en": "Text",
+          "fr": "Texte"
+        },
+        "elements": [
+          {
+            "type": "Label",
+            "text": {
+              "en": "About you",
+              "fr": "À propos de vous"
+            },
+            "x-cms": {
+              "widget": "heading",
+              "level": 2
+            }
+          },
+          {
+            "type": "Label",
+            "text": {
+              "en": "Every kind of text answer.",
+              "fr": "Tous les types de réponses texte."
+            },
+            "x-cms": {
+              "widget": "paragraph"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/name"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/nickname",
+            "x-cms": {
+              "placeholder": {
+                "en": "e.g. Sam",
+                "fr": "ex. Sam"
+              },
+              "help": {
+                "en": "How we greet you.",
+                "fr": "Comment vous saluer."
+              }
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/bio",
+            "options": {
+              "multi": true
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/story"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/email"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/phone"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/website"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/pin",
+            "options": {
+              "format": "password"
+            }
+          }
+        ],
+        "x-cms": {
+          "id": "text"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Numbers",
+          "fr": "Nombres"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/quantity"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/budget"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/volume",
+            "options": {
+              "slider": true
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/share"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/total"
+          }
+        ],
+        "x-cms": {
+          "id": "numbers"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Dates",
+          "fr": "Dates"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/day"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/hour"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/meeting"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/stay"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/length"
+          }
+        ],
+        "x-cms": {
+          "id": "dates"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Choices",
+          "fr": "Choix"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/plan"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/city"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/topics"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/size",
+            "options": {
+              "format": "radio"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/days"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/wantsMore"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/details",
+            "options": {
+              "multi": true
+            },
+            "rule": {
+              "effect": "SHOW",
+              "condition": {
+                "scope": "#/properties/wantsMore",
+                "schema": {
+                  "const": true
+                }
+              }
+            },
+            "x-cms": {
+              "requiredWhen": {
+                "scope": "#/properties/wantsMore",
+                "schema": {
+                  "const": true
+                }
+              }
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/event"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/colour"
+          }
+        ],
+        "x-cms": {
+          "id": "choices",
+          "next": [
+            {
+              "when": {
+                "scope": "#/properties/plan",
+                "schema": {
+                  "not": {
+                    "const": "pro"
+                  }
+                }
+              },
+              "goto": "survey"
+            }
+          ]
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Pro extras",
+          "fr": "Options Pro"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/extras"
+          }
+        ],
+        "x-cms": {
+          "id": "extras"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Survey",
+          "fr": "Sondage"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/stars"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/nps"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/aspects"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/priorities"
+          }
+        ],
+        "x-cms": {
+          "id": "survey"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "People",
+          "fr": "Personnes"
+        },
+        "elements": [
+          {
+            "type": "Group",
+            "label": {
+              "en": "Where you are",
+              "fr": "Où vous êtes"
+            },
+            "elements": [
+              {
+                "type": "Control",
+                "scope": "#/properties/address"
+              },
+              {
+                "type": "Control",
+                "scope": "#/properties/country"
+              },
+              {
+                "type": "Control",
+                "scope": "#/properties/language"
+              }
+            ]
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/guests",
+            "options": {
+              "detail": {
+                "type": "VerticalLayout",
+                "elements": [
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/name"
+                  },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/age"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "x-cms": {
+          "id": "people"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Files and place",
+          "fr": "Fichiers et lieu"
+        },
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/attachment"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/photo"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/signature"
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/spot"
+          }
+        ],
+        "x-cms": {
+          "id": "files"
+        }
+      },
+      {
+        "type": "Category",
+        "label": {
+          "en": "Last details",
+          "fr": "Derniers détails"
+        },
+        "elements": [
+          {
+            "type": "Label",
+            "x-cms": {
+              "widget": "image",
+              "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23e8e2d9%22%2F%3E%3C%2Fsvg%3E",
+              "alt": {
+                "en": "A beige banner",
+                "fr": "Un bandeau beige"
+              }
+            }
+          },
+          {
+            "type": "Label",
+            "x-cms": {
+              "widget": "divider"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/favourite"
+          },
+          {
+            "type": "Label",
+            "text": {
+              "en": "{{name.first}}, your total is {{total}}.",
+              "fr": "{{name.first}}, votre total est de {{total}}."
+            },
+            "x-cms": {
+              "widget": "paragraph"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/terms"
+          },
+          {
+            "type": "Label",
+            "x-cms": {
+              "widget": "captcha"
+            }
+          }
+        ],
+        "x-cms": {
+          "id": "end"
+        }
+      }
+    ]
+  }
+}

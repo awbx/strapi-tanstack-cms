@@ -5,6 +5,7 @@ import handler from '@tanstack/react-start/server-entry'
 import { caches } from '@/lib/cache/caches.server'
 import { reportServerError } from '@/lib/error-tracking/server'
 import { createMetrics } from '@/lib/metrics'
+import { framePolicyFor } from '@/features/forms/embed'
 import { frameAncestorsPolicy, withFrameAncestors } from '@/lib/preview/frame-ancestors'
 import { goneResponse, mayRedirect, redirectOutcome, redirectResponse, withGoneHeader } from '@/lib/redirects/redirects'
 import { loadRedirects } from '@/lib/redirects/redirects.server'
@@ -35,7 +36,8 @@ export default {
         if (outcome?.kind === 'redirect') return redirectResponse(outcome.status, outcome.location)
         const request = withGoneHeader(incoming, outcome?.kind === 'gone')
         if (outcome?.kind === 'gone') return goneResponse(withFrameAncestors(await handler.fetch(request), frameAncestors))
-        return await pages.handle(request, async (req) => withFrameAncestors(await handler.fetch(req), frameAncestors))
+        // A form's embed may be framed by any site (features/forms/embed.ts).
+        return await pages.handle(request, async (req) => withFrameAncestors(await handler.fetch(req), framePolicyFor(new URL(req.url).pathname, frameAncestors)))
       } catch (error) {
         reportServerError(error, { mechanism: 'server-entry' }, 'request failed', { path: new URL(incoming.url).pathname })
         throw error

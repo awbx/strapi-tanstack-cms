@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 
 import { addField, createDefinition, type AddFieldOptions } from './builder.ts';
 import { validateDefinition } from './definition.ts';
-import { fieldTypeOf } from './fields.ts';
+import { createField, fieldTypeOf } from './fields.ts';
 import { formatAnswer } from './format.ts';
 import { resolveForm } from './resolve.ts';
 import { DATA_FIELD_TYPES, type DataFieldType } from './types.ts';
@@ -167,4 +167,10 @@ describe('every field type', () => {
     assert.ok(result.ok, JSON.stringify(result.errors));
     assert.deepEqual(result.data, { answer: 'Ada', secret: '  spaced pass  ' });
   });
+});
+
+it('keeps prefill on any field type, not only hidden ones', () => {
+  assert.deepEqual(createField('email', { prefill: { profile: 'email' } }).schema['x-cms']?.prefill, { profile: 'email' });
+  assert.deepEqual(createField('shortText', { prefill: { param: 'ref' } }).schema['x-cms']?.prefill, { param: 'ref' });
+  assert.equal(createField('shortText').schema['x-cms']?.prefill, undefined);
 });

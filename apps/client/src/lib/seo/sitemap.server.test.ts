@@ -13,6 +13,8 @@ function strapi() {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     const type = url.pathname.split('/').pop()!
+    // The form builder's public list: one call, every locale in each form.
+    if (type === 'forms') return Response.json({ data: [{ documentId: 'f1', slug: 'quote-request', locales: ['en', 'fr'], updatedAt: '2026-12-01T00:00:00.000Z' }] })
     const locale = url.searchParams.get('locale')!
     const page = Number(url.searchParams.get('pagination[page]'))
     const pageCount = type === 'articles' && locale === 'en' ? 2 : 1
@@ -39,8 +41,9 @@ describe('loadSitemapContent', () => {
     expect(content.events).toHaveLength(2)
     expect(content.tags).toHaveLength(2)
     expect(content.authors).toHaveLength(2)
-    // 5 types × 2 languages, plus the second page of English articles.
-    expect(fetchImpl).toHaveBeenCalledTimes(11)
+    expect(content.forms).toEqual([{ slug: 'quote-request', locales: ['en', 'fr'], updatedAt: '2026-12-01T00:00:00.000Z' }])
+    // 5 types × 2 languages, plus the second page of English articles, plus the forms.
+    expect(fetchImpl).toHaveBeenCalledTimes(12)
     const request = fetchImpl.mock.calls[0]![0] as Request
     const url = new URL(request.url)
     expect(url.origin + url.pathname).toMatch(/^http:\/\/strapi\.internal:1337\/api\/(pages|articles|events|tags|authors)$/)
@@ -68,9 +71,9 @@ describe('loadSitemapContent', () => {
     const fetchImpl = strapi()
     await Promise.all([loadSitemapContent({ fetchImpl, now: 0 }), loadSitemapContent({ fetchImpl, now: 0 })])
     await loadSitemapContent({ fetchImpl, now: 4 * 60 * 1000 })
-    expect(fetchImpl).toHaveBeenCalledTimes(11)
+    expect(fetchImpl).toHaveBeenCalledTimes(12)
     await loadSitemapContent({ fetchImpl, now: 6 * 60 * 1000 })
-    expect(fetchImpl).toHaveBeenCalledTimes(22)
+    expect(fetchImpl).toHaveBeenCalledTimes(24)
   })
 
   it('keeps the last content when Strapi fails, and fails with none', async () => {
@@ -81,5 +84,16 @@ describe('loadSitemapContent', () => {
     const first = await loadSitemapContent({ fetchImpl: strapi(), now: 0 })
     const stale = await loadSitemapContent({ fetchImpl: down, now: 10 * 60 * 1000 })
     expect(stale).toBe(first)
+  })
+
+  it('lists no forms when Strapi cannot list them (the rest of the sitemap stands)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const base = strapi()
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
+      new URL((input as Request).url).pathname.endsWith('/forms') ? new Response('{}', { status: 500 }) : base(input),
+    )
+    const content = await loadSitemapContent({ fetchImpl, now: 0 })
+    expect(content.forms).toEqual([])
+    expect(content.pages).toHaveLength(2)
   })
 })

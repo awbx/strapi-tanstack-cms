@@ -32,6 +32,27 @@ const localeSchema = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/, { erro
 /** The secret of an unlisted form's link (`?token=`). */
 const tokenSchema = z.string().max(100);
 
+// ─── GET /api/forms ──────────────────────────────────────────────────────────
+
+/**
+ * Public forms (published, `access: public`): what the site's sitemap lists,
+ * one URL per locale of each form. Unlisted and signed-in forms are never
+ * listed.
+ */
+export const publicFormListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      documentId: z.string(),
+      slug: z.string(),
+      /** The locales the published version is written in. */
+      locales: z.array(z.string()),
+      /** When the published version last changed. */
+      updatedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type PublicFormList = z.infer<typeof publicFormListResponseSchema>['data'];
+
 // ─── GET /api/forms/:slug ─────────────────────────────────────────────────────
 
 export const formQuerySchema = z.object({
@@ -149,11 +170,15 @@ export const formSubmissionRequestSchema = z.strictObject({
   website: z.string().max(500).optional(),
   /** Milliseconds between the form appearing and its submission. */
   elapsedMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-  /** The page the form was on (path only): a standalone page, a page embedding it, or the embed. */
+  /**
+   * The page the form was on: a path on this site (its page, a page with the
+   * block, the embed), or the http(s) URL of another site's page embedding it
+   * (SPEC.md §16).
+   */
   sourcePage: z
     .string()
     .max(300)
-    .regex(/^\/(?![/\\])[^\s]*$/, { error: 'sourcePage must be a path on this site' })
+    .regex(/^(\/(?![/\\])|https?:\/\/[^/\s]+)[^\s]*$/, { error: 'sourcePage must be a path on this site or an http(s) URL' })
     .optional(),
   turnstileToken: z.string().max(2048).optional(),
 });

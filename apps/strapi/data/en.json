@@ -405,6 +405,12 @@
           "content": "# About Acme\n\nAcme makes thoughtful software for teams. We started in 2019 with a simple idea: the tools people use every day should help them focus, not compete for their attention.\n\nToday more than 2,000 teams, from five-person studios to companies of five hundred, use Acme to plan their work, publish their pages and stay in step.\n\n## What we believe\n\n* **Calm over busy.** Fewer notifications, clearer priorities.\n* **Writing first.** Decisions made in writing are easier to share and to revisit.\n* **Accessible by default.** If someone can't use it, it isn't finished.\n\n## Who we are\n\nWe are a team of 48 people across Lisbon, Paris and Lviv, working remotely and meeting in person every quarter.\n\nWant to join us? We publish open positions in our [articles](/articles), and you can always [write to us](/contact)."
         },
         {
+          "__component": "sections.form",
+          "formSlug": "event-registration",
+          "title": "Join our open day",
+          "intro": "Meet the team, see what we are working on and bring your questions. Book your place below."
+        },
+        {
           "__component": "sections.bottom-actions",
           "title": "Come and meet us",
           "buttons": [

@@ -207,3 +207,42 @@ export async function saveInAdmin(uid: string, filters: Record<string, string>, 
   if (saved.status !== 200) throw new Error(`${uid} save failed: ${saved.status} ${JSON.stringify(saved.body)}`)
   return saved.body.data!
 }
+
+// forms:begin
+
+type AdminForm = { id: number; documentId: string; slug: string; accessToken?: string; submissionCount?: number }
+
+/**
+ * A form of the form builder as an editor would make it (admin API, SPEC.md
+ * §12): created, or updated when the slug exists, then published. Returns
+ * it, with the unlisted link's token.
+ */
+export async function ensureForm(slug: string, settings: Record<string, unknown> & { definition: unknown }): Promise<AdminForm> {
+  const token = await admin()
+  const list = await call<{ data: AdminForm[] }>('GET', '/forms/forms', { token })
+  const existing = list.body?.data?.find((form) => form.slug === slug)
+  const saved = existing
+    ? await call<{ data: AdminForm }>('PUT', `/forms/forms/${existing.id}`, { token, body: settings })
+    : await call<{ data: AdminForm }>('POST', '/forms/forms', { token, body: { name: slug, slug, ...settings } })
+  if (!saved.body?.data) throw new Error(`saving the form ${slug} failed: ${saved.status} ${JSON.stringify(saved.body)}`)
+  const published = await call<{ data: AdminForm }>('POST', `/forms/forms/${saved.body.data.id}/publish`, { token })
+  if (published.status !== 200) throw new Error(`publishing the form ${slug} failed: ${published.status} ${JSON.stringify(published.body)}`)
+  return published.body.data
+}
+
+/** Closes a published form, as the editor's "Close" button does. */
+export async function closeForm(id: number) {
+  const token = await admin()
+  const res = await call('PUT', `/forms/forms/${id}`, { token, body: { formStatus: 'closed' } })
+  if (res.status !== 200) throw new Error(`closing the form failed: ${res.status} ${JSON.stringify(res.body)}`)
+}
+
+/** The newest submissions of a form (admin API), with their answers. */
+export async function formSubmissions(id: number): Promise<Array<{ id: string; answers?: Record<string, unknown> }>> {
+  const token = await admin()
+  const list = await call<{ data: Array<{ id: string }> }>('GET', `/forms/forms/${id}/submissions?sort=createdAt:desc&pageSize=5`, { token })
+  return Promise.all(
+    (list.body?.data ?? []).map(async (item) => (await call<{ data: { id: string; answers: Record<string, unknown> } }>('GET', `/forms/submissions/${item.id}`, { token })).body.data),
+  )
+}
+// forms:end
