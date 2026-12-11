@@ -54,6 +54,15 @@ export function HomeButton({ variant = 'outline' }: { variant?: 'default' | 'out
   )
 }
 
+/** A path marked gone (410) in Strapi's redirects: the content was removed for good. */
+export function GonePage() {
+  return (
+    <ErrorPage code="410" title="This page is gone" description="The content that was here has been removed and will not come back.">
+      <HomeButton variant="default" />
+    </ErrorPage>
+  )
+}
+
 /** "Not found" for a route: the page, article or event does not exist. */
 export function NotFoundPage({
   title = 'Page not found',

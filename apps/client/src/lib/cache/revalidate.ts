@@ -4,7 +4,7 @@ import { timingSafeEqual } from 'node:crypto'
  * POST /api/revalidate, called by Strapi when content changes
  * (apps/strapi/src/utils/revalidate.ts): `Authorization: Bearer
  * <REVALIDATE_SECRET>`. Drops every cached page and Strapi read of this
- * process. Everything, not the changed type only: a page embeds the
+ * process, and the redirect table (lib/redirects). Everything, not the changed type only: a page embeds the
  * navigation, the global settings and related entries, so no narrower purge
  * is safe. The body (`{ uid, action }`) is only logged.
  *
