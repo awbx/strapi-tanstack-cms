@@ -72,7 +72,8 @@ RUN --mount=type=secret,id=sentry_auth_token \
      pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete
 
-# Minimal runtime: Nitro's node-server output is self-contained (no pnpm, no node_modules)
+# Minimal runtime: Nitro's node-server output is self-contained (no pnpm; its
+# node_modules holds only what it traced and could not bundle: sharp, for /api/image)
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 ARG GIT_SHA=dev
