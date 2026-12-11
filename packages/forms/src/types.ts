@@ -117,6 +117,14 @@ export interface SchemaExtension {
   /** `repeater`: button labels. */
   addLabel?: Translatable;
   removeLabel?: Translatable;
+  /**
+   * `date` / `datetime` / `dateRange`: the earliest and latest date answered
+   * (both ends of a range): `YYYY-MM-DD`, or relative to the day of the check
+   * (`today`, `today+30`, `today-7`, days; UTC on the server). Keywords
+   * `minDate` / `maxDate` (custom messages under `messages`).
+   */
+  minDate?: string;
+  maxDate?: string;
   /** `richText` answers: allowed marks (default bold, italic, link). */
   marks?: Array<'bold' | 'italic' | 'underline' | 'link'>;
   [key: string]: unknown;

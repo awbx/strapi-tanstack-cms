@@ -24,7 +24,7 @@ export { COUNTRY_CODES, LANGUAGE_CODES } from './codes.ts';
 export { compileFormula, evaluateFormula, formulaReferences, FormulaError, FUNCTIONS, parseFormula, readPath, renameInFormula, type Value } from './expression.ts';
 export { evaluateCondition, formState, ruleEnables, ruleShows, stepPath, type FieldState, type FormState } from './conditions.ts';
 export { JSON_SCHEMA_DIALECT, resolveForm } from './resolve.ts';
-export { computeCalculations, fileFields, settle, SUBMISSION_LIMITS, submissionError, validateSubmission, type CollectionUse, type FileUse, type ValidateOptions, type ValidationResult } from './validate.ts';
+export { computeCalculations, DATE_LIMIT, fileFields, resolveDateLimit, settle, SUBMISSION_LIMITS, submissionError, validateSubmission, type CollectionUse, type FileUse, type ValidateOptions, type ValidationResult } from './validate.ts';
 export { DEFINITION_LIMITS, REFUSED_MIME, validateDefinition, type DefinitionIssue, type DefinitionReport } from './definition.ts';
 export { pipe, pipedReferences } from './piping.ts';
 export { unsafePatternReason } from './regex-safety.ts';

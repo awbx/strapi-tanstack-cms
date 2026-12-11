@@ -3,6 +3,7 @@
  * mobile-friendly): date, time, date and time (stored in UTC), a date
  * range, and a duration (hours and minutes, stored as ISO 8601 `PT1H30M`).
  */
+import { resolveDateLimit, type JsonSchema } from '@cms/forms'
 import { useController } from 'react-hook-form'
 
 import { useT } from '@/lib/i18n/use-t'
@@ -13,6 +14,15 @@ import { FieldShell, PartError, partDescribedBy } from '../field-shell'
 import { NATIVE_INPUT, textOf, type FieldProps } from './types'
 
 const TYPES = { date: 'date', time: 'time', datetime: 'datetime-local' } as const
+
+/** The browser picker's bounds from the field's date limits (`x-cms.minDate` / `maxDate`; the check itself is `validateSubmission`'s). */
+export function dateBounds(schema: JsonSchema, kind: 'date' | 'datetime-local' | 'time'): { min?: string; max?: string } {
+  if (kind === 'time') return {}
+  const suffix = kind === 'datetime-local' ? ['T00:00', 'T23:59'] : ['', '']
+  const min = resolveDateLimit(schema['x-cms']?.minDate)
+  const max = resolveDateLimit(schema['x-cms']?.maxDate)
+  return { ...(min ? { min: `${min}${suffix[0]}` } : {}), ...(max ? { max: `${max}${suffix[1]}` } : {}) }
+}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -48,8 +58,8 @@ export function DateField(props: FieldProps) {
           disabled={disabled}
           name={field.name}
           ref={field.ref}
-          min={textOf(schema.formatMinimum)}
-          max={textOf(schema.formatMaximum)}
+          min={dateBounds(schema, kind).min ?? textOf(schema.formatMinimum)}
+          max={dateBounds(schema, kind).max ?? textOf(schema.formatMaximum)}
           value={value}
           onChange={(event) => {
             const raw = event.target.value
@@ -66,8 +76,9 @@ export function DateField(props: FieldProps) {
 }
 
 export function DateRangeField(props: FieldProps) {
-  const { path, label, description, help, required, disabled } = props
+  const { path, schema, label, description, help, required, disabled } = props
   const { form, idPrefix, errors } = useFormRuntime()
+  const bounds = dateBounds(schema, 'date')
   const { field } = useController({ name: path })
   const value = (field.value && typeof field.value === 'object' ? field.value : {}) as { start?: string; end?: string }
   const parts = form.schema.$defs?.['cms.dateRange']?.properties ?? {}
@@ -92,7 +103,8 @@ export function DateRangeField(props: FieldProps) {
                   aria-invalid={errors[part] ? true : undefined}
                   aria-required={required || undefined}
                   disabled={disabled}
-                  min={key === 'end' ? value.start : undefined}
+                  min={(key === 'end' ? value.start : undefined) ?? bounds.min}
+                  max={bounds.max}
                   value={value[key] ?? ''}
                   onChange={(event) => set(key, event.target.value)}
                   onBlur={field.onBlur}

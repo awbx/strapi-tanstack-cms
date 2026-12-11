@@ -117,7 +117,8 @@ On a schema property (a field), `SchemaExtension` in `types.ts`:
 | Key | Fields | Meaning |
 | --- | --- | --- |
 | `type` | all | The field type (§9). Without it the type is inferred from standard keywords (`fieldTypeOf`). |
-| `messages` | all | `{ <ajv keyword>: Translatable }` replacing the built-in error message (`required`, `pattern`, `minimum`, `format`, `fileType`, `fileSize`…). |
+| `messages` | all | `{ <ajv keyword>: Translatable }` replacing the built-in error message (`required`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`, `format`, `fileType`, `fileSize`, `minDate`, `maxDate`, `dateRange`…), resolved for the form's locale like every text. `pattern` is ECMAScript with the `u` flag (Ajv's `unicodeRegExp`) on the server, the site and the admin, and is not anchored: write `^…$` to match the whole answer. |
+| `minDate`, `maxDate` | date, datetime, dateRange | Earliest / latest day answered (both ends of a range): `YYYY-MM-DD`, or `today`, `today+N`, `today-N` (days from the day of the check, UTC on the server). Checked by `validateSubmission` (keywords `minDate` / `maxDate`); `resolveDateLimit` gives the day. |
 | `allowOther`, `otherLabel` | select, multiSelect, radio, checkboxes | A free "Other…" answer (schema becomes `anyOf: [{ oneOf }, { type: string }]`). |
 | `searchable` | select, multiSelect, collection, country, language | A search box over the options. |
 | `image`, `alt` | `oneOf` option of imageChoice | The option's picture. |
