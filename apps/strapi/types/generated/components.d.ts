@@ -434,6 +434,21 @@ export interface SectionsRichText extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsSharedSection extends Struct.ComponentSchema {
+  collectionName: 'components_sections_shared_sections';
+  info: {
+    description: 'Places a shared section (Content Manager > Shared section): its sections render here and are edited in one place';
+    displayName: 'Shared section';
+    icon: 'sync';
+  };
+  attributes: {
+    sharedSection: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::shared-section.shared-section'
+    >;
+  };
+}
+
 export interface SectionsTestimonialsGroup extends Struct.ComponentSchema {
   collectionName: 'components_slices_testimonials_groups';
   info: {
@@ -447,6 +462,33 @@ export interface SectionsTestimonialsGroup extends Struct.ComponentSchema {
     logos: Schema.Attribute.Component<'elements.logos', true>;
     testimonials: Schema.Attribute.Component<'elements.testimonial', true>;
     title: Schema.Attribute.String;
+  };
+}
+
+export interface WorkflowExampleRequestItem extends Struct.ComponentSchema {
+  collectionName: 'components_workflow_example_request_items';
+  info: {
+    displayName: 'Request item';
+    icon: 'shoppingCart';
+  };
+  attributes: {
+    equipment: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::workflow-example.equipment'
+    >;
+    note: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 50;
+          min: 1;
+        },
+        number
+      >;
   };
 }
 
@@ -480,7 +522,9 @@ declare module '@strapi/strapi' {
       'sections.newsletter-signup': SectionsNewsletterSignup;
       'sections.pricing': SectionsPricing;
       'sections.rich-text': SectionsRichText;
+      'sections.shared-section': SectionsSharedSection;
       'sections.testimonials-group': SectionsTestimonialsGroup;
+      'workflow-example.request-item': WorkflowExampleRequestItem;
     }
   }
 }

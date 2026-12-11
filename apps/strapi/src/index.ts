@@ -8,6 +8,7 @@ import { registerPrivacyAdminRoutes, registerRetentionCron } from './utils/priva
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { describeRedirectFields, registerRedirects } from './utils/redirects';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
+import { registerSharedSectionAdminRoutes, registerSharedSections, sharedSectionReferences } from './utils/shared-sections';
 
 let revalidator: Revalidator | undefined;
 
@@ -26,7 +27,9 @@ export default {
     registerRedirects(strapi);
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::redirect.redirect').disable();
     // The client's page cache is purged when public content changes (CLIENT_REVALIDATE_URL).
-    revalidator = registerRevalidation(strapi);
+    revalidator = registerRevalidation(strapi, undefined, { referencedBy: sharedSectionReferences(strapi) });
+    // Shared sections: no recursion, and their pages follow a publish (after the purge middleware: runs inside it).
+    registerSharedSections(strapi);
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async bootstrap({ strapi }: { strapi: any }) {
@@ -36,6 +39,7 @@ export default {
     // Personal data requests by email (super admins) and the inbox retention cron.
     registerPrivacyAdminRoutes(strapi);
     registerRetentionCron(strapi);
+    registerSharedSectionAdminRoutes(strapi);
     await describeRelatedArticlesField(strapi);
     await describeRedirectFields(strapi);
     await bootstrap();

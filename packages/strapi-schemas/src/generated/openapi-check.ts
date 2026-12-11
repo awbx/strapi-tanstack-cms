@@ -39,3 +39,6 @@ export type pageAssignable = Expect<Assignable<typeof s.pageSchema, Body<paths["
 export type redirectKeys = Expect<SameKeys<typeof s.redirectSchema, Body<paths["/redirects"]["post"]>>>;
 export type redirectRequired = Expect<SameRequired<typeof s.redirectSchema, Body<paths["/redirects"]["post"]>>>;
 export type redirectAssignable = Expect<Assignable<typeof s.redirectSchema, Body<paths["/redirects"]["post"]>>>;
+export type sharedSectionKeys = Expect<SameKeys<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;
+export type sharedSectionRequired = Expect<SameRequired<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;
+export type sharedSectionAssignable = Expect<Assignable<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;

@@ -238,22 +238,8 @@
           "successText": "Almost there: check your inbox and click the link to confirm your subscription."
         },
         {
-          "__component": "sections.bottom-actions",
-          "title": "Ready when your team is",
-          "buttons": [
-            {
-              "url": "/auth/sign-up",
-              "newTab": false,
-              "text": "Start for free",
-              "type": "primary"
-            },
-            {
-              "url": "/contact",
-              "newTab": false,
-              "text": "Talk to us",
-              "type": "secondary"
-            }
-          ]
+          "__component": "sections.shared-section",
+          "sharedSection": "ready-cta"
         }
       ]
     },
@@ -329,6 +315,10 @@
               ]
             }
           ]
+        },
+        {
+          "__component": "sections.shared-section",
+          "sharedSection": "ready-cta"
         }
       ]
     },

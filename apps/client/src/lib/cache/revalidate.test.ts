@@ -24,6 +24,19 @@ describe('POST /api/revalidate', () => {
     expect(log).toHaveBeenCalledWith('[cache] purged (publish api::article.article)')
   })
 
+  it('purges everything for a shared section, and logs how many documents place it', async () => {
+    const purge = vi.fn()
+    const log = vi.fn()
+    const referencedBy = [
+      { uid: 'api::page.page', documentId: 'a', locale: 'en' },
+      { uid: 'api::page.page', documentId: 'b', locale: 'fr' },
+    ]
+    const body = { uid: 'api::shared-section.shared-section', action: 'publish', referencedBy }
+    await handleRevalidate(post({ authorization: `Bearer ${SECRET}` }, body), { secret: SECRET, purge, log })
+    expect(purge).toHaveBeenCalledOnce()
+    expect(log).toHaveBeenCalledWith('[cache] purged (publish api::shared-section.shared-section, used by 2 document(s))')
+  })
+
   it('answers 401 without the secret or with a wrong one, and purges nothing', async () => {
     const purge = vi.fn()
     for (const headers of [{} as Record<string, string>, { authorization: 'Bearer wrong' }, { authorization: `Basic ${SECRET}` }, { authorization: `Bearer ${SECRET}x` }]) {

@@ -1,0 +1,16 @@
+{
+  "collectionName": "components_sections_shared_sections",
+  "info": {
+    "displayName": "Shared section",
+    "icon": "sync",
+    "description": "Places a shared section (Content Manager > Shared section): its sections render here and are edited in one place"
+  },
+  "options": {},
+  "attributes": {
+    "sharedSection": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::shared-section.shared-section"
+    }
+  }
+}

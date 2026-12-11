@@ -233,6 +233,12 @@ export const sectionsRichTextSchema = z.object({
 });
 export type SectionsRichTextInput = z.input<typeof sectionsRichTextSchema>;
 
+/** `sections.shared-section` */
+export const sectionsSharedSectionSchema = z.object({
+  sharedSection: z.string().optional(),
+});
+export type SectionsSharedSectionInput = z.input<typeof sectionsSharedSectionSchema>;
+
 /** `sections.testimonials-group` */
 export const sectionsTestimonialsGroupSchema = z.object({
   title: z.string().optional(),
@@ -397,6 +403,7 @@ export const pageSchema = z.object({
       sectionsEventsSectionSchema.extend({ __component: z.literal("sections.events-section") }),
       sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
       sectionsNewsletterSignupSchema.extend({ __component: z.literal("sections.newsletter-signup") }),
+      sectionsSharedSectionSchema.extend({ __component: z.literal("sections.shared-section") }),
     ])).optional(),
   slug: z.string().regex(new RegExp("^$|^[a-zA-Z/-]+$")).optional(),
 });
@@ -411,3 +418,24 @@ export const redirectSchema = z.object({
   note: z.string().max(1000).optional(),
 });
 export type RedirectInput = z.input<typeof redirectSchema>;
+
+/** `api::shared-section.shared-section` */
+export const sharedSectionSchema = z.object({
+  name: z.string().min(1),
+  sections: z.array(z.discriminatedUnion("__component", [
+      sectionsHeroSchema.extend({ __component: z.literal("sections.hero") }),
+      sectionsBottomActionsSchema.extend({ __component: z.literal("sections.bottom-actions") }),
+      sectionsFeatureColumnsGroupSchema.extend({ __component: z.literal("sections.feature-columns-group") }),
+      sectionsFeatureRowsGroupSchema.extend({ __component: z.literal("sections.feature-rows-group") }),
+      sectionsTestimonialsGroupSchema.extend({ __component: z.literal("sections.testimonials-group") }),
+      sectionsLargeVideoSchema.extend({ __component: z.literal("sections.large-video") }),
+      sectionsRichTextSchema.extend({ __component: z.literal("sections.rich-text") }),
+      sectionsPricingSchema.extend({ __component: z.literal("sections.pricing") }),
+      sectionsLeadFormSchema.extend({ __component: z.literal("sections.lead-form") }),
+      sectionsArticlesSectionSchema.extend({ __component: z.literal("sections.articles-section") }),
+      sectionsEventsSectionSchema.extend({ __component: z.literal("sections.events-section") }),
+      sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
+      sectionsNewsletterSignupSchema.extend({ __component: z.literal("sections.newsletter-signup") }),
+    ])).optional(),
+});
+export type SharedSectionInput = z.input<typeof sharedSectionSchema>;

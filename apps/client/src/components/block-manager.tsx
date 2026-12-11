@@ -19,6 +19,7 @@ import { LeadForm } from './sections/lead-form'
 import { NewsletterSignup } from './sections/newsletter-signup'
 import { Pricing } from './sections/pricing'
 import { RichText } from './sections/rich-text'
+import { SharedSection } from './sections/shared-section'
 import { TestimonialsGroup } from './sections/testimonials-group'
 
 export function renderSection(section: Section, key: string) {
@@ -47,6 +48,8 @@ export function renderSection(section: Section, key: string) {
       return <Pricing key={key} {...section} />
     case 'sections.rich-text':
       return <RichText key={key} {...section} />
+    case 'sections.shared-section':
+      return <SharedSection key={key} {...section} />
     case 'sections.testimonials-group':
       return <TestimonialsGroup key={key} {...section} />
     default:

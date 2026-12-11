@@ -1,0 +1,28 @@
+[
+  {
+    "key": "ready-cta",
+    "name": "Call to action: Ready when your team is",
+    "sections": [
+      {
+        "__component": "sections.bottom-actions",
+        "title": "Ready when your team is",
+        "buttons": [
+          { "url": "/auth/sign-up", "newTab": false, "text": "Start for free", "type": "primary" },
+          { "url": "/contact", "newTab": false, "text": "Talk to us", "type": "secondary" }
+        ]
+      }
+    ],
+    "fr": {
+      "sections": [
+        {
+          "__component": "sections.bottom-actions",
+          "title": "Prêts quand votre équipe l’est",
+          "buttons": [
+            { "url": "/auth/sign-up", "newTab": false, "text": "Commencer gratuitement", "type": "primary" },
+            { "url": "/contact", "newTab": false, "text": "Nous contacter", "type": "secondary" }
+          ]
+        }
+      ]
+    }
+  }
+]

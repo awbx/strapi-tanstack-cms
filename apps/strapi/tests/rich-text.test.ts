@@ -63,6 +63,14 @@ describe('seed conversion', () => {
     assert.ok(parseRichTextDoc(page.contentSections[1]!.smallTextWithLink));
     assert.equal(page.contentSections[1]!.title, 'Hi');
 
+    // A shared section's sections, like a page's.
+    const shared = convertRichTextData(getSchema, 'api::shared-section.shared-section', {
+      name: '**Name**',
+      sections: [{ __component: 'sections.rich-text', content: '## Shared\n\nText' }],
+    });
+    assert.equal(shared.name, '**Name**');
+    assert.equal(parseRichTextDoc(shared.sections[0]!.content)!.content[0]!.type, 'heading');
+
     const global = convertRichTextData(getSchema, 'api::global.global', {
       notificationBanner: [{ type: 'info', text: 'Hello [there](/x)' }],
     });

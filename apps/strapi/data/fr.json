@@ -238,22 +238,8 @@
           "successText": "Presque fini : ouvrez l’e-mail que nous venons d’envoyer et cliquez sur le lien pour confirmer votre inscription."
         },
         {
-          "__component": "sections.bottom-actions",
-          "title": "Prêts quand votre équipe l’est",
-          "buttons": [
-            {
-              "url": "/auth/sign-up",
-              "newTab": false,
-              "text": "Commencer gratuitement",
-              "type": "primary"
-            },
-            {
-              "url": "/contact",
-              "newTab": false,
-              "text": "Nous contacter",
-              "type": "secondary"
-            }
-          ]
+          "__component": "sections.shared-section",
+          "sharedSection": "ready-cta"
         }
       ]
     },
@@ -329,6 +315,10 @@
               ]
             }
           ]
+        },
+        {
+          "__component": "sections.shared-section",
+          "sharedSection": "ready-cta"
         }
       ]
     },
