@@ -2,6 +2,10 @@
 # Drift check for the generated Strapi types: regenerate (boots Strapi on a
 # throwaway SQLite DB with SKIP_SEED=1, no other service needed) and fail when
 # the committed output differs. Fix: run `pnpm cms-types` and commit.
+# The values that change the spec (AUTH_DEV_OTP, E2E_ROUTES, CMS_FEATURES_*,
+# ...) are fixed by the generator (SPEC_ENV in
+# packages/sync-tool/src/cms-types/strapi-openapi.ts), whatever the shell or
+# apps/strapi/.env say, so this gives the same result locally and in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
