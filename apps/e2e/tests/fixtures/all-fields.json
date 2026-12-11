@@ -59,7 +59,10 @@
         "format": "email",
         "maxLength": 254,
         "x-cms": {
-          "type": "email"
+          "type": "email",
+          "prefill": {
+            "param": "email"
+          }
         }
       },
       "phone": {

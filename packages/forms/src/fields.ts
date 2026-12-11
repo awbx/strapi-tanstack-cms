@@ -254,7 +254,8 @@ const clean = <T extends Record<string, unknown>>(object: T): T =>
  * schema's `title`, `description` its `description`.
  */
 export function createField(type: DataFieldType, options: FieldOptions = {}): CreatedField {
-  const ext = (extra: SchemaExtension = {}): SchemaExtension => clean({ type, ...extra });
+  // Prefill (URL parameter, profile) applies to any field, not only hidden ones.
+  const ext = (extra: SchemaExtension = {}): SchemaExtension => clean({ type, prefill: options.prefill, ...extra });
   const texts = clean({ title: options.label, description: options.description });
   const ui = clean({ placeholder: options.placeholder, help: options.help }) as UIExtension;
   const withUi = (created: CreatedField): CreatedField => ({
