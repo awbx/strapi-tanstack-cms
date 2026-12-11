@@ -12,6 +12,8 @@ import { nameFromLabel, setTranslation, translate, type ChoiceOption } from '@cm
 
 import { useT } from '../utils/i18n';
 
+const PAGE = 30;
+
 interface Props {
   options: ChoiceOption[];
   onChange: (options: ChoiceOption[]) => void;
@@ -25,6 +27,8 @@ interface Props {
 export function OptionsEditor({ options, onChange, locale, defaultLocale, withImages, disabled, title }: Props) {
   const { t } = useT();
   const [problem, setProblem] = React.useState<string | null>(null);
+  // Long lists (countries, products…) render a page at a time.
+  const [shown, setShown] = React.useState(PAGE);
   const update = (next: ChoiceOption[]) => {
     const values = next.map((option) => option.value);
     if (values.some((value) => !value) || new Set(values).size !== values.length) {
@@ -45,6 +49,7 @@ export function OptionsEditor({ options, onChange, locale, defaultLocale, withIm
     let n = options.length + 1;
     while (taken.has(`option${n}`)) n += 1;
     update([...options, { value: `option${n}`, label: { [defaultLocale]: `${t('options.option', 'Option')} ${n}` } }]);
+    setShown((current) => Math.max(current, options.length + 1));
   };
 
   return (
@@ -55,7 +60,7 @@ export function OptionsEditor({ options, onChange, locale, defaultLocale, withIm
         <Box width="120px"><Typography variant="pi" textColor="neutral600">{t('options.value', 'Value (stored)')}</Typography></Box>
         <Box width="96px" />
       </Flex>
-      {options.map((option, index) => {
+      {options.slice(0, shown).map((option, index) => {
         const own = typeof option.label === 'string' ? (locale === defaultLocale ? option.label : '') : (option.label?.[locale] ?? '');
         return (
           <Box key={index} paddingBottom={withImages ? 2 : 0}>
@@ -104,6 +109,13 @@ export function OptionsEditor({ options, onChange, locale, defaultLocale, withIm
           </Box>
         );
       })}
+      {options.length > shown && (
+        <Box>
+          <Button variant="tertiary" size="S" onClick={() => setShown(options.length)}>
+            {t('options.showAll', 'Show all {n} options', { n: options.length })}
+          </Button>
+        </Box>
+      )}
       {problem && <Typography variant="pi" textColor="danger600" role="alert">{problem}</Typography>}
       {!disabled && (
         <Box>

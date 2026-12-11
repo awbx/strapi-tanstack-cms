@@ -198,7 +198,7 @@ const PaletteItem = React.memo(function PaletteItem({ type, name, onAdd, disable
       ref={setNodeRef}
       type="button"
       aria-describedby={attributes['aria-describedby']}
-      onPointerDown={listeners?.onPointerDown}
+      onPointerDown={listeners?.onPointerDown as React.PointerEventHandler<HTMLButtonElement> | undefined}
       onClick={() => onAdd(type)}
       disabled={disabled}
       $dragging={isDragging}

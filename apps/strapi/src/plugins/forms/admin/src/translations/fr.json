@@ -327,6 +327,7 @@
   "options.labelOf": "Libellé de l’option {n}",
   "options.option": "Option",
   "options.remove": "Supprimer",
+  "options.showAll": "Afficher les {n} options",
   "options.title": "Options",
   "options.unique": "Les valeurs doivent être uniques et non vides.",
   "options.up": "Monter",

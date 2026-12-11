@@ -327,6 +327,7 @@
   "options.labelOf": "Label of option {n}",
   "options.option": "Option",
   "options.remove": "Remove",
+  "options.showAll": "Show all {n} options",
   "options.title": "Options",
   "options.unique": "Values must be unique and not empty.",
   "options.up": "Move up",

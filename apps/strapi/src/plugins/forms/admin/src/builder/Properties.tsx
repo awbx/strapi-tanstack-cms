@@ -549,7 +549,7 @@ export function FieldProperties({ definition, locale, apply, disabled, fieldPath
 
   if (section === 'validation') {
     const canRequire = type !== 'calculated' && type !== 'hidden';
-    const hasRules = canRequire || TEXTS.has(type) || NUMBERS.has(type) || DATES.has(type) || LISTS.has(type) || fileType || type === 'imageChoice';
+    const hasRules = canRequire || TEXTS.has(type) || NUMBERS.has(type) || DATES.has(type) || LISTS.has(type) || fileType;
     return (
       <Flex direction="column" alignItems="stretch" gap={5} data-testid="field-validation">
         {canRequire && (

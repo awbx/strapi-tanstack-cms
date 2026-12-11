@@ -120,6 +120,7 @@ function Builder({ form, setForm, restored }: BuilderProps) {
   const saving = React.useRef<Promise<boolean> | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout>>();
   const attempt = React.useRef(0);
+  const restoredSaved = React.useRef(false);
   const stateRef = React.useRef(saveState);
   stateRef.current = saveState;
   const scheduleApi = useScheduleApi(form.id);
@@ -148,6 +149,10 @@ function Builder({ form, setForm, restored }: BuilderProps) {
       const run = async () => {
         clearTimeout(timer.current);
         const { definition, revision } = store.getState();
+        if (!force && !isDirty(store.getState())) {
+          setSaveState('saved');
+          return true;
+        }
         if (!validateDefinition(definition).ok) {
           setSaveState('invalid');
           return false;
@@ -202,6 +207,9 @@ function Builder({ form, setForm, restored }: BuilderProps) {
     [canManage, form.id, put, setForm, store, toggleNotification],
   );
 
+  const saveRef = React.useRef(save);
+  saveRef.current = save;
+
   // Autosave once editing pauses, and keep a copy of unsaved changes in the tab.
   React.useEffect(() => {
     let backupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -217,18 +225,21 @@ function Builder({ form, setForm, restored }: BuilderProps) {
       setSaveState('dirty');
       attempt.current = 0;
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
+      timer.current = setTimeout(() => void saveRef.current(), AUTOSAVE_MS);
     };
     const unsubscribe = store.subscribe(onChange);
-    // A restored backup is unsaved: save it (or meet the conflict) right away.
-    if (restored && canManage) timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
+    // A restored backup is unsaved: save it (or meet the conflict) once.
+    if (restored && canManage && !restoredSaved.current) {
+      restoredSaved.current = true;
+      timer.current = setTimeout(() => void saveRef.current(), AUTOSAVE_MS);
+    }
     return () => {
       unsubscribe();
       clearTimeout(backupTimer);
       clearTimeout(timer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, save, canManage, form.id]);
+  }, [store, canManage, form.id]);
 
   // Leaving the page with unsaved changes: the browser asks (reload, close); in-app links ask with a dialog.
   React.useEffect(() => {
