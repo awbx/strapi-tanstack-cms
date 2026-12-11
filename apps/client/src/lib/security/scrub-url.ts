@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * Takes one-time secrets (a reset code, a magic-link or newsletter token) out
  * of the address bar once the page has read them (security audit L2): they no
  * longer reach the history, a shared screen, a bookmark or a script that
- * reads `location`. The router keeps the values it parsed; only the visible
- * URL changes (no navigation, the history entry's state kept).
+ * reads `location`. Only the visible URL changes (no navigation, the history
+ * entry's state kept); the router may re-read it later, so a page keeps the
+ * value it read first (`useOneTimeParam`).
  */
 interface ScrubbableWindow {
   location: { href: string }
@@ -20,11 +21,14 @@ export function scrubUrlParams(win: ScrubbableWindow, names: readonly string[]):
   win.history.replaceState(win.history.state, '', `${url.pathname}${query ? `?${query}` : ''}${url.hash}`)
 }
 
-/** `scrubUrlParams` once the page is in the browser. */
-export function useScrubUrlParams(names: readonly string[]): void {
+/**
+ * A one-time secret from the URL's query (`name`): the value the page was
+ * opened with, kept for the page's life, and taken out of the address bar.
+ */
+export function useOneTimeParam<T>(name: string, value: T): T {
+  const [kept] = useState(value)
   useEffect(() => {
-    scrubUrlParams(window, names)
-    // Once, after the page read its parameters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    scrubUrlParams(window, [name])
+  }, [name])
+  return kept
 }

@@ -9,7 +9,7 @@ import { requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { useT } from '@/lib/i18n/use-t'
 import { translatorOf } from '@/lib/i18n/translate'
-import { useScrubUrlParams } from '@/lib/security/scrub-url'
+import { useOneTimeParam } from '@/lib/security/scrub-url'
 
 /*
  * Target of users-permissions' reset email (`?code=`): auth-extras sets the
@@ -25,8 +25,7 @@ export const Route = createFileRoute('/auth/reset-password')({
 })
 
 function ResetPasswordPage() {
-  const { code } = Route.useSearch()
-  useScrubUrlParams(['code'])
+  const code = useOneTimeParam('code', Route.useSearch().code)
   const onSignedIn = useAfterSignIn(undefined)
   const t = useT()
   return (
