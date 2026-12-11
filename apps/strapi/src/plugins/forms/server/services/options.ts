@@ -72,11 +72,10 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async has(spec: CollectionSource, documentId: string) {
       const source = OPTION_SOURCES[spec.collection];
       if (!source || !strapi.contentType(source.uid)) return false;
-      const found = await strapi.documents(source.uid).findFirst({
-        status: 'published',
-        locale: '*',
-        filters: { $and: [filtersOf(source, spec.filters), { documentId: { $eq: documentId } }] },
-        fields: ['documentId'],
+      // Any locale: the query engine (the Document Service reads one locale at a time).
+      const found = await strapi.db.query(source.uid).findOne({
+        select: ['id'],
+        where: { $and: [filtersOf(source, spec.filters), { documentId: { $eq: documentId } }, { publishedAt: { $notNull: true } }] },
       });
       return Boolean(found);
     },

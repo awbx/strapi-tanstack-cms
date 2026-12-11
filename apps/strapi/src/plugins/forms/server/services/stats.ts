@@ -3,7 +3,7 @@
  * the statistics of a form: submissions per day, by status, starts and the
  * completion rate over the period.
  */
-import { START_UID, SUBMISSION_UID } from '../../shared/constants';
+import { START_UID, SUBMISSION_STATUSES, SUBMISSION_UID } from '../../shared/constants';
 import { completionRate, perDay, type FormRow } from '../rules';
 import { columnOf, utcDay, type Strapi } from '../utils';
 
@@ -46,8 +46,11 @@ export default ({ strapi }: { strapi: Strapi }) => ({
     });
     const startTotal = starts.reduce((sum, row) => sum + Number(row.count), 0);
     const byStatus: Record<string, number> = {};
-    const all: Array<{ status: string }> = await submissions.findMany({ where: { form: { id: form.id } }, select: ['status'], limit: 1_000_000 });
-    for (const row of all) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+    for (const status of SUBMISSION_STATUSES) {
+      const count = await submissions.count({ where: { form: { id: form.id }, status } });
+      if (count) byStatus[status] = count;
+    }
+    const allTime = Object.entries(byStatus).reduce((sum, [status, count]) => (status === 'spam' ? sum : sum + count), 0);
     return {
       from: utcDay(from),
       to: utcDay(to),
@@ -58,7 +61,7 @@ export default ({ strapi }: { strapi: Strapi }) => ({
         spam: rows.length - accepted.length,
         starts: startTotal,
         completionRate: completionRate(startTotal, accepted.length),
-        allTime: all.filter((row) => row.status !== 'spam').length,
+        allTime,
         byStatus,
       },
     };

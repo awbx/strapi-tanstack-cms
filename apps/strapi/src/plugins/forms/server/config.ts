@@ -26,6 +26,8 @@ export interface FormsConfig {
   storage: S3Storage | LocalStorage;
   /** Largest file accepted (a field's own maxFileSize may be lower). FORMS_MAX_FILE_MB, default 10. */
   maxFileBytes: number;
+  /** Largest JSON body of a submission (before parsing). FORMS_MAX_BODY_KB, default 256. */
+  maxBodyBytes: number;
   /** All the files of one submission together. FORMS_MAX_SUBMISSION_FILES_MB, default 25. */
   maxSubmissionBytes: number;
   /** Days submissions are kept unless the form says otherwise; 0 keeps them. FORMS_RETENTION_DAYS, default 365. */
@@ -80,6 +82,7 @@ export function formsConfig(env: Env, appDir = process.cwd()): FormsConfig {
   return {
     storage,
     maxFileBytes,
+    maxBodyBytes: Math.max(1, nonNegativeInt(env, 'FORMS_MAX_BODY_KB', 256)) * 1024,
     maxSubmissionBytes: Math.max(maxFileBytes, nonNegativeInt(env, 'FORMS_MAX_SUBMISSION_FILES_MB', 25) * MB),
     retentionDays: nonNegativeInt(env, 'FORMS_RETENTION_DAYS', 365),
     orphanHours: 24,

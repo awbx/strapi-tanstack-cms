@@ -148,8 +148,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return { rows, errors };
     },
 
+    /** Links the uploads to their submission (one by one: the query engine's updateMany does not set relations). */
     async attach(rows: FileRow[], submissionId: number) {
-      if (rows.length) await files().updateMany({ where: { id: { $in: rows.map((row) => row.id) } }, data: { submission: submissionId } });
+      for (const row of rows) await files().update({ where: { id: row.id }, data: { submission: submissionId } });
     },
 
     async forSubmission(submissionId: number): Promise<FileRow[]> {

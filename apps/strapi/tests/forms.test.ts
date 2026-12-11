@@ -1,0 +1,842 @@
+/**
+ * The form builder (plugin forms, packages/forms/SPEC.md): every public
+ * route (form by slug and locale, access modes, collection options, file
+ * uploads, starts, submissions with validation, spam, rate limit, duplicates
+ * and capacity) and every admin route (forms CRUD, publish and versions,
+ * duplicate, validate, submissions list, detail, update, bulk, exports,
+ * stats, webhook deliveries, file downloads), with the RBAC actions, the
+ * per-form roles, the audit log, the notifications, signed webhooks, the
+ * GDPR source, retention and the orphan purge.
+ *
+ * SQLite by default; TEST_DATABASE_URL=postgres://… runs it on Postgres.
+ */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+import { addField, condition, createDefinition, setRule } from '@cms/forms';
+
+import { client, startStrapi } from './harness.ts';
+
+const FORM = 'plugin::forms.form';
+const SUBMISSION = 'plugin::forms.form-submission';
+const FILE = 'plugin::forms.form-file';
+const DELIVERY = 'plugin::forms.webhook-delivery';
+const LOG = 'plugin::audit-log.log';
+const DAY = 86_400_000;
+
+interface SentMail {
+  to: string;
+  subject: string;
+  text?: string;
+  html?: string;
+  replyTo?: string;
+}
+
+let app: Awaited<ReturnType<typeof startStrapi>>;
+let api: ReturnType<typeof client>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let strapi: any;
+let superToken: string;
+let filesDir: string;
+let sent: SentMail[] = [];
+let ipSeq = 0;
+const nextIp = () => `198.51.100.${(ipSeq = (ipSeq % 250) + 1)}`;
+
+/** Webhook receiver: records requests, answers `hookStatus`. */
+const hook = { status: 200, received: [] as Array<{ headers: http.IncomingHttpHeaders; body: string }>, url: '', close: () => Promise.resolve() };
+
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f00000000049454e44ae426082', 'hex');
+
+/** A public request from its own IP (the per-IP limits stay out of the way). */
+async function publicRequest(method: string, url: string, { body, token, ip = nextIp(), headers = {} }: { body?: unknown; token?: string; ip?: string; headers?: Record<string, string> } = {}) {
+  const res = await fetch(`${app.url}${url}`, {
+    method,
+    headers: {
+      'x-forwarded-for': ip,
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  return { status: res.status, body: json, headers: res.headers };
+}
+
+async function upload(slug: string, field: string, bytes: Buffer, name: string, { token, ip = nextIp() }: { token?: string; ip?: string } = {}) {
+  const form = new FormData();
+  form.set('field', field);
+  if (token) form.set('token', token);
+  form.set('file', new Blob([bytes]), name);
+  const res = await fetch(`${app.url}/api/forms/${slug}/files`, { method: 'POST', headers: { 'x-forwarded-for': ip }, body: form });
+  return { status: res.status, body: (await res.json().catch(() => null)) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+const submit = (slug: string, answers: Record<string, unknown>, extra: Record<string, unknown> = {}, options: { ip?: string; token?: string } = {}) =>
+  publicRequest('POST', `/api/forms/${slug}/submissions`, { body: { answers, elapsedMs: 8000, ...extra }, ...options });
+
+/** Admin request with a token (super admin by default). */
+async function admin(method: string, url: string, body?: unknown, token = superToken) {
+  return api.request(method, url, { body, token });
+}
+
+async function rawAdmin(url: string, token = superToken) {
+  const res = await fetch(`${app.url}${url}`, { headers: { authorization: `Bearer ${token}` } });
+  return { status: res.status, headers: res.headers, bytes: Buffer.from(await res.arrayBuffer()) };
+}
+
+async function adminWith(email: string, actions: string[]) {
+  const role = await strapi.service('admin::role').create({ name: email, description: email });
+  await strapi.service('admin::role').assignPermissions(
+    role.id,
+    actions.map((action) => ({ action, subject: null, properties: {}, conditions: [] })),
+  );
+  const user = await strapi.service('admin::user').create({ email, firstname: 'Ed', lastname: 'Itor', password: 'Editor-password-1', isActive: true, roles: [role.id] });
+  const login = await api.post('/admin/login', { email, password: 'Editor-password-1' });
+  assert.equal(login.status, 200, JSON.stringify(login.body));
+  return { token: login.body.data.token as string, id: user.id as number, roleId: role.id as number };
+}
+
+async function waitFor<T>(probe: () => Promise<T | undefined | null | false>, what: string, ms = 5000): Promise<T> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const value = await probe();
+    if (value) return value;
+    if (Date.now() > until) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+async function logged(where: Record<string, unknown>) {
+  await strapi.plugin('audit-log').service('recorder').flush();
+  return strapi.db.query(LOG).findMany({ where, orderBy: [{ id: 'asc' }] });
+}
+
+/** A small form: name, email, a choice, and a comment shown only for "other". */
+function smallDefinition() {
+  let definition = createDefinition({ locales: ['en', 'fr'] });
+  definition = addField(definition, 'shortText', { name: 'name', label: { en: 'Name', fr: 'Nom' }, required: true }).definition;
+  definition = addField(definition, 'email', { name: 'email', label: { en: 'Email', fr: 'E-mail' }, required: true }).definition;
+  definition = addField(definition, 'radio', {
+    name: 'topic',
+    label: { en: 'Topic', fr: 'Sujet' },
+    required: true,
+    options: [
+      { value: 'sales', label: { en: 'Sales', fr: 'Ventes' } },
+      { value: 'other', label: { en: 'Other', fr: 'Autre' } },
+    ],
+  }).definition;
+  const comment = addField(definition, 'longText', { name: 'comment', label: { en: 'Comment', fr: 'Commentaire' } });
+  definition = setRule(comment.definition, comment.elementPath!, { effect: 'SHOW', condition: condition('topic', 'equals', 'other') });
+  definition = addField(definition, 'password', { name: 'pin', label: { en: 'PIN', fr: 'Code' } }).definition;
+  definition = addField(definition, 'collection', { name: 'category', label: { en: 'Category', fr: 'Catégorie' }, source: { collection: 'categories' } }).definition;
+  return definition;
+}
+
+let formSeq = 0;
+/** Creates (and by default publishes) a form through the admin API. */
+async function createForm(settings: Record<string, unknown> = {}, { publish = true, token = superToken } = {}) {
+  formSeq += 1;
+  const created = await admin('POST', '/forms/forms', { name: `Test ${formSeq}`, slug: `test-${formSeq}`, definition: smallDefinition(), ...settings }, token);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  if (!publish) return created.body.data;
+  const published = await admin('POST', `/forms/forms/${created.body.data.id}/publish`, undefined, token);
+  assert.equal(published.status, 200, JSON.stringify(published.body));
+  return published.body.data;
+}
+
+const answersOf = (extra: Record<string, unknown> = {}) => ({ name: 'Ada', email: `ada${crypto.randomUUID().slice(0, 8)}@example.com`, topic: 'sales', ...extra });
+
+before(async () => {
+  filesDir = mkdtempSync(path.join(os.tmpdir(), 'forms-test-'));
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    hook.received.push({ headers: req.headers, body });
+    res.writeHead(hook.status).end('ok');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  hook.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`;
+  hook.close = () => new Promise<void>((resolve) => server.close(() => resolve()));
+
+  app = await startStrapi({
+    env: {
+      CRON_ENABLED: 'false',
+      IS_PROXIED: 'true',
+      FORMS_FILES_DIR: filesDir,
+      FORMS_RATE_LIMIT_ATTEMPTS_MAX: '100000',
+      FORMS_RATE_LIMIT_IP_MAX: '3',
+      ...(process.env.TEST_DATABASE_URL && { DATABASE_CLIENT: 'postgres', DATABASE_URL: process.env.TEST_DATABASE_URL }),
+    },
+    beforeListen(instance) {
+      instance.plugin('email').service('email').send = async (mail: SentMail) => {
+        sent.push(mail);
+      };
+    },
+  });
+  strapi = app.strapi;
+  api = client(app.url);
+  const register = await api.post('/admin/register-admin', { email: 'admin@example.com', firstname: 'Ada', lastname: 'Admin', password: 'Admin-password-1' });
+  assert.equal(register.status, 200, JSON.stringify(register.body));
+  superToken = register.body.data.token;
+  await strapi.plugin('i18n').service('locales').create({ code: 'fr', name: 'French (fr)' });
+  const { seedExampleForms } = app.requireDist('src/plugins/forms/server/seed.js');
+  assert.equal(await seedExampleForms(strapi), 4);
+});
+
+after(async () => {
+  await app?.stop();
+  await hook.close();
+  rmSync(filesDir, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  sent = [];
+  hook.received = [];
+  hook.status = 200;
+});
+
+describe('seeded examples', () => {
+  it('are published in en and fr, and seeding again changes nothing', async () => {
+    const { seedExampleForms } = app.requireDist('src/plugins/forms/server/seed.js');
+    assert.equal(await seedExampleForms(strapi), 0);
+    for (const slug of ['event-registration', 'job-application', 'satisfaction-survey', 'quote-request']) {
+      const en = await publicRequest('GET', `/api/forms/${slug}?locale=en`);
+      assert.equal(en.status, 200, `${slug}: ${JSON.stringify(en.body)}`);
+      assert.equal(en.body.data.version, 1);
+      assert.equal(en.body.data.availability, 'open');
+      const fr = await publicRequest('GET', `/api/forms/${slug}?locale=fr`);
+      assert.equal(fr.body.data.locale, 'fr');
+      assert.notEqual(fr.body.data.title, en.body.data.title, `${slug} has a French title`);
+    }
+  });
+});
+
+describe('GET /api/forms/:slug', () => {
+  it('serves the published version resolved for the locale, never the settings', async () => {
+    const res = await publicRequest('GET', '/api/forms/quote-request?locale=fr');
+    assert.equal(res.status, 200);
+    const data = res.body.data;
+    assert.equal(data.slug, 'quote-request');
+    assert.equal(data.title, 'Demander un devis');
+    assert.equal(data.form.schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+    assert.equal(data.form.schema.properties.company.title, 'Entreprise', 'texts are plain strings in the locale');
+    assert.equal(data.form.uischema.type, 'Categorization');
+    assert.equal(data.noindex, false);
+    assert.deepEqual(data.spam, { honeypotField: 'website', minFillMs: 3000, turnstile: false });
+    for (const secret of ['accessToken', 'webhooks', 'notifications', 'allowedRoles']) assert.equal(data[secret], undefined, secret);
+  });
+
+  it('falls back to the default locale', async () => {
+    const res = await publicRequest('GET', '/api/forms/quote-request?locale=de');
+    assert.equal(res.body.data.locale, 'en');
+  });
+
+  it('answers 404 for unknown slugs, drafts and invalid slugs', async () => {
+    const draft = await createForm({}, { publish: false });
+    assert.equal((await publicRequest('GET', '/api/forms/nope')).status, 404);
+    assert.equal((await publicRequest('GET', `/api/forms/${draft.slug}`)).status, 404);
+    assert.equal((await publicRequest('GET', '/api/forms/Not_A_Slug')).status, 404);
+  });
+
+  it('unlisted: 404 without the token, private and noindex with it', async () => {
+    const form = await createForm({ access: 'unlisted' });
+    const full = await admin('GET', `/forms/forms/${form.id}`);
+    const token = full.body.data.accessToken;
+    assert.ok(token);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}`)).status, 404);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}?token=wrong`)).status, 404);
+    const res = await publicRequest('GET', `/api/forms/${form.slug}?token=${encodeURIComponent(token)}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.noindex, true);
+    assert.match(res.headers.get('cache-control') ?? '', /private, no-store/);
+    // A new link: the old one stops working.
+    await admin('PUT', `/forms/forms/${form.id}`, { regenerateToken: true });
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}?token=${encodeURIComponent(token)}`)).status, 404);
+  });
+
+  it('signed-in: 401 without a session, 200 with a site user', async () => {
+    const form = await createForm({ access: 'signed-in' });
+    const anonymous = await publicRequest('GET', `/api/forms/${form.slug}`);
+    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.body.error.details.code, 'AUTH_REQUIRED');
+    const user = await strapi.db.query('plugin::users-permissions.user').create({
+      data: { username: 'forms-user', email: 'forms-user@example.com', provider: 'local', confirmed: true, blocked: false },
+    });
+    const jwt = await strapi.plugin('users-permissions').service('jwt').issue({ id: user.id });
+    const res = await publicRequest('GET', `/api/forms/${form.slug}`, { token: jwt });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('cache-control') ?? '', /private/);
+    const submitted = await submit(form.slug, answersOf(), {}, { token: jwt });
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+    const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: submitted.body.data.id }, populate: ['user'] });
+    assert.equal(row.user.id, user.id);
+  });
+
+  it('says when the form is scheduled, closed or full, with the closed message', async () => {
+    const scheduled = await createForm({ opensAt: new Date(Date.now() + DAY).toISOString(), closedMessage: { en: 'Not yet', fr: 'Pas encore' } });
+    const res = await publicRequest('GET', `/api/forms/${scheduled.slug}?locale=fr`);
+    assert.equal(res.body.data.availability, 'scheduled');
+    assert.equal(res.body.data.closedMessage, 'Pas encore');
+    const refused = await submit(scheduled.slug, answersOf());
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.error.details.code, 'SCHEDULED');
+
+    const over = await createForm({ closesAt: new Date(Date.now() - DAY).toISOString(), opensAt: new Date(Date.now() - 2 * DAY).toISOString() });
+    assert.equal((await publicRequest('GET', `/api/forms/${over.slug}`)).body.data.availability, 'closed');
+
+    const closed = await createForm();
+    await admin('PUT', `/forms/forms/${closed.id}`, { status: 'closed' });
+    assert.equal((await publicRequest('GET', `/api/forms/${closed.slug}`)).body.data.availability, 'closed');
+    assert.equal((await submit(closed.slug, answersOf())).body.error.details.code, 'CLOSED');
+  });
+});
+
+describe('GET /api/forms/:slug/options/:field', () => {
+  it('lists published entries of the source in the locale, searchable', async () => {
+    const category = strapi.documents('api::category.category');
+    const news = await category.create({ data: { name: 'News', slug: 'news' }, locale: 'en', status: 'published' });
+    await category.update({ documentId: news.documentId, locale: 'fr', data: { name: 'Actualités', slug: 'actualites' }, status: 'published' });
+    await category.create({ data: { name: 'Guides', slug: 'guides' }, locale: 'en', status: 'published' });
+    const form = await createForm();
+    const en = await publicRequest('GET', `/api/forms/${form.slug}/options/category?locale=en`);
+    assert.equal(en.status, 200, JSON.stringify(en.body));
+    assert.deepEqual(en.body.data.map((option: { label: string }) => option.label).sort(), ['Guides', 'News']);
+    const fr = await publicRequest('GET', `/api/forms/${form.slug}/options/category?locale=fr`);
+    assert.deepEqual(fr.body.data, [{ value: news.documentId, label: 'Actualités' }]);
+    const search = await publicRequest('GET', `/api/forms/${form.slug}/options/category?locale=en&q=gui`);
+    assert.deepEqual(search.body.data.map((option: { label: string }) => option.label), ['Guides']);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}/options/name`)).status, 404, 'not a collection field');
+
+    // The answer must be one of the options.
+    assert.equal((await submit(form.slug, answersOf({ category: news.documentId }))).status, 201);
+    const bad = await submit(form.slug, answersOf({ category: 'not-a-document' }));
+    assert.equal(bad.status, 400);
+    assert.deepEqual(bad.body.error.details.errors[0].path, ['category']);
+  });
+});
+
+describe('POST /api/forms/:slug/files', () => {
+  it('stores a sniffed file privately and the submission attaches it', async () => {
+    const res = await upload('job-application', 'cv', PDF, 'my cv.pdf');
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.data.type, 'application/pdf');
+    assert.equal(res.body.data.name, 'my cv.pdf');
+    assert.match(res.body.data.ref, /^[A-Za-z0-9_-]{32}$/);
+
+    const email = `jobs-${crypto.randomUUID().slice(0, 6)}@example.com`;
+    const answers = { name: { first: 'Grace', last: 'Hopper' }, email, phone: '+33612345678', position: 'editor', cv: [res.body.data.ref], motivation: 'I like it.', privacy: true };
+    const submitted = await submit('job-application', answers);
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+    const row = await strapi.db.query(FILE).findOne({ where: { ref: res.body.data.ref }, populate: ['submission'] });
+    assert.equal(row.submission.documentId, submitted.body.data.id);
+
+    // A reference works once.
+    const again = await submit('job-application', { ...answers, email: `x${email}` });
+    assert.equal(again.status, 400);
+    assert.deepEqual(again.body.error.details.errors[0].path, ['cv']);
+  });
+
+  it('refuses executables, SVG, the wrong type and unknown fields', async () => {
+    const exe = await upload('job-application', 'cv', Buffer.concat([Buffer.from('MZ'), Buffer.alloc(64)]), 'cv.pdf');
+    assert.equal(exe.status, 400);
+    assert.equal(exe.body.error.details.code, 'FILE_TYPE');
+    const svg = await upload('job-application', 'documents', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'a.png');
+    assert.equal(svg.status, 400);
+    const png = await upload('job-application', 'cv', PNG, 'cv.png');
+    assert.equal(png.status, 400, 'a PNG is not a CV type');
+    assert.equal((await upload('job-application', 'documents', PNG, 'photo.png')).status, 201);
+    const unknown = await upload('job-application', 'name', PDF, 'cv.pdf');
+    assert.equal(unknown.status, 400);
+  });
+
+  it('refuses files over the field limit (413), and bodies over the server limit before parsing', async () => {
+    const config = strapi.config.get('plugin::forms');
+    const previous = config.maxFileBytes;
+    try {
+      strapi.config.set('plugin::forms', { ...config, maxFileBytes: 1024 });
+      const big = await upload('job-application', 'documents', Buffer.concat([PDF, Buffer.alloc(2000, 32)]), 'big.pdf');
+      assert.equal(big.status, 413, JSON.stringify(big.body));
+      const huge = await upload('job-application', 'documents', Buffer.concat([PDF, Buffer.alloc(200_000, 32)]), 'huge.pdf');
+      assert.equal(huge.status, 413);
+      assert.equal(huge.body.error.name, 'PayloadTooLargeError');
+    } finally {
+      strapi.config.set('plugin::forms', { ...config, maxFileBytes: previous });
+    }
+  });
+
+  it('purges uploads no submission used after 24 hours', async () => {
+    const res = await upload('job-application', 'documents', PDF, 'orphan.pdf');
+    const row = await strapi.db.query(FILE).findOne({ where: { ref: res.body.data.ref } });
+    assert.equal(await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 23 * 3600_000), 0);
+    assert.ok((await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 25 * 3600_000)) >= 1);
+    assert.equal(await strapi.db.query(FILE).findOne({ where: { id: row.id } }), null);
+    await assert.rejects(strapi.plugin('forms').service('files').storage().get(row.storageKey).then((stream: NodeJS.ReadableStream) => new Promise((resolve, reject) => stream.on('error', reject).on('data', resolve))));
+  });
+});
+
+describe('POST /api/forms/:slug/start', () => {
+  it('counts started fills for the completion rate', async () => {
+    const form = await createForm();
+    for (let i = 0; i < 3; i += 1) assert.equal((await publicRequest('POST', `/api/forms/${form.slug}/start`, { body: {} })).status, 200);
+    await submit(form.slug, answersOf());
+    const stats = await admin('GET', `/forms/forms/${form.id}/stats?days=7`);
+    assert.equal(stats.status, 200);
+    assert.equal(stats.body.data.totals.starts, 3);
+    assert.equal(stats.body.data.totals.submissions, 1);
+    assert.equal(stats.body.data.totals.completionRate, 1 / 3);
+    assert.equal(stats.body.data.submissions.length, 7);
+    assert.equal(stats.body.data.submissions.at(-1).count, 1);
+  });
+});
+
+describe('POST /api/forms/:slug/submissions', () => {
+  it('validates with conditions: hidden answers dropped, required when shown, unknown fields refused', async () => {
+    const form = await createForm();
+    const missing = await submit(form.slug, { email: 'not-an-email', topic: 'other' });
+    assert.equal(missing.status, 400);
+    assert.equal(missing.body.error.details.code, 'VALIDATION');
+    const paths = missing.body.error.details.errors.map((error: { path: string[] }) => error.path.join('.')).sort();
+    assert.deepEqual(paths, ['email', 'name']);
+
+    const unknown = await submit(form.slug, answersOf({ admin: true }));
+    assert.equal(unknown.status, 400);
+
+    const hidden = await submit(form.slug, answersOf({ topic: 'sales', comment: 'should go' }));
+    assert.equal(hidden.status, 201, JSON.stringify(hidden.body));
+    const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: hidden.body.data.id } });
+    assert.equal(row.answers.comment, undefined, 'a hidden field is stripped');
+    assert.equal(row.status, 'new');
+    assert.equal(row.locale, 'en');
+    assert.match(row.ipHash, /^[0-9a-f]{64}$/);
+  });
+
+  it('recomputes calculated fields, pipes the success message and hashes passwords', async () => {
+    const answers = {
+      company: 'Acme',
+      name: { first: 'Linus', last: 'T' },
+      email: 'linus@example.com',
+      service: 'web',
+      pages: 10,
+      urgent: false,
+      extras: ['blog'],
+      estimate: 1, // ignored: recomputed
+    };
+    const res = await submit('quote-request', answers, { locale: 'fr', sourcePage: '/fr/forms/quote-request' });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.deepEqual(res.body.data.success, { type: 'message', message: 'Merci Linus, nous enverrons le devis détaillé à linus@example.com.' });
+    const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: res.body.data.id } });
+    assert.equal(row.answers.estimate, 10 * 350 + 600);
+    assert.equal(row.locale, 'fr');
+    assert.equal(row.sourcePage, '/fr/forms/quote-request');
+
+    const app2 = await createForm();
+    const withPin = await submit(app2.slug, answersOf({ pin: 'secret-1234' }));
+    const stored = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: withPin.body.data.id } });
+    assert.match(stored.answers.pin, /^scrypt\$/);
+  });
+
+  it('skip logic: a step skipped by the form needs no answers', async () => {
+    const res = await submit('quote-request', { company: 'Acme', name: { first: 'A', last: 'B' }, email: 'a@example.com', service: 'consulting', hours: 10, extras: ['shop'] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: res.body.data.id } });
+    assert.equal(row.answers.extras, undefined, 'the skipped step is dropped');
+    assert.equal(row.answers.estimate, 1200);
+  });
+
+  it('stores spam (honeypot, too fast) without notifying, answered like any other', async () => {
+    const form = await createForm({ notifications: { staff: [{ to: ['team@example.com'] }] } });
+    const honeypot = await submit(form.slug, answersOf(), { website: 'http://spam.test' });
+    const fast = await submit(form.slug, answersOf(), { elapsedMs: 100 });
+    assert.equal(honeypot.status, 201);
+    assert.equal(fast.status, 201);
+    const rows = await strapi.db.query(SUBMISSION).findMany({ where: { form: { id: form.id } } });
+    assert.deepEqual(rows.map((row: { status: string }) => row.status), ['spam', 'spam']);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(sent.length, 0);
+  });
+
+  it('limits submissions per IP and form (429 with Retry-After)', async () => {
+    const form = await createForm();
+    const ip = '203.0.113.9';
+    for (let i = 0; i < 3; i += 1) assert.equal((await submit(form.slug, answersOf(), {}, { ip })).status, 201);
+    const limited = await submit(form.slug, answersOf(), {}, { ip });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.body.error.details.code, 'RATE_LIMITED');
+    assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  });
+
+  it('refuses a second answer per email (409 DUPLICATE)', async () => {
+    const form = await createForm({ duplicates: 'email' });
+    assert.equal((await submit(form.slug, answersOf({ email: 'Twice@Example.com' }))).status, 201);
+    const again = await submit(form.slug, answersOf({ email: 'twice@example.com' }));
+    assert.equal(again.status, 409);
+    assert.equal(again.body.error.details.code, 'DUPLICATE');
+  });
+
+  it('one per user needs a session', async () => {
+    const form = await createForm({ duplicates: 'user' });
+    const anonymous = await submit(form.slug, answersOf());
+    assert.equal(anonymous.status, 401);
+  });
+
+  it('stops at capacity (409 FULL) and the form says full', async () => {
+    const form = await createForm({ maxSubmissions: 2 });
+    const results = await Promise.all([1, 2, 3].map(() => submit(form.slug, answersOf())));
+    assert.deepEqual(results.map((res) => res.status).sort(), [201, 201, 409]);
+    assert.equal(results.find((res) => res.status === 409)!.body.error.details.code, 'FULL');
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}`)).body.data.availability, 'full');
+    // Deleting one frees its place.
+    const [row] = await strapi.db.query(SUBMISSION).findMany({ where: { form: { id: form.id } }, limit: 1 });
+    assert.equal((await admin('DELETE', `/forms/submissions/${row.documentId}`)).status, 204);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}`)).body.data.availability, 'open');
+  });
+
+  it('refuses bodies over the limit before parsing', async () => {
+    const res = await publicRequest('POST', '/api/forms/quote-request/submissions', { body: { answers: { notes: 'x'.repeat(300 * 1024) } } });
+    assert.equal(res.status, 413);
+  });
+});
+
+describe('after submit', () => {
+  it('emails the staff (conditional routing) and the submitter in their language', async () => {
+    const form = await createForm({
+      notifications: {
+        staff: [{ to: ['sales@example.com'], when: condition('topic', 'equals', 'sales') }, { to: ['help@example.com'], when: condition('topic', 'equals', 'other') }],
+        confirmation: { enabled: true, subject: { en: 'Thanks {{name}}', fr: 'Merci {{name}}' }, body: { en: 'We got it.', fr: 'Bien reçu.' } },
+      },
+    });
+    const res = await submit(form.slug, answersOf({ name: 'Zoé', email: 'zoe@example.com' }), { locale: 'fr' });
+    assert.equal(res.status, 201);
+    const mails = await waitFor(async () => (sent.length >= 2 ? sent : null), 'two emails');
+    const staff = mails.find((mail) => mail.to === 'sales@example.com');
+    assert.ok(staff, JSON.stringify(mails.map((mail) => mail.to)));
+    assert.equal(staff.replyTo, 'zoe@example.com');
+    assert.ok(!mails.some((mail) => mail.to.includes('help@example.com')));
+    const confirmation = mails.find((mail) => mail.to === 'zoe@example.com')!;
+    assert.equal(confirmation.subject, 'Merci Zoé');
+    const row = await waitFor(async () => {
+      const found = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: res.body.data.id } });
+      return found?.notified ? found : null;
+    }, 'notified');
+    assert.deepEqual(row.notified, { staff: 'sent', confirmation: 'sent' });
+  });
+
+  it('posts HMAC-signed webhooks, retries failures with backoff and logs deliveries', async () => {
+    const form = await createForm({ webhooks: [{ url: hook.url, secret: 'a-very-long-webhook-secret' }] });
+    hook.status = 500;
+    const res = await submit(form.slug, answersOf());
+    const first = await waitFor(async () => {
+      const row = await strapi.db.query(DELIVERY).findOne({ where: { form: { id: form.id } } });
+      return row?.attempts === 1 ? row : null;
+    }, 'a failed attempt');
+    assert.equal(first.status, 'pending');
+    assert.equal(first.lastStatus, 500);
+    assert.ok(new Date(first.nextAt).getTime() > Date.now());
+
+    const [request] = hook.received;
+    const { verifyWebhook } = app.requireDist('src/plugins/forms/server/rules.js');
+    assert.ok(verifyWebhook('a-very-long-webhook-secret', request.body, String(request.headers['x-cms-signature'])), 'signature verifies');
+    const payload = JSON.parse(request.body);
+    assert.equal(payload.event, 'submission.created');
+    assert.equal(payload.submission.id, res.body.data.id);
+    assert.equal(request.headers['x-cms-delivery'], String(first.id));
+
+    hook.status = 204;
+    const log = await admin('GET', `/forms/forms/${form.id}/deliveries`);
+    assert.equal(log.status, 200);
+    assert.equal(log.body.data[0].status, 'pending');
+    assert.equal(log.body.data[0].payload, undefined, 'the log lists, the payload stays');
+    const retried = await admin('POST', `/forms/forms/${form.id}/deliveries/${first.id}/retry`);
+    assert.equal(retried.status, 200, JSON.stringify(retried.body));
+    assert.equal(retried.body.data.status, 'delivered');
+    assert.equal((await admin('POST', `/forms/forms/${form.id}/deliveries/${first.id}/retry`)).status, 404, 'delivered: nothing to retry');
+  });
+});
+
+describe('admin: forms', () => {
+  it('creates with validation errors as JSON pointers, validates without saving', async () => {
+    const bad = await admin('POST', '/forms/forms', { name: 'Bad', slug: 'bad-form', definition: { schema: { type: 'string' } } });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.body.error.details.errors.length > 0);
+    assert.equal(bad.body.error.details.errors[0].path[0], 'definition');
+    const slug = await admin('POST', '/forms/forms', { name: 'Bad', slug: 'Bad Slug', definition: smallDefinition() });
+    assert.equal(slug.status, 400);
+    const taken = await admin('POST', '/forms/forms', { name: 'Dup', slug: 'quote-request', definition: smallDefinition() });
+    assert.equal(taken.status, 400);
+
+    const report = await admin('POST', '/forms/forms/validate', { definition: { ...smallDefinition(), version: 99 } });
+    assert.equal(report.status, 200);
+    assert.equal(report.body.data.ok, false);
+    assert.ok(report.body.data.errors.every((issue: { pointer: string }) => issue.pointer.startsWith('/')));
+    assert.equal((await admin('POST', '/forms/forms/validate', { definition: smallDefinition() })).body.data.ok, true);
+  });
+
+  it('publishes immutable versions; submissions keep theirs', async () => {
+    const form = await createForm();
+    const first = await submit(form.slug, answersOf());
+    const definition = smallDefinition();
+    definition.schema.properties!.name = { ...(definition.schema.properties!.name as object), title: { en: 'Full name', fr: 'Nom complet' } } as never;
+    const saved = await admin('PUT', `/forms/forms/${form.id}`, { definition });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.data.hasChanges, true);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}`)).body.data.form.schema.properties.name.title, 'Name', 'the site keeps the published version');
+
+    const published = await admin('POST', `/forms/forms/${form.id}/publish`);
+    assert.equal(published.body.data.version, 2);
+    assert.equal(published.body.data.newVersion, true);
+    const unchanged = await admin('POST', `/forms/forms/${form.id}/publish`);
+    assert.equal(unchanged.body.data.version, 2);
+    assert.equal(unchanged.body.data.newVersion, false);
+    assert.equal((await publicRequest('GET', `/api/forms/${form.slug}`)).body.data.form.schema.properties.name.title, 'Full name');
+
+    const versions = await admin('GET', `/forms/forms/${form.id}/versions`);
+    assert.deepEqual(versions.body.data.map((row: { version: number }) => row.version), [2, 1]);
+    const v1 = await admin('GET', `/forms/forms/${form.id}/versions/1`);
+    assert.equal(v1.body.data.definition.schema.properties.name.title.en, 'Name');
+    assert.equal((await admin('GET', `/forms/forms/${form.id}/versions/9`)).status, 404);
+
+    const second = await submit(form.slug, answersOf());
+    const rows = await strapi.db.query(SUBMISSION).findMany({ where: { documentId: { $in: [first.body.data.id, second.body.data.id] } }, orderBy: { id: 'asc' } });
+    assert.deepEqual(rows.map((row: { version: number }) => row.version), [1, 2]);
+  });
+
+  it('lists, gets (secrets for managers), duplicates and deletes with everything attached', async () => {
+    const form = await createForm({ webhooks: [{ url: 'https://hooks.example.com/x' }] });
+    const list = await admin('GET', '/forms/forms');
+    assert.ok(list.body.data.some((row: { id: number }) => row.id === form.id));
+    const got = await admin('GET', `/forms/forms/${form.id}`);
+    assert.equal(got.body.data.webhooks[0].secret.length > 20, true);
+
+    const copy = await admin('POST', `/forms/forms/${form.id}/duplicate`);
+    assert.equal(copy.status, 201);
+    assert.equal(copy.body.data.slug, `${form.slug}-copy`);
+    assert.equal(copy.body.data.status, 'draft');
+    assert.notEqual(copy.body.data.webhooks[0].secret, got.body.data.webhooks[0].secret);
+
+    await submit(form.slug, answersOf());
+    const uploaded = await upload(form.slug, 'name', PDF, 'x.pdf');
+    assert.equal(uploaded.status, 400, 'no file field');
+    assert.equal((await admin('DELETE', `/forms/forms/${form.id}`)).status, 204);
+    assert.equal(await strapi.db.query(SUBMISSION).count({ where: { form: { id: form.id } } }), 0);
+    assert.equal((await admin('GET', `/forms/forms/${form.id}`)).status, 404);
+  });
+
+  it('refuses webhook URLs that are not https', async () => {
+    const res = await admin('POST', '/forms/forms', { name: 'Hook', slug: 'hook-form', definition: smallDefinition(), webhooks: [{ url: 'http://example.com/hook' }] });
+    assert.equal(res.status, 400);
+  });
+});
+
+describe('admin: submissions', () => {
+  let form: { id: number; slug: string };
+  const ids: string[] = [];
+
+  before(async () => {
+    form = await createForm();
+    for (const [index, extra] of [
+      { name: 'Alice', topic: 'sales' },
+      { name: 'Bob', topic: 'other', comment: '=HYPERLINK("http://evil")' },
+      { name: 'Chloé', topic: 'sales' },
+    ].entries()) {
+      const res = await submit(form.slug, answersOf(extra), { locale: index === 2 ? 'fr' : 'en' });
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      ids.push(res.body.data.id);
+    }
+    await submit(form.slug, answersOf({ name: 'Spammer' }), { website: 'x' });
+  });
+
+  it('lists with filters, search, sort and pagination in the database', async () => {
+    const all = await admin('GET', `/forms/forms/${form.id}/submissions`);
+    assert.equal(all.status, 200);
+    assert.equal(all.body.meta.pagination.total, 3, 'spam only when asked');
+    assert.equal(all.body.data[0].id, ids[2], 'newest first');
+    assert.ok(all.body.data[0].preview.length > 0);
+
+    const search = await admin('GET', `/forms/forms/${form.id}/submissions?q=chlo`);
+    assert.deepEqual(search.body.data.map((row: { id: string }) => row.id), [ids[2]]);
+    const fr = await admin('GET', `/forms/forms/${form.id}/submissions?locale=fr`);
+    assert.equal(fr.body.meta.pagination.total, 1);
+    const spam = await admin('GET', `/forms/forms/${form.id}/submissions?status=spam`);
+    assert.equal(spam.body.meta.pagination.total, 1);
+    const byAnswer = await admin('GET', `/forms/forms/${form.id}/submissions?answers[topic]=other`);
+    assert.deepEqual(byAnswer.body.data.map((row: { id: string }) => row.id), [ids[1]]);
+    const paged = await admin('GET', `/forms/forms/${form.id}/submissions?pageSize=2&page=2&sort=createdAt:asc`);
+    assert.deepEqual(paged.body.data.map((row: { id: string }) => row.id), [ids[2]]);
+    assert.equal(paged.body.meta.pagination.pageCount, 2);
+    assert.equal((await admin('GET', `/forms/forms/${form.id}/submissions?pageSize=1000`)).status, 400);
+  });
+
+  it('opens one (marked read, audited), updates status, notes and assignee', async () => {
+    const res = await admin('GET', `/forms/submissions/${ids[0]}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.status, 'read');
+    assert.equal(res.body.data.summary.find((row: { path: string }) => row.path === 'name').text, 'Alice');
+    const reads = await logged({ action: 'read', entryId: ids[0] });
+    assert.equal(reads.length, 1);
+
+    const me = await strapi.db.query('admin::user').findOne({ where: { email: 'admin@example.com' } });
+    const updated = await admin('PUT', `/forms/submissions/${ids[0]}`, { status: 'archived', note: 'Called back', assignee: me.id });
+    assert.equal(updated.status, 200, JSON.stringify(updated.body));
+    assert.equal(updated.body.data.status, 'archived');
+    assert.equal(updated.body.data.notes[0].text, 'Called back');
+    assert.equal(updated.body.data.assignee.id, me.id);
+    const mine = await admin('GET', `/forms/forms/${form.id}/submissions?assignee=me&status=archived`);
+    assert.equal(mine.body.meta.pagination.total, 1);
+    assert.equal((await admin('PUT', `/forms/submissions/${ids[0]}`, { status: 'paid' })).status, 400);
+  });
+
+  it('exports CSV and XLSX, formula-safe, and audits it', async () => {
+    const csv = await rawAdmin(`/forms/forms/${form.id}/submissions/export?format=csv`);
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get('content-type') ?? '', /text\/csv/);
+    assert.match(csv.headers.get('content-disposition') ?? '', new RegExp(`${form.slug}-\\d{4}-\\d{2}-\\d{2}\\.csv`));
+    const text = csv.bytes.toString('utf8');
+    assert.equal(text.split('\r\n').filter(Boolean).length, 4, 'header + 3 rows (no spam)');
+    assert.ok(text.includes(`"'=HYPERLINK(""http://evil"")"`), 'formula neutralized');
+    assert.ok(!text.includes('Spammer'));
+
+    const xlsx = await rawAdmin(`/forms/forms/${form.id}/submissions/export?format=xlsx&topic=x`);
+    assert.equal(xlsx.status, 200);
+    assert.equal(xlsx.bytes.subarray(0, 2).toString(), 'PK');
+    const exports = await logged({ action: 'export' });
+    assert.ok(exports.length >= 2);
+  });
+
+  it('bulk: status, assign, delete', async () => {
+    const read = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[1], ids[2]], action: 'status', status: 'read' });
+    assert.equal(read.status, 200);
+    assert.equal(read.body.data.count, 2);
+    const assign = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[1]], action: 'assign', assignee: null });
+    assert.equal(assign.body.data.count, 1);
+    const removed = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[2], 'not-an-id'], action: 'delete' });
+    assert.equal(removed.body.data.count, 1);
+    assert.equal((await admin('GET', `/forms/submissions/${ids[2]}`)).status, 404);
+  });
+});
+
+describe('admin: files', () => {
+  it('streams a file as an attachment to readers of the form, audited', async () => {
+    const up = await upload('job-application', 'documents', PNG, 'photo.png');
+    const answers = { name: { first: 'F', last: 'L' }, email: `files-${crypto.randomUUID().slice(0, 6)}@example.com`, phone: '+33612345678', position: 'editor', cv: [(await upload('job-application', 'cv', PDF, 'cv.pdf')).body.data.ref], documents: [up.body.data.ref], motivation: 'x', privacy: true };
+    const res = await submit('job-application', answers);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const detail = await admin('GET', `/forms/submissions/${res.body.data.id}`);
+    assert.equal(detail.body.data.files.length, 2);
+
+    const download = await rawAdmin(`/forms/files/${up.body.data.ref}`);
+    assert.equal(download.status, 200);
+    assert.deepEqual(download.bytes, PNG);
+    assert.equal(download.headers.get('content-type'), 'image/png');
+    assert.match(download.headers.get('content-disposition') ?? '', /^attachment; filename="photo.png"/);
+    assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await logged({ action: 'download', entryId: up.body.data.ref })).length, 1);
+    assert.equal((await rawAdmin('/forms/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')).status, 404);
+    // Never through the public API.
+    assert.ok([404, 405].includes((await publicRequest('GET', `/api/forms/job-application/files/${up.body.data.ref}`)).status));
+    // Readers of other forms do not see it.
+    const other = await adminWith('files-reader@example.com', ['plugin::forms.submissions.read']);
+    const job = await strapi.db.query(FORM).findOne({ where: { slug: 'job-application' } });
+    await strapi.db.query(FORM).update({ where: { id: job.id }, data: { allowedRoles: [999_999] } });
+    assert.equal((await rawAdmin(`/forms/files/${up.body.data.ref}`, other.token)).status, 404);
+    await strapi.db.query(FORM).update({ where: { id: job.id }, data: { allowedRoles: null } });
+    assert.equal((await rawAdmin(`/forms/files/${up.body.data.ref}`, other.token)).status, 200);
+  });
+});
+
+describe('permissions', () => {
+  it('each route needs its action; per-form roles hide forms, submissions and files', async () => {
+    const reader = await adminWith('reader@example.com', ['plugin::forms.submissions.read']);
+    const manager = await adminWith('manager@example.com', ['plugin::forms.forms.manage']);
+    const nobody = await adminWith('nobody@example.com', []);
+
+    const restricted = await createForm({ allowedRoles: [manager.roleId] });
+    const res = await submit(restricted.slug, answersOf());
+    const open = await createForm();
+    const openSubmission = await submit(open.slug, answersOf());
+
+    // No forms permission at all.
+    assert.equal((await admin('GET', '/forms/forms', undefined, nobody.token)).status, 403);
+    // Reader: lists only what their role may see, cannot manage, cannot export.
+    const list = await admin('GET', '/forms/forms', undefined, reader.token);
+    assert.equal(list.status, 200);
+    assert.ok(!list.body.data.some((row: { id: number }) => row.id === restricted.id));
+    assert.ok(list.body.data.some((row: { id: number }) => row.id === open.id));
+    assert.equal((await admin('GET', `/forms/forms/${restricted.id}`, undefined, reader.token)).status, 404);
+    assert.equal((await admin('GET', `/forms/submissions/${res.body.data.id}`, undefined, reader.token)).status, 404);
+    assert.equal((await admin('GET', `/forms/submissions/${openSubmission.body.data.id}`, undefined, reader.token)).status, 200);
+    assert.equal((await admin('POST', '/forms/forms', { name: 'x', slug: 'x-form', definition: smallDefinition() }, reader.token)).status, 403);
+    assert.equal((await admin('GET', `/forms/forms/${open.id}/submissions/export`, undefined, reader.token)).status, 403);
+    assert.equal((await admin('DELETE', `/forms/submissions/${openSubmission.body.data.id}`, undefined, reader.token)).status, 403);
+    assert.equal((await admin('PUT', `/forms/submissions/${openSubmission.body.data.id}`, { status: 'archived' }, reader.token)).status, 403);
+    assert.equal((await admin('POST', `/forms/forms/${open.id}/submissions/bulk`, { ids: [openSubmission.body.data.id], action: 'delete' }, reader.token)).status, 403);
+    // Manager of the restricted form: sees it, but reading submissions is another permission.
+    assert.equal((await admin('GET', `/forms/forms/${restricted.id}`, undefined, manager.token)).status, 200);
+    assert.equal((await admin('GET', `/forms/forms/${restricted.id}/submissions`, undefined, manager.token)).status, 403);
+    // A manager cannot give a form to roles, then lose it, without being super admin: the restriction holds for them too.
+    const hidden = await admin('PUT', `/forms/forms/${open.id}`, { allowedRoles: [reader.roleId] }, manager.token);
+    assert.equal(hidden.status, 200);
+    assert.equal((await admin('GET', `/forms/forms/${open.id}`, undefined, manager.token)).status, 404);
+    // Assignment only to people who can see the form.
+    const assign = await admin('PUT', `/forms/submissions/${openSubmission.body.data.id}`, { assignee: manager.id });
+    assert.equal(assign.status, 400);
+  });
+});
+
+describe('personal data and retention', () => {
+  it('is a source of the privacy export and erasure, files included', async () => {
+    const email = `gdpr-${crypto.randomUUID().slice(0, 6)}@example.com`;
+    const cv = (await upload('job-application', 'cv', PDF, 'cv.pdf')).body.data;
+    const res = await submit('job-application', { name: { first: 'G', last: 'D' }, email, phone: '+33612345678', position: 'editor', cv: [cv.ref], motivation: 'x', privacy: true });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const privacy = strapi.service('api::privacy.privacy');
+    const subject = await privacy.subjectFor({ email: email.toUpperCase() });
+    const exported = await privacy.exportFor(subject);
+    assert.equal(exported.data.formSubmissions.length, 1);
+    assert.equal(exported.data.formSubmissions[0].form.slug, 'job-application');
+    assert.deepEqual(exported.data.formSubmissions[0].files, [{ name: 'cv.pdf', type: 'application/pdf', size: PDF.length }]);
+    const erased = await privacy.eraseFor(subject);
+    assert.deepEqual(erased.formSubmissions, { deleted: 1 });
+    assert.equal(await strapi.db.query(SUBMISSION).findOne({ where: { documentId: res.body.data.id } }), null);
+    assert.equal(await strapi.db.query(FILE).findOne({ where: { ref: cv.ref } }), null);
+  });
+
+  it('deletes submissions past their form retention (0 keeps them)', async () => {
+    const keep = await createForm({ retentionDays: 0 });
+    const short = await createForm({ retentionDays: 30 });
+    await submit(keep.slug, answersOf());
+    await submit(short.slug, answersOf());
+    const maintenance = strapi.plugin('forms').service('maintenance');
+    assert.equal(await maintenance.purgeExpired(Date.now() + 10 * DAY), 0);
+    const removed = await maintenance.purgeExpired(Date.now() + 31 * DAY);
+    assert.ok(removed >= 1);
+    assert.equal(await strapi.db.query(SUBMISSION).count({ where: { form: { id: short.id } } }), 0);
+    assert.equal(await strapi.db.query(SUBMISSION).count({ where: { form: { id: keep.id } } }), 1);
+  });
+});
+
+describe('private types', () => {
+  it('are not in the Content API or GraphQL', async () => {
+    for (const url of ['/api/form-submissions', '/api/forms-submissions', '/api/form-files']) {
+      assert.ok([403, 404, 405].includes((await publicRequest('GET', url)).status), url);
+    }
+    const graphql = await publicRequest('POST', '/graphql', { body: { query: '{ __schema { queryType { fields { name } } } }' } });
+    if (graphql.status === 200) {
+      const names = graphql.body.data.__schema.queryType.fields.map((field: { name: string }) => field.name.toLowerCase());
+      assert.ok(!names.some((name: string) => name.startsWith('forms') || name.startsWith('formsubmission') || name.startsWith('formfile') || name === 'form'), names.join(','));
+    }
+  });
+});

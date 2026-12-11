@@ -217,7 +217,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
         await submissions().updateMany({ where: { id: { $in: ids } }, data: { status: input.status } });
         await getService('submissions').recount(form.id);
       } else {
-        await submissions().updateMany({ where: { id: { $in: ids } }, data: { assignee: input.assignee ?? null } });
+        // One by one: the query engine's updateMany does not set relations.
+        for (const id of ids) await submissions().update({ where: { id }, data: { assignee: input.assignee ?? null } });
       }
       return ids.length;
     },

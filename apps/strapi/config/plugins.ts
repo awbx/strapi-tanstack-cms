@@ -1,6 +1,6 @@
 import path from 'path';
 
-import { AUTH_FEATURES, SEARCH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
+import { AUTH_FEATURES, FORMS_FEATURES, SEARCH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
 
 import { authConfig } from '../src/auth';
 import { searchPluginConfig } from '../src/search/config';
@@ -94,6 +94,14 @@ export default ({ env }: { env: any }) => {
         retentionDays: env.int('AUDIT_LOG_RETENTION_DAYS', 180),
         enabled: !['1', 'true'].includes(env('SKIP_AUDIT', '')),
       },
+    },
+    // Form builder (README "Forms", packages/forms/SPEC.md): forms, versions,
+    // submissions, private files, notifications, webhooks. On unless
+    // FEATURES.forms is off (CMS_FEATURES_FORMS=0): the plugin is not loaded.
+    // Settings from the environment (FORMS_*, S3_BUCKET_FORM_FILES).
+    forms: {
+      enabled: FORMS_FEATURES.enabled,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'forms'),
     },
     // Site search (README "Search"): the official Meilisearch plugin indexes
     // published pages, articles and events (src/search). Off unless

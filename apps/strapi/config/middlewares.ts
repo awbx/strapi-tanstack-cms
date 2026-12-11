@@ -28,6 +28,8 @@ export default ({ env }) => {
     'strapi::query',
     // POST /api/contact: a 16 KB body at most, refused before it is parsed.
     'global::contact-body-limit',
+    // The form builder's public POSTs: JSON and file size limits (src/plugins/forms).
+    'global::forms-body-limit',
     'strapi::body',
     'strapi::session',
     'strapi::favicon',

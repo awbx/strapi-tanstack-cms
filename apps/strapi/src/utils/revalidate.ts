@@ -11,6 +11,9 @@
  *   it: the purge is the same (everything), and its reason lists them.
  * - The navigation plugin's menus and items: any write (it saves items with
  *   the query engine, so these are database lifecycles).
+ * - A published form of the form builder (src/plugins/forms): the plugin
+ *   emits `cms.revalidate` when it is published, closed, changed or
+ *   deleted, or fills up (its page and the pages embedding it change).
  *
  * The call is made once the write is committed (a page rendered before the
  * commit would put the old content back), and the document action waits for
@@ -47,12 +50,26 @@ export function revalidateConfigFromEnv(env: NodeJS.ProcessEnv = process.env): R
   };
 }
 
-/* Write-only inboxes: what visitors send, never shown on the site. */
+/*
+ * Write-only inboxes: what visitors send, never shown on the site. The form
+ * builder's types (plugin::forms.*) are not `api::` types, so never purged
+ * by a document action either: its submissions, files and versions are
+ * private, and a published form purges through the `cms.revalidate` event
+ * (startRevalidation).
+ */
 const NOT_PUBLIC = new Set([
   'api::contact-message.contact-message',
   'api::lead-form-submission.lead-form-submission',
   'api::newsletter-subscriber.newsletter-subscriber',
+  'plugin::forms.form-version',
+  'plugin::forms.form-submission',
+  'plugin::forms.form-file',
+  'plugin::forms.webhook-delivery',
+  'plugin::forms.form-start',
 ]);
+
+/** Event a plugin emits on Strapi's event hub to purge the client (`{ uid, action }`): the forms plugin, when a published form changes. */
+export const REVALIDATE_EVENT = 'cms.revalidate';
 const ALWAYS = new Set(['publish', 'unpublish', 'delete']);
 const LIVE_WRITES = new Set(['create', 'update', 'clone']);
 
@@ -231,5 +248,10 @@ export async function startRevalidation(strapi: any, revalidator: Revalidator) {
     };
   }
   strapi.db.lifecycles.subscribe({ models: NAVIGATION_MODELS, ...subscriber });
+  // Plugins whose public data is not a document (forms: their pages, and every page embedding them).
+  strapi.eventHub.on(REVALIDATE_EVENT, (reason: Partial<PurgeReason> | undefined) => {
+    if (!reason?.uid || NOT_PUBLIC.has(reason.uid)) return;
+    void afterCommit(strapi, () => revalidator.trigger({ uid: reason.uid!, action: String(reason.action ?? 'update') }));
+  });
   await revalidator.ready();
 }

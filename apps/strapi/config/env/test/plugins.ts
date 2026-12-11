@@ -71,6 +71,9 @@ export default () => ({
   // Site search only in its own tests (tests/search.test.ts, against a real
   // Meilisearch); the others, and `pnpm cms-types`, boot without it.
   meilisearch: { enabled: process.env.SEARCH_TESTS === '1' },
+  // The form builder, whatever its switch: its tests run and `pnpm cms-types`
+  // documents its public routes.
+  forms: { enabled: true },
   // workflow-example:begin
   // The example workflow, whatever its switch: its tests run, and `pnpm
   // cms-types` (which boots with NODE_ENV=test) always documents its routes.

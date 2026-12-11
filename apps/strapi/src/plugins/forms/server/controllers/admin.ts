@@ -16,6 +16,15 @@ import { availability, canSeeForm } from '../rules';
 import { adminLabel, adminUser, audit, can, getService, visibleForm, type Ctx } from '../utils';
 import { bulkSchema, parse, updateSchema } from '../services/inbox';
 
+/** 400 unless the admin user exists and may see the form (assignment only to people with access). */
+async function checkAssignee(id: number | null | undefined, form: { allowedRoles?: number[] | null }) {
+  if (!id) return;
+  const assignee = await strapi.db.query('admin::user').findOne({ where: { id }, populate: ['roles'] });
+  if (!assignee || !canSeeForm(assignee, form)) {
+    throw new errors.ValidationError('This person cannot see this form', { errors: [{ path: ['assignee'], message: 'Cannot see this form', name: 'ValidationError' }] });
+  }
+}
+
 async function visibleSubmission(ctx: Ctx) {
   const row = await getService('inbox').find(String(ctx.params.id));
   if (!row?.form || !canSeeForm(adminUser(ctx), row.form)) throw new errors.NotFoundError('Submission not found');
@@ -146,6 +155,7 @@ export default {
     const input = parse(bulkSchema, ctx.request.body);
     const needed = input.action === 'delete' ? ACTIONS.delete : ACTIONS.update;
     if (!can(ctx, needed)) throw new errors.ForbiddenError('You may not do this');
+    if (input.action === 'assign') await checkAssignee(input.assignee, form);
     const count = await getService('inbox').bulk(form, input);
     audit(input.action === 'delete' ? 'delete' : 'update', SUBMISSION_UID, form.id, `${count} submission(s): ${input.action}`);
     ctx.body = { data: { count } };
@@ -166,10 +176,7 @@ export default {
   async updateSubmission(ctx: Ctx) {
     const row = await visibleSubmission(ctx);
     const input = parse(updateSchema, ctx.request.body);
-    if (input.assignee) {
-      const assignee = await strapi.db.query('admin::user').findOne({ where: { id: input.assignee }, populate: ['roles'] });
-      if (!assignee || !canSeeForm(assignee, row.form)) throw new errors.ValidationError('This person cannot see this form', { errors: [{ path: ['assignee'], message: 'Cannot see this form', name: 'ValidationError' }] });
-    }
+    await checkAssignee(input.assignee, row.form);
     const changed = await getService('inbox').update(row, input, adminLabel(ctx.state.user));
     audit('update', SUBMISSION_UID, row.documentId, row.form.name, changed);
     ctx.body = { data: await getService('inbox').detail(await getService('inbox').find(row.documentId)) };

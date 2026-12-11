@@ -11,6 +11,7 @@
  *   no-store` (never in a shared or page cache).
  */
 import { errors } from '@strapi/utils';
+import type { z } from 'zod';
 import {
   formFileUploadSchema,
   formOptionsQuerySchema,
@@ -23,7 +24,7 @@ import { fileFields, listFields, resolveForm } from '@cms/forms';
 
 import { createAttemptLimiter, hashIp, validationErrors, type Limit } from '../../../../utils/contact';
 import { availability, tokenMatches, type FormRow } from '../rules';
-import { contactSettings, getService, refuse, settings, siteUser, withConflicts, type Ctx } from '../utils';
+import { contactSettings, getService, refuse, settings, siteUser, withRefusals, type Ctx } from '../utils';
 
 let limiter: ReturnType<typeof createAttemptLimiter> | undefined;
 let limiterConfig: Limit | undefined;
@@ -56,7 +57,7 @@ async function formFor(ctx: Ctx, token: string | undefined): Promise<{ form: For
   return { form, user };
 }
 
-function parse<T>(schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } } }, input: unknown): T {
+function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input ?? {});
   if (!parsed.success) throw new errors.ValidationError('Please check the form', { code: 'VALIDATION', errors: validationErrors(parsed.error.issues) });
   return parsed.data;
@@ -64,20 +65,20 @@ function parse<T>(schema: { safeParse: (input: unknown) => { success: true; data
 
 const open = (form: FormRow) => {
   const state = availability(form);
-  if (state !== 'open') throw refuse(403, state.toUpperCase(), 'This form does not take answers now');
+  if (state !== 'open') throw state === 'full' ? refuse(409, 'FULL', 'This form has reached its maximum number of submissions') : refuse(403, state.toUpperCase(), 'This form does not take answers now');
 };
 
 export default {
-  async find(ctx: Ctx) {
+  find: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const query = parse(formQuerySchema, ctx.query);
     const { form } = await formFor(ctx, query.token);
     const data = await getService('forms').publicForm(form, query.locale);
     if (!data) throw notFound();
     ctx.body = { data };
-  },
+  }),
 
-  async options(ctx: Ctx) {
+  options: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const query = parse(formOptionsQuerySchema, ctx.query);
     const { form } = await formFor(ctx, query.token);
@@ -87,9 +88,9 @@ export default {
     const source = field?.schema['x-cms']?.source;
     if (!field || !source) throw refuse(404, 'NOT_FOUND', 'No such field');
     ctx.body = { data: await getService('options').list(source, resolved.locale, query.q) };
-  },
+  }),
 
-  async upload(ctx: Ctx) {
+  upload: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const body = parse(formFileUploadSchema, { ...(ctx.request.body ?? {}), file: undefined });
     const { form } = await formFor(ctx, body.token);
@@ -112,17 +113,17 @@ export default {
     );
     ctx.status = 201;
     ctx.body = { data };
-  },
+  }),
 
-  async start(ctx: Ctx) {
+  start: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const body = parse(formStartRequestSchema, ctx.request.body);
     const { form } = await formFor(ctx, body.token);
     if (availability(form) === 'open') await getService('submissions').start(form);
     ctx.body = { data: { ok: true } };
-  },
+  }),
 
-  submit: withConflicts(async (ctx: Ctx) => {
+  submit: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
     const input = parse(formSubmissionRequestSchema, ctx.request.body);
     const { form, user } = await formFor(ctx, input.token);

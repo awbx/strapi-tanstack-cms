@@ -27,7 +27,7 @@ import { resolveForm, searchText, submissionError, validateSubmission, type Fiel
 import { FORM_UID, SUBMISSION_UID } from '../../shared/constants';
 import { hashIp, retryAfterSeconds, spamReason, verifyTurnstile } from '../../../../utils/contact';
 import { availability, submitterEmail, successAction, type FormRow } from '../rules';
-import { columnOf, contactSettings, getService, refuse, settings, type Strapi } from '../utils';
+import { columnOf, contactSettings, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
 
 export interface SubmitContext {
   ip?: string;
@@ -112,7 +112,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const definition = await getService('forms').published(form);
       if (!definition) throw refuse(404, 'NOT_FOUND', 'Form not found');
       const state = availability(form);
-      if (state !== 'open') throw refuse(403, state.toUpperCase(), 'This form does not take answers now');
+      if (state !== 'open') throw state === 'full' ? refuse(409, 'FULL', 'This form has reached its maximum number of submissions') : refuse(403, state.toUpperCase(), 'This form does not take answers now');
       const resolved = resolveForm(definition, input.locale);
 
       const result = validateSubmission(resolved, input.answers);
@@ -168,6 +168,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
         throw error;
       }
       await getService('files').attach(fileRows, created.id);
+      // The last place taken: the form's pages now say it is full.
+      if (!reason && form.maxSubmissions && (form.submissionCount ?? 0) + 1 >= form.maxSubmissions) purgeSite('full');
       strapi.log.info(`[forms] submission ${created.documentId} stored for form ${form.id}${reason ? ` as spam (${reason})` : ''}`);
 
       if (!reason) {

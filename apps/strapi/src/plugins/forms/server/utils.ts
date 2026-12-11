@@ -21,24 +21,29 @@ export const settings = (): FormsConfig => strapi.config.get(`plugin::${PLUGIN_I
 export const contactSettings = () =>
   strapi.config.get('contact') as { ipSalt: string; minFillMs: number; turnstileSecret?: string; publicUrl?: string };
 
-/** 409: Strapi's error classes stop at 400/401/403/404/413/429; `withConflicts` answers it. */
-export class Conflict extends Error {
-  constructor(message: string, readonly details: Record<string, unknown>) {
+/**
+ * A refusal Strapi would not pass on as is: 409 (its error classes stop at
+ * 400/401/403/404/413/429), and 401/403, which its route authorization
+ * turns into a bare "Unauthorized"/"Forbidden" without the details when
+ * thrown by a controller. `withRefusals` writes them in Strapi's error format.
+ */
+export class Refusal extends Error {
+  constructor(readonly status: 401 | 403 | 409, readonly errorName: string, message: string, readonly details: Record<string, unknown>) {
     super(message);
-    this.name = 'ConflictError';
+    this.name = errorName;
   }
 }
 
-/** Wraps a controller so a `Conflict` becomes a 409 in Strapi's error format. */
-export const withConflicts =
+/** Wraps a controller so a `Refusal` is answered with its status, code and details. */
+export const withRefusals =
   (handler: (ctx: Ctx) => Promise<void>) =>
   async (ctx: Ctx) => {
     try {
       await handler(ctx);
     } catch (error) {
-      if (!(error instanceof Conflict)) throw error;
-      ctx.status = 409;
-      ctx.body = { data: null, error: { status: 409, name: error.name, message: error.message, details: error.details } };
+      if (!(error instanceof Refusal)) throw error;
+      ctx.status = error.status;
+      ctx.body = { data: null, error: { status: error.status, name: error.errorName, message: error.message, details: error.details } };
     }
   };
 
@@ -47,13 +52,13 @@ export function refuse(status: 400 | 401 | 403 | 404 | 409 | 413 | 429, code: st
   const details = { code, ...extra };
   switch (status) {
     case 401:
-      return new errors.UnauthorizedError(message, details);
+      return new Refusal(401, 'UnauthorizedError', message, details);
     case 403:
-      return new errors.ForbiddenError(message, details);
+      return new Refusal(403, 'ForbiddenError', message, details);
     case 404:
       return new errors.NotFoundError(message, details);
     case 409:
-      return new Conflict(message, details);
+      return new Refusal(409, 'ConflictError', message, details);
     case 413:
       return new errors.PayloadTooLargeError(message, details);
     case 429:
@@ -114,7 +119,7 @@ export function purgeSite(action: string) {
 /** The column of an attribute in its table, from Strapi's metadata. */
 export function columnOf(uid: string, attribute: string): { table: string; column: string } {
   const meta = strapi.db.metadata.get(uid);
-  return { table: meta.tableName, column: meta.attributes[attribute]?.columnName ?? attribute };
+  return { table: meta.tableName, column: (meta.attributes[attribute] as { columnName?: string } | undefined)?.columnName ?? attribute };
 }
 
 /** Today in UTC, YYYY-MM-DD. */

@@ -289,7 +289,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const resolved: ResolvedForm = resolveForm(definition, locale);
       const config = settings();
       const contact = strapi.config.get('contact') as { minFillMs: number; turnstileSecret?: string };
-      const text = (value: Translatable | null | undefined, fallback = '') => translate(value ?? fallback, resolved.locale, resolved.defaultLocale);
+      const text = (value: Translatable | null | undefined, fallback: Translatable = '') => translate(value ?? fallback, resolved.locale, resolved.defaultLocale);
       const success = getService('submissions').successFor(form, resolved);
       return {
         documentId: form.documentId,
