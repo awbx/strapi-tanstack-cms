@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,24 +14,29 @@ import { TtlLru } from '@/lib/cache/lru'
  * - in memory (64 MB) when the directory cannot be written (read-only file
  *   system).
  *
- * A variant never changes (its key holds the file's version), so nothing is
+ * A key is a file at one width and format (not its version: a forged version
+ * must not make a new entry). `storedAt` tells the handler whether the bytes
+ * predate a replacement of the file (transform.server.ts), so nothing is
  * purged on publish.
  */
 export interface VariantCache {
   get(key: string): Promise<Uint8Array | undefined>
   has(key: string): Promise<boolean>
-  set(key: string, value: Uint8Array): Promise<void>
+  /** When the variant was made (ms since the epoch), undefined when not cached. */
+  storedAt(key: string): Promise<number | undefined>
+  set(key: string, value: Uint8Array, time?: number): Promise<void>
 }
 
 const KEY = /^[a-f0-9]{32}$/
 
 export function memoryVariantCache(maxBytes = 64 * 1024 * 1024): VariantCache {
-  const lru = new TtlLru<Uint8Array>({ maxEntries: 10_000, maxBytes, ttlMs: 7 * 24 * 60 * 60 * 1000 })
+  const lru = new TtlLru<{ bytes: Uint8Array; time: number }>({ maxEntries: 10_000, maxBytes, ttlMs: 7 * 24 * 60 * 60 * 1000 })
   return {
-    get: async (key) => lru.get(key),
+    get: async (key) => lru.get(key)?.bytes,
     has: async (key) => lru.get(key) !== undefined,
-    set: async (key, value) => {
-      lru.set(key, value, value.byteLength)
+    storedAt: async (key) => lru.get(key)?.time,
+    set: async (key, value, time = Date.now()) => {
+      lru.set(key, { bytes: value, time }, value.byteLength)
     },
   }
 }
@@ -47,8 +52,8 @@ export async function diskVariantCache(dir: string, maxBytes: number): Promise<V
     return null
   }
 
-  // Name -> size, least recently used first (Map order), loaded once.
-  const index = new Map<string, number>()
+  // Name -> size and time made, least recently used first (Map order), loaded once.
+  const index = new Map<string, { size: number; time: number }>()
   let total = 0
   const entries = await readdir(dir).catch(() => [] as string[])
   const known: { name: string; size: number; time: number }[] = []
@@ -58,20 +63,20 @@ export async function diskVariantCache(dir: string, maxBytes: number): Promise<V
     if (info?.isFile()) known.push({ name, size: info.size, time: info.mtimeMs })
   }
   for (const entry of known.sort((a, b) => a.time - b.time)) {
-    index.set(entry.name, entry.size)
+    index.set(entry.name, { size: entry.size, time: entry.time })
     total += entry.size
   }
 
   const touch = (key: string) => {
-    const size = index.get(key)
-    if (size === undefined) return
+    const entry = index.get(key)
+    if (entry === undefined) return
     index.delete(key)
-    index.set(key, size)
+    index.set(key, entry)
   }
 
   async function evict() {
     while (total > maxBytes && index.size > 0) {
-      const [oldest, size] = index.entries().next().value as [string, number]
+      const [oldest, { size }] = index.entries().next().value as [string, { size: number }]
       index.delete(oldest)
       total -= size
       await unlink(join(dir, oldest)).catch(() => undefined)
@@ -86,7 +91,7 @@ export async function diskVariantCache(dir: string, maxBytes: number): Promise<V
         touch(key)
         return new Uint8Array(bytes)
       } catch {
-        total -= index.get(key) ?? 0
+        total -= index.get(key)?.size ?? 0
         index.delete(key)
         return undefined
       }
@@ -94,7 +99,10 @@ export async function diskVariantCache(dir: string, maxBytes: number): Promise<V
     async has(key) {
       return KEY.test(key) && index.has(key)
     },
-    async set(key, value) {
+    async storedAt(key) {
+      return KEY.test(key) ? index.get(key)?.time : undefined
+    },
+    async set(key, value, time = Date.now()) {
       if (!KEY.test(key) || value.byteLength > maxBytes) return
       // Written aside, then renamed: a reader never sees half a file.
       const temporary = join(dir, `${key}.${process.pid}.tmp`)
@@ -105,9 +113,12 @@ export async function diskVariantCache(dir: string, maxBytes: number): Promise<V
         await unlink(temporary).catch(() => undefined)
         return
       }
-      total += value.byteLength - (index.get(key) ?? 0)
+      // The file's mtime is when it was made after a restart: keep it in step.
+      const seconds = time / 1000
+      await utimes(join(dir, key), seconds, seconds).catch(() => undefined)
+      total += value.byteLength - (index.get(key)?.size ?? 0)
       index.delete(key)
-      index.set(key, value.byteLength)
+      index.set(key, { size: value.byteLength, time })
       await evict()
     },
   }

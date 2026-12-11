@@ -6,6 +6,7 @@ import { MagicLinkLanding } from '@/components/auth/magic-link-landing'
 import { requireFeature } from '@/lib/auth/features'
 import { nextUrlSchema } from '@/lib/session/next-url'
 import { translatorOf } from '@/lib/i18n/translate'
+import { useOneTimeParam } from '@/lib/security/scrub-url'
 
 /*
  * The page a magic link opens (`?token=…&callbackURL=…[&email=…]`, built by
@@ -25,6 +26,7 @@ export const Route = createFileRoute('/auth/magic-link')({
 })
 
 function MagicLinkPage() {
-  const { token, callbackURL, email } = Route.useSearch()
-  return <MagicLinkLanding token={token} callbackURL={callbackURL} email={email} />
+  const search = Route.useSearch()
+  const token = useOneTimeParam('token', search.token)
+  return <MagicLinkLanding token={token} callbackURL={search.callbackURL} email={search.email} />
 }

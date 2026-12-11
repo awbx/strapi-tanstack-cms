@@ -30,6 +30,17 @@ describe('diskVariantCache', () => {
     expect(await again.has(key(1))).toBe(true)
   })
 
+  it('remembers when each variant was made, also after a restart', async () => {
+    const dir = await tempDir()
+    const cache = (await diskVariantCache(dir, 1024))!
+    const made = Date.parse('2026-12-01T10:00:00Z')
+    await cache.set(key(1), bytes(10), made)
+    expect(await cache.storedAt(key(1))).toBe(made)
+    expect(await cache.storedAt(key(2))).toBeUndefined()
+    const again = (await diskVariantCache(dir, 1024))!
+    expect(await again.storedAt(key(1))).toBe(made)
+  })
+
   it('drops the least recently used files past its size', async () => {
     const dir = await tempDir()
     const cache = (await diskVariantCache(dir, 250))!

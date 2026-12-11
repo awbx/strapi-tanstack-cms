@@ -16,8 +16,12 @@ allowBuilds:
   # the Strapi integration tests and `pnpm cms-types` boot Strapi on throwaway SQLite.
   better-sqlite3: true
 
-minimumReleaseAgeExclude:
-  - strapi-plugin-oidc-sso@0.1.1
+# A version must be public for a day (minutes) before pnpm installs it: a
+# hijacked release is usually caught and unpublished within hours. Set here,
+# not left to pnpm's default, so every pnpm version and CI resolves alike.
+# Exclude a package (`minimumReleaseAgeExclude`) only for an urgent security
+# fix, and drop the entry once the version is older than this.
+minimumReleaseAge: 1440
 
 # Security fixes for transitive dependencies whose parents have not picked up
 # the patched release yet (pnpm audit). Each entry only rewrites versions below
@@ -26,9 +30,9 @@ minimumReleaseAgeExclude:
 # handlebars, hono, qs, sharp, undici, vite, ... no longer need one).
 overrides:
   # @strapi/data-transfer: tar 7.5.24 fixes GHSA-ph3c-p786-j4rp; the other tar
-  # advisories are fixed only in tar 8 (see auditConfig below).
+  # advisories are fixed only in tar 8 (see audit.ignore below).
   'tar@>=7 <7.5.24': ^7.5.24
-  # @strapi/cloud-cli (GHSA-3924-r96c-gp9w).
+  # @strapi/cloud-cli, a dependency of @strapi/strapi (GHSA-3924-r96c-gp9w).
   'minimatch@>=11 <11.0.10': ^11.0.10
   # Majors, checked against how the parent uses them:
   # uuid 11 keeps the CommonJS v1/v4 API the navigation plugin and Apollo use.
@@ -77,10 +81,10 @@ packageExtensions:
 
 audit:
   ignore:
-    # Advisories `pnpm audit` cannot clear yet, reviewed 2026-12-10 (Strapi 5.66.0).
+    # Advisories `pnpm audit` cannot clear yet, reviewed 2026-12-11 (Strapi 5.66.0).
     # Remove each entry once the parent ships the fixed release.
     #
-    # tar 7.5.24 (@strapi/data-transfer, @strapi/cloud-cli). Fixed only in
+    # tar 7.5.24 (@strapi/data-transfer, @strapi/cloud-cli via @strapi/strapi). Fixed only in
     # tar 8, a new streaming API (no Node.js stream Parser with 'entry' events,
     # no callbacks) that @strapi/data-transfer cannot use. data-transfer only
     # parses (tar.Parser, nothing written to disk) the archives an operator
@@ -111,15 +115,23 @@ audit:
     - GHSA-xm6h-2993-3ch9
     # react-router 6.30.6: fixed only in 7.18. Strapi 5's admin requires
     # react-router-dom ^6 (peer), and runs it in the admin's browser tab, on
-    # the admin's own URLs. The client only gets it as nuqs's optional peer
-    # (resolved from the workspace) and never loads it: it uses nuqs's
-    # TanStack Router adapter.
+    # the admin's own URLs. Not reviewed away: the open-redirect advisories
+    # apply to the admin's navigation (a crafted admin link could send a
+    # signed-in editor to another site); there is no fixed 6.x and the admin
+    # cannot move to 7. Revisit with each Strapi release. The client only
+    # gets it as nuqs's optional peer (resolved from the workspace) and never
+    # loads it: it uses nuqs's TanStack Router adapter.
     - GHSA-x8j4-g9rr-8j87
     - GHSA-wrjc-x8rr-h8h6
     - GHSA-337j-9hxr-rhxg
     - GHSA-7m2v-44vx-v55w
-    # zod 3.25.76 (koa-session 7.0.2 and koa-body 6.0.1, Strapi core). No zod 3
-    # release has the fix, and koa-session's schemas (z.function().args())
-    # do not exist in zod 4. Both validate only the middleware options Strapi
-    # passes at startup, never request data.
+    # zod 3.25.76 (koa-session 7.0.2 and koa-body 6.0.1, Strapi core; and
+    # strapi-plugin-oidc-sso 0.1.1). No zod 3 release has the fix, and
+    # koa-session's schemas (z.function().args()) do not exist in zod 4.
+    # koa-session and koa-body validate only the middleware options Strapi
+    # passes at startup, never request data. The OIDC plugin validates the
+    # user mapped from the identity provider's claims (its `groups` array is
+    # the unbounded array the advisory is about): data from the configured
+    # IdP's signed token, not from visitors. Revisit when the plugin moves
+    # to zod 4.
     - GHSA-mrhx-c7xc-m3w5

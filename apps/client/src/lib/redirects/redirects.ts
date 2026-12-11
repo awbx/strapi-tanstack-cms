@@ -69,10 +69,23 @@ export function redirectResponse(status: 301 | 302, location: string): Response 
   })
 }
 
-/** The rendered "gone" page as a 410 that search engines drop. */
-export function goneResponse(page: Response): Response {
+/** The request carries one of the site's cookies (`cms_*`: the session, preview...). */
+const hasAppCookie = (request: Request | undefined) =>
+  !!request?.headers
+    .get('cookie')
+    ?.split(';')
+    .some((part) => part.trim().startsWith('cms_'))
+
+/**
+ * The rendered "gone" page as a 410 that search engines drop. Rendered for a
+ * signed-in visitor (a `cms_*` cookie) or setting a cookie, it is personal:
+ * `private, no-store`, never kept by a shared cache.
+ */
+export function goneResponse(page: Response, request?: Request): Response {
   const headers = new Headers(page.headers)
   headers.set('x-robots-tag', 'noindex')
-  headers.set('cache-control', 'no-cache')
+  const personal = hasAppCookie(request) || page.headers.has('set-cookie')
+  headers.set('cache-control', personal ? 'private, no-store' : 'no-cache')
+  if (personal) headers.append('vary', 'Cookie')
   return new Response(page.body, { status: 410, statusText: 'Gone', headers })
 }

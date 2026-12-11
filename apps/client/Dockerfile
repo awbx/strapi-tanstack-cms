@@ -22,17 +22,22 @@ RUN pnpm dlx turbo@2.10.12 prune client --docker
 # Install deps and build the client
 FROM base AS builder
 WORKDIR /app
+# The pnpm store cache's scope (supply-chain audit 1): a CI building
+# production images passes its own (e.g. PNPM_CACHE_SCOPE=production), so
+# a pull request's build on a shared BuildKit cannot plant packages in the
+# store a production build reads.
+ARG PNPM_CACHE_SCOPE=local
 
 # Install dependencies (layer cached on the lockfile, pnpm store cached across builds)
 COPY --from=pruner /app/out/json/ .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
     pnpm install --frozen-lockfile
 
 # The bundle inlines the client's runtime dependencies, where image scanners
 # cannot see them: pnpm's SBOM of them goes into the image instead, and CI's
 # Syft merges it into the image's SBOM. Cached with the install, on the
 # lockfile; the store has the packages' licenses.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
     mkdir -p /sbom \
   && pnpm --filter client sbom --sbom-format cyclonedx --sbom-type application \
        --prod --out /sbom/client.cdx.json
@@ -93,7 +98,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs client
 
-COPY --from=builder --chown=client:nodejs /app/apps/client/.output ./.output
+# Owned by root, read-only for the runtime user (supply-chain audit 4): it
+# writes only to /tmp (the image variants' cache, IMAGE_CACHE_DIR).
+COPY --from=builder /app/apps/client/.output ./.output
 # Never loaded: the SBOM of the packages the bundle inlines.
 COPY --from=builder /sbom ./.sbom
 
