@@ -387,6 +387,16 @@ describe('OAuth relay: what it passes on', () => {
     expect(siteCookies(response).get('cms_oauth_sess_sig')).toBe('g1')
   })
 
+  it("forwards the visitor's IP (the gateway's X-Forwarded-For entry, alone) so Strapi limits per visitor", async () => {
+    const { relay, fetchMock } = relayWith(() => strapiAnswer(`${IDP}/authorize?state=s`))
+    await relay.start(new Request(`${SITE}/auth/social/mock`, { headers: { 'x-forwarded-for': '198.51.100.7, 203.0.113.9' } }), 'mock')
+    await relay.callback(
+      new Request(`${RELAY}?code=c&state=s`, { headers: { 'x-forwarded-for': '203.0.113.9', cookie: 'cms_oauth_sess=s1; cms_oauth_sess_sig=g1' } }),
+      'mock',
+    )
+    expect(fetchMock.mock.calls.map(([, init]) => new Headers(init!.headers).get('x-forwarded-for'))).toEqual(['203.0.113.9', '203.0.113.9'])
+  })
+
   it('sends the browser back with an error when Strapi is down or answers without a redirect', async () => {
     for (const answer of [() => Promise.reject(new Error('down')), () => Response.json({ error: 'disabled' }, { status: 400 })]) {
       const { relay } = relayWith(answer)
