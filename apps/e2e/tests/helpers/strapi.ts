@@ -184,3 +184,26 @@ export async function setSharedSectionTitle(name: string, locale: string, title:
   if (published.status !== 200) throw new Error(`shared section publish failed: ${published.status} ${JSON.stringify(published.body)}`)
   return previous
 }
+
+const ENTRY_META = new Set(['id', 'documentId', 'createdAt', 'updatedAt', 'publishedAt', 'createdBy', 'updatedBy', 'locale', 'localizations'])
+
+/**
+ * Saves an entry in the admin panel's edit view, as an editor would: reads it
+ * and PUTs it back whole with `changes` (Content Manager admin API). Returns
+ * the saved entry; throws with Strapi's answer otherwise.
+ */
+export async function saveInAdmin(uid: string, filters: Record<string, string>, changes: Record<string, unknown>) {
+  const token = await admin()
+  const base = `/content-manager/collection-types/${uid}`
+  const query = Object.entries(filters)
+    .map(([field, value], i) => `filters[$and][${i}][${field}][$eq]=${encodeURIComponent(value)}`)
+    .join('&')
+  const found = await call<{ results?: Array<Record<string, unknown> & { documentId: string }> }>('GET', `${base}?${query}`, { token })
+  const entry = found.body?.results?.[0]
+  if (!entry) throw new Error(`no ${uid} entry for ${JSON.stringify(filters)}: ${found.status} ${JSON.stringify(found.body)}`)
+  // The entry's own fields (relations come back as counts in a list: left out).
+  const fields = Object.fromEntries(Object.entries(entry).filter(([key, value]) => !ENTRY_META.has(key) && (value === null || typeof value !== 'object')))
+  const saved = await call<{ data?: Record<string, unknown> }>('PUT', `${base}/${entry.documentId}`, { token, body: { ...fields, ...changes } })
+  if (saved.status !== 200) throw new Error(`${uid} save failed: ${saved.status} ${JSON.stringify(saved.body)}`)
+  return saved.body.data!
+}

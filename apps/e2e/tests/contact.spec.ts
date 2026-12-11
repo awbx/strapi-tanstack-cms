@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { unique, uniqueEmail } from './helpers/data'
 import { mailTo } from './helpers/mailpit'
+import { saveInAdmin } from './helpers/strapi'
 
 /*
  * The seeded contact page (apps/strapi/data/en.json) has a contact-form
@@ -39,4 +40,8 @@ test('the contact form validates, sends, and the team gets the message', async (
   const mail = await mailTo(TEAM, subject)
   expect(mail.Text).toContain(message)
   expect(mail.ReplyTo.map((entry) => entry.Address)).toEqual([email])
+
+  // The team marks it answered in the admin (`status` is reserved in Strapi 5: the attribute is `inboxStatus`).
+  const saved = await saveInAdmin('api::contact-message.contact-message', { subject }, { inboxStatus: 'answered' })
+  expect(saved.inboxStatus).toBe('answered')
 })
