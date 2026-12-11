@@ -32,6 +32,27 @@ const localeSchema = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/, { erro
 /** The secret of an unlisted form's link (`?token=`). */
 const tokenSchema = z.string().max(100);
 
+// ─── GET /api/forms ──────────────────────────────────────────────────────────
+
+/**
+ * Public forms (published, `access: public`): what the site's sitemap lists,
+ * one URL per locale of each form. Unlisted and signed-in forms are never
+ * listed.
+ */
+export const publicFormListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      documentId: z.string(),
+      slug: z.string(),
+      /** The locales the published version is written in. */
+      locales: z.array(z.string()),
+      /** When the published version last changed. */
+      updatedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type PublicFormList = z.infer<typeof publicFormListResponseSchema>['data'];
+
 // ─── GET /api/forms/:slug ─────────────────────────────────────────────────────
 
 export const formQuerySchema = z.object({

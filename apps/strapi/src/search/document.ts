@@ -36,6 +36,8 @@ const SECTIONS = {
   'sections.articles-section': ALL,
   'sections.events-section': ALL,
   'sections.contact-form': ALL,
+  // A form block: its title only (`intro` is not a text key; the form's own texts are not the page's).
+  'sections.form': ALL,
 };
 
 /** What each type's entries are read with: the text, the category and an image. */

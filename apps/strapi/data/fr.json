@@ -405,6 +405,12 @@
           "content": "# À propos d'Acme\n\nAcme conçoit des logiciels pensés pour les équipes. Nous avons commencé en 2019 avec une idée simple : les outils du quotidien doivent aider à se concentrer, pas réclamer sans cesse notre attention.\n\nAujourd'hui, plus de 2 000 équipes, des studios de cinq personnes aux entreprises de cinq cents, utilisent Acme pour planifier leur travail, publier leurs pages et avancer ensemble.\n\n## Ce que nous défendons\n\n* **Le calme plutôt que l'agitation.** Moins de notifications, des priorités plus claires.\n* **L'écrit d'abord.** Une décision écrite se partage et se relit plus facilement.\n* **Accessible par défaut.** Si quelqu'un ne peut pas l'utiliser, ce n'est pas terminé.\n\n## Qui sommes-nous\n\nNous sommes 48 personnes entre Lisbonne, Paris et Lviv, en télétravail, et nous nous retrouvons chaque trimestre.\n\nEnvie de nous rejoindre ? Nos offres sont publiées dans nos [articles](/articles), et vous pouvez toujours [nous écrire](/contact)."
         },
         {
+          "__component": "sections.form",
+          "formSlug": "event-registration",
+          "title": "Venez à notre journée portes ouvertes",
+          "intro": "Rencontrez l’équipe, découvrez nos projets et posez vos questions. Réservez votre place ci-dessous."
+        },
+        {
           "__component": "sections.bottom-actions",
           "title": "Venez nous rencontrer",
           "buttons": [

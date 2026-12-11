@@ -321,6 +321,23 @@ export default ({ strapi }: { strapi: Strapi }) => {
       };
     },
 
+    /** Published public forms with the locales of their version (the site's sitemap). */
+    async publicList() {
+      const rows: FormRow[] = await forms().findMany({
+        where: { formStatus: 'published', access: 'public', version: { $gt: 0 } },
+        orderBy: { slug: 'asc' },
+        limit: 1000,
+      });
+      const out: Array<{ documentId: string; slug: string; locales: string[]; updatedAt: string | null }> = [];
+      for (const form of rows) {
+        const definition = await service.published(form);
+        if (!definition) continue;
+        const changed = form.lastPublishedAt ?? (form as { updatedAt?: string | Date | null }).updatedAt;
+        out.push({ documentId: form.documentId, slug: form.slug, locales: [...definition.locales], updatedAt: changed ? new Date(changed).toISOString() : null });
+      }
+      return out;
+    },
+
     /** The locale a definition resolves `requested` to. */
     localeOf: (definition: FormDefinition, requested?: string) => pickLocale(definition, requested),
 

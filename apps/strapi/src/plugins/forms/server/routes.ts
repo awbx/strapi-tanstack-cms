@@ -21,6 +21,7 @@ import {
   formStartResponseSchema,
   formSubmissionRequestSchema,
   formSubmissionResponseSchema,
+  publicFormListResponseSchema,
   publicFormResponseSchema,
 } from '@cms/strapi-schemas/forms';
 import { z } from 'zod';
@@ -32,6 +33,13 @@ const bySlug = { slug: formSlugSchema };
 const open = { auth: false, policies: [], middlewares: [] };
 
 export const contentApiRoutes = [
+  {
+    method: 'GET',
+    path: '/',
+    handler: 'public.list',
+    config: open,
+    response: publicFormListResponseSchema,
+  },
   {
     method: 'GET',
     path: '/:slug',

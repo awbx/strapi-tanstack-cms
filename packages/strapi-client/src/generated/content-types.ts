@@ -393,7 +393,7 @@ export interface ContentTypes {
     };
     relations: {
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: true };
-      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup' | 'sections.shared-section'; many: true; required: false };
+      contentSections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup' | 'sections.shared-section' | 'sections.form'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::page.page'; many: true; required: false };
     };
   };
@@ -834,6 +834,22 @@ export interface ContentTypes {
       features: { type: 'component'; target: 'elements.feature-row'; many: true; required: false };
     };
   };
+  'sections.form': {
+    kind: 'component';
+    fields: {
+      id: number;
+      formSlug: string;
+      title: string | null;
+      intro: string | null;
+    };
+    filters: {
+      id: 'number';
+      formSlug: 'string';
+      title: 'string';
+      intro: 'string';
+    };
+    relations: {};
+  };
   'sections.hero': {
     kind: 'component';
     fields: {
@@ -1046,4 +1062,4 @@ export interface ContentTypePaths {
 }
 
 export type ContentTypeUID = 'api::article.article' | 'api::author.author' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page' | 'api::redirect.redirect' | 'api::shared-section.shared-section' | 'api::tag.tag';
-export type ComponentUID = 'elements.consent-category' | 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.newsletter-signup' | 'sections.pricing' | 'sections.rich-text' | 'sections.shared-section' | 'sections.testimonials-group';
+export type ComponentUID = 'elements.consent-category' | 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.form' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.newsletter-signup' | 'sections.pricing' | 'sections.rich-text' | 'sections.shared-section' | 'sections.testimonials-group';

@@ -184,6 +184,14 @@ export const sectionsFeatureRowsGroupSchema = z.object({
 });
 export type SectionsFeatureRowsGroupInput = z.input<typeof sectionsFeatureRowsGroupSchema>;
 
+/** `sections.form` */
+export const sectionsFormSchema = z.object({
+  formSlug: z.string().min(1).max(100).regex(new RegExp("^[a-z0-9]+(?:-[a-z0-9]+)*$")),
+  title: z.string().optional(),
+  intro: z.string().optional(),
+});
+export type SectionsFormInput = z.input<typeof sectionsFormSchema>;
+
 /** `sections.hero` */
 export const sectionsHeroSchema = z.object({
   title: z.string().optional(),
@@ -411,6 +419,7 @@ export const pageSchema = z.object({
       sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
       sectionsNewsletterSignupSchema.extend({ __component: z.literal("sections.newsletter-signup") }),
       sectionsSharedSectionSchema.extend({ __component: z.literal("sections.shared-section") }),
+      sectionsFormSchema.extend({ __component: z.literal("sections.form") }),
     ])).optional(),
   slug: z.string().regex(new RegExp("^$|^[a-zA-Z/-]+$")).optional(),
 });

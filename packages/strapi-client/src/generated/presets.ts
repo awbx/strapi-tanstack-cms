@@ -178,6 +178,9 @@ export const pagePopulate = {
           },
         },
       },
+      'sections.form': {
+        populate: '*',
+      },
       'sections.hero': {
         populate: {
           picture: {

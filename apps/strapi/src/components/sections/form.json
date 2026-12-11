@@ -1,0 +1,23 @@
+{
+  "collectionName": "components_sections_forms",
+  "info": {
+    "displayName": "Form",
+    "icon": "layout",
+    "description": "A form of the form builder (Forms in the menu), by its slug; answers land in its submissions"
+  },
+  "options": {},
+  "attributes": {
+    "formSlug": {
+      "type": "string",
+      "required": true,
+      "maxLength": 100,
+      "regex": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "intro": {
+      "type": "text"
+    }
+  }
+}

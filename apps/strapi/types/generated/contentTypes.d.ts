@@ -1357,6 +1357,7 @@ export interface ApiPagePage extends Struct.CollectionTypeSchema {
         'sections.contact-form',
         'sections.newsletter-signup',
         'sections.shared-section',
+        'sections.form',
       ]
     > &
       Schema.Attribute.SetPluginOptions<{
