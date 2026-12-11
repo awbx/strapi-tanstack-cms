@@ -4,15 +4,16 @@ import { ContentContainer } from '@/components/layout/content-container'
 import { isFallback } from '@/lib/i18n/fallback'
 import { languageName } from '@/lib/i18n/locales'
 import { useLocale } from '@/lib/i18n/queries'
+import { Trans } from '@/lib/i18n/use-t'
 
-const NOUNS = { page: 'page', article: 'article', event: 'event' } as const
+const NOTICES = { page: 'language.fallback.page', article: 'language.fallback.article', event: 'language.fallback.event' } as const
 
 /**
  * Shown above a document served in the default locale because it has no
  * version in the page's language: "This page isn't available in Français
  * yet". Nothing when the document is in the page's language.
  */
-export function FallbackNotice({ document, kind }: { document: { locale?: string | null }; kind: keyof typeof NOUNS }) {
+export function FallbackNotice({ document, kind }: { document: { locale?: string | null }; kind: keyof typeof NOTICES }) {
   const { locale, config } = useLocale()
   if (!isFallback(document, locale)) return null
   return (
@@ -21,8 +22,13 @@ export function FallbackNotice({ document, kind }: { document: { locale?: string
         <p role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
           <Languages aria-hidden className="size-4 shrink-0 text-primary" />
           <span>
-            This {NOUNS[kind]} isn’t available in <span lang={locale}>{languageName(locale, config)}</span> yet. Showing the{' '}
-            <span lang={document.locale!}>{languageName(document.locale!, config)}</span> version.
+            <Trans
+              k={NOTICES[kind]}
+              values={{
+                language: <span lang={locale}>{languageName(locale, config)}</span>,
+                fallback: <span lang={document.locale!}>{languageName(document.locale!, config)}</span>,
+              }}
+            />
           </span>
         </p>
       </ContentContainer>

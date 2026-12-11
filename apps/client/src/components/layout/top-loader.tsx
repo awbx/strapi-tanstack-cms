@@ -2,6 +2,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useTopLoader } from '@/hooks/use-top-loader'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
@@ -32,6 +33,7 @@ export function TopLoader() {
   const reducedMotion = usePrefersReducedMotion()
   const { progress, visible, instant } = useTopLoader(busy, { trickle: !reducedMotion })
   const [mounted, setMounted] = useState(false)
+  const t = useT()
   useEffect(() => setMounted(true), [])
 
   if (!mounted) return null
@@ -41,7 +43,7 @@ export function TopLoader() {
   return (
     <div
       role="progressbar"
-      aria-label="Loading page"
+      aria-label={t('nav.loadingPage')}
       aria-hidden={!visible}
       aria-valuemin={0}
       aria-valuemax={100}

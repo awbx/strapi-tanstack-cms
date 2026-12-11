@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useLocalizeHref } from '@/lib/i18n/queries'
 import type { NavigationItem } from '@/lib/strapi/navigation'
 import type { ButtonLinkData as LinksButtonLink, Media as StrapiMedia } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 interface NavbarProps {
   items: NavigationItem[]
@@ -86,6 +87,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
   // A CMS "Sign up" button (/auth/...) only for signed-out visitors, with auth on.
   const buttonVisible = useAuthLinkVisible(button?.url)
   const headerButton = buttonVisible ? button : null
+  const t = useT()
 
   return (
     <header
@@ -99,11 +101,11 @@ export function Navbar({ items, logo, button }: NavbarProps) {
       <ContentContainer>
         <div className="flex h-16 items-center justify-between gap-6 md:h-[4.5rem]">
           <div className="flex items-center gap-10">
-            <TanStackLink to="/{-$locale}" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label="Home">
+            <TanStackLink to="/{-$locale}" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label={t('nav.home')}>
               <BrandMark logo={logo} />
             </TanStackLink>
             {visibleItems.length > 0 && (
-              <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+              <nav className="hidden items-center gap-7 md:flex" aria-label={t('nav.main')}>
                 {visibleItems.map((item) => (
                   <NavLink key={item.id} item={item} variant="bar" />
                 ))}
@@ -123,19 +125,19 @@ export function Navbar({ items, logo, button }: NavbarProps) {
           <SiteSearch className="-mr-3 ml-auto md:hidden" shortcut={false} />
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon" aria-label="Open menu" className="-mr-2">
+              <Button variant="ghost" size="icon" aria-label={t('nav.openMenu')} className="-mr-2">
                 <Menu className="!size-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-sm">
               <div className="flex h-16 items-center border-b px-6">
                 <SheetTitle asChild>
-                  <TanStackLink to="/{-$locale}" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label="Home">
+                  <TanStackLink to="/{-$locale}" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label={t('nav.home')}>
                     <BrandMark logo={logo} />
                   </TanStackLink>
                 </SheetTitle>
               </div>
-              <nav className="flex flex-1 flex-col overflow-y-auto px-6 pt-2" aria-label="Mobile navigation">
+              <nav className="flex flex-1 flex-col overflow-y-auto px-6 pt-2" aria-label={t('nav.mobile')}>
                 {visibleItems.map((item) => (
                   <NavLink key={item.id} item={item} variant="sheet" onClick={close} />
                 ))}

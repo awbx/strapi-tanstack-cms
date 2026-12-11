@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { T } from '@/lib/i18n/use-t'
 
 const Dialog = DialogPrimitive.Root
 
@@ -47,7 +48,7 @@ const DialogContent = React.forwardRef<
       {/* 36px: past WCAG 2.2's 24px minimum target (2.5.8). */}
       <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex size-9 items-center justify-center rounded-full text-muted-foreground ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" aria-hidden />
-        <span className="sr-only">Close</span>
+        <span className="sr-only"><T k="common.close" /></span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
