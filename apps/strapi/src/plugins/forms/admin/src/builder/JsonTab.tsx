@@ -18,6 +18,7 @@ import { useDebounced } from '../components/inputs';
 import type { Selection } from '../lib/history';
 import { parseDefinition, pointerTarget, toText } from '../lib/json';
 import { useT } from '../utils/i18n';
+import { useBuilder, useBuilderStore, useEditor } from './store';
 
 interface Props {
   definition: FormDefinition;
@@ -44,13 +45,17 @@ export function JsonTab({ definition, disabled, onReplace, onGoTo }: Props) {
 
   const debounced = useDebounced(definition, 400);
   React.useEffect(() => {
-    let live = true;
-    post<{ data: DefinitionReport }>(`${API}/forms/validate`, { definition: debounced })
-      .then(({ data }) => live && setReport(data.data))
-      .catch(() => live && setReport(null));
-    return () => {
-      live = false;
-    };
+    // The server's check of the paused definition; a newer one aborts the older request.
+    const controller = new AbortController();
+    post<{ data: DefinitionReport }>(`${API}/forms/validate`, { definition: debounced }, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        const value = data?.data;
+        // Never trust the shape: a report needs two lists.
+        setReport(value && Array.isArray(value.errors) && Array.isArray(value.warnings) ? value : null);
+      })
+      .catch(() => !controller.signal.aborted && setReport(null));
+    return () => controller.abort();
   }, [debounced, post]);
 
   const onChange = (value: string) => {
@@ -77,7 +82,9 @@ export function JsonTab({ definition, disabled, onReplace, onGoTo }: Props) {
           {parseError}
         </Alert>
       )}
-      <JSONInput aria-label={t('json.editor', 'Form definition (JSON)')} value={text} onChange={onChange} disabled={disabled} minHeight="60vh" maxHeight="70vh" />
+      <Box background="neutral0" hasRadius shadow="tableShadow" padding={4}>
+        <JSONInput aria-label={t('json.editor', 'Form definition (JSON)')} value={text} onChange={onChange} disabled={disabled} minHeight="60vh" maxHeight="70vh" />
+      </Box>
       <Box>
         <Typography variant="sigma" textColor="neutral600">
           {report ? (report.ok ? t('json.valid', 'Valid definition') : t('json.invalid', '{n} error(s): publishing is blocked', { n: report.errors.length })) : t('json.checking', 'Checking…')}
@@ -89,7 +96,7 @@ export function JsonTab({ definition, disabled, onReplace, onGoTo }: Props) {
             return (
               <Flex tag="li" key={`${issue.level}${issue.pointer}${issue.message}`} gap={2} padding={2} background={issue.level === 'error' ? 'danger100' : 'warning100'} hasRadius>
                 <Typography fontWeight="bold" textColor={issue.level === 'error' ? 'danger700' : 'warning700'}>{issue.level === 'error' ? t('json.error', 'Error') : t('json.warning', 'Warning')}</Typography>
-                <code style={{ fontSize: 12 }}>{issue.pointer || '/'}</code>
+                <Typography tag="code" variant="pi" textColor="neutral800">{issue.pointer || '/'}</Typography>
                 <Box flex="1"><Typography>{issue.message}</Typography></Box>
                 {target && (
                   <Button size="S" variant="tertiary" onClick={() => onGoTo(target)}>
@@ -103,4 +110,13 @@ export function JsonTab({ definition, disabled, onReplace, onGoTo }: Props) {
       </Box>
     </Flex>
   );
+}
+
+/** The tab as the builder mounts it (lazy): the definition from the builder's store. */
+export default function JsonTabContainer({ onGoTo }: { onGoTo: (selection: Selection) => void }) {
+  const store = useBuilderStore();
+  const definition = useBuilder((state) => state.definition);
+  const { disabled } = useEditor();
+  const onReplace = React.useCallback((next: FormDefinition) => store.dispatch({ type: 'replace', definition: next, coalesce: 'json' }), [store]);
+  return <JsonTab definition={definition} disabled={disabled} onReplace={onReplace} onGoTo={onGoTo} />;
 }

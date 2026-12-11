@@ -26,6 +26,43 @@ export interface FormListItem {
   closesAt: string | null;
   lastSubmissionAt: string | null;
   updatedAt: string;
+  /** The next scheduled change (feat/forms-schedule), if any. */
+  nextSchedule?: NextSchedule | null;
+}
+
+/** What a schedule does when its time comes. */
+export type ScheduleAction = 'publish' | 'close' | 'open';
+
+/** The list's summary of a form's next scheduled change. */
+export interface NextSchedule {
+  action: ScheduleAction;
+  publishAt: string;
+}
+
+/** A scheduled change of a form (POST/DELETE /forms/forms/:id/schedule…). */
+export interface Schedule {
+  id: number | string;
+  action: ScheduleAction;
+  publishAt: string;
+  createdAt: string;
+  createdBy: { id: number | null; name: string } | null;
+  /** The draft was edited after this was scheduled (a scheduled publish keeps the version reviewed then). */
+  draftChangedSince: boolean;
+}
+
+/** A schedule that gave up (kept until dismissed with DELETE …/schedule/:id). */
+export interface FailedSchedule {
+  id: number | string;
+  action: ScheduleAction;
+  publishAt: string;
+  error: string;
+  failedAt: string | null;
+}
+
+/** What POST / DELETE …/schedule answer (in `data`). */
+export interface ScheduleLists {
+  schedules: Schedule[];
+  failedSchedules: FailedSchedule[];
 }
 
 /** A webhook; users who may not change webhooks only get `{ id, host, enabled }`. */
@@ -89,6 +126,10 @@ export interface FormAdmin {
   availability: Availability;
   lastPublishedAt: string | null;
   updatedAt: string;
+  /** Pending scheduled changes, soonest first (feat/forms-schedule). */
+  schedules?: Schedule[];
+  /** Schedules that could not run (e.g. the draft became invalid). */
+  failedSchedules?: FailedSchedule[];
 }
 
 /** The settings PUT /forms/forms/:id takes (everything but the definition). */

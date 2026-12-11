@@ -74,9 +74,25 @@ export interface ValidateOptions {
   /** Only report errors of the fields of this step (the site's "Next"). */
   step?: number;
   maxBytes?: number;
+  /** The day `today` date limits are relative to (`YYYY-MM-DD`); default: the current UTC day. */
+  today?: string;
 }
 
-const error = (path: string[], keyword: string, message: string): FieldError => ({ path, keyword, message, name: 'ValidationError' });
+/** A date limit (`x-cms.minDate` / `maxDate`): `YYYY-MM-DD`, `today`, `today+N`, `today-N` (days). */
+export const DATE_LIMIT = /^(today([+-]\d{1,5})?|\d{4}-\d{2}-\d{2})$/;
+
+/** The day a date limit stands for (`YYYY-MM-DD`), or null when it is not one. */
+export function resolveDateLimit(limit: unknown, today: string = new Date().toISOString().slice(0, 10)): string | null {
+  if (typeof limit !== 'string' || !DATE_LIMIT.test(limit)) return null;
+  if (!limit.startsWith('today')) return limit;
+  const offset = Number(limit.slice(5) || 0);
+  const day = new Date(`${today}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return null;
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
+}
+
+const error =(path: string[], keyword: string, message: string): FieldError => ({ path, keyword, message, name: 'ValidationError' });
 
 /** The limits of step 1: returns an error, or null. */
 function checkLimits(answers: unknown, maxBytes: number): string | null {
@@ -381,6 +397,21 @@ export function validateSubmission(form: ResolvedForm, answers: unknown, options
       const path = [...prefix, name];
       const field = [...fieldPrefix, name].join('.');
       const ext = schema['x-cms'] ?? {};
+      if ((type === 'date' || type === 'datetime' || type === 'dateRange') && (ext.minDate || ext.maxDate)) {
+        const min = resolveDateLimit(ext.minDate, options.today);
+        const max = resolveDateLimit(ext.maxDate, options.today);
+        const parts: Array<[string | null, unknown]> = type === 'dateRange' ? (isObject(value) ? [['start', value.start], ['end', value.end]] : []) : [[null, value]];
+        for (const [part, answer] of parts) {
+          if (typeof answer !== 'string' || answer.length < 10) continue;
+          const day = answer.slice(0, 10);
+          const keyword = min && day < min ? 'minDate' : max && day > max ? 'maxDate' : null;
+          const at = part ? [...path, part] : path;
+          // One message per answer: a malformed date is already reported.
+          if (!keyword || errors.some((item) => item.path.join('/') === at.join('/'))) continue;
+          const custom = ext.messages?.[keyword];
+          errors.push(error(at, keyword, typeof custom === 'string' && custom ? custom : builtInMessage(keyword, form.locale, { limit: keyword === 'minDate' ? min : max })));
+        }
+      }
       if (type && FILE_TYPES.has(type)) {
         const refs = (Array.isArray(value) ? value : [value]).filter((ref): ref is string => typeof ref === 'string');
         files.push({ path: path.join('.'), field, refs, accept: ext.accept ?? [], ...(ext.maxFileSize ? { maxFileSize: ext.maxFileSize } : {}) });

@@ -112,6 +112,26 @@ describe('numbers, calculations and piping', () => {
     await waitFor(() => expect(document.querySelector('[data-calculated="total"]')!.textContent).toMatch(/150/))
   })
 
+  it('shows a field’s own message for a pattern, in the form’s language, and date limits as picker bounds', async () => {
+    const site = small(
+      [['shortText', 'siret'], ['date', 'visit']],
+      (definition) => {
+        const properties = definition.schema.properties!
+        properties.siret = { ...properties.siret, pattern: '^[0-9]{14}$', 'x-cms': { ...properties.siret['x-cms'], messages: { pattern: t('Enter a valid SIRET number', 'Saisissez un numéro SIRET valide') } } }
+        properties.visit = { ...properties.visit, 'x-cms': { ...properties.visit['x-cms'], minDate: '2026-01-01', maxDate: '2026-12-31' } }
+        return definition
+      },
+      {},
+      'fr',
+    )
+    show(site)
+    fireEvent.change(screen.getByLabelText(/^siret/), { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: /Envoyer/ }))
+    expect(await screen.findAllByText('Saisissez un numéro SIRET valide')).not.toHaveLength(0)
+    expect(screen.getByLabelText(/^visit/).getAttribute('min')).toBe('2026-01-01')
+    expect(screen.getByLabelText(/^visit/).getAttribute('max')).toBe('2026-12-31')
+  })
+
   it('pipes answers into texts', () => {
     const site = small([['shortText', 'first']], (definition) => {
       return addElement(definition, 'paragraph', { text: t('Hello {{first}}!', 'Bonjour {{first}} !') }).definition

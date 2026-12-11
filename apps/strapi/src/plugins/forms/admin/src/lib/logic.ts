@@ -15,11 +15,15 @@ import {
   listFields,
   parseFormula,
   translate,
+  scopeToPath,
+  walkUi,
   type Condition,
   type ConditionOperator,
   type DataFieldType,
+  type ElementPath,
   type FieldInfo,
   type FormDefinition,
+  type RuleEffect,
 } from '@cms/forms';
 
 export interface ConditionRow {
@@ -148,3 +152,42 @@ export function checkFormula(definition: FormDefinition, formula: string, ownPat
 }
 
 export const FORMULA_FUNCTIONS = Object.keys(FUNCTIONS).sort();
+
+export type LogicKind = 'rule' | 'requiredWhen' | 'skip' | 'formula';
+
+/** One piece of logic of the form, for the Logic tab's overview. */
+export interface LogicEntry {
+  kind: LogicKind;
+  /** The element that carries it (a field's Control, a step, a section…); a formula of a field without a Control: []. */
+  elementPath: ElementPath;
+  /** The field, when the element is a Control (or the calculated field of a formula). */
+  fieldPath?: string;
+  /** Inside a repeatable group: its data path (conditions there test the item's fields). */
+  repeater?: string;
+  effect?: RuleEffect;
+  condition?: Condition;
+  /** Skip logic: how many jumps the step has. */
+  jumps?: number;
+  formula?: string;
+}
+
+/** Every rule, "required when", skip logic and formula of a definition, in form order. */
+export function logicEntries(definition: FormDefinition): LogicEntry[] {
+  const entries: LogicEntry[] = [];
+  walkUi(definition.uischema, (element, context) => {
+    if (context.path.length === 0) return;
+    const own = element.type === 'Control' ? scopeToPath((element as { scope?: string }).scope) : null;
+    const fieldPath = own ? [...(context.repeater ?? []), ...own].join('.') : undefined;
+    const repeater = context.repeater?.length ? context.repeater.join('.') : undefined;
+    const base = { elementPath: context.path, ...(fieldPath ? { fieldPath } : {}), ...(repeater ? { repeater } : {}) };
+    if (element.rule) entries.push({ ...base, kind: 'rule', effect: element.rule.effect, condition: element.rule.condition });
+    const ext = element['x-cms'];
+    if (ext?.requiredWhen) entries.push({ ...base, kind: 'requiredWhen', condition: ext.requiredWhen as Condition });
+    if (element.type === 'Category' && context.path.length === 1 && Array.isArray(ext?.next) && ext.next.length) entries.push({ ...base, kind: 'skip', jumps: ext.next.length });
+  });
+  for (const field of listFields(definition)) {
+    if (field.type !== 'calculated') continue;
+    entries.push({ kind: 'formula', elementPath: field.elementPath ?? [], fieldPath: field.path, ...(field.parent ? { repeater: field.parent } : {}), formula: String(field.schema['x-cms']?.formula ?? '') });
+  }
+  return entries;
+}

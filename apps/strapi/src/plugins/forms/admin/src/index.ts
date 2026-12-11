@@ -12,7 +12,16 @@ import type { StrapiApp } from '@strapi/strapi/admin';
 import { Feather } from '@strapi/icons';
 
 import { ACTIONS, PLUGIN_ID } from '../../shared/constants';
-import { dictionaries } from './utils/i18n';
+
+/**
+ * The plugin's texts, loaded when the admin asks for them: not in the
+ * admin's main bundle (the pages read them through utils/i18n, in their own
+ * lazy chunks).
+ */
+const DICTIONARIES: Record<string, () => Promise<{ default: Record<string, string> }>> = {
+  en: () => import('./translations/en.json'),
+  fr: () => import('./translations/fr.json'),
+};
 
 export default {
   register(app: StrapiApp) {
@@ -29,9 +38,15 @@ export default {
 
   /** The plugin's texts for the admin's own translations (the menu label). */
   async registerTrads({ locales }: { locales: string[] }) {
-    return locales.map((locale) => {
-      const dictionary = dictionaries[locale] ?? {};
-      return { locale, data: Object.fromEntries(Object.entries(dictionary).map(([key, value]) => [`${PLUGIN_ID}.${key}`, value])) };
-    });
+    return Promise.all(
+      locales.map(async (locale) => {
+        try {
+          const dictionary = DICTIONARIES[locale] ? (await DICTIONARIES[locale]()).default : {};
+          return { locale, data: Object.fromEntries(Object.entries(dictionary).map(([key, value]) => [`${PLUGIN_ID}.${key}`, value])) };
+        } catch {
+          return { locale, data: {} };
+        }
+      }),
+    );
   },
 };

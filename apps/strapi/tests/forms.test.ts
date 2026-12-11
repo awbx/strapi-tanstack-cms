@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { addField, condition, createDefinition, deleteField, setRule } from '@cms/forms';
+import { addField, condition, createDefinition, deleteField, setRule, updateFieldSchema } from '@cms/forms';
 
 import { client, startStrapi } from './harness.ts';
 
@@ -435,6 +435,55 @@ describe('POST /api/forms/:slug/submissions', () => {
     assert.equal(row.submissionStatus, 'new');
     assert.equal(row.language, 'en');
     assert.match(row.ipHash, /^[0-9a-f]{64}$/);
+  });
+
+  it('refuses answers breaking the builder’s rules, with each field’s own message in the submission’s language', async () => {
+    let definition = smallDefinition();
+    definition = addField(definition, 'shortText', { name: 'siret', label: { en: 'SIRET', fr: 'SIRET' } }).definition;
+    definition = updateFieldSchema(definition, 'siret', { pattern: '^[0-9]{14}$', 'x-cms': { messages: { pattern: { en: 'Enter a valid SIRET number', fr: 'Saisissez un numéro SIRET valide' } } } });
+    definition = addField(definition, 'number', { name: 'guests', label: { en: 'Guests', fr: 'Invités' } }).definition;
+    definition = updateFieldSchema(definition, 'guests', { minimum: 1, maximum: 8, 'x-cms': { messages: { maximum: { en: 'Eight at most', fr: 'Huit au plus' } } } });
+    definition = addField(definition, 'date', { name: 'visit', label: { en: 'Visit', fr: 'Visite' } }).definition;
+    definition = updateFieldSchema(definition, 'visit', { 'x-cms': { minDate: 'today', maxDate: 'today+30' } });
+    definition = addField(definition, 'longText', { name: 'note', label: { en: 'Note', fr: 'Note' } }).definition;
+    definition = updateFieldSchema(definition, 'note', { minLength: 10 });
+    formSeq += 1;
+    const created = await admin('POST', '/forms/forms', { name: `Rules ${formSeq}`, slug: `rules-${formSeq}`, definition });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal((await admin('POST', `/forms/forms/${created.body.data.id}/publish`)).status, 200);
+    const slug = `rules-${formSeq}`;
+    const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+    const messages = (body: { error: { details: { errors: Array<{ path: string[]; message: string }> } } }) =>
+      Object.fromEntries(body.error.details.errors.map((error) => [error.path.join('.'), error.message]));
+
+    const wrong = answersOf({ siret: '123', guests: 9, visit: day(-2), note: 'short' });
+    const en = await submit(slug, wrong);
+    assert.equal(en.status, 400);
+    assert.deepEqual(messages(en.body), {
+      siret: 'Enter a valid SIRET number',
+      guests: 'Eight at most',
+      visit: `Choose a date on or after ${day(0)}.`,
+      note: 'Enter at least 10 characters.',
+    });
+    const fr = await submit(slug, wrong, { locale: 'fr' });
+    assert.equal(fr.status, 400);
+    assert.equal(messages(fr.body).siret, 'Saisissez un numéro SIRET valide');
+    assert.equal(messages(fr.body).guests, 'Huit au plus');
+    assert.equal(messages(fr.body).note, 'Saisissez au moins 10 caractères.');
+    assert.equal((await submit(slug, answersOf({ visit: day(31) }))).body.error.details.errors[0].message, `Choose a date on or before ${day(30)}.`);
+
+    const right = await submit(slug, answersOf({ siret: '73282932000074', guests: 8, visit: day(3), note: 'Long enough, surely.' }));
+    assert.equal(right.status, 201, JSON.stringify(right.body));
+  });
+
+  it('refuses to save a definition with an unsafe or broken pattern, or a bad date limit', async () => {
+    const form = await createForm({}, { publish: false });
+    for (const patch of [{ pattern: '^(a+)+$' }, { pattern: '^(ab' }, { 'x-cms': { minDate: 'tomorrow' } }]) {
+      const definition = updateFieldSchema(smallDefinition(), 'name', patch);
+      const res = await admin('PUT', `/forms/forms/${form.id}`, { definition });
+      assert.equal(res.status, 400, JSON.stringify(patch));
+      assert.deepEqual(res.body.error.details.errors[0].path.slice(0, 4), ['definition', 'schema', 'properties', 'name'], JSON.stringify(res.body.error.details.errors));
+    }
   });
 
   it('recomputes calculated fields, pipes the success message and hashes passwords', async () => {

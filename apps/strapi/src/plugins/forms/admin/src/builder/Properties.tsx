@@ -1,13 +1,16 @@
 /**
- * The property panel of the selected field or element. Every edit is a
- * @cms/forms builder helper (setFieldText, updateFieldSchema, setOptions,
- * setRule, setStepNext…), so the schema and the UI schema stay in step and
- * every change can be undone. Texts are edited in the builder's language
- * (the switcher above the canvas).
+ * The property panel of the selected field or element, in tabs like the
+ * Content-Type Builder's "Edit field" dialog: Basic settings, Validation
+ * (only the rules that apply to the type, each with its own optional
+ * message per language), Advanced (default value, prefill) and Conditions.
+ * Every edit is a @cms/forms builder helper (setFieldText,
+ * updateFieldSchema, setOptions, setRule, setStepNext…), so the schema and
+ * the UI schema stay in step and every change can be undone. Texts are
+ * edited in the builder's language.
  */
 import * as React from 'react';
 
-import { Box, Button, Checkbox, Field, Flex, SingleSelect, SingleSelectOption, Textarea, TextInput, Typography } from '@strapi/design-system';
+import { Box, Button, Checkbox, Field, Flex, Grid, SingleSelect, SingleSelectOption, Textarea, TextInput, Typography } from '@strapi/design-system';
 import { Plus, Trash } from '@strapi/icons';
 
 import {
@@ -15,6 +18,7 @@ import {
   choiceOptions,
   createField,
   DATA_FIELD_TYPES,
+  DATE_LIMIT,
   elementAt,
   FILE_TYPES,
   getOptions,
@@ -53,6 +57,7 @@ import { checkFormula, FORMULA_FUNCTIONS } from '../lib/logic';
 import { typeName } from '../lib/palette';
 import { useT, type Translate } from '../utils/i18n';
 import { OptionsEditor } from './OptionsEditor';
+import { PatternEditor } from './PatternEditor';
 
 export type Apply = (change: Change, coalesce?: string) => void;
 
@@ -63,13 +68,19 @@ interface Common {
   disabled: boolean;
 }
 
+export type FieldSection = 'basic' | 'validation' | 'advanced' | 'conditions';
+
 const CHOICES = new Set<DataFieldType>(['select', 'multiSelect', 'radio', 'checkboxes', 'imageChoice', 'ranking']);
 const OTHER = new Set<DataFieldType>(['select', 'multiSelect', 'radio', 'checkboxes']);
 const TEXTS = new Set<DataFieldType>(['shortText', 'longText', 'password']);
+const PATTERNS = new Set<DataFieldType>(['shortText', 'longText']);
+const FORMATS = new Set<DataFieldType>(['email', 'url']);
 const NUMBERS = new Set<DataFieldType>(['number', 'currency', 'slider', 'percentage']);
+const DATES = new Set<DataFieldType>(['date', 'datetime', 'dateRange']);
 const LISTS = new Set<DataFieldType>(['multiSelect', 'checkboxes', 'file', 'imageCapture', 'repeater']);
 const DEFAULTS = new Set<DataFieldType>(['shortText', 'longText', 'email', 'url', 'phone', 'number', 'currency', 'slider', 'percentage', 'select', 'radio', 'yesNo', 'country', 'language', 'color', 'date', 'time', 'hidden']);
 const PREFILL = new Set<DataFieldType>(['shortText', 'longText', 'email', 'url', 'phone', 'number', 'currency', 'select', 'radio', 'country', 'language', 'hidden', 'fullName', 'date']);
+const NO_PLACEHOLDER = new Set<DataFieldType>(['yesNo', 'consent', 'rating', 'scale', 'matrix', 'ranking', 'calculated', 'repeater', 'signature', 'mapPin', 'checkboxes', 'radio', 'imageChoice']);
 const SOURCES = ['events', 'articles', 'categories', 'pages'];
 const PROFILE_KEYS = ['email', 'firstname', 'lastname', 'fullName', 'phone', 'username', 'company', 'language'];
 const ACCEPT = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/*', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'];
@@ -87,26 +98,43 @@ export function textPathOf(path: ElementPath): Array<string | number> {
   return result;
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+/** A titled group of settings (like the CTB's "Settings" / "Validation" blocks). */
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <details open data-section={id} style={{ borderTop: '1px solid #eaeaef', paddingTop: 8 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14, color: '#32324d', padding: '4px 0' }}>{title}</summary>
-      <Flex direction="column" alignItems="stretch" gap={3} paddingTop={2} paddingBottom={2}>
-        {children}
-      </Flex>
-    </details>
+    <Flex direction="column" alignItems="stretch" gap={3} role={title ? 'group' : undefined} aria-label={title}>
+      {title && (
+        <Typography variant="sigma" textColor="neutral600" textTransform="uppercase">
+          {title}
+        </Typography>
+      )}
+      {children}
+    </Flex>
+  );
+}
+
+/** Two inputs side by side (min / max). */
+function Pair({ children }: { children: [React.ReactNode, React.ReactNode] }) {
+  return (
+    <Grid.Root gap={3}>
+      <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+        {children[0]}
+      </Grid.Item>
+      <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+        {children[1]}
+      </Grid.Item>
+    </Grid.Root>
   );
 }
 
 /** Show / hide / enable / disable an element on a condition (`rule`). */
-function RuleEditor({ definition, locale, apply, disabled, path, repeater, exclude }: Common & { path: ElementPath; repeater?: string; exclude?: string[] }) {
+export function RuleEditor({ definition, locale, apply, disabled, path, repeater, exclude }: Common & { path: ElementPath; repeater?: string; exclude?: string[] }) {
   const { t } = useT();
   const element = elementAt(definition.uischema, path);
   const rule = element?.rule;
   const [effect, setEffect] = React.useState<RuleEffect | ''>(rule?.effect ?? '');
   React.useEffect(() => setEffect(rule?.effect ?? ''), [rule?.effect]);
   return (
-    <Flex direction="column" alignItems="stretch" gap={2}>
+    <Flex direction="column" alignItems="stretch" gap={3}>
       <SelectRow
         name="rule-effect"
         label={t('props.visibility', 'Visibility')}
@@ -140,7 +168,7 @@ function RuleEditor({ definition, locale, apply, disabled, path, repeater, exclu
   );
 }
 
-function FormulaEditor({ definition, field, apply, disabled }: { definition: FormDefinition; field: FieldInfo; apply: Apply; disabled: boolean }) {
+export function FormulaEditor({ definition, field, apply, disabled }: { definition: FormDefinition; field: FieldInfo; apply: Apply; disabled: boolean }) {
   const { t } = useT();
   const formula = String(field.schema['x-cms']?.formula ?? '');
   const [draft, setDraft] = React.useState(formula);
@@ -203,11 +231,59 @@ function toggleOther(definition: FormDefinition, field: FieldInfo, allowOther: b
   return updateFieldSchema(definition, field.path, { ...patch, 'x-cms': { allowOther: allowOther || undefined } });
 }
 
-function translatableExt(definition: FormDefinition, field: FieldInfo, key: string, locale: string, value: string) {
-  return setFieldText(definition, field.path, key, locale, value);
+/** One field's message for a rule (`x-cms.messages[keyword]`), in the editing language; empty keeps the built-in one. */
+export function setFieldMessage(definition: FormDefinition, fieldPath: string, keyword: string, locale: string, value: string): FormDefinition {
+  const field = listFields(definition).find((candidate) => candidate.path === fieldPath);
+  const messages = { ...((field?.schema['x-cms']?.messages ?? {}) as Record<string, Translatable>) };
+  const next = setTranslation(messages[keyword], locale, value, definition.defaultLocale);
+  if (typeof next === 'object' && Object.keys(next).length === 0) delete messages[keyword];
+  else messages[keyword] = next;
+  return updateFieldSchema(definition, fieldPath, { 'x-cms': { messages: Object.keys(messages).length ? messages : undefined } });
 }
 
-export function FieldProperties({ definition, locale, apply, disabled, fieldPath, onRenamed }: Common & { fieldPath: string; onRenamed: (path: string) => void }) {
+/** A date limit as the editor shows it: none, today ± days, or a fixed day. */
+function DateLimit({ name, label, value, disabled, onChange }: { name: string; label: string; value: string | undefined; disabled: boolean; onChange: (value: string | undefined) => void }) {
+  const { t } = useT();
+  const mode = !value ? '' : value.startsWith('today') ? 'relative' : 'fixed';
+  const offset = value?.startsWith('today') ? Number(value.slice(5) || 0) : 0;
+  return (
+    <Flex direction="column" alignItems="stretch" gap={2}>
+      <SelectRow
+        name={`${name}-mode`}
+        label={label}
+        disabled={disabled}
+        value={mode}
+        onChange={(next) => onChange(next === 'relative' ? 'today' : next === 'fixed' ? new Date().toISOString().slice(0, 10) : undefined)}
+        options={[
+          { value: '', label: t('dates.none', 'No limit') },
+          { value: 'relative', label: t('dates.relative', 'Relative to the day of the answer') },
+          { value: 'fixed', label: t('dates.fixed', 'A fixed date') },
+        ]}
+      />
+      {mode === 'relative' && (
+        <NumberRow
+          name={`${name}-offset`}
+          label={t('dates.offset', 'Days from today')}
+          hint={t('dates.offsetHint', '0 = today, 30 = in 30 days, -7 = a week ago')}
+          disabled={disabled}
+          value={offset}
+          onChange={(days) => onChange(!days ? 'today' : `today${days > 0 ? '+' : ''}${Math.trunc(days)}`)}
+        />
+      )}
+      {mode === 'fixed' && (
+        <TextRow name={`${name}-day`} label={t('dates.day', 'Date')} type="date" disabled={disabled} value={value ?? ''} onChange={(day) => onChange(DATE_LIMIT.test(day) ? day : undefined)} />
+      )}
+    </Flex>
+  );
+}
+
+interface FieldPropertiesProps extends Common {
+  fieldPath: string;
+  section: FieldSection;
+  onRenamed: (path: string) => void;
+}
+
+export function FieldProperties({ definition, locale, apply, disabled, fieldPath, section, onRenamed }: FieldPropertiesProps) {
   const { t, locale: adminLocale } = useT();
   const field = listFields(definition).find((candidate) => candidate.path === fieldPath);
   const [name, setName] = React.useState(field?.name ?? '');
@@ -234,28 +310,41 @@ export function FieldProperties({ definition, locale, apply, disabled, fieldPath
     <NumberRow name={`${key}-${field.path}`} label={label} hint={hint} step={step} disabled={disabled} value={schema[key] as number | undefined} onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { [key]: value }), `${key}:${field.path}`)} />
   );
   const extText = (key: string, label: string) => text(key, x[key] as Translatable | undefined, label);
+  const messages = (x.messages ?? {}) as Record<string, Translatable>;
+  /** The optional message of a rule, shown once the rule is set. */
+  const message = (keyword: string, shown: boolean, label = t('props.ruleMessage', 'Error message (optional)')) =>
+    shown ? (
+      <TranslatableRow
+        name={`message-${keyword}-${field.path}`}
+        label={label}
+        hint={t('props.ruleMessageHint', 'Replaces the built-in message, in {locale}.', { locale: locale.toUpperCase() })}
+        disabled={disabled}
+        value={messages[keyword]}
+        locale={locale}
+        defaultLocale={dl}
+        onChange={(value) => apply((d) => setFieldMessage(d, field.path, keyword, locale, value), `message:${keyword}:${field.path}:${locale}`)}
+      />
+    ) : null;
   const nameError = name !== field.name && !isValidFieldName(name) ? t('props.badName', 'A letter, then letters, digits or _ (64 at most).') : undefined;
   const repeater = field.parent;
   const fileType = FILE_TYPES.has(type);
   const prefill = x.prefill as { param?: string; profile?: string } | undefined;
-  const messages = (x.messages ?? {}) as Record<string, Translatable>;
-  const setMessage = (keyword: string, value: string) =>
-    apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { messages: { ...messages, [keyword]: setTranslation(messages[keyword], locale, value, dl) } } }), `message:${keyword}:${field.path}:${locale}`);
+  const listLabels = (kind: 'min' | 'max') =>
+    type === 'repeater'
+      ? kind === 'min' ? t('props.minItemsGroup', 'At least (items)') : t('props.maxItemsGroup', 'At most (items)')
+      : fileType
+        ? kind === 'min' ? t('props.minFiles', 'At least (files)') : t('props.maxFiles', 'At most (files)')
+        : kind === 'min' ? t('props.minItems', 'At least (choices)') : t('props.maxItems', 'At most (choices)');
 
-  return (
-    <Flex direction="column" alignItems="stretch" gap={3} data-testid="field-properties">
-      <Typography variant="delta">{typeName(type, adminLocale)}</Typography>
-      <Box>
-        <Section id="general" title={t('props.general', 'General')}>
+  if (section === 'basic') {
+    return (
+      <Flex direction="column" alignItems="stretch" gap={4} data-testid="field-properties">
+        <Group>
           {type !== 'consent' && text('title', schema.title, t('props.label', 'Label'))}
           {type === 'consent' && text('title', schema.title, t('props.consentText', 'Consent text'), true)}
           {text('description', schema.description, t('props.description', 'Description (above the field)'), true)}
-          {field.control && !['yesNo', 'consent', 'rating', 'scale', 'matrix', 'ranking', 'calculated', 'repeater', 'signature', 'mapPin', 'checkboxes', 'radio', 'imageChoice'].includes(type) &&
-            text('placeholder', ui.placeholder as Translatable | undefined, t('props.placeholder', 'Placeholder'))}
+          {field.control && !NO_PLACEHOLDER.has(type) && text('placeholder', ui.placeholder as Translatable | undefined, t('props.placeholder', 'Placeholder'))}
           {field.control && text('help', ui.help as Translatable | undefined, t('props.help', 'Help (under the field)'), true)}
-          {type !== 'calculated' && type !== 'hidden' && (
-            <ToggleRow name="required" label={t('props.required', 'Required')} disabled={disabled} checked={field.required} onChange={(required) => apply((d) => setRequired(d, field.path, required))} />
-          )}
           <Field.Root name="field-name" error={nameError} hint={t('props.nameHint', 'The answer’s key in exports and webhooks. Renaming updates conditions, formulas and piping.')}>
             <Field.Label>{t('props.name', 'Field name')}</Field.Label>
             <TextInput
@@ -283,236 +372,145 @@ export function FieldProperties({ definition, locale, apply, disabled, fieldPath
               options={DATA_FIELD_TYPES.filter((candidate) => candidate !== 'hidden' && candidate !== 'repeater').map((candidate) => ({ value: candidate, label: typeName(candidate, adminLocale) }))}
             />
           )}
-        </Section>
-
-        <Section id="specific" title={t('props.specific', 'Options and limits')}>
-          {CHOICES.has(type) && (
-            <OptionsEditor
-              options={getOptions(definition, field.path)}
-              locale={locale}
-              defaultLocale={dl}
-              withImages={type === 'imageChoice'}
-              disabled={disabled}
-              onChange={(options) => apply((d) => setOptions(d, field.path, options), `options:${field.path}`)}
-            />
-          )}
-          {OTHER.has(type) && (
-            <>
-              <ToggleRow name="allow-other" label={t('props.allowOther', 'Offer “Other…” with a free answer')} disabled={disabled} checked={Boolean(x.allowOther)} onChange={(on) => apply((d) => toggleOther(d, field, on))} />
-              {x.allowOther ? extText('otherLabel', t('props.otherLabel', 'Label of “Other…”')) : null}
-            </>
-          )}
-          {(type === 'select' || type === 'multiSelect') && (
-            <ToggleRow name="searchable" label={t('props.searchable', 'Search box over the options')} disabled={disabled} checked={Boolean(x.searchable)} onChange={(on) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { searchable: on || undefined } }))} />
-          )}
-          {type === 'imageChoice' && (
+        </Group>
+        {CHOICES.has(type) && (
+          <OptionsEditor options={getOptions(definition, field.path)} locale={locale} defaultLocale={dl} withImages={type === 'imageChoice'} disabled={disabled} onChange={(options) => apply((d) => setOptions(d, field.path, options), `options:${field.path}`)} />
+        )}
+        {OTHER.has(type) && (
+          <Group>
+            <ToggleRow name="allow-other" label={t('props.allowOther', 'Offer “Other…” with a free answer')} disabled={disabled} checked={Boolean(x.allowOther)} onChange={(on) => apply((d) => toggleOther(d, field, on))} />
+            {x.allowOther ? extText('otherLabel', t('props.otherLabel', 'Label of “Other…”')) : null}
+          </Group>
+        )}
+        {(type === 'select' || type === 'multiSelect') && (
+          <ToggleRow name="searchable" label={t('props.searchable', 'Search box over the options')} disabled={disabled} checked={Boolean(x.searchable)} onChange={(on) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { searchable: on || undefined } }))} />
+        )}
+        {type === 'imageChoice' && (
+          <ToggleRow
+            name="multiple"
+            label={t('props.multiple', 'Several answers')}
+            disabled={disabled}
+            checked={schema.type === 'array'}
+            onChange={(multiple) =>
+              apply((d) => {
+                const created = createField('imageChoice', { options: getOptions(d, field.path), multiple }).schema;
+                return updateFieldSchema(d, field.path, multiple ? { type: 'array', uniqueItems: true, items: created.items, oneOf: undefined } : { type: 'string', oneOf: created.oneOf, items: undefined, uniqueItems: undefined, minItems: undefined, maxItems: undefined });
+              })
+            }
+          />
+        )}
+        {type === 'matrix' && <MatrixEditor definition={definition} field={field} locale={locale} apply={apply} disabled={disabled} />}
+        {type === 'currency' && (
+          <TextRow name="currency" label={t('props.currency', 'Currency (ISO code)')} disabled={disabled} value={String(x.currency ?? 'EUR')} onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { currency: value.toUpperCase().slice(0, 3) || undefined } }), `currency:${field.path}`)} />
+        )}
+        {type === 'phone' && (
+          <SelectRow
+            name="default-country"
+            label={t('props.defaultCountry', 'Preselected country code')}
+            disabled={disabled}
+            value={String(x.defaultCountry ?? '')}
+            onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { defaultCountry: value || undefined } }))}
+            options={[{ value: '', label: '—' }, ...COUNTRIES_FOR_PHONE.map((code) => ({ value: code, label: code }))]}
+          />
+        )}
+        {type === 'rating' && num('maximum', t('props.stars', 'Number of stars'))}
+        {type === 'scale' && (
+          <Group>
             <ToggleRow
-              name="multiple"
-              label={t('props.multiple', 'Several answers')}
+              name="nps"
+              label={t('props.nps', 'Net Promoter Score (0 to 10)')}
               disabled={disabled}
-              checked={schema.type === 'array'}
-              onChange={(multiple) =>
-                apply((d) => {
-                  const created = createField('imageChoice', { options: getOptions(d, field.path), multiple }).schema;
-                  return updateFieldSchema(d, field.path, multiple ? { type: 'array', uniqueItems: true, items: created.items, oneOf: undefined } : { type: 'string', oneOf: created.oneOf, items: undefined, uniqueItems: undefined, minItems: undefined, maxItems: undefined });
-                })
-              }
+              checked={Boolean(x.nps)}
+              onChange={(nps) => apply((d) => updateFieldSchema(d, field.path, nps ? { minimum: 0, maximum: 10, 'x-cms': { nps: true } } : { minimum: 1, maximum: 5, 'x-cms': { nps: undefined } }))}
             />
-          )}
-          {type === 'matrix' && <MatrixEditor definition={definition} field={field} locale={locale} apply={apply} disabled={disabled} />}
-          {TEXTS.has(type) && !(type === 'password' && x.pin) && (
-            <>
-              {num('minLength', t('props.minLength', 'Minimum length'))}
-              {num('maxLength', t('props.maxLength', 'Maximum length'))}
-            </>
-          )}
-          {(type === 'shortText' || type === 'longText') && (
-            <>
-              <TextRow
-                name="pattern"
-                label={t('props.pattern', 'Pattern (regular expression)')}
-                hint={t('props.patternHint', 'e.g. ^[A-Z]{2}[0-9]{4}$')}
-                disabled={disabled}
-                value={String(schema.pattern ?? '')}
-                onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { pattern: value || undefined }), `pattern:${field.path}`)}
-              />
-              {schema.pattern ? (
-                <TranslatableRow name="pattern-message" label={t('props.patternMessage', 'Message when the pattern does not match')} disabled={disabled} value={messages.pattern} locale={locale} defaultLocale={dl} onChange={(value) => setMessage('pattern', value)} />
-              ) : null}
-            </>
-          )}
-          {type === 'password' && (
-            <ToggleRow
-              name="pin"
-              label={t('props.pin', 'Digits only (a PIN, 4 to 8 digits)')}
-              disabled={disabled}
-              checked={Boolean(x.pin)}
-              onChange={(pin) =>
-                apply((d) => updateFieldSchema(d, field.path, pin ? { pattern: '^[0-9]{4,8}$', minLength: undefined, maxLength: undefined, 'x-cms': { pin: true } } : { pattern: undefined, minLength: 8, maxLength: 200, 'x-cms': { pin: undefined } }))
-              }
-            />
-          )}
-          {NUMBERS.has(type) && (
-            <>
-              {num('minimum', t('props.minimum', 'Minimum'))}
-              {num('maximum', t('props.maximum', 'Maximum'))}
-              {type !== 'currency' && num('multipleOf', t('props.step', 'Step'), t('props.stepHint', 'e.g. 1 for whole numbers, 0.5 for halves'))}
-            </>
-          )}
-          {type === 'number' && (
-            <ToggleRow name="integer" label={t('props.integer', 'Whole numbers only')} disabled={disabled} checked={schema.type === 'integer'} onChange={(integer) => apply((d) => updateFieldSchema(d, field.path, { type: integer ? 'integer' : 'number' }))} />
-          )}
-          {type === 'currency' && (
-            <TextRow name="currency" label={t('props.currency', 'Currency (ISO code)')} disabled={disabled} value={String(x.currency ?? 'EUR')} onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { currency: value.toUpperCase().slice(0, 3) || undefined } }), `currency:${field.path}`)} />
-          )}
-          {type === 'phone' && (
+            {!x.nps && <Pair>{[num('minimum', t('props.minimum', 'Minimum')), num('maximum', t('props.maximum', 'Maximum'))]}</Pair>}
+          </Group>
+        )}
+        {(type === 'scale' || type === 'slider' || type === 'rating') && (
+          <Group>
+            {extText('minLabel', t('props.minLabel', 'Label at the low end'))}
+            {extText('maxLabel', t('props.maxLabel', 'Label at the high end'))}
+          </Group>
+        )}
+        {type === 'yesNo' && (
+          <Group>
+            {extText('yesLabel', t('props.yesLabel', '“Yes” button'))}
+            {extText('noLabel', t('props.noLabel', '“No” button'))}
+          </Group>
+        )}
+        {type === 'collection' && (
+          <Group>
             <SelectRow
-              name="default-country"
-              label={t('props.defaultCountry', 'Preselected country code')}
+              name="source"
+              label={t('props.source', 'Options from')}
               disabled={disabled}
-              value={String(x.defaultCountry ?? '')}
-              onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { defaultCountry: value || undefined } }))}
-              options={[{ value: '', label: '—' }, ...COUNTRIES_FOR_PHONE.map((code) => ({ value: code, label: code }))]}
+              value={String((x.source as { collection?: string } | undefined)?.collection ?? 'events')}
+              onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { source: { collection: value } } }))}
+              options={SOURCES.map((source) => ({ value: source, label: source }))}
             />
-          )}
-          {type === 'rating' && num('maximum', t('props.stars', 'Number of stars'))}
-          {type === 'scale' && (
-            <>
-              <ToggleRow
-                name="nps"
-                label={t('props.nps', 'Net Promoter Score (0 to 10)')}
+            <TextRow
+              name="filters"
+              label={t('props.filters', 'Only entries where (one per line: field=value)')}
+              hint={t('props.filtersHint', 'events: category, eventStatus, isFeatured · articles: category')}
+              multiline
+              disabled={disabled}
+              value={Object.entries(((x.source as { filters?: Record<string, unknown> } | undefined)?.filters ?? {})).map(([key, value]) => `${key}=${value}`).join('\n')}
+              onChange={(value) => {
+                const filters = Object.fromEntries(
+                  value
+                    .split('\n')
+                    .map((line) => line.split('='))
+                    .filter((parts) => parts.length === 2 && parts[0].trim())
+                    .map(([key, raw]) => [key.trim(), raw.trim() === 'true' ? true : raw.trim() === 'false' ? false : raw.trim()]),
+                );
+                const source = { collection: String((x.source as { collection?: string } | undefined)?.collection ?? 'events'), ...(Object.keys(filters).length ? { filters } : {}) };
+                apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { source } }), `filters:${field.path}`);
+              }}
+            />
+          </Group>
+        )}
+        {type === 'repeater' && (
+          <Group>
+            {extText('addLabel', t('props.addLabel', '“Add” button'))}
+            {extText('removeLabel', t('props.removeLabel', '“Remove” button'))}
+          </Group>
+        )}
+        {type === 'mapPin' && (
+          <Group>
+            <Pair>
+              {[
+                <NumberRow key="lat" name="lat" label={t('props.lat', 'Map centre: latitude')} step={0.0001} disabled={disabled} value={(x.center as { lat: number } | undefined)?.lat} onChange={(lat) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { center: { lat: lat ?? 0, lng: (x.center as { lng: number } | undefined)?.lng ?? 0 } } }), `lat:${field.path}`)} />,
+                <NumberRow key="lng" name="lng" label={t('props.lng', 'Map centre: longitude')} step={0.0001} disabled={disabled} value={(x.center as { lng: number } | undefined)?.lng} onChange={(lng) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { center: { lat: (x.center as { lat: number } | undefined)?.lat ?? 0, lng: lng ?? 0 } } }), `lng:${field.path}`)} />,
+              ]}
+            </Pair>
+            <NumberRow name="zoom" label={t('props.zoom', 'Zoom (1–18)')} disabled={disabled} value={x.zoom as number | undefined} onChange={(zoom) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { zoom: zoom ? Math.min(18, Math.max(1, zoom)) : undefined } }), `zoom:${field.path}`)} />
+          </Group>
+        )}
+        {type === 'consent' && (
+          <Group>
+            <TextRow
+              name="link-href"
+              label={t('props.linkHref', 'Link (terms, privacy policy)')}
+              disabled={disabled}
+              value={String((x.link as { href?: string } | undefined)?.href ?? '')}
+              onChange={(href) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { link: href ? { ...((x.link as object) ?? {}), href } : undefined } }), `link:${field.path}`)}
+            />
+            {(x.link as { href?: string } | undefined)?.href ? (
+              <TranslatableRow
+                name="link-label"
+                label={t('props.linkLabel', 'Link text')}
                 disabled={disabled}
-                checked={Boolean(x.nps)}
-                onChange={(nps) => apply((d) => updateFieldSchema(d, field.path, nps ? { minimum: 0, maximum: 10, 'x-cms': { nps: true } } : { minimum: 1, maximum: 5, 'x-cms': { nps: undefined } }))}
+                value={(x.link as { label?: Translatable }).label}
+                locale={locale}
+                defaultLocale={dl}
+                onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { link: { ...(x.link as { href: string }), label: setTranslation((x.link as { label?: Translatable }).label, locale, value, dl) } } }), `link-label:${field.path}:${locale}`)}
               />
-              {!x.nps && num('minimum', t('props.minimum', 'Minimum'))}
-              {!x.nps && num('maximum', t('props.maximum', 'Maximum'))}
-            </>
-          )}
-          {(type === 'scale' || type === 'slider' || type === 'rating') && (
-            <>
-              {extText('minLabel', t('props.minLabel', 'Label at the low end'))}
-              {extText('maxLabel', t('props.maxLabel', 'Label at the high end'))}
-            </>
-          )}
-          {type === 'yesNo' && (
-            <>
-              {extText('yesLabel', t('props.yesLabel', '“Yes” button'))}
-              {extText('noLabel', t('props.noLabel', '“No” button'))}
-            </>
-          )}
-          {type === 'collection' && (
-            <>
-              <SelectRow
-                name="source"
-                label={t('props.source', 'Options from')}
-                disabled={disabled}
-                value={String((x.source as { collection?: string } | undefined)?.collection ?? 'events')}
-                onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { source: { collection: value } } }))}
-                options={SOURCES.map((source) => ({ value: source, label: source }))}
-              />
-              <TextRow
-                name="filters"
-                label={t('props.filters', 'Only entries where (one per line: field=value)')}
-                hint={t('props.filtersHint', 'events: category, eventStatus, isFeatured · articles: category')}
-                multiline
-                disabled={disabled}
-                value={Object.entries(((x.source as { filters?: Record<string, unknown> } | undefined)?.filters ?? {})).map(([key, value]) => `${key}=${value}`).join('\n')}
-                onChange={(value) => {
-                  const filters = Object.fromEntries(
-                    value
-                      .split('\n')
-                      .map((line) => line.split('='))
-                      .filter((parts) => parts.length === 2 && parts[0].trim())
-                      .map(([key, raw]) => [key.trim(), raw.trim() === 'true' ? true : raw.trim() === 'false' ? false : raw.trim()]),
-                  );
-                  const source = { collection: String((x.source as { collection?: string } | undefined)?.collection ?? 'events'), ...(Object.keys(filters).length ? { filters } : {}) };
-                  apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { source } }), `filters:${field.path}`);
-                }}
-              />
-            </>
-          )}
-          {fileType && (
-            <>
-              <Typography variant="sigma" textColor="neutral600">{t('props.accept', 'Accepted file types')}</Typography>
-              <Flex direction="column" alignItems="flex-start" gap={1}>
-                {(type === 'signature' ? ['image/png'] : ACCEPT).map((mime) => {
-                  const accepted = Array.isArray(x.accept) ? (x.accept as string[]) : [];
-                  return (
-                    <Checkbox
-                      key={mime}
-                      disabled={disabled || type === 'signature'}
-                      checked={accepted.includes(mime)}
-                      onCheckedChange={(checked: boolean) => {
-                        const next = checked ? [...accepted, mime] : accepted.filter((item) => item !== mime);
-                        if (next.length) apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { accept: next } }));
-                      }}
-                    >
-                      {mime}
-                    </Checkbox>
-                  );
-                })}
-              </Flex>
-              <NumberRow
-                name="max-file-size"
-                label={t('props.maxFileSize', 'Largest file (MB)')}
-                hint={t('props.maxFileSizeHint', 'The server’s limit (FORMS_MAX_FILE_MB) applies too.')}
-                step={0.5}
-                disabled={disabled}
-                value={x.maxFileSize ? Math.round((Number(x.maxFileSize) / 1024 / 1024) * 10) / 10 : undefined}
-                onChange={(mb) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { maxFileSize: mb ? Math.round(mb * 1024 * 1024) : undefined } }), `size:${field.path}`)}
-              />
-            </>
-          )}
-          {LISTS.has(type) && (
-            <>
-              {num('minItems', type === 'repeater' ? t('props.minItemsGroup', 'At least (items)') : fileType ? t('props.minFiles', 'At least (files)') : t('props.minItems', 'At least (choices)'))}
-              {num('maxItems', type === 'repeater' ? t('props.maxItemsGroup', 'At most (items)') : fileType ? t('props.maxFiles', 'At most (files)') : t('props.maxItems', 'At most (choices)'))}
-            </>
-          )}
-          {type === 'imageChoice' && schema.type === 'array' && (
-            <>
-              {num('minItems', t('props.minItems', 'At least (choices)'))}
-              {num('maxItems', t('props.maxItems', 'At most (choices)'))}
-            </>
-          )}
-          {type === 'repeater' && (
-            <>
-              {extText('addLabel', t('props.addLabel', '“Add” button'))}
-              {extText('removeLabel', t('props.removeLabel', '“Remove” button'))}
-            </>
-          )}
-          {type === 'mapPin' && (
-            <>
-              <NumberRow name="lat" label={t('props.lat', 'Map centre: latitude')} step={0.0001} disabled={disabled} value={(x.center as { lat: number } | undefined)?.lat} onChange={(lat) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { center: { lat: lat ?? 0, lng: (x.center as { lng: number } | undefined)?.lng ?? 0 } } }), `lat:${field.path}`)} />
-              <NumberRow name="lng" label={t('props.lng', 'Map centre: longitude')} step={0.0001} disabled={disabled} value={(x.center as { lng: number } | undefined)?.lng} onChange={(lng) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { center: { lat: (x.center as { lat: number } | undefined)?.lat ?? 0, lng: lng ?? 0 } } }), `lng:${field.path}`)} />
-              <NumberRow name="zoom" label={t('props.zoom', 'Zoom (1–18)')} disabled={disabled} value={x.zoom as number | undefined} onChange={(zoom) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { zoom: zoom ? Math.min(18, Math.max(1, zoom)) : undefined } }), `zoom:${field.path}`)} />
-            </>
-          )}
-          {type === 'consent' && (
-            <>
-              <TextRow
-                name="link-href"
-                label={t('props.linkHref', 'Link (terms, privacy policy)')}
-                disabled={disabled}
-                value={String((x.link as { href?: string } | undefined)?.href ?? '')}
-                onChange={(href) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { link: href ? { ...((x.link as object) ?? {}), href } : undefined } }), `link:${field.path}`)}
-              />
-              {(x.link as { href?: string } | undefined)?.href ? (
-                <TranslatableRow
-                  name="link-label"
-                  label={t('props.linkLabel', 'Link text')}
-                  disabled={disabled}
-                  value={(x.link as { label?: Translatable }).label}
-                  locale={locale}
-                  defaultLocale={dl}
-                  onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { link: { ...(x.link as { href: string }), label: setTranslation((x.link as { label?: Translatable }).label, locale, value, dl) } } }), `link-label:${field.path}:${locale}`)}
-                />
-              ) : null}
-            </>
-          )}
-          {type === 'richText' && (
-            <Flex gap={2} wrap="wrap">
+            ) : null}
+          </Group>
+        )}
+        {type === 'richText' && (
+          <Group title={t('props.marks', 'Formatting allowed')}>
+            <Flex gap={3} wrap="wrap">
               {(['bold', 'italic', 'underline', 'link'] as const).map((mark) => {
                 const marks = (x.marks as Array<'bold' | 'italic' | 'underline' | 'link'> | undefined) ?? ['bold', 'italic', 'link'];
                 return (
@@ -522,92 +520,207 @@ export function FieldProperties({ definition, locale, apply, disabled, fieldPath
                 );
               })}
             </Flex>
-          )}
-          {type === 'calculated' && (
-            <>
-              <FormulaEditor definition={definition} field={field} apply={apply} disabled={disabled} />
-              <SelectRow
-                name="display"
-                label={t('props.display', 'Shown as')}
-                disabled={disabled}
-                value={String(x.display ?? 'number')}
-                onChange={(display) => apply((d) => updateFieldSchema(d, field.path, { type: display === 'text' ? 'string' : 'number', 'x-cms': { display: display as 'number' | 'currency' | 'percentage' | 'text' } }))}
-                options={[
-                  { value: 'number', label: t('props.displayNumber', 'Number') },
-                  { value: 'currency', label: t('props.displayCurrency', 'Amount') },
-                  { value: 'percentage', label: t('props.displayPercentage', 'Percentage') },
-                  { value: 'text', label: t('props.displayText', 'Text') },
-                ]}
-              />
-              {x.display === 'currency' && (
-                <TextRow name="calc-currency" label={t('props.currency', 'Currency (ISO code)')} disabled={disabled} value={String(x.currency ?? 'EUR')} onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { currency: value.toUpperCase().slice(0, 3) || undefined } }), `currency:${field.path}`)} />
-              )}
-            </>
-          )}
-          {DEFAULTS.has(type) && (
-            <DefaultValue field={field} definition={definition} locale={locale} apply={apply} disabled={disabled} t={t} />
-          )}
-          {PREFILL.has(type) && (
-            <>
-              <SelectRow
-                name="prefill"
-                label={type === 'hidden' ? t('props.hiddenSource', 'Value from') : t('props.prefill', 'Prefill from')}
-                disabled={disabled}
-                value={prefill?.param !== undefined ? 'param' : prefill?.profile ? 'profile' : ''}
-                onChange={(kind) =>
-                  apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: kind === 'param' ? { param: field.name } : kind === 'profile' ? { profile: 'email' } : undefined } }))
-                }
-                options={[
-                  { value: '', label: t('props.prefillNone', 'Nothing') },
-                  { value: 'param', label: t('props.prefillParam', 'A URL parameter (?name=value)') },
-                  { value: 'profile', label: t('props.prefillProfile', 'The signed-in visitor’s profile') },
-                ]}
-              />
-              {prefill?.param !== undefined && (
-                <TextRow
-                  name="prefill-param"
-                  label={t('props.param', 'URL parameter')}
-                  hint={t('props.paramHint', 'e.g. utm_source: /forms/slug?utm_source=newsletter')}
-                  disabled={disabled}
-                  value={prefill.param}
-                  onChange={(param) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: { param: param.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64) } } }), `param:${field.path}`)}
-                />
-              )}
-              {prefill?.profile && (
-                <SelectRow
-                  name="prefill-profile"
-                  label={t('props.profile', 'Profile field')}
-                  disabled={disabled}
-                  value={prefill.profile}
-                  onChange={(profile) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: { profile } as never } }))}
-                  options={PROFILE_KEYS.map((key) => ({ value: key, label: key }))}
-                />
-              )}
-            </>
-          )}
-          {field.required && type !== 'calculated' && type !== 'hidden' && (
-            <TranslatableRow name="required-message" label={t('props.requiredMessage', 'Message when left empty (optional)')} disabled={disabled} value={messages.required} locale={locale} defaultLocale={dl} onChange={(value) => setMessage('required', value)} />
-          )}
-        </Section>
+          </Group>
+        )}
+        {type === 'calculated' && (
+          <Group>
+            <FormulaEditor definition={definition} field={field} apply={apply} disabled={disabled} />
+            <SelectRow
+              name="display"
+              label={t('props.display', 'Shown as')}
+              disabled={disabled}
+              value={String(x.display ?? 'number')}
+              onChange={(display) => apply((d) => updateFieldSchema(d, field.path, { type: display === 'text' ? 'string' : 'number', 'x-cms': { display: display as 'number' | 'currency' | 'percentage' | 'text' } }))}
+              options={[
+                { value: 'number', label: t('props.displayNumber', 'Number') },
+                { value: 'currency', label: t('props.displayCurrency', 'Amount') },
+                { value: 'percentage', label: t('props.displayPercentage', 'Percentage') },
+                { value: 'text', label: t('props.displayText', 'Text') },
+              ]}
+            />
+            {x.display === 'currency' && (
+              <TextRow name="calc-currency" label={t('props.currency', 'Currency (ISO code)')} disabled={disabled} value={String(x.currency ?? 'EUR')} onChange={(value) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { currency: value.toUpperCase().slice(0, 3) || undefined } }), `currency:${field.path}`)} />
+            )}
+          </Group>
+        )}
+      </Flex>
+    );
+  }
 
-        {field.elementPath && (
-          <Section id="logic" title={t('props.logic', 'Conditions')}>
-            <RuleEditor definition={definition} locale={locale} apply={apply} disabled={disabled} path={field.elementPath} repeater={repeater} exclude={[field.path]} />
-            {type !== 'calculated' && (
-              <ConditionEditor
-                label={t('props.requiredWhen', 'Also required when')}
-                definition={definition}
-                locale={locale}
+  if (section === 'validation') {
+    const canRequire = type !== 'calculated' && type !== 'hidden';
+    const hasRules = canRequire || TEXTS.has(type) || NUMBERS.has(type) || DATES.has(type) || LISTS.has(type) || fileType;
+    return (
+      <Flex direction="column" alignItems="stretch" gap={5} data-testid="field-validation">
+        {canRequire && (
+          <Group>
+            <ToggleRow name="required" label={t('props.required', 'Required')} hint={t('props.requiredHint', 'An answer is needed to send the form (when the field is shown).')} disabled={disabled} checked={field.required} onChange={(required) => apply((d) => setRequired(d, field.path, required))} />
+            {message('required', field.required, t('props.requiredMessage', 'Message when left empty (optional)'))}
+          </Group>
+        )}
+        {TEXTS.has(type) && !(type === 'password' && x.pin) && (
+          <Group title={t('validation.length', 'Length')}>
+            <Pair>{[num('minLength', t('props.minLength', 'Minimum length')), num('maxLength', t('props.maxLength', 'Maximum length'))]}</Pair>
+            {message('minLength', schema.minLength !== undefined, t('validation.minLengthMessage', 'Message when too short (optional)'))}
+            {message('maxLength', schema.maxLength !== undefined, t('validation.maxLengthMessage', 'Message when too long (optional)'))}
+          </Group>
+        )}
+        {PATTERNS.has(type) && (
+          <Group title={t('validation.pattern', 'Pattern')}>
+            <PatternEditor fieldPath={field.path} value={typeof schema.pattern === 'string' ? schema.pattern : ''} disabled={disabled} onChange={(pattern) => apply((d) => updateFieldSchema(d, field.path, { pattern: pattern || undefined }), `pattern:${field.path}`)} />
+            {message('pattern', Boolean(schema.pattern), t('props.patternMessage', 'Message when the pattern does not match'))}
+          </Group>
+        )}
+        {FORMATS.has(type) && <Group title={t('validation.format', 'Format')}>{message('format', true, t('validation.formatMessage', 'Message when the format is wrong (optional)'))}</Group>}
+        {type === 'password' && (
+          <ToggleRow
+            name="pin"
+            label={t('props.pin', 'Digits only (a PIN, 4 to 8 digits)')}
+            disabled={disabled}
+            checked={Boolean(x.pin)}
+            onChange={(pin) => apply((d) => updateFieldSchema(d, field.path, pin ? { pattern: '^[0-9]{4,8}$', minLength: undefined, maxLength: undefined, 'x-cms': { pin: true } } : { pattern: undefined, minLength: 8, maxLength: 200, 'x-cms': { pin: undefined } }))}
+          />
+        )}
+        {NUMBERS.has(type) && (
+          <Group title={t('validation.range', 'Range')}>
+            <Pair>{[num('minimum', t('props.minimum', 'Minimum')), num('maximum', t('props.maximum', 'Maximum'))]}</Pair>
+            {message('minimum', schema.minimum !== undefined, t('validation.minimumMessage', 'Message when too small (optional)'))}
+            {message('maximum', schema.maximum !== undefined, t('validation.maximumMessage', 'Message when too large (optional)'))}
+            {type !== 'currency' && num('multipleOf', t('props.step', 'Step'), t('props.stepHint', 'e.g. 1 for whole numbers, 0.5 for halves'))}
+            {type !== 'currency' && message('multipleOf', schema.multipleOf !== undefined, t('validation.stepMessage', 'Message when not a multiple of the step (optional)'))}
+            {type === 'number' && (
+              <ToggleRow name="integer" label={t('props.integer', 'Whole numbers only')} disabled={disabled} checked={schema.type === 'integer'} onChange={(integer) => apply((d) => updateFieldSchema(d, field.path, { type: integer ? 'integer' : 'number' }))} />
+            )}
+          </Group>
+        )}
+        {DATES.has(type) && (
+          <Group title={t('validation.dates', 'Dates allowed')}>
+            <DateLimit name="min-date" label={t('validation.minDate', 'Earliest date')} value={x.minDate as string | undefined} disabled={disabled} onChange={(minDate) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { minDate } }), `minDate:${field.path}`)} />
+            {message('minDate', Boolean(x.minDate), t('validation.minDateMessage', 'Message when too early (optional)'))}
+            <DateLimit name="max-date" label={t('validation.maxDate', 'Latest date')} value={x.maxDate as string | undefined} disabled={disabled} onChange={(maxDate) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { maxDate } }), `maxDate:${field.path}`)} />
+            {message('maxDate', Boolean(x.maxDate), t('validation.maxDateMessage', 'Message when too late (optional)'))}
+            {type === 'dateRange' && (
+              <>
+                <Typography variant="pi" textColor="neutral600">{t('validation.rangeOrder', 'The end date must be on or after the start date (always checked).')}</Typography>
+                {message('dateRange', true, t('validation.rangeOrderMessage', 'Message when the end is before the start (optional)'))}
+              </>
+            )}
+          </Group>
+        )}
+        {fileType && (
+          <Group title={t('validation.files', 'Files')}>
+            <Typography variant="pi" fontWeight="bold" textColor="neutral800">{t('props.accept', 'Accepted file types')}</Typography>
+            <Flex direction="column" alignItems="flex-start" gap={1}>
+              {(type === 'signature' ? ['image/png'] : ACCEPT).map((mime) => {
+                const accepted = Array.isArray(x.accept) ? (x.accept as string[]) : [];
+                return (
+                  <Checkbox
+                    key={mime}
+                    disabled={disabled || type === 'signature'}
+                    checked={accepted.includes(mime)}
+                    onCheckedChange={(checked: boolean) => {
+                      const next = checked ? [...accepted, mime] : accepted.filter((item) => item !== mime);
+                      if (next.length) apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { accept: next } }));
+                    }}
+                  >
+                    {mime}
+                  </Checkbox>
+                );
+              })}
+            </Flex>
+            {message('fileType', true, t('validation.fileTypeMessage', 'Message for another type (optional)'))}
+            <NumberRow
+              name="max-file-size"
+              label={t('props.maxFileSize', 'Largest file (MB)')}
+              hint={t('props.maxFileSizeHint', 'The server’s limit (FORMS_MAX_FILE_MB) applies too.')}
+              step={0.5}
+              disabled={disabled}
+              value={x.maxFileSize ? Math.round((Number(x.maxFileSize) / 1024 / 1024) * 10) / 10 : undefined}
+              onChange={(mb) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { maxFileSize: mb ? Math.round(mb * 1024 * 1024) : undefined } }), `size:${field.path}`)}
+            />
+            {message('fileSize', Boolean(x.maxFileSize), t('validation.fileSizeMessage', 'Message when too large (optional)'))}
+          </Group>
+        )}
+        {(LISTS.has(type) || (type === 'imageChoice' && schema.type === 'array')) && (
+          <Group title={type === 'repeater' ? t('validation.items', 'Items') : fileType ? t('validation.fileCount', 'Number of files') : t('validation.selections', 'Selections')}>
+            <Pair>{[num('minItems', listLabels('min')), num('maxItems', listLabels('max'))]}</Pair>
+            {message('minItems', schema.minItems !== undefined, t('validation.minItemsMessage', 'Message when too few (optional)'))}
+            {message('maxItems', schema.maxItems !== undefined, t('validation.maxItemsMessage', 'Message when too many (optional)'))}
+          </Group>
+        )}
+        {!hasRules && <Typography textColor="neutral600">{t('validation.none', 'This type has no validation rules.')}</Typography>}
+      </Flex>
+    );
+  }
+
+  if (section === 'advanced') {
+    if (!DEFAULTS.has(type) && !PREFILL.has(type)) return null;
+    return (
+      <Flex direction="column" alignItems="stretch" gap={4} data-testid="field-advanced">
+        <Typography variant="sigma" textColor="neutral600" textTransform="uppercase">{t('props.advanced', 'Advanced')}</Typography>
+        {DEFAULTS.has(type) && <DefaultValue field={field} definition={definition} locale={locale} apply={apply} disabled={disabled} t={t} />}
+        {PREFILL.has(type) && (
+          <Group>
+            <SelectRow
+              name="prefill"
+              label={type === 'hidden' ? t('props.hiddenSource', 'Value from') : t('props.prefill', 'Prefill from')}
+              disabled={disabled}
+              value={prefill?.param !== undefined ? 'param' : prefill?.profile ? 'profile' : ''}
+              onChange={(kind) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: kind === 'param' ? { param: field.name } : kind === 'profile' ? { profile: 'email' } : undefined } }))}
+              options={[
+                { value: '', label: t('props.prefillNone', 'Nothing') },
+                { value: 'param', label: t('props.prefillParam', 'A URL parameter (?name=value)') },
+                { value: 'profile', label: t('props.prefillProfile', 'The signed-in visitor’s profile') },
+              ]}
+            />
+            {prefill?.param !== undefined && (
+              <TextRow
+                name="prefill-param"
+                label={t('props.param', 'URL parameter')}
+                hint={t('props.paramHint', 'e.g. utm_source: /forms/slug?utm_source=newsletter')}
                 disabled={disabled}
-                repeater={repeater}
-                exclude={[field.path]}
-                value={ui.requiredWhen as Condition | undefined}
-                onChange={(condition) => apply((d) => setRequiredWhen(d, field.elementPath!, condition))}
+                value={prefill.param}
+                onChange={(param) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: { param: param.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64) } } }), `param:${field.path}`)}
               />
             )}
-          </Section>
+            {prefill?.profile && (
+              <SelectRow
+                name="prefill-profile"
+                label={t('props.profile', 'Profile field')}
+                disabled={disabled}
+                value={prefill.profile}
+                onChange={(profile) => apply((d) => updateFieldSchema(d, field.path, { 'x-cms': { prefill: { profile } as never } }))}
+                options={PROFILE_KEYS.map((key) => ({ value: key, label: key }))}
+              />
+            )}
+          </Group>
         )}
-      </Box>
+      </Flex>
+    );
+  }
+
+  // Conditions.
+  return (
+    <Flex direction="column" alignItems="stretch" gap={5} data-testid="field-conditions">
+      {field.elementPath ? (
+        <>
+          <RuleEditor definition={definition} locale={locale} apply={apply} disabled={disabled} path={field.elementPath} repeater={repeater} exclude={[field.path]} />
+          {type !== 'calculated' && (
+            <ConditionEditor
+              label={t('props.requiredWhen', 'Also required when')}
+              definition={definition}
+              locale={locale}
+              disabled={disabled}
+              repeater={repeater}
+              exclude={[field.path]}
+              value={ui.requiredWhen as Condition | undefined}
+              onChange={(condition) => apply((d) => setRequiredWhen(d, field.elementPath!, condition))}
+            />
+          )}
+        </>
+      ) : (
+        <Typography textColor="neutral600">{t('props.noConditions', 'A hidden field is never shown: it has no conditions.')}</Typography>
+      )}
     </Flex>
   );
 }
@@ -670,8 +783,7 @@ export function ElementProperties({ definition, locale, apply, disabled, path }:
   })();
 
   return (
-    <Flex direction="column" alignItems="stretch" gap={3} data-testid="element-properties">
-      <Typography variant="delta">{widget}</Typography>
+    <Flex direction="column" alignItems="stretch" gap={4} data-testid="element-properties">
       {(widget === 'heading' || widget === 'paragraph') && (
         <TranslatableRow
           name="text"
@@ -699,23 +811,24 @@ export function ElementProperties({ definition, locale, apply, disabled, path }:
       )}
       {widget === 'captcha' && <Typography variant="pi" textColor="neutral600">{t('props.captchaHint', 'Shows the Turnstile CAPTCHA here when the server has a Turnstile key.')}</Typography>}
       {isStep && <StepLogic definition={definition} locale={locale} apply={apply} disabled={disabled} index={path[0] as number} steps={steps} />}
-      <RuleEditor definition={definition} locale={locale} apply={apply} disabled={disabled} path={path} repeater={repeater} />
+      <Group title={t('props.logic', 'Conditions')}>
+        <RuleEditor definition={definition} locale={locale} apply={apply} disabled={disabled} path={path} repeater={repeater} />
+      </Group>
     </Flex>
   );
 }
 
 /** Skip logic of a step: "when …, go to step X (or submit)". First match wins. */
-function StepLogic({ definition, locale, apply, disabled, index, steps }: Common & { index: number; steps: ReturnType<typeof stepsOf> }) {
+export function StepLogic({ definition, locale, apply, disabled, index, steps }: Common & { index: number; steps: ReturnType<typeof stepsOf> }) {
   const { t } = useT();
   const jumps = steps[index]?.['x-cms']?.next ?? [];
   const later = steps.map((step, at) => ({ step, at })).filter(({ at }) => at > index);
   const targets = [...later.map(({ step, at }) => ({ value: String(step['x-cms']?.id ?? at), label: `${at + 1}. ${translate(step.label, locale, definition.defaultLocale) || String(step['x-cms']?.id)}` })), { value: 'submit', label: t('steps.submit', 'Submit the form') }];
   const save = (next: typeof jumps) => apply((d) => setStepNext(d, index, next));
   return (
-    <Flex direction="column" alignItems="stretch" gap={2}>
-      <Typography variant="sigma" textColor="neutral600">{t('steps.skip', 'Skip logic (after this step)')}</Typography>
+    <Group title={t('steps.skip', 'Skip logic (after this step)')}>
       {jumps.map((jump, at) => (
-        <Box key={at} padding={2} background="neutral100" hasRadius>
+        <Box key={at} padding={3} background="neutral100" hasRadius>
           <ConditionEditor definition={definition} locale={locale} disabled={disabled} value={jump.when} onChange={(when) => (when ? save(jumps.map((item, i) => (i === at ? { ...item, when } : item))) : undefined)} />
           <Flex gap={2} alignItems="flex-end" paddingTop={2}>
             <Box flex="1">
@@ -747,8 +860,16 @@ function StepLogic({ definition, locale, apply, disabled, index, steps }: Common
         </Box>
       )}
       <Typography variant="pi" textColor="neutral600">{t('steps.hint', 'Without a matching jump, the next step follows. Only later steps can be targets.')}</Typography>
-    </Flex>
+    </Group>
   );
+}
+
+/** How many rules a field has (shown on the Validation tab). */
+export function ruleCount(field: FieldInfo | undefined): number {
+  if (!field) return 0;
+  const { schema } = field;
+  const x = schema['x-cms'] ?? {};
+  return [field.required, schema.minLength, schema.maxLength, schema.pattern, schema.minimum, schema.maximum, schema.multipleOf, schema.minItems, schema.maxItems, x.minDate, x.maxDate, x.maxFileSize].filter((value) => value !== undefined && value !== false).length;
 }
 
 export { own };

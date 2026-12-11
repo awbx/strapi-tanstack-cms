@@ -1,15 +1,17 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { STRAPI_ADMIN, STRAPI_URL } from './helpers/env'
+import { CLIENT_URL, STRAPI_ADMIN, STRAPI_URL } from './helpers/env'
 
 /*
  * The form builder in the admin (apps/strapi/src/plugins/forms/admin):
- * sign in, build a small form (a yes/no question and a phone field shown
- * only when the answer is yes), publish it, submit it through the public
- * API, find the submission in the table, export it as CSV.
+ * sign in, build a small form (a yes/no question, a phone field shown only
+ * when the answer is yes, a SIRET field with a pattern and its own error
+ * message), undo / redo, reload mid-edit (the draft comes back), publish
+ * it, submit it on the site (the custom message for a wrong SIRET) and
+ * through the public API, find the submission in the table, export CSV.
  *
  * FORMS_ADMIN_SHOTS=<dir> also saves screenshots of each screen there.
  */
@@ -40,6 +42,17 @@ async function signIn(page: Page) {
 async function pick(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+/** Tomorrow at 10:00 in the scheduling time pickers (the design system's DateTimePicker). */
+async function schedulePick(page: Page, scope: Locator) {
+  const tomorrow = new Date(Date.now() + 86_400_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const date = scope.getByRole('combobox', { name: 'Date' })
+  await date.fill(`${pad(tomorrow.getMonth() + 1)}/${pad(tomorrow.getDate())}/${tomorrow.getFullYear()}`)
+  await date.press('Enter')
+  await scope.getByRole('combobox', { name: 'Time' }).click()
+  await page.getByRole('option', { name: '10:00', exact: true }).click()
 }
 
 test('build a form with a condition, publish, submit, see it in the table, export CSV', async ({ page }) => {
@@ -78,11 +91,45 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await props.getByLabel('Field name').fill('phone')
   await props.getByLabel('Field name').press('Tab')
   await expect(page.getByTestId('row-phone')).toBeVisible()
+  const panel = page.getByTestId('properties-panel')
+  await panel.getByRole('tab', { name: 'Conditions' }).click()
   await pick(page, 'Visibility', 'Shown only when…')
-  await props.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: 'Add a condition' }).click()
+  await panel.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: 'Add a condition' }).click()
+  await expect(page.getByTestId('row-phone')).toContainText('conditional')
+
+  // Undo and redo the condition.
+  await page.getByTestId('undo').click()
+  await expect(page.getByTestId('row-phone')).not.toContainText('conditional')
+  await page.getByTestId('redo').click()
   await expect(page.getByTestId('row-phone')).toContainText('conditional')
   await expect(page.getByTestId('save-state')).toHaveText('All changes saved', { timeout: 20_000 })
   await shot(page, '02-builder')
+
+  // Field 3: a SIRET number, checked with a pattern preset and its own message.
+  await page.getByTestId('palette-shortText').click()
+  await panel.getByRole('tab', { name: 'Basic' }).click()
+  await props.getByLabel('Label', { exact: true }).fill('SIRET')
+  await props.getByLabel('Field name').fill('siret')
+  await props.getByLabel('Field name').press('Tab')
+  await expect(page.getByTestId('row-siret')).toBeVisible()
+  await panel.getByRole('tab', { name: 'Validation' }).click()
+  await pick(page, 'Preset', 'SIRET number (14 digits)')
+  const tester = panel.getByTestId('pattern-test')
+  await tester.fill('123')
+  await expect(panel.getByTestId('pattern-result')).toContainText('Does not match')
+  await tester.fill('73282932000074')
+  await expect(panel.getByTestId('pattern-result')).toContainText('Matches')
+  await panel.getByLabel('Message when the pattern does not match').fill('Enter a valid SIRET number')
+  await shot(page, '02b-validation')
+
+  // Reload before the autosave: the draft of this tab comes back (then saves).
+  page.on('dialog', (dialog) => void (dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()))
+  await panel.getByRole('tab', { name: 'Basic' }).click()
+  await props.getByLabel('Label', { exact: true }).fill('SIRET number')
+  await page.waitForTimeout(500)
+  await page.reload()
+  await expect(page.getByTestId('row-siret')).toContainText('SIRET number')
+  await expect(page.getByTestId('save-state')).toHaveText('All changes saved', { timeout: 20_000 })
 
   // The live preview follows the condition.
   await page.getByTestId('show-preview').click()
@@ -92,10 +139,18 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await preview.getByRole('radio', { name: 'Yes', exact: true }).click()
   await expect(preview.getByText('Phone number')).toBeVisible()
   await shot(page, '03-preview')
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+
+  // The Logic tab lists the condition.
+  await page.getByRole('tab', { name: 'Logic', exact: true }).click()
+  await expect(page.getByTestId('logic-tab')).toContainText('Phone number')
 
   // The JSON tab holds the same definition.
   await page.getByRole('tab', { name: /JSON/ }).click()
   await expect(page.getByTestId('json-tab')).toContainText('Valid definition')
+  // The editor only renders what is on screen; the check lists the new message (not yet in French).
+  await expect(page.getByTestId('json-issues')).toContainText('/schema/properties/siret/x-cms/messages/pattern')
   await shot(page, '04-json')
 
   // Settings and Share.
@@ -110,7 +165,32 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Published as version 1')).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Share' }).click()
+  // Schedule the next publication for tomorrow, see it in the header, cancel it.
+  await page.getByTestId('publish').click()
+  const publishDialog = page.getByRole('dialog')
+  await publishDialog.getByRole('radio', { name: 'Schedule' }).click()
+  await schedulePick(page, publishDialog)
+  await publishDialog.getByTestId('publish-confirm').click()
+  await expect(page.getByTestId('schedule-indicator')).toContainText('Publishes')
+  await shot(page, '06b-scheduled')
+  await page.getByTestId('schedule-indicator').click()
+  await page.getByTestId('schedule-popover').getByRole('button', { name: 'Cancel the schedule' }).click()
+  await expect(page.getByTestId('schedule-indicator')).toHaveCount(0)
+
+  // On the site: a wrong SIRET shows the form's own message, a right one is sent.
+  await page.goto(`${CLIENT_URL}/forms/${slug}`)
+  const site = page.locator('form[data-form-root][data-ready]')
+  await expect(site).toBeAttached()
+  await site.getByLabel(/^SIRET number/).fill('123')
+  await site.getByRole('button', { name: 'Submit' }).click()
+  await expect(site.getByText('Enter a valid SIRET number').first()).toBeVisible()
+  await site.getByLabel(/^SIRET number/).fill('73282932000074')
+  await site.getByRole('button', { name: 'Submit' }).click()
+  await expect(page.locator('[data-form-state="sent"]')).toBeVisible()
+  await page.goto(`${STRAPI_URL}/admin/plugins/forms/forms/${formId}`)
+  await expect(page.getByTestId('canvas')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Share', exact: true }).click()
   await expect(page.getByTestId('share-url-en')).toHaveValue(new RegExp(`/forms/${slug}$`))
   await expect(page.getByTestId('share-qr')).toBeVisible()
   await expect(page.getByTestId('share-script')).toContainText(`data-form="${slug}"`)

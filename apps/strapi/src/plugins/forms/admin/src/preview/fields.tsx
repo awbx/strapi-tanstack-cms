@@ -5,6 +5,7 @@
  * reference, collection fields say where their options come from).
  */
 import * as React from 'react';
+import { useTheme } from 'styled-components';
 
 import { Box, Button, Checkbox, Field, Flex, MultiSelect, MultiSelectOption, NumberInput, Radio, SingleSelect, SingleSelectOption, Textarea, TextInput, Typography } from '@strapi/design-system';
 import { ArrowDown, ArrowUp, Star } from '@strapi/icons';
@@ -63,6 +64,7 @@ function OtherChoice({ value, onChange, choices, locale, disabled, multiple, oth
 }
 
 function Stars({ value, onChange, max, disabled, id }: { value: unknown; onChange: (value: unknown) => void; max: number; disabled: boolean; id: string }) {
+  const theme = useTheme();
   const current = typeof value === 'number' ? value : 0;
   return (
     <Flex gap={1} role="radiogroup" aria-labelledby={`${id}-label`}>
@@ -75,7 +77,7 @@ function Stars({ value, onChange, max, disabled, id }: { value: unknown; onChang
           aria-label={String(n)}
           disabled={disabled}
           onClick={() => onChange(n)}
-          style={{ background: 'none', border: 0, cursor: 'pointer', color: n <= current ? '#f5b301' : '#c0c0cf', fontSize: 0, padding: 2 }}
+          style={{ background: 'none', border: 0, cursor: 'pointer', color: n <= current ? theme.colors.warning500 : theme.colors.neutral300, fontSize: 0, padding: 2 }}
         >
           <Star width="24px" height="24px" fill="currentColor" />
         </button>
@@ -105,6 +107,7 @@ function Scale({ value, onChange, min, max, minLabel, maxLabel, disabled, id }: 
 }
 
 function SignaturePad({ onChange, disabled, value }: { onChange: (value: unknown) => void; disabled: boolean; value: unknown }) {
+  const theme = useTheme();
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const drawing = React.useRef(false);
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -118,11 +121,12 @@ function SignaturePad({ onChange, disabled, value }: { onChange: (value: unknown
         width={480}
         height={140}
         aria-label="Signature"
-        style={{ width: '100%', maxWidth: 480, height: 140, border: '1px dashed #c0c0cf', borderRadius: 4, touchAction: 'none', background: '#fff' }}
+        style={{ width: '100%', maxWidth: 480, height: 140, border: `1px dashed ${theme.colors.neutral300}`, borderRadius: 4, touchAction: 'none', background: theme.colors.neutral0 }}
         onPointerDown={(event) => {
           if (disabled) return;
           drawing.current = true;
           const context = event.currentTarget.getContext('2d')!;
+          context.strokeStyle = theme.colors.neutral800;
           const { x, y } = point(event);
           context.beginPath();
           context.moveTo(x, y);
@@ -157,6 +161,7 @@ function SignaturePad({ onChange, disabled, value }: { onChange: (value: unknown
 }
 
 function MapPin({ schema, value, onChange, disabled }: { schema: JsonSchema; value: unknown; onChange: (value: unknown) => void; disabled: boolean }) {
+  const theme = useTheme();
   const center = (ext(schema).center as { lat: number; lng: number } | undefined) ?? { lat: 48.8566, lng: 2.3522 };
   const zoom = Number(ext(schema).zoom ?? 12);
   const span = 360 / 2 ** Math.max(1, zoom - 1);
@@ -180,9 +185,9 @@ function MapPin({ schema, value, onChange, disabled }: { schema: JsonSchema; val
           position: 'relative',
           height: 180,
           borderRadius: 4,
-          border: '1px solid #dcdce4',
+          border: `1px solid ${theme.colors.neutral200}`,
           cursor: 'crosshair',
-          background: 'repeating-linear-gradient(0deg,#e8f0e6 0 23px,#d8e4d4 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,#d8e4d4 23px 24px)',
+          background: `repeating-linear-gradient(0deg,${theme.colors.neutral100} 0 23px,${theme.colors.neutral200} 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,${theme.colors.neutral200} 23px 24px)`,
         }}
       >
         {pin && <span aria-hidden style={{ position: 'absolute', transform: 'translate(-50%,-100%)', fontSize: 24, ...at(pin) }}>📍</span>}
@@ -219,6 +224,7 @@ const DURATION = /^PT(?:(\d+)H)?(?:(\d+)M)?$/;
 
 /** The widget of a field type. Labels, help and errors are drawn by the caller. */
 export function Widget(props: WidgetProps) {
+  const theme = useTheme();
   const { id, type, schema, control, value, onChange, locale, disabled } = props;
   const x = ext(schema);
   const ui = control['x-cms'] ?? {};
@@ -420,9 +426,9 @@ export function Widget(props: WidgetProps) {
                 aria-checked={selected}
                 disabled={disabled}
                 onClick={() => onChange(multiple ? (selected ? (current as string[]).filter((item) => item !== choice.value) : [...(current as string[]), choice.value]) : choice.value)}
-                style={{ width: 120, padding: 6, borderRadius: 6, border: `2px solid ${selected ? '#4945ff' : '#dcdce4'}`, background: '#fff', cursor: 'pointer' }}
+                style={{ width: 120, padding: 6, borderRadius: 6, border: `2px solid ${selected ? theme.colors.primary600 : theme.colors.neutral200}`, background: theme.colors.neutral0, cursor: 'pointer' }}
               >
-                {choice.image ? <img src={choice.image} alt={choice.alt ?? ''} style={{ width: '100%', height: 80, objectFit: 'cover', borderRadius: 4 }} /> : <div style={{ height: 80, background: '#f0f0ff', borderRadius: 4 }} />}
+                {choice.image ? <img src={choice.image} alt={choice.alt ?? ''} style={{ width: '100%', height: 80, objectFit: 'cover', borderRadius: 4 }} /> : <div style={{ height: 80, background: theme.colors.primary100, borderRadius: 4 }} />}
                 <Typography variant="pi">{choice.label}</Typography>
               </button>
             );

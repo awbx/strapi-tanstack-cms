@@ -14,6 +14,7 @@ import type { Condition, FormDefinition, JsonSchema, UISchemaElement } from './t
 import { FORMAT_VERSION } from './types.ts';
 import { fieldsContainer, isObject, listFields, scopeToPath, walkUi } from './walk.ts';
 import { unsafePatternReason } from './regex-safety.ts';
+import { DATE_LIMIT } from './validate.ts';
 
 export interface DefinitionIssue {
   /** JSON pointer into the definition: `/schema/properties/email`, `/uischema/elements/2`. */
@@ -112,6 +113,12 @@ export function validateDefinition(input: unknown): DefinitionReport {
           else if (REFUSED_MIME.some((pattern) => pattern.test(mime))) fail([...at, 'x-cms', 'accept'], `"${name}": ${mime} files cannot be accepted`);
         }
         if (ext.maxFileSize !== undefined && (typeof ext.maxFileSize !== 'number' || ext.maxFileSize <= 0)) fail([...at, 'x-cms', 'maxFileSize'], `"${name}": maxFileSize must be a number of bytes`);
+      }
+      for (const key of ['minDate', 'maxDate'] as const) {
+        if (ext[key] !== undefined && !DATE_LIMIT.test(String(ext[key]))) fail([...at, 'x-cms', key], `"${name}": ${key} must be a date (YYYY-MM-DD), today, today+N or today-N`);
+      }
+      if (typeof ext.minDate === 'string' && typeof ext.maxDate === 'string' && /^\d/.test(ext.minDate) && /^\d/.test(ext.maxDate) && ext.minDate > ext.maxDate) {
+        fail([...at, 'x-cms', 'maxDate'], `"${name}": maxDate is before minDate`);
       }
       if (type === 'collection' && (!isObject(ext.source) || typeof ext.source.collection !== 'string' || !ext.source.collection)) {
         fail([...at, 'x-cms', 'source'], `"${name}": choose the collection the options come from`);
