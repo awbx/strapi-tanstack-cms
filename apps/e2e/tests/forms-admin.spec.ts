@@ -218,14 +218,20 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await expect(table.locator('thead')).toContainText('Phone number')
   await shot(page, '08-submissions')
 
-  // The detail drawer, at the URL the staff emails link to.
+  // The submission page, at the URL the staff emails link to.
   const id = (await submitted.json()).data.id as string
   await page.goto(`${STRAPI_URL}/admin/plugins/forms/forms/${formId}/submissions/${id}`)
   await expect(page.getByTestId('submission-detail')).toContainText('+33 6 12 34 56 78')
   await shot(page, '09-detail')
-  await page.getByTestId('submission-detail').getByRole('button', { name: 'Close' }).click()
-
-  // CSV export.
+  await expect(page.getByTestId('submission-information')).toContainText('v1')
+  // Staff with "Change status, notes, assignee" (here a super admin) can add a note.
+  await page.getByLabel('New note (staff only)').fill('Called back on Monday')
+  await page.getByRole('button', { name: 'Add the note' }).click()
+  await expect(page.getByRole('complementary', { name: 'Notes' })).toContainText('Called back on Monday')
+  // Back to the table (Escape, as the Back link), then the CSV export from the Export menu.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('submissions-table')).toBeVisible()
+  await page.getByTestId('export-menu').click()
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-csv').click()])
   expect(download.suggestedFilename()).toMatch(new RegExp(`^${slug}-\\d{4}-\\d{2}-\\d{2}\\.csv$`))
   const csv = await readFile((await download.path())!, 'utf8')
