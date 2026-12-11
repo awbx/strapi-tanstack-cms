@@ -15,6 +15,7 @@ const UID = 'api::newsletter-subscriber.newsletter-subscriber';
 const USER = 'plugin::users-permissions.user';
 const SECRET = 'test-newsletter-secret';
 const CLIENT = 'http://client.test';
+const HOOK_SECRET = 'hook-secret-0123456789abcdefghij';
 
 let app: Awaited<ReturnType<typeof startStrapi>>;
 let api: ReturnType<typeof client>;
@@ -85,7 +86,7 @@ before(async () => {
       CLIENT_URL: CLIENT,
       NEWSLETTER_TOKEN_SECRET: SECRET,
       NEWSLETTER_CRON: 'false',
-      NEWSLETTER_WEBHOOK_SECRET: 'hook-secret',
+      NEWSLETTER_WEBHOOK_SECRET: HOOK_SECRET,
       NEWSLETTER_FROM: 'News <news@example.com>',
       NEWSLETTER_RATE_LIMIT_ATTEMPTS_MAX: '1000',
       NEWSLETTER_RATE_LIMIT_IP_MAX: '1000',
@@ -459,10 +460,10 @@ describe('provider sync queue', () => {
 });
 
 describe('webhooks, purge, delete, export', () => {
-  const hook = (body: unknown, secret = 'hook-secret') =>
-    fetch(`${app.url}/api/newsletter/webhooks/brevo?secret=${encodeURIComponent(secret)}`, {
+  const hook = (body: unknown, secret = HOOK_SECRET) =>
+    fetch(`${app.url}/api/newsletter/webhooks/brevo`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-webhook-secret': secret },
       body: JSON.stringify(body),
     });
 
@@ -483,7 +484,25 @@ describe('webhooks, purge, delete, export', () => {
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(providerCalls.filter((c) => c.method !== 'DELETE').length, 0);
     // Another provider's URL is not this one.
-    assert.equal((await fetch(`${app.url}/api/newsletter/webhooks/mailchimp?secret=hook-secret`, { method: 'POST' })).status, 404);
+    assert.equal((await fetch(`${app.url}/api/newsletter/webhooks/mailchimp?secret=${HOOK_SECRET}`, { method: 'POST' })).status, 404);
+  });
+
+  it('the secret comes in a header; in the URL only for providers that cannot send one', async () => {
+    withBrevo();
+    const { email } = await subscribed();
+    const inUrl = await fetch(`${app.url}/api/newsletter/webhooks/brevo?secret=${HOOK_SECRET}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event: 'unsubscribed', email }),
+    });
+    assert.equal(inUrl.status, 401, 'Brevo sends the secret as a header (Authorization: Bearer)');
+    const bearer = await fetch(`${app.url}/api/newsletter/webhooks/brevo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${HOOK_SECRET}` },
+      body: JSON.stringify({ event: 'unsubscribed', email }),
+    });
+    assert.equal(bearer.status, 200);
+    assert.equal((await find(email)).subscriptionStatus, 'unsubscribed');
   });
 
   it('the purge deletes unconfirmed sign-ups older than 30 days only', async () => {

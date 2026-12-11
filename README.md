@@ -1548,8 +1548,12 @@ runs on every replica (the calls are idempotent); `NEWSLETTER_CRON=false` or
 `CRON_ENABLED=false` stops it on a process.
 
 **Webhooks.** Point the provider's unsubscribe and bounce notifications at
-`${PUBLIC_URL}/api/newsletter/webhooks/<provider>?secret=<NEWSLETTER_WEBHOOK_SECRET>`
-(the secret may also come as `X-Webhook-Secret` or `Authorization: Bearer`).
+`${PUBLIC_URL}/api/newsletter/webhooks/<provider>`, with
+`NEWSLETTER_WEBHOOK_SECRET` (24 characters at least, `openssl rand -base64 32`)
+as a header: `Authorization: Bearer <secret>` (Brevo's webhook "Bearer"
+authentication) or `X-Webhook-Secret`. Providers whose webhooks take a URL
+only (Mailchimp, listmonk, Resend) may send it as `?secret=<secret>`; Brevo
+may not, since URLs end up in proxy and access logs.
 Brevo and listmonk send `{ event, email }` (alone or in an array; `unsubscribe*`
 and `hard_bounce`/`spam`/`blocked` are read), Mailchimp its form post
 (`unsubscribe`, `cleaned`; it checks the URL with a GET first), Resend
@@ -1658,7 +1662,8 @@ When someone asks by email (no account, or cannot sign in):
 2. Get a token as a **Super Admin**:
    `curl -s -X POST https://<cms>/admin/login -H 'content-type: application/json' -d '{"email":"…","password":"…"}' | jq -r .data.token`.
 3. Export, then send the file to the person:
-   `curl -H "Authorization: Bearer $TOKEN" "https://<cms>/admin/privacy/export?email=<address>" -o personal-data.json`.
+   `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>"}' https://<cms>/admin/privacy/export -o personal-data.json`
+   (a POST: the address stays out of URLs, which proxies and access logs keep).
    An address that belongs to an account brings the account in.
 4. Erase (cannot be undone; `confirm` repeats the address):
    `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>","confirm":"<address>"}' https://<cms>/admin/privacy/erase`.

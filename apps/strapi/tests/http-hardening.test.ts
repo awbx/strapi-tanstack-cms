@@ -65,3 +65,26 @@ describe('CORS', () => {
     assert.equal(get.headers.get('access-control-allow-origin'), null);
   });
 });
+
+describe('request logs', () => {
+  it('log the path, never tokens, secrets, codes or addresses from the query', async () => {
+    const lines: string[] = [];
+    const log = app.strapi.log;
+    const original = log.http;
+    log.http = (message: string) => {
+      lines.push(String(message));
+    };
+    try {
+      await fetch(`${app.url}/api/newsletter/unsubscribe?token=tok-SECRET-1&page=2`);
+      await fetch(`${app.url}/api/newsletter/webhooks/brevo?secret=hook-SECRET-2`, { method: 'POST' });
+      await fetch(`${app.url}/api/auth/callback?code=code-SECRET-3&email=ada%40example.com&Password=pw-SECRET-4`);
+      await new Promise((r) => setTimeout(r, 50));
+    } finally {
+      log.http = original;
+    }
+    const all = lines.join('\n');
+    assert.ok(lines.some((line) => line.includes('/api/newsletter/unsubscribe')), all);
+    assert.doesNotMatch(all, /SECRET|ada(@|%40)example/);
+    assert.ok(lines.some((line) => line.includes('page=2')), 'other parameters are kept');
+  });
+});

@@ -27,6 +27,8 @@ import { sameSecret } from '../../../utils/newsletter/tokens';
 import { NewsletterTokenError } from '../services/newsletter-subscriber';
 
 const UID = 'api::newsletter-subscriber.newsletter-subscriber';
+/** Providers whose webhook settings take a URL only (no header): their secret may come as `?secret=`. */
+const URL_SECRET_PROVIDERS = new Set(['mailchimp', 'listmonk', 'resend']);
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -167,15 +169,15 @@ export default {
   /**
    * POST /api/newsletter/webhooks/:provider: the provider's unsubscribes and
    * bounces. The shared secret (NEWSLETTER_WEBHOOK_SECRET) comes as
-   * `?secret=`, `X-Webhook-Secret` or `Authorization: Bearer`. Mailchimp
-   * checks the URL with a GET first: 200 with the right secret.
+   * `X-Webhook-Secret` or `Authorization: Bearer`; as `?secret=` only from
+   * providers whose webhooks cannot carry a header (URL_SECRET_PROVIDERS),
+   * as URLs end up in logs. Mailchimp checks the URL with a GET first: 200
+   * with the right secret.
    */
   async webhook(ctx: Ctx) {
     const settings = config();
-    const given =
-      (typeof ctx.query.secret === 'string' ? ctx.query.secret : '') ||
-      ctx.get('x-webhook-secret') ||
-      String(ctx.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const inUrl = URL_SECRET_PROVIDERS.has(ctx.params.provider) && typeof ctx.query.secret === 'string' ? ctx.query.secret : '';
+    const given = ctx.get('x-webhook-secret') || String(ctx.get('authorization') ?? '').replace(/^Bearer\s+/i, '') || inUrl;
     if (!settings.webhookSecret || !sameSecret(given || undefined, settings.webhookSecret)) {
       throw new errors.UnauthorizedError('Invalid webhook secret');
     }

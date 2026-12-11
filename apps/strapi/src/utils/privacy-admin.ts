@@ -2,8 +2,9 @@
  * Personal data requests that come in by email, and the retention cron
  * (src/api/privacy, README "Personal data"):
  *
- * - `GET /admin/privacy/export?email=` (super admins): the JSON export for an
- *   address, with the account it belongs to, as a download;
+ * - `POST /admin/privacy/export` `{ email }` (super admins): the JSON export
+ *   for an address, with the account it belongs to, as a download. A POST,
+ *   so the address is never in a URL (proxy and access logs);
  * - `POST /admin/privacy/erase` `{ email, confirm }` (super admins, `confirm`
  *   repeating the address): erases the address everywhere, account included;
  * - cron, daily: contact messages, lead submissions and consent records past
@@ -50,13 +51,13 @@ export function registerPrivacyAdminRoutes(strapi: Strapi) {
     prefix: '/admin',
     routes: [
       {
-        method: 'GET',
+        method: 'POST',
         path: '/privacy/export',
         config: { policies: ['admin::isAuthenticatedAdmin'] },
         handler: async (ctx: Ctx) => {
           if (!(await guard(ctx))) return;
-          const email = readEmail(ctx.query.email);
-          if (!email) return fail(ctx, 400, 'ValidationError', 'Give the address as ?email=');
+          const email = readEmail((ctx.request.body ?? {}).email);
+          if (!email) return fail(ctx, 400, 'ValidationError', 'Give the address as { "email": ... }');
           const service = strapi.service(SERVICE);
           const subject = await service.subjectFor({ email });
           const document = await service.exportFor(subject);

@@ -8,7 +8,8 @@ export default ({ env }) => {
   return [
     // First, so it times every request and sees the final status.
     'global::metrics',
-    'strapi::logger',
+    // strapi::logger without secrets: sensitive query parameters redacted.
+    'global::request-logger',
     'strapi::errors',
     {
       name: 'strapi::security',

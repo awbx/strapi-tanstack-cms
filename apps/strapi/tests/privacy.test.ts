@@ -258,11 +258,13 @@ describe('admin: requests by email', () => {
     const editor = await adminSession('strapi-editor');
     const email = session.user.email;
 
-    assert.equal((await api.get(`/admin/privacy/export?email=${email}`)).status, 401);
-    assert.equal((await api.get(`/admin/privacy/export?email=${email}`, { token: editor })).status, 403);
+    assert.equal((await api.post('/admin/privacy/export', { email })).status, 401);
+    assert.equal((await api.post('/admin/privacy/export', { email }, { token: editor })).status, 403);
     assert.equal((await api.post('/admin/privacy/erase', { email, confirm: email }, { token: editor })).status, 403);
+    // The address goes in the body, never in a URL (proxy and access logs keep URLs).
+    assert.ok([404, 405].includes((await api.get(`/admin/privacy/export?email=${email}`, { token: superAdmin })).status));
 
-    const exported = await api.get(`/admin/privacy/export?email=${encodeURIComponent(email.toUpperCase())}`, { token: superAdmin });
+    const exported = await api.post('/admin/privacy/export', { email: email.toUpperCase() }, { token: superAdmin });
     assert.equal(exported.status, 200);
     assert.equal(exported.body.data.account.user.id, session.user.id);
     assert.equal(exported.body.data.contactMessages.length, 1);
@@ -270,7 +272,7 @@ describe('admin: requests by email', () => {
     // A visitor without an account: their messages only.
     const visitor = `${unique('visitor')}@example.com`;
     await app.strapi.db.query(LEAD).create({ data: { email: visitor, location: 'hero' } });
-    const visitorExport = await api.get(`/admin/privacy/export?email=${visitor}`, { token: superAdmin });
+    const visitorExport = await api.post('/admin/privacy/export', { email: visitor }, { token: superAdmin });
     assert.equal(visitorExport.body.data.account, null);
     assert.equal(visitorExport.body.data.leadFormSubmissions.length, 1);
 

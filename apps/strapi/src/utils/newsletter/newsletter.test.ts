@@ -42,6 +42,7 @@ describe('newsletterConfig', () => {
 
   it('refuses an unknown provider and a provider without its keys', () => {
     assert.throws(() => newsletterConfig({ APP_KEYS: 'a', NEWSLETTER_PROVIDER: 'sendgrid' }), /NEWSLETTER_PROVIDER must be one of/);
+    assert.throws(() => newsletterConfig({ APP_KEYS: 'a', NEWSLETTER_WEBHOOK_SECRET: 'short' }), /NEWSLETTER_WEBHOOK_SECRET must be at least 24/);
     assert.throws(() => newsletterConfig({ APP_KEYS: 'a', NEWSLETTER_PROVIDER: 'brevo' }), /NEWSLETTER_BREVO_API_KEY/);
     assert.throws(
       () => newsletterConfig({ APP_KEYS: 'a', NEWSLETTER_PROVIDER: 'listmonk', NEWSLETTER_LISTMONK_URL: 'http://l', NEWSLETTER_LISTMONK_USER: 'u', NEWSLETTER_LISTMONK_TOKEN: 't', NEWSLETTER_LISTMONK_LIST_ID: 'x' }),

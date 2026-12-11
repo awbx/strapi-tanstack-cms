@@ -103,6 +103,10 @@ export function newsletterConfig(env: Env): NewsletterConfig {
   if (!tokenSecret) throw new Error('NEWSLETTER_TOKEN_SECRET or APP_KEYS must be set (key of the newsletter links)');
   const ipSalt = env.CONTACT_IP_SALT || appKeys;
   if (!ipSalt) throw new Error('CONTACT_IP_SALT or APP_KEYS must be set (key of the IP hash)');
+  const webhookSecret = env.NEWSLETTER_WEBHOOK_SECRET?.trim() || undefined;
+  if (webhookSecret && webhookSecret.length < 24) {
+    throw new Error('NEWSLETTER_WEBHOOK_SECRET must be at least 24 characters (openssl rand -base64 32)');
+  }
 
   const config: NewsletterConfig = {
     provider,
@@ -113,7 +117,7 @@ export function newsletterConfig(env: Env): NewsletterConfig {
     publicUrl: env.PUBLIC_URL ? trimSlash(env.PUBLIC_URL) : undefined,
     sendWelcome: env.NEWSLETTER_SEND_WELCOME === 'true',
     consentVersion: env.NEWSLETTER_CONSENT_VERSION?.trim() || '1',
-    webhookSecret: env.NEWSLETTER_WEBHOOK_SECRET?.trim() || undefined,
+    webhookSecret,
     ipSalt,
     rateLimit: {
       ip: {
