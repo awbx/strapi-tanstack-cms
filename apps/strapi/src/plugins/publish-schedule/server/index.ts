@@ -28,7 +28,7 @@ const controller = ({ strapi }: { strapi: Strapi }) => ({
   },
   async upcoming(ctx: Ctx) {
     const days = Math.min(Math.max(Number(ctx.query.days) || 7, 1), 90);
-    ctx.body = { data: await service(strapi, 'schedules').upcoming(ctx.state.userAbility, days) };
+    ctx.body = { data: await service(strapi, 'schedules').upcoming(ctx.state.userAbility, days, ctx.state.user) };
   },
   async create(ctx: Ctx) {
     ctx.body = { data: await service(strapi, 'schedules').create(ctx.state.userAbility, ctx.state.user, ctx.request.body?.data ?? ctx.request.body) };

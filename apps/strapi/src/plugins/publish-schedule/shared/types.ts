@@ -39,11 +39,25 @@ export interface EntrySchedules {
   history: ScheduleItem[];
 }
 
+/**
+ * A row of the homepage widget: an entry's schedule, or a form builder
+ * schedule (`contentType: 'plugin::forms.form'`, id `form-schedule:<id>`,
+ * action `publish`, `close` or `open`) when the forms plugin is loaded and
+ * the admin may see that form.
+ */
+export type UpcomingItem = Omit<ScheduleItem, 'id' | 'action'> & {
+  id: number | string;
+  action: ScheduleAction | 'close' | 'open';
+  title: string | null;
+  typeLabel: string;
+  url: string;
+};
+
 /** GET /publish-schedule/upcoming: what runs in the next days, plus recent failures. */
 export interface UpcomingSchedules {
   days: number;
-  upcoming: Array<ScheduleItem & { title: string | null; typeLabel: string; url: string }>;
-  failed: Array<ScheduleItem & { title: string | null; typeLabel: string; url: string }>;
+  upcoming: UpcomingItem[];
+  failed: UpcomingItem[];
 }
 
 export interface CreateScheduleBody {

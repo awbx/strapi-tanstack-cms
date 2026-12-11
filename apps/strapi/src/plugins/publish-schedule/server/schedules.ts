@@ -7,7 +7,7 @@
  */
 import { errors } from '@strapi/utils';
 
-import { SCHEDULE_UID, type CreateScheduleBody, type EntrySchedules, type ScheduleItem, type UpcomingSchedules } from '../shared/types';
+import { SCHEDULE_UID, type CreateScheduleBody, type EntrySchedules, type ScheduleItem, type UpcomingItem, type UpcomingSchedules } from '../shared/types';
 import { isLocalized, type ScheduleRow } from './scheduler';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,6 +103,31 @@ export default ({ strapi }: { strapi: Strapi }) => {
     return locale ? `${path}?plugins[i18n][locale]=${encodeURIComponent(locale)}` : path;
   };
 
+  /** The form builder's schedules for the widget (null: no forms plugin, or no forms permission). */
+  async function formSchedules(ability: Ability, user: unknown, until: Date): Promise<{ upcoming: UpcomingItem[]; failed: UpcomingItem[] } | null> {
+    const service = strapi.plugin('forms')?.service('schedules');
+    if (!service || !user) return null;
+    const found = await service.upcoming(user, ability, until);
+    if (!found) return null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const item = (row: any, failed: boolean): UpcomingItem => ({
+      id: `form-schedule:${row.id}`,
+      contentType: 'plugin::forms.form',
+      documentId: row.form.documentId,
+      locale: null,
+      action: row.action,
+      at: new Date(row.publishAt).toISOString(),
+      status: failed ? 'failed' : row.scheduleState === 'running' ? 'running' : 'pending',
+      error: failed ? (row.lastError ?? null) : null,
+      scheduledBy: row.scheduledByName ?? null,
+      finishedAt: row.finishedAt ? new Date(row.finishedAt).toISOString() : null,
+      title: row.form.name ?? null,
+      typeLabel: 'Form',
+      url: `/plugins/forms/forms/${row.form.id}`,
+    });
+    return { upcoming: found.pending.map((row: unknown) => item(row, false)), failed: found.failed.map((row: unknown) => item(row, true)) };
+  }
+
   return {
     /** One entry's schedules in one locale, for the edit-view panel. */
     async forEntry(ability: Ability, query: { contentType?: unknown; documentId?: unknown; locale?: unknown }): Promise<EntrySchedules> {
@@ -159,30 +184,46 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return toItem({ ...row, runStatus: 'cancelled', finishedAt: new Date() });
     },
 
-    /** Pending in the next `days`, and failures of the last 7 days, of the types the user can read. */
-    async upcoming(ability: Ability, days: number): Promise<UpcomingSchedules> {
+    /**
+     * Pending in the next `days`, and failures of the last 7 days, of the
+     * types the user can read, plus the form builder's schedules of the
+     * forms the user may see (when the forms plugin is loaded).
+     */
+    async upcoming(ability: Ability, days: number, user?: unknown): Promise<UpcomingSchedules> {
       const now = Date.now();
+      const until = new Date(now + days * DAY);
       const types = Object.keys(strapi.contentTypes).filter(
         (uid) => uid.startsWith('api::') && strapi.contentTypes[uid].options?.draftAndPublish && ability?.can(READ, uid),
       );
-      if (!types.length) throw new errors.ForbiddenError('You cannot read any content that can be scheduled.');
-      const pending: Row[] = await rows().findMany({
-        where: { contentType: { $in: types }, runStatus: { $in: ['pending', 'running'] }, at: { $lte: new Date(now + days * DAY) } },
-        orderBy: [{ at: 'asc' }, { id: 'asc' }],
-        limit: 50,
-      });
-      const failed: Row[] = await rows().findMany({
-        where: { contentType: { $in: types }, runStatus: 'failed', finishedAt: { $gte: new Date(now - 7 * DAY) } },
-        orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
-        limit: 20,
-      });
-      const describe = async (row: Row) => ({
+      const forms = await formSchedules(ability, user, until);
+      if (!types.length && !forms) throw new errors.ForbiddenError('You cannot read any content that can be scheduled.');
+      const pending: Row[] = types.length
+        ? await rows().findMany({
+            where: { contentType: { $in: types }, runStatus: { $in: ['pending', 'running'] }, at: { $lte: until } },
+            orderBy: [{ at: 'asc' }, { id: 'asc' }],
+            limit: 50,
+          })
+        : [];
+      const failed: Row[] = types.length
+        ? await rows().findMany({
+            where: { contentType: { $in: types }, runStatus: 'failed', finishedAt: { $gte: new Date(now - 7 * DAY) } },
+            orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
+            limit: 20,
+          })
+        : [];
+      const describe = async (row: Row): Promise<UpcomingItem> => ({
         ...toItem(row),
         title: await titleOf(row.contentType, row.entryDocumentId, row.entryLocale),
         typeLabel: strapi.contentTypes[row.contentType]?.info?.displayName ?? row.contentType,
         url: editUrl(row.contentType, row.entryDocumentId, row.entryLocale),
       });
-      return { days, upcoming: await Promise.all(pending.map(describe)), failed: await Promise.all(failed.map(describe)) };
+      const byAt = (a: UpcomingItem, b: UpcomingItem) => a.at.localeCompare(b.at);
+      const byFinished = (a: UpcomingItem, b: UpcomingItem) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '');
+      return {
+        days,
+        upcoming: [...(await Promise.all(pending.map(describe))), ...(forms?.upcoming ?? [])].sort(byAt),
+        failed: [...(await Promise.all(failed.map(describe))), ...(forms?.failed ?? [])].sort(byFinished),
+      };
     },
 
     /**
