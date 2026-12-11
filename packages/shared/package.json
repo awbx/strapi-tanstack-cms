@@ -2,7 +2,7 @@
   "name": "@cms/shared",
   "version": "0.0.0",
   "private": true,
-  "description": "Isomorphic feature switches, auth access statements, preview signing, rich text (Tiptap JSON) and the editor's paste cleanup, shared by Strapi and the client",
+  "description": "Isomorphic feature switches, auth access statements, preview signing, rich text (Tiptap JSON), redirect rules and the editor's paste cleanup, shared by Strapi and the client",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -26,6 +26,9 @@
       ],
       "search": [
         "./dist/esm/search.d.ts"
+      ],
+      "redirects": [
+        "./dist/esm/redirects.d.ts"
       ]
     }
   },
@@ -64,6 +67,11 @@
       "types": "./dist/esm/search.d.ts",
       "import": "./dist/esm/search.js",
       "require": "./dist/cjs/search.js"
+    },
+    "./redirects": {
+      "types": "./dist/esm/redirects.d.ts",
+      "import": "./dist/esm/redirects.js",
+      "require": "./dist/cjs/redirects.js"
     },
     "./package.json": "./package.json"
   },
