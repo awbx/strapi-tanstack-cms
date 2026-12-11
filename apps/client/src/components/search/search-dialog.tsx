@@ -14,8 +14,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, CalendarDays, FileText, Newspaper, Search } from 'lucide-react'
 import { createSerializer } from 'nuqs'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
+import { focusMainContent } from '@/components/layout/skip-link'
 import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -92,8 +93,20 @@ function HitOption({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) 
 
 const ALL_RESULTS = '__all-results'
 
-/** The dialog itself (controlled), exported for the tests. */
-export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * The dialog itself (controlled), exported for the tests. On close, focus goes
+ * back to `returnFocus` (what had it when the dialog opened: the button, or
+ * the page under ⌘K), or to the new page's content after opening a result.
+ */
+export function SearchDialog({
+  open,
+  onOpenChange,
+  returnFocus,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  returnFocus?: RefObject<HTMLElement | null>
+}) {
   const [query, setQuery] = useState('')
   const q = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS)
   const { locale } = useLocale()
@@ -117,14 +130,28 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     setActive(firstHit)
   }
 
+  const navigated = useRef(false)
   const go = (href: string) => {
+    navigated.current = true
     onOpenChange(false)
     void navigate({ to: href })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[10vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-[2%] data-[state=open]:slide-in-from-top-[2%] sm:max-w-xl sm:rounded-2xl">
+      <DialogContent
+        // Radix gives focus back to a Dialog.Trigger only, and this dialog has none.
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus?.current
+          if (navigated.current) {
+            navigated.current = false
+            if (focusMainContent()) event.preventDefault()
+          } else if (target?.isConnected) {
+            event.preventDefault()
+            target.focus()
+          }
+        }}
+        className="top-[10vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-[2%] data-[state=open]:slide-in-from-top-[2%] sm:max-w-xl sm:rounded-2xl">
         <DialogTitle className="sr-only">Search the site</DialogTitle>
         <DialogDescription className="sr-only">
           Results appear as you type. Use the arrow keys to move through them and Enter to open one.
@@ -135,7 +162,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             onValueChange={(value) => setQuery(value.slice(0, SEARCH_QUERY_MAX_LENGTH))}
             placeholder="Search pages, articles and events"
             maxLength={SEARCH_QUERY_MAX_LENGTH}
-            className="h-14 pr-8 text-base"
+            className="h-14 pr-12 text-base"
           />
           <p role="status" aria-live="polite" className="border-b px-4 py-2 text-xs text-muted-foreground empty:hidden">
             {statusText(q, current, isFetching)}
@@ -170,13 +197,25 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 export function SiteSearch({ className, shortcut = true }: { className?: string; shortcut?: boolean }) {
   const [open, setOpen] = useState(false)
   const modifier = useModifierLabel()
+  // What had focus when the dialog opened, given back on close.
+  const opener = useRef<HTMLElement | null>(null)
+  const remember = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  const toggle = (next: boolean) => {
+    if (next) remember()
+    setOpen(next)
+  }
 
   useEffect(() => {
     if (!SEARCH_FEATURES.enabled || !shortcut) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault()
-        setOpen((value) => !value)
+        setOpen((value) => {
+          if (!value) remember()
+          return !value
+        })
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -189,17 +228,17 @@ export function SiteSearch({ className, shortcut = true }: { className?: string;
       <Button
         type="button"
         variant="ghost"
-        onClick={() => setOpen(true)}
+        onClick={() => toggle(true)}
         aria-haspopup="dialog"
         aria-keyshortcuts={shortcut ? "Meta+K Control+K" : undefined}
-        aria-label="Search"
         className={cn(
           'size-10 rounded-full p-0 text-muted-foreground hover:text-foreground md:h-9 md:w-auto md:gap-2 md:border md:border-border md:px-3 md:pr-2',
           className,
         )}
       >
         <Search aria-hidden className="!size-[1.125rem] md:!size-4" />
-        <span className="hidden text-sm font-normal md:inline">Search</span>
+        {/* The button's name, shown from md up (no aria-label: a name must contain the visible text). */}
+        <span className="sr-only text-sm font-normal md:not-sr-only">Search</span>
         {modifier && (
           <span aria-hidden className="hidden items-center gap-0.5 md:inline-flex">
             <Kbd>{modifier}</Kbd>
@@ -207,7 +246,7 @@ export function SiteSearch({ className, shortcut = true }: { className?: string;
           </span>
         )}
       </Button>
-      <SearchDialog open={open} onOpenChange={setOpen} />
+      <SearchDialog open={open} onOpenChange={toggle} returnFocus={opener} />
     </>
   )
 }
