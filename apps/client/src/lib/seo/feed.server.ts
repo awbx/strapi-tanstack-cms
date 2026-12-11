@@ -51,8 +51,9 @@ export async function loadFeedContent(locale: string, defaultLocale: string, { f
     const result = await client.GET('/articles', {
       params: {
         query: {
-          fields: ['title', 'slug', 'excerpt', 'author', 'publishedAt', 'updatedAt'],
+          fields: ['title', 'slug', 'excerpt', 'publishedAt', 'updatedAt'],
           populate: {
+            authors: { fields: ['name'] },
             category: { fields: ['name'] },
             coverImage: { fields: ['url', 'mime', 'size'] },
             metadata: { fields: ['noindex'] },

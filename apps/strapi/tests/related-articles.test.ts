@@ -34,7 +34,6 @@ async function createArticle(
       slug,
       excerpt: `About ${slug}`,
       content: null,
-      author: 'Ada',
       readingTime: 4,
       category: category ? categories[category] : null,
       relatedArticles: related.map((s) => ids[s]),
@@ -71,10 +70,11 @@ before(async () => {
   docs = app.strapi.documents(UID);
 
   await app.strapi.db.query('plugin::i18n.locale').create({ data: { code: 'fr', name: 'French (fr)' } });
-  // Public like the other article reads, and categories readable (the seed
-  // grants both to every role): the answer is sanitized like core reads.
+  // Public like the other article reads, and categories, authors and tags
+  // readable (the seed grants them to every role): the answer is sanitized
+  // like core reads, so a relation the role cannot read is left out.
   const role = await app.strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'public' } });
-  for (const action of [`${UID}.related`, 'api::category.category.find']) {
+  for (const action of [`${UID}.related`, 'api::category.category.find', 'api::author.author.find', 'api::tag.tag.find']) {
     await app.strapi.db.query('plugin::users-permissions.permission').create({ data: { action, role: role.id } });
   }
 
@@ -170,11 +170,13 @@ describe('GET /api/articles/:slug/related', () => {
     assert.equal((await related('principal')).status, 404, 'a French slug in English');
   });
 
-  it('answers cards: the list’s fields, cover and category, nothing else', async () => {
+  it('answers cards: the list’s fields, cover, category, authors and tags, nothing else', async () => {
     const [card] = (await related('main', '?limit=1')).body.data;
     assert.deepEqual(Object.keys(card).sort(), [
-      'author', 'category', 'coverImage', 'documentId', 'excerpt', 'id', 'locale', 'publishedAt', 'readingTime', 'slug', 'title',
+      'authors', 'category', 'coverImage', 'documentId', 'excerpt', 'id', 'locale', 'publishedAt', 'readingTime', 'slug', 'tags', 'title',
     ]);
+    assert.deepEqual(card.authors, []);
+    assert.deepEqual(card.tags, []);
     assert.equal(card.coverImage, null);
     assert.deepEqual({ name: card.category.name, slug: card.category.slug }, { name: 'BIZ', slug: 'biz' });
   });
@@ -183,6 +185,20 @@ describe('GET /api/articles/:slug/related', () => {
     await docs.update({ documentId: ids['biz-old'], locale: 'en', data: { excerpt: 'Changed' } });
     await docs.publish({ documentId: ids['biz-old'], locale: 'en' });
     assert.deepEqual((await related('main', '?limit=2')).slugs, ['biz-old', 'tech-old']);
+  });
+
+  it('after the picks, takes the articles that share a tag, before the category’s', async () => {
+    const tag = await app.strapi.documents('api::tag.tag').create({ locale: 'en', data: { name: 'Shared', slug: 'shared' } });
+    const author = await app.strapi.documents('api::author.author').create({ locale: 'en', data: { name: 'Ada', slug: 'ada' } });
+    for (const slug of ['life-1', 'biz-new']) {
+      await docs.update({ documentId: ids[slug], locale: 'en', data: { tags: [tag.documentId], authors: [author.documentId] } });
+      await docs.publish({ documentId: ids[slug], locale: 'en' });
+    }
+    const res = await related('life-1', '?limit=2');
+    // biz-new shares the tag (another category); then the life category's newest.
+    assert.deepEqual(res.slugs, ['biz-new', 'newest']);
+    assert.deepEqual(res.body.data[0].tags.map((t: { slug: string }) => t.slug), ['shared']);
+    assert.deepEqual(res.body.data[0].authors.map((a: { name: string; slug: string; avatar: unknown }) => [a.name, a.slug, a.avatar]), [['Ada', 'ada', null]]);
   });
 });
 

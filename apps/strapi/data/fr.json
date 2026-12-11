@@ -443,5 +443,41 @@
         }
       ]
     }
+  ],
+  "authors": [
+    {
+      "slug": "maya-okafor",
+      "role": "Responsable des opérations RH",
+      "bio": "Maya s’occupe de la façon dont Acme planifie, recrute et travaille sur six fuseaux horaires. Elle écrit sur les **équipes à distance** et les rituels qui les gardent sereines."
+    },
+    {
+      "slug": "lucas-ferreira",
+      "role": "Designer produit",
+      "bio": "Lucas conçoit l’éditeur et le parcours de publication. Avant Acme, il a construit des design systems pour des rédactions."
+    },
+    {
+      "slug": "priya-raman",
+      "role": "Ingénieure principale, plateforme",
+      "bio": "Priya dirige l’équipe plateforme : stockage, migrations et tout ce qui doit continuer à fonctionner à 3 heures du matin."
+    },
+    {
+      "slug": "elena-marsh",
+      "role": "Responsable des opérations, Larkspur Studio",
+      "bio": "Elena dirige les opérations de Larkspur Studio, un studio de design de douze personnes, client d’Acme depuis 2024."
+    },
+    {
+      "slug": "noah-becker",
+      "role": "Responsable de la communauté",
+      "bio": "Noah organise les rencontres Acme et anime le forum de la communauté."
+    }
+  ],
+  "tags": [
+    { "source": "remote-work", "name": "Travail à distance", "slug": "travail-a-distance", "description": "Comment les équipes réparties planifient, se réunissent et décident." },
+    { "source": "planning", "name": "Planification", "slug": "planification", "description": "Feuilles de route, trimestres et les rituels qui les entourent." },
+    { "source": "design", "name": "Design", "slug": "design", "description": "Design produit, interfaces et le savoir-faire qui les sous-tend." },
+    { "source": "engineering", "name": "Ingénierie", "slug": "ingenierie", "description": "Comment la plateforme est construite et exploitée." },
+    { "source": "product-updates", "name": "Nouveautés produit", "slug": "nouveautes-produit", "description": "Ce qui change dans Acme." },
+    { "source": "case-studies", "name": "Études de cas", "slug": "etudes-de-cas", "description": "Des équipes qui travaillent avec Acme, avec leurs mots." },
+    { "source": "meetups", "name": "Rencontres", "slug": "rencontres", "description": "Interventions, enregistrements et notes de nos événements communautaires." }
   ]
 }

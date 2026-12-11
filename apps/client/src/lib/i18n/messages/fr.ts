@@ -61,6 +61,8 @@ export const fr: Catalog = {
       page: 'Cette page n’est pas encore disponible en {language}. Version {fallback} affichée.',
       article: 'Cet article n’est pas encore disponible en {language}. Version {fallback} affichée.',
       event: 'Cet événement n’est pas encore disponible en {language}. Version {fallback} affichée.',
+      tag: 'Ce mot-clé n’est pas encore disponible en {language}. Version {fallback} affichée.',
+      author: 'Ce profil n’est pas encore disponible en {language}. Version {fallback} affichée.',
     },
   },
   lists: {
@@ -679,6 +681,17 @@ export const fr: Catalog = {
       statusChanged: 'Statut changé : {status}.',
       newStaffComment: 'Nouveau commentaire de l’équipe.',
     },
+  },
+  taxonomy: {
+    tags: 'Mots-clés',
+    tag: 'Mot-clé',
+    tagNotFound: 'Mot-clé introuvable',
+    tagNotFoundText: 'Ce mot-clé n’existe pas ou a été supprimé.',
+    authorNotFound: 'Auteur introuvable',
+    authorNotFoundText: 'Cet auteur n’existe pas ou a été supprimé.',
+    articlesBy: 'Articles de {name}',
+    allArticlesBy: 'Tous les articles de {name}',
+    articleCount: { one: '{count} article', other: '{count} articles' },
   },
   search: {
     button: 'Rechercher',

@@ -9,6 +9,8 @@ import { inPreview } from '@/lib/preview/queries'
 import type { PreviewState } from '@/lib/preview/preview'
 import { documentQueries } from '@/lib/strapi/documents'
 
+import { BYLINE_AND_TAGS } from '@/lib/strapi/article-cards'
+
 import type { Lang } from '../-queries'
 
 export const ARTICLES_PAGE_SIZE = 12
@@ -33,13 +35,13 @@ export interface ArticleListParams {
 export const articlePath = (slug: string) => `/articles/${encodeURIComponent(slug)}`
 
 export const articleQueries = {
-  /** Cards: cover, category name and slug, no SEO metadata. */
+  /** Cards: cover, category, byline and tags, no SEO metadata. */
   list: ({ page, category, locale }: ArticleListParams) =>
     $api.queryOptions('get', '/articles', {
       params: {
         query: {
-          fields: ['title', 'slug', 'excerpt', 'author', 'readingTime', 'publishedAt'],
-          populate: { coverImage: true, category: { fields: ['name', 'slug'] } },
+          fields: ['title', 'slug', 'excerpt', 'readingTime', 'publishedAt'],
+          populate: { coverImage: true, category: { fields: ['name', 'slug'] }, ...BYLINE_AND_TAGS },
           filters: category ? { category: { slug: { $eq: category } } } : {},
           sort: ['publishedAt:desc'],
           locale,
@@ -57,7 +59,7 @@ export const articleQueries = {
     ),
 
   /**
-   * The articles to read next (Strapi orders them: the editor's picks, the
+   * The articles to read next (Strapi orders them: the editor's picks, those sharing a tag, the
    * same category's, the newest), published ones in `locale`: the served
    * version's language, so the default locale's on a fallback page. An
    * article with no published version there (a draft in preview) has none.

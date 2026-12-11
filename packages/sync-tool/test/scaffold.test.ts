@@ -79,6 +79,9 @@ const read = (file: string) => fs.readFile(path.join(CLIENT_SRC, file), 'utf-8')
 describe('golden: scaffolded article and event routes vs the hand-written ones', () => {
   /** In the hand-written routes, not generated: view helpers, related articles. */
   const HAND_EXTRAS = ['eventStatusColors', 'RELATED_ARTICLES_LIMIT']
+  /** The article cards' byline and tag chips (manyToMany relations the scaffold does not populate; lib/strapi/article-cards.ts). */
+  const HAND_POPULATE = ', ...BYLINE_AND_TAGS'
+
   /** Extra queries the hand-written detail loaders ensure: an article's related articles. */
   const HAND_DETAIL_ENSURES: Record<string, number> = { article: 1 }
   /**
@@ -132,7 +135,7 @@ describe('golden: scaffolded article and event routes vs the hand-written ones',
       })
 
       it('list query: same populate and filters as the hand-written one', async () => {
-        const hand = await read(`routes/${plural}/-queries.ts`)
+        const hand = (await read(`routes/${plural}/-queries.ts`)).replaceAll(HAND_POPULATE, '')
         const gen = files.get(`routes/${plural}/-queries.ts`)!
         const line = (text: string, key: string) => text.split('\n').find((l) => l.trim().startsWith(`${key}:`))
         for (const key of ['populate', 'filters', 'pagination']) expect(line(gen, key)).toBe(line(hand, key))
@@ -157,7 +160,8 @@ describe('plan', () => {
       zodSchema: 'articleSchema',
       sort: 'publishedAt:desc',
     })
-    expect(plan.cardFields).toEqual(['title', 'slug', 'excerpt', 'author', 'readingTime', 'publishedAt'])
+    // The deprecated free-text `author` is private: not a card field.
+    expect(plan.cardFields).toEqual(['title', 'slug', 'excerpt', 'readingTime', 'publishedAt'])
     expect(plan.filters.map((f) => [f.attr, f.targetPath, f.labelField, f.slugField])).toEqual([
       ['category', '/categories', 'name', 'slug'],
     ])

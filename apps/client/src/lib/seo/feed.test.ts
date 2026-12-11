@@ -32,7 +32,7 @@ const article = (extra: Partial<FeedArticle> = {}): FeedArticle => ({
   title: 'Remote-first planning',
   slug: 'remote-first-planning',
   excerpt: 'How we plan.',
-  author: 'Ada Lovelace',
+  authors: [{ name: 'Ada Lovelace' }],
   publishedAt: '2026-12-01T08:00:00.000Z',
   updatedAt: '2026-12-02T09:30:00.000Z',
   category: { name: 'Guides' },
@@ -121,7 +121,7 @@ describe('rssXml', () => {
     const xml = rssXml(
       channel('en', { description: '  ' }),
       [
-        article({ excerpt: null, author: ' ', category: null, coverImage: null, publishedAt: null, updatedAt: null }),
+        article({ excerpt: null, authors: [{ name: ' ' }], category: null, coverImage: null, publishedAt: null, updatedAt: null }),
         article({ slug: 'hidden', metadata: { noindex: true } }),
       ],
       paths,
@@ -143,7 +143,7 @@ describe('rssXml', () => {
   it('escapes every text and attribute', () => {
     const xml = rssXml(
       channel('en', { title: 'A <b>&</b> "Co"' }),
-      [article({ title: 'Q&A <live>', slug: 'q&a "x"', excerpt: ']]> <script>alert(1)</script>', category: { name: 'R&D' }, author: 'O\'Brien & <co>', coverImage: { url: '/uploads/a&b.png', mime: 'image/png', size: 1 } })],
+      [article({ title: 'Q&A <live>', slug: 'q&a "x"', excerpt: ']]> <script>alert(1)</script>', category: { name: 'R&D' }, authors: [{ name: 'O\'Brien & <co>' }], coverImage: { url: '/uploads/a&b.png', mime: 'image/png', size: 1 } })],
       paths,
     )
     expect(xml).not.toMatch(/<(script|b|live|co)>/)

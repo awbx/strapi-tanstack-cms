@@ -443,5 +443,52 @@
         }
       ]
     }
+  ],
+  "authors": [
+    {
+      "name": "Maya Okafor",
+      "slug": "maya-okafor",
+      "role": "Head of People Operations",
+      "bio": "Maya looks after how Acme plans, hires and works across six time zones. She writes about **remote teams** and the rituals that keep them calm.",
+      "socialLinks": [{ "text": "LinkedIn", "url": "https://www.linkedin.com/", "newTab": true }]
+    },
+    {
+      "name": "Lucas Ferreira",
+      "slug": "lucas-ferreira",
+      "role": "Product Designer",
+      "bio": "Lucas designs the editor and the publishing flow. Before Acme he built design systems for newsrooms.",
+      "socialLinks": [
+        { "text": "Mastodon", "url": "https://mastodon.social/", "newTab": true },
+        { "text": "GitHub", "url": "https://github.com/", "newTab": true }
+      ]
+    },
+    {
+      "name": "Priya Raman",
+      "slug": "priya-raman",
+      "role": "Staff Engineer, Platform",
+      "bio": "Priya leads the platform team: storage, migrations and everything that has to keep working at 3 a.m."
+    },
+    {
+      "name": "Elena Marsh",
+      "slug": "elena-marsh",
+      "role": "Head of Operations, Larkspur Studio",
+      "bio": "Elena runs operations at Larkspur Studio, a twelve-person design studio and an Acme customer since 2024.",
+      "avatar": "customer-portrait.jpeg"
+    },
+    {
+      "name": "Noah Becker",
+      "slug": "noah-becker",
+      "role": "Community Lead",
+      "bio": "Noah organises the Acme meetups and looks after the community forum."
+    }
+  ],
+  "tags": [
+    { "name": "Remote work", "slug": "remote-work", "description": "How distributed teams plan, meet and decide." },
+    { "name": "Planning", "slug": "planning", "description": "Roadmaps, quarters and the rituals around them." },
+    { "name": "Design", "slug": "design", "description": "Product design, interfaces and the craft behind them." },
+    { "name": "Engineering", "slug": "engineering", "description": "How the platform is built and run." },
+    { "name": "Product updates", "slug": "product-updates", "description": "What is new in Acme." },
+    { "name": "Case studies", "slug": "case-studies", "description": "Teams that work with Acme, in their own words." },
+    { "name": "Meetups", "slug": "meetups", "description": "Talks, recordings and notes from community events." }
   ]
 }

@@ -8,7 +8,9 @@ export const articlePopulate = {
   coverImage: {
     populate: '*',
   },
+  authors: true,
   category: true,
+  tags: true,
   relatedArticles: true,
   metadata: {
     populate: {
@@ -18,6 +20,17 @@ export const articlePopulate = {
     },
   },
 } as const satisfies Populate<'api::article.article'>;
+
+/** Deep populate for `api::author.author`. */
+export const authorPopulate = {
+  avatar: {
+    populate: '*',
+  },
+  socialLinks: {
+    populate: '*',
+  },
+  articles: true,
+} as const satisfies Populate<'api::author.author'>;
 
 /** Deep populate for `api::category.category`. */
 export const categoryPopulate = {
@@ -470,3 +483,8 @@ export const sharedSectionPopulate = {
     },
   },
 } as const satisfies Populate<'api::shared-section.shared-section'>;
+
+/** Deep populate for `api::tag.tag`. */
+export const tagPopulate = {
+  articles: true,
+} as const satisfies Populate<'api::tag.tag'>;

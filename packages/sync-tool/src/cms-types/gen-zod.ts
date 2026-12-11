@@ -91,6 +91,8 @@ function zodFor(attr: Attribute, byUid: Map<string, Model>): string | undefined 
 function objectSchema(m: Model, byUid: Map<string, Model>): string {
   const lines: string[] = [];
   for (const [name, attr] of Object.entries(m.attributes)) {
+    // Private attributes are not part of the API's input or output (Strapi strips them).
+    if (attr.private) continue;
     let expr = zodFor(attr, byUid);
     if (!expr) continue;
     if (attr.default !== undefined) expr += `.default(${JSON.stringify(attr.default)})`;

@@ -6,7 +6,13 @@ import { languageName } from '@/lib/i18n/locales'
 import { useLocale } from '@/lib/i18n/queries'
 import { Trans } from '@/lib/i18n/use-t'
 
-const NOTICES = { page: 'language.fallback.page', article: 'language.fallback.article', event: 'language.fallback.event' } as const
+const NOTICES = {
+  page: 'language.fallback.page',
+  article: 'language.fallback.article',
+  event: 'language.fallback.event',
+  tag: 'language.fallback.tag',
+  author: 'language.fallback.author',
+} as const
 
 /**
  * Shown above a document served in the default locale because it has no

@@ -80,6 +80,19 @@ describe('purge on publish', () => {
     assert.deepEqual(calls[1].body, { uid: 'api::global.global', action: 'update' });
   });
 
+  it('calls it when an author or a tag is saved or deleted (their pages, and the articles that show them)', async () => {
+    const authors = app.strapi.documents('api::author.author');
+    const author = await authors.create({ locale: 'en', data: { name: 'Cache Author', slug: 'cache-author' } });
+    await authors.update({ documentId: author.documentId, locale: 'en', data: { role: 'Editor' } });
+    const tags = app.strapi.documents('api::tag.tag');
+    const tag = await tags.create({ locale: 'en', data: { name: 'Cache tag', slug: 'cache-tag' } });
+    await tags.delete({ documentId: tag.documentId, locale: 'en' });
+    assert.deepEqual(
+      calls.map((call) => `${call.body.uid} ${call.body.action}`),
+      ['api::author.author create', 'api::author.author update', 'api::tag.tag create', 'api::tag.tag delete'],
+    );
+  });
+
   it('calls it when a navigation menu is written', async () => {
     const navigations = app.strapi.db.query('plugin::navigation.navigation');
     const existing = await navigations.findOne({});

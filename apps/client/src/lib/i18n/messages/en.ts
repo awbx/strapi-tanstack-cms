@@ -64,6 +64,8 @@ export const en = {
       page: 'This page isn’t available in {language} yet. Showing the {fallback} version.',
       article: 'This article isn’t available in {language} yet. Showing the {fallback} version.',
       event: 'This event isn’t available in {language} yet. Showing the {fallback} version.',
+      tag: 'This tag isn’t available in {language} yet. Showing the {fallback} version.',
+      author: 'This profile isn’t available in {language} yet. Showing the {fallback} version.',
     },
   },
   lists: {
@@ -679,6 +681,17 @@ export const en = {
       statusChanged: 'Status changed to {status}.',
       newStaffComment: 'New comment from staff.',
     },
+  },
+  taxonomy: {
+    tags: 'Tags',
+    tag: 'Tag',
+    tagNotFound: 'Tag not found',
+    tagNotFoundText: 'This tag does not exist or was removed.',
+    authorNotFound: 'Author not found',
+    authorNotFoundText: 'This author does not exist or was removed.',
+    articlesBy: 'Articles by {name}',
+    allArticlesBy: 'All articles by {name}',
+    articleCount: { one: '{count} article', other: '{count} articles' },
   },
   search: {
     button: 'Search',

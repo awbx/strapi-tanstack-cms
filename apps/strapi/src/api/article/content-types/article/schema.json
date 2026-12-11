@@ -10,9 +10,11 @@
     "excerpt": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
     "content": { "type": "customField", "customField": "plugin::tiptap-editor.RichText", "options": { "preset": "body" }, "pluginOptions": { "i18n": { "localized": true } } },
     "coverImage": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"], "pluginOptions": { "i18n": { "localized": false } } },
-    "author": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "author": { "type": "string", "private": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "authors": { "type": "relation", "relation": "manyToMany", "target": "api::author.author", "inversedBy": "articles" },
     "readingTime": { "type": "integer", "pluginOptions": { "i18n": { "localized": false } } },
     "category": { "type": "relation", "relation": "manyToOne", "target": "api::category.category", "inversedBy": "articles" },
+    "tags": { "type": "relation", "relation": "manyToMany", "target": "api::tag.tag", "inversedBy": "articles" },
     "relatedArticles": { "type": "relation", "relation": "manyToMany", "target": "api::article.article" },
     "metadata": { "type": "component", "repeatable": false, "component": "meta.metadata", "pluginOptions": { "i18n": { "localized": true } } }
   }

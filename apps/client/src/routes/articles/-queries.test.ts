@@ -29,12 +29,13 @@ const card = {
   title: 'Designing for calm',
   slug: 'designing-for-calm',
   excerpt: null,
-  author: null,
   readingTime: 5,
   publishedAt: '2026-01-01T00:00:00.000Z',
   locale: 'en',
   coverImage: null,
   category: { id: 1, documentId: 'c1', name: 'Technology', slug: 'technology' },
+  authors: [{ id: 1, documentId: 'p1', name: 'Lucas Ferreira', slug: 'lucas-ferreira', avatar: null }],
+  tags: [{ id: 1, documentId: 't1', name: 'Design', slug: 'design' }],
 }
 
 afterEach(() => {

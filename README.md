@@ -555,7 +555,8 @@ and `robots[.]txt.ts`).
 - **`/sitemap.xml`**: one file (not an index; a site this size stays far below
   the 50,000 URLs and 50 MB per file, and past 50,000 the list is cut with a
   warning in the log). It lists every published language version of the pages
-  (home at `/`), articles and events, plus `/articles` and `/events` in each
+  (home at `/`), articles and events, the tag and author pages that have a
+  published article in that language, plus `/articles` and `/events` in each
   locale, at the same URLs as the pages' canonicals: default locale unprefixed,
   others under `/fr/...`. Each URL has `<lastmod>` (its `updatedAt`; a list's is
   its newest item's) and `xhtml:link rel="alternate" hreflang` for each
@@ -692,7 +693,10 @@ server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
 - **JSON-LD**: `Organization` and `WebSite` on every page, from Global (site
   name from the title suffix, navbar logo or favicon; no `SearchAction`, the
   site has no search). `Article` on articles (headline, description, images,
-  dates, author as a `Person`, publisher, language, section), `Event` on
+  dates, each author as a `Person` with their page's URL, publisher, language,
+  section), `ProfilePage` (its `Person`: role, bio, photo, `sameAs` from
+  the social links) on author pages, `CollectionPage` (an `ItemList` of the
+  listed articles) on tag pages, `Event` on
   events (dates, status, a `Place`, or a `VirtualLocation` when the location
   is a URL, organizer, registration as an `Offer`), and `BreadcrumbList` on
   articles, events, pages and the lists. The router writes them as
@@ -817,14 +821,15 @@ hidden when there are none. Strapi decides which ones.
   published shows up after the article is published again.
 - **`GET /api/articles/:slug/related?locale=fr&limit=3`** (`limit` 1–6, default 3;
   `locale` defaults to Strapi's default locale) answers `{ data: Article[] }`
-  with the list's card fields (title, slug, excerpt, author, reading time,
-  `publishedAt`, locale, cover, category). Filled in this order, published
+  with the list's card fields (title, slug, excerpt, reading time,
+  `publishedAt`, locale, cover, category, authors, tags). Filled in this order, published
   articles in that locale only, never the article itself, no duplicates:
   1. the editor's picks, in their order;
-  2. the same category's, newest first;
-  3. the newest articles.
+  2. the articles that share a tag with it, newest first;
+  3. the same category's, newest first;
+  4. the newest articles.
 
-  At most three small queries (the article with its picks, then one per step
+  At most four small queries (the article with its picks, then one per step
   still needed, each limited to the places left). 404 when the article has no
   published version in that locale, 400 on a bad `limit`. Public like the
   other article reads (the seed grants `api::article.article.related` to every
@@ -884,6 +889,60 @@ publish it once and every page that uses it changes.
   action (English and French), placed on the home and pricing pages
   (`"sharedSection": "<key>"` in `data/en.json` and `fr.json`). An existing
   database gets the shared section but keeps its pages as they are.
+
+## 🏷️ Tags and authors
+
+Articles have **tags** and **authors**, each with its own page.
+
+- **Tag** (collection type, localized, no draft and publish): `name`, `slug`
+  and `description`, all translated (`/tags/planning` is
+  `/fr/tags/planification`; another language's slug redirects to the right
+  one). Articles have a manyToMany `tags` relation. Events have categories
+  and no tags: tag pages are article archives.
+- **Author** (collection type, localized, no draft and publish): `name`,
+  `slug`, `avatar` and `socialLinks` (the `links.link` component) are the
+  same in every language; `role` and `bio` (Tiptap rich text, `inline`
+  preset) are translated. Articles have a manyToMany `authors` relation
+  (co-written articles, ordered: the first is the main byline). There is no
+  link to Strapi admin or site users: an author is a byline, not an account.
+- **Languages**: like every relation of a localized type in Strapi 5, each
+  article version links to the tag and author versions in its own language,
+  so a French article needs the French version of its tags and authors
+  (create it from the admin's locale switch; an author's French version only
+  needs its role and bio).
+- **Site**: tag chips and the byline (avatar and name, each linking to the
+  author's page) on article cards and the article page, an author box (photo,
+  role, bio, links) at the end of the article; `/tags/<slug>` and
+  `/authors/<slug>` (under the language prefix too) list the articles, 12 per
+  page (`?page=`), newest first. A tag or author without a version in the
+  page's language falls back to the default locale's, with a notice.
+- **SEO**: see Structured data; both page types are in `/sitemap.xml` (only
+  those with a published article in that language) and get hreflang links.
+- **Cache**: tags and authors have no drafts, so any save or delete purges
+  the client's cache (pages and Strapi reads, see Caching), which takes the
+  tag and author pages and every article that shows them along.
+- **Search**: not indexed. The index holds pages, articles and events; author
+  and tag names are not added to the articles' text, since renaming one
+  would leave every article indexed under the old name until it is saved.
+- **Permissions**: the seed grants `find` and `findOne` on both to every
+  end-user role. Without them Strapi leaves the relations out of article
+  responses too.
+
+### The old free-text `author` field
+
+Before, an article's author was a string. It is kept in the schema for this
+release, private (not in the API, not in the generated types) and hidden in
+the admin, and moved at every boot (`apps/strapi/src/utils/authors.ts`,
+after the seed): for each article version that still has a value, an Author
+with that name is found (case-insensitively) or created, in the version's
+language, linked, and the value is cleared. An article that already has
+authors keeps them. Once moved, a boot reads one query and does nothing. It
+goes through Strapi's query engine on the article model only (no
+`information_schema` lookup), so it runs on the hosted Postgres role too.
+
+The next release removes the attribute (Strapi then drops the column). Upgrade
+through this release, and boot it once, before that one; take a database
+backup first, as for any schema change.
 
 ## ⏰ Scheduled publishing
 

@@ -41,6 +41,7 @@ import { Route as AuthCallbackProviderRouteImport } from './routes/auth/callback
 import { Route as AuthSocialProviderRouteImport } from './routes/auth/social.$provider'
 import { Route as Char123LocaleChar125ArticlesIndexRouteImport } from './routes/{-$locale}/articles.index'
 import { Route as Char123LocaleChar125ArticlesArticleSlugRouteImport } from './routes/{-$locale}/articles.$articleSlug'
+import { Route as Char123LocaleChar125AuthorsAuthorSlugRouteImport } from './routes/{-$locale}/authors.$authorSlug'
 import { Route as Char123LocaleChar125EventsIndexRouteImport } from './routes/{-$locale}/events.index'
 import { Route as Char123LocaleChar125EventsEventSlugRouteImport } from './routes/{-$locale}/events.$eventSlug'
 import { Route as Char123LocaleChar125NewsletterConfirmRouteImport } from './routes/{-$locale}/newsletter.confirm'
@@ -48,6 +49,7 @@ import { Route as Char123LocaleChar125NewsletterConfirmedRouteImport } from './r
 import { Route as Char123LocaleChar125NewsletterErrorRouteImport } from './routes/{-$locale}/newsletter.error'
 import { Route as Char123LocaleChar125NewsletterUnsubscribeRouteImport } from './routes/{-$locale}/newsletter.unsubscribe'
 import { Route as Char123LocaleChar125NewsletterUnsubscribedRouteImport } from './routes/{-$locale}/newsletter.unsubscribed'
+import { Route as Char123LocaleChar125TagsTagSlugRouteImport } from './routes/{-$locale}/tags.$tagSlug'
 import { Route as ProtectedRequestsDocumentIdEditRouteImport } from './routes/_protected/requests/$documentId_.edit'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider.callback'
 
@@ -220,6 +222,12 @@ const Char123LocaleChar125ArticlesArticleSlugRoute =
     path: '/articles/$articleSlug',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125AuthorsAuthorSlugRoute =
+  Char123LocaleChar125AuthorsAuthorSlugRouteImport.update({
+    id: '/authors/$authorSlug',
+    path: '/authors/$authorSlug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const Char123LocaleChar125EventsIndexRoute =
   Char123LocaleChar125EventsIndexRouteImport.update({
     id: '/events/',
@@ -260,6 +268,12 @@ const Char123LocaleChar125NewsletterUnsubscribedRoute =
   Char123LocaleChar125NewsletterUnsubscribedRouteImport.update({
     id: '/newsletter/unsubscribed',
     path: '/newsletter/unsubscribed',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125TagsTagSlugRoute =
+  Char123LocaleChar125TagsTagSlugRouteImport.update({
+    id: '/tags/$tagSlug',
+    path: '/tags/$tagSlug',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const ProtectedRequestsDocumentIdEditRoute =
@@ -304,12 +318,14 @@ export interface FileRoutesByFullPath {
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/authors/$authorSlug': typeof Char123LocaleChar125AuthorsAuthorSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
   '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
   '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
   '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
   '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
+  '/{-$locale}/tags/$tagSlug': typeof Char123LocaleChar125TagsTagSlugRoute
   '/account/': typeof ProtectedAccountIndexRoute
   '/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
@@ -345,12 +361,14 @@ export interface FileRoutesByTo {
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/authors/$authorSlug': typeof Char123LocaleChar125AuthorsAuthorSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
   '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
   '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
   '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
   '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
+  '/{-$locale}/tags/$tagSlug': typeof Char123LocaleChar125TagsTagSlugRoute
   '/account': typeof ProtectedAccountIndexRoute
   '/requests': typeof ProtectedRequestsIndexRoute
   '/api/preview': typeof ApiPreviewIndexRoute
@@ -389,12 +407,14 @@ export interface FileRoutesById {
   '/auth/callback/$provider': typeof AuthCallbackProviderRoute
   '/auth/social/$provider': typeof AuthSocialProviderRoute
   '/{-$locale}/articles/$articleSlug': typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  '/{-$locale}/authors/$authorSlug': typeof Char123LocaleChar125AuthorsAuthorSlugRoute
   '/{-$locale}/events/$eventSlug': typeof Char123LocaleChar125EventsEventSlugRoute
   '/{-$locale}/newsletter/confirm': typeof Char123LocaleChar125NewsletterConfirmRoute
   '/{-$locale}/newsletter/confirmed': typeof Char123LocaleChar125NewsletterConfirmedRoute
   '/{-$locale}/newsletter/error': typeof Char123LocaleChar125NewsletterErrorRoute
   '/{-$locale}/newsletter/unsubscribe': typeof Char123LocaleChar125NewsletterUnsubscribeRoute
   '/{-$locale}/newsletter/unsubscribed': typeof Char123LocaleChar125NewsletterUnsubscribedRoute
+  '/{-$locale}/tags/$tagSlug': typeof Char123LocaleChar125TagsTagSlugRoute
   '/_protected/account/': typeof ProtectedAccountIndexRoute
   '/_protected/requests/': typeof ProtectedRequestsIndexRoute
   '/api/preview/': typeof ApiPreviewIndexRoute
@@ -434,12 +454,14 @@ export interface FileRouteTypes {
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/authors/$authorSlug'
     | '/{-$locale}/events/$eventSlug'
     | '/{-$locale}/newsletter/confirm'
     | '/{-$locale}/newsletter/confirmed'
     | '/{-$locale}/newsletter/error'
     | '/{-$locale}/newsletter/unsubscribe'
     | '/{-$locale}/newsletter/unsubscribed'
+    | '/{-$locale}/tags/$tagSlug'
     | '/account/'
     | '/requests/'
     | '/api/preview/'
@@ -475,12 +497,14 @@ export interface FileRouteTypes {
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/authors/$authorSlug'
     | '/{-$locale}/events/$eventSlug'
     | '/{-$locale}/newsletter/confirm'
     | '/{-$locale}/newsletter/confirmed'
     | '/{-$locale}/newsletter/error'
     | '/{-$locale}/newsletter/unsubscribe'
     | '/{-$locale}/newsletter/unsubscribed'
+    | '/{-$locale}/tags/$tagSlug'
     | '/account'
     | '/requests'
     | '/api/preview'
@@ -518,12 +542,14 @@ export interface FileRouteTypes {
     | '/auth/callback/$provider'
     | '/auth/social/$provider'
     | '/{-$locale}/articles/$articleSlug'
+    | '/{-$locale}/authors/$authorSlug'
     | '/{-$locale}/events/$eventSlug'
     | '/{-$locale}/newsletter/confirm'
     | '/{-$locale}/newsletter/confirmed'
     | '/{-$locale}/newsletter/error'
     | '/{-$locale}/newsletter/unsubscribe'
     | '/{-$locale}/newsletter/unsubscribed'
+    | '/{-$locale}/tags/$tagSlug'
     | '/_protected/account/'
     | '/_protected/requests/'
     | '/api/preview/'
@@ -775,6 +801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125ArticlesArticleSlugRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/authors/$authorSlug': {
+      id: '/{-$locale}/authors/$authorSlug'
+      path: '/authors/$authorSlug'
+      fullPath: '/{-$locale}/authors/$authorSlug'
+      preLoaderRoute: typeof Char123LocaleChar125AuthorsAuthorSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/{-$locale}/events/': {
       id: '/{-$locale}/events/'
       path: '/events'
@@ -822,6 +855,13 @@ declare module '@tanstack/react-router' {
       path: '/newsletter/unsubscribed'
       fullPath: '/{-$locale}/newsletter/unsubscribed'
       preLoaderRoute: typeof Char123LocaleChar125NewsletterUnsubscribedRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/tags/$tagSlug': {
+      id: '/{-$locale}/tags/$tagSlug'
+      path: '/tags/$tagSlug'
+      fullPath: '/{-$locale}/tags/$tagSlug'
+      preLoaderRoute: typeof Char123LocaleChar125TagsTagSlugRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/_protected/requests/$documentId_/edit': {
@@ -873,12 +913,14 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125SearchRoute: typeof Char123LocaleChar125SearchRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125ArticlesArticleSlugRoute: typeof Char123LocaleChar125ArticlesArticleSlugRoute
+  Char123LocaleChar125AuthorsAuthorSlugRoute: typeof Char123LocaleChar125AuthorsAuthorSlugRoute
   Char123LocaleChar125EventsEventSlugRoute: typeof Char123LocaleChar125EventsEventSlugRoute
   Char123LocaleChar125NewsletterConfirmRoute: typeof Char123LocaleChar125NewsletterConfirmRoute
   Char123LocaleChar125NewsletterConfirmedRoute: typeof Char123LocaleChar125NewsletterConfirmedRoute
   Char123LocaleChar125NewsletterErrorRoute: typeof Char123LocaleChar125NewsletterErrorRoute
   Char123LocaleChar125NewsletterUnsubscribeRoute: typeof Char123LocaleChar125NewsletterUnsubscribeRoute
   Char123LocaleChar125NewsletterUnsubscribedRoute: typeof Char123LocaleChar125NewsletterUnsubscribedRoute
+  Char123LocaleChar125TagsTagSlugRoute: typeof Char123LocaleChar125TagsTagSlugRoute
   Char123LocaleChar125ArticlesIndexRoute: typeof Char123LocaleChar125ArticlesIndexRoute
   Char123LocaleChar125EventsIndexRoute: typeof Char123LocaleChar125EventsIndexRoute
 }
@@ -891,6 +933,8 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
     Char123LocaleChar125ArticlesArticleSlugRoute:
       Char123LocaleChar125ArticlesArticleSlugRoute,
+    Char123LocaleChar125AuthorsAuthorSlugRoute:
+      Char123LocaleChar125AuthorsAuthorSlugRoute,
     Char123LocaleChar125EventsEventSlugRoute:
       Char123LocaleChar125EventsEventSlugRoute,
     Char123LocaleChar125NewsletterConfirmRoute:
@@ -903,6 +947,7 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
       Char123LocaleChar125NewsletterUnsubscribeRoute,
     Char123LocaleChar125NewsletterUnsubscribedRoute:
       Char123LocaleChar125NewsletterUnsubscribedRoute,
+    Char123LocaleChar125TagsTagSlugRoute: Char123LocaleChar125TagsTagSlugRoute,
     Char123LocaleChar125ArticlesIndexRoute:
       Char123LocaleChar125ArticlesIndexRoute,
     Char123LocaleChar125EventsIndexRoute: Char123LocaleChar125EventsIndexRoute,

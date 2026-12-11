@@ -5,7 +5,7 @@ import { useT } from '@/lib/i18n/use-t'
 
 /*
  * "Related articles" at the end of an article: the cards Strapi picked
- * (GET /api/articles/:slug/related: the editor's, then the same category's,
+ * (GET /api/articles/:slug/related: the editor's, then those sharing a tag, then the same category's,
  * then the newest). Nothing at all when there are none.
  */
 export function RelatedArticles({
