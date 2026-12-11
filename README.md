@@ -761,8 +761,10 @@ Every public page renders schema.org JSON-LD and OpenGraph/Twitter tags on the
 server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
 
 - **JSON-LD**: `Organization` and `WebSite` on every page, from Global (site
-  name from the title suffix, navbar logo or favicon; no `SearchAction`, the
-  site has no search). `Article` on articles (headline, description, images,
+  name from the title suffix, navbar logo or favicon). While site search is on
+  (`SEARCH_FEATURES`), `WebSite` carries a `SearchAction` whose target is the
+  page's language's search page (`/search?q={search_term_string}`,
+  `/fr/search?q={search_term_string}`). `Article` on articles (headline, description, images,
   dates, each author as a `Person` with their page's URL, publisher, language,
   section), `ProfilePage` (its `Person`: role, bio, photo, `sameAs` from
   the social links) on author pages, `CollectionPage` (an `ItemList` of the

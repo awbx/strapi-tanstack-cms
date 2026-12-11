@@ -38,6 +38,13 @@ export type Person = {
   sameAs?: string[]
 }
 
+/** The site search box (Google's sitelinks search box reads it). */
+export type SearchAction = {
+  '@type': 'SearchAction'
+  target: { '@type': 'EntryPoint'; urlTemplate: string }
+  'query-input': 'required name=search_term_string'
+}
+
 export type WebSite = {
   '@type': 'WebSite'
   '@id': string
@@ -45,6 +52,7 @@ export type WebSite = {
   url: string
   inLanguage?: string
   publisher?: Ref
+  potentialAction?: SearchAction
 }
 
 export type Article = {
@@ -154,6 +162,8 @@ export interface SiteInfo {
   logoUrl?: string | null
   /** Profiles of the organization (social links), when the site has any. */
   sameAs?: string[]
+  /** The localized search page path (`/search`, `/fr/search`) when site search is on. */
+  searchPath?: string | null
 }
 
 export const organizationId = (origin: string) => `${origin}/#organization`
@@ -171,7 +181,6 @@ export function organizationJsonLd(site: SiteInfo): Organization {
 }
 
 export function webSiteJsonLd(site: SiteInfo): WebSite {
-  // No SearchAction: the site has no search page.
   return {
     '@type': 'WebSite',
     '@id': webSiteId(site.origin),
@@ -179,6 +188,14 @@ export function webSiteJsonLd(site: SiteInfo): WebSite {
     url: absoluteUrl(site.homePath, site.origin),
     inLanguage: site.locale,
     publisher: { '@id': organizationId(site.origin) },
+    // The search page in the page's language, when search is on.
+    potentialAction: site.searchPath
+      ? {
+          '@type': 'SearchAction',
+          target: { '@type': 'EntryPoint', urlTemplate: `${absoluteUrl(site.searchPath, site.origin)}?q={search_term_string}` },
+          'query-input': 'required name=search_term_string',
+        }
+      : undefined,
   }
 }
 

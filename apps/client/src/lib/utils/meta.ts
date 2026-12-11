@@ -1,3 +1,5 @@
+import { SEARCH_FEATURES } from '@cms/shared'
+
 import type { LinkDescriptor, PageLanguages } from '@/lib/i18n/seo'
 import { localizeHref, type LocaleConfig } from '@/lib/i18n/locales'
 import type { Global, Media, Metadata as MetaMetadata } from '@/lib/strapi/types'
@@ -47,13 +49,19 @@ export interface SeoSite extends SiteInfo {
 /** The site's SEO defaults from Global (null when it is missing: a fresh database). */
 export function seoSiteOf(
   global: Global | null | undefined,
-  { siteOrigin, locale, localeConfig }: { siteOrigin: string; locale: string; localeConfig: LocaleConfig },
+  {
+    siteOrigin,
+    locale,
+    localeConfig,
+    searchEnabled = SEARCH_FEATURES.enabled,
+  }: { siteOrigin: string; locale: string; localeConfig: LocaleConfig; searchEnabled?: boolean },
 ): SeoSite {
   return {
     origin: siteOrigin,
     name: siteNameOf(global?.metaTitleSuffix),
     locale,
     homePath: localizeHref('/', locale, localeConfig),
+    searchPath: searchEnabled ? localizeHref('/search', locale, localeConfig) : null,
     logoUrl: global?.navbar?.logo?.url ?? global?.favicon?.url ?? null,
     defaultImage: global?.metadata?.shareImage ?? null,
     twitterUsername: global?.metadata?.twitterUsername ?? null,
