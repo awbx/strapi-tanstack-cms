@@ -159,6 +159,7 @@ export interface LayoutFooter extends Struct.ComponentSchema {
   attributes: {
     columns: Schema.Attribute.Component<'elements.footer-section', true>;
     logo: Schema.Attribute.Media<'images'>;
+    logoDark: Schema.Attribute.Media<'images'>;
     newsletterEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     newsletterText: Schema.Attribute.String;
@@ -179,6 +180,7 @@ export interface LayoutNavbar extends Struct.ComponentSchema {
     button: Schema.Attribute.Component<'links.button-link', false>;
     links: Schema.Attribute.Component<'links.link', true>;
     logo: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
+    logoDark: Schema.Attribute.Media<'images'>;
   };
 }
 

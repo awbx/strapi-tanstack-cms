@@ -643,6 +643,7 @@ export interface ContentTypes {
     };
     relations: {
       logo: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
+      logoDark: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
       columns: { type: 'component'; target: 'elements.footer-section'; many: true; required: false };
     };
   };
@@ -658,6 +659,7 @@ export interface ContentTypes {
       links: { type: 'component'; target: 'links.link'; many: true; required: false };
       button: { type: 'component'; target: 'links.button-link'; many: false; required: false };
       logo: { type: 'media'; target: 'plugin::upload.file'; many: false; required: true };
+      logoDark: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
     };
   };
   'links.button-link': {

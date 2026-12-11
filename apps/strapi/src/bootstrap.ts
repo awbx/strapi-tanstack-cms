@@ -318,6 +318,7 @@ const SEED_ALT_TEXT: Record<string, string> = {
   'whiteboard-planning': 'Team mapping ideas on a glass wall with sticky notes',
   'customer-portrait': 'Portrait of Elena Marsh, Head of Operations at Larkspur Studio',
   logo: 'Acme',
+  'logo-dark': 'Acme',
 };
 
 async function uploadFiles(entry: SeedData, files: FileMap): Promise<void> {
@@ -411,6 +412,9 @@ async function seedGlobal(): Promise<void> {
     'metadata.shareImage': fileData('team-workshop.jpeg'),
     'navbar.logo':         fileData('logo.png'),
     'footer.logo':         fileData('logo.png'),
+    // Drawn for dark backgrounds: the dark theme's header, the footer band.
+    'navbar.logoDark':     fileData('logo-dark.png'),
+    'footer.logoDark':     fileData('logo-dark.png'),
   };
 
   const enGlobal = en.global as GlobalSeed;

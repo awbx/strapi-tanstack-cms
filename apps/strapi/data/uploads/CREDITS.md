@@ -9,4 +9,4 @@ Photographs used by the seed (`apps/strapi/src/bootstrap.ts`). All are free to u
 | `whiteboard-planning.jpeg` | Home, second feature row | https://unsplash.com/photos/man-presenting-ideas-on-whiteboard-to-colleagues-QiUWAuFleVg | Vitaly Gariev | Unsplash License |
 | `customer-portrait.jpeg` | Testimonial portrait | https://unsplash.com/photos/smiling-woman-at-wooden-table-Ll9YOG20UFI | Nolan Manning | Unsplash License |
 
-Brand assets (`logo.png`, `favicon.png`) are the fictional Acme mark, drawn for this template (sources: `apps/client/public/logo.svg`, `apps/client/public/favicon.svg`). The feature icons (`preview.svg`, `devices.svg`, `palette.svg`) are Material Symbols, Apache License 2.0.
+Brand assets (`logo.png`, `logo-dark.png` with light text for dark backgrounds, `favicon.png`) are the fictional Acme mark, drawn for this template (sources: `apps/client/public/logo.svg`, `apps/client/public/favicon.svg`). The feature icons (`preview.svg`, `devices.svg`, `palette.svg`) are Material Symbols, Apache License 2.0.
