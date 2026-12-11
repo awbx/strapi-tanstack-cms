@@ -66,6 +66,7 @@ const NOT_PUBLIC = new Set([
   'plugin::forms.form-file',
   'plugin::forms.webhook-delivery',
   'plugin::forms.form-start',
+  'plugin::forms.form-throttle',
 ]);
 
 /** Event a plugin emits on Strapi's event hub to purge the client (`{ uid, action }`): the forms plugin, when a published form changes. */

@@ -12,6 +12,17 @@ describe('formsConfig', () => {
     assert.equal(config.maxSubmissionBytes, 25 * 1024 * 1024);
     assert.equal(config.retentionDays, 365);
     assert.deepEqual(config.rateLimit.ip, { max: 10, window: 600 });
+    assert.equal(config.orphanHours, 2);
+    assert.equal(config.uploadQuota.ipBytes, 50 * 1024 * 1024);
+    assert.equal(config.confirmations.requireCaptcha, true);
+    assert.equal(config.webhooks.allowPrivate, false);
+  });
+
+  it('allows private webhook receivers only in development or when asked', () => {
+    assert.equal(formsConfig({ NODE_ENV: 'development' }).webhooks.allowPrivate, true);
+    assert.equal(formsConfig({ NODE_ENV: 'production', FORMS_WEBHOOK_ALLOW_PRIVATE: 'true' }).webhooks.allowPrivate, true);
+    assert.equal(formsConfig({ NODE_ENV: 'production' }).webhooks.allowPrivate, false);
+    assert.equal(formsConfig({ FORMS_CONFIRMATION_WITHOUT_CAPTCHA: 'true' }).confirmations.requireCaptcha, false);
   });
 
   it('uses the form-files bucket with the s3 Secret credentials', () => {

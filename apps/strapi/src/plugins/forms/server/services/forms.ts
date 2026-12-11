@@ -13,9 +13,10 @@ import { z } from 'zod';
 import { pickLocale, resolveForm, translate, validateDefinition, type FormDefinition, type ResolvedForm, type Translatable } from '@cms/forms';
 import { FORM_SLUG } from '@cms/strapi-schemas/forms';
 
-import { DELIVERY_UID, FORM_UID, START_UID, SUBMISSION_UID, VERSION_UID } from '../../shared/constants';
-import { availability, randomToken, webhookUrlProblem, type FormRow } from '../rules';
-import { adminLabel, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
+import { ACTIONS, DELIVERY_UID, FORM_UID, START_UID, SUBMISSION_UID, VERSION_UID } from '../../shared/constants';
+import { webhookUrlProblem } from '../net';
+import { availability, canSeeForm, randomToken, routeAddresses, routingProblems, SUPER_ADMIN, type FormRow, type NotificationSettings } from '../rules';
+import { adminLabel, contactSettings, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
 
 const translatable = z.union([z.string().max(10_000), z.record(z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/), z.string().max(10_000))]);
 const condition = z.record(z.string(), z.unknown());
@@ -44,9 +45,16 @@ export const formInputSchema = z.strictObject({
       staff: z
         .array(
           z.strictObject({
+            /** Admin users who may read the form's submissions (checked on save and on send). */
             to: z.array(z.email()).max(20).optional(),
+            /** A select or radio field; `toMap` gives the addresses of its options. */
             toField: z.string().max(200).optional(),
+            /** Dropped (was: send to a typed address); accepted so older settings still save. */
             toFieldTrusted: z.boolean().optional(),
+            toMap: z
+              .record(z.string().max(200), z.array(z.email()).max(20))
+              .refine((map) => Object.keys(map).length <= 200, { error: 'At most 200 options' })
+              .optional(),
             when: condition.optional(),
           }),
         )
@@ -59,6 +67,8 @@ export const formInputSchema = z.strictObject({
           subject: translatable.optional(),
           body: translatable.optional(),
           includeAnswers: z.boolean().optional(),
+          /** Pipe and list free-text answers too (spam relay risk: SPEC.md §12). */
+          includeFreeText: z.boolean().optional(),
         })
         .optional(),
     })
@@ -123,7 +133,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
   function webhooksOf(input: FormInput['webhooks'], current: FormRow['webhooks']) {
     if (!input) return [];
     return input.map((hook, index) => {
-      const problem = webhookUrlProblem(hook.url);
+      const problem = webhookUrlProblem(hook.url, settings().webhooks);
       if (problem) throw new errors.ValidationError(`Webhook URL ${problem}`, { errors: [{ path: ['webhooks', String(index), 'url'], message: `The URL ${problem}`, name: 'ValidationError' }] });
       const existing = hook.id ? current?.find((candidate) => candidate.id === hook.id) : undefined;
       return { id: existing?.id ?? randomToken(9), url: hook.url, secret: hook.secret ?? existing?.secret ?? randomToken(32), enabled: hook.enabled ?? true };
@@ -139,7 +149,40 @@ export default ({ strapi }: { strapi: Strapi }) => {
       throw new errors.ValidationError('The form must close after it opens', { errors: [{ path: ['closesAt'], message: 'Must be after the opening date', name: 'ValidationError' }] });
     }
     if (input.definition) checkDefinition(input.definition);
+    // `toFieldTrusted` (send to a typed address) is no longer honoured: dropped from what is saved.
+    for (const route of input.notifications?.staff ?? []) delete (route as { toFieldTrusted?: boolean }).toFieldTrusted;
     return input;
+  }
+
+  /**
+   * Where submissions may go: staff routes follow a choice (never a typed
+   * address) and name admin users who may read this form; confirmations
+   * need Turnstile unless the deployer lifted it. 400 with the problems.
+   */
+  async function checkDestinations(input: Partial<FormInput>, form: Pick<FormRow, 'allowedRoles' | 'definition'> | null) {
+    const notifications = input.notifications as unknown as NotificationSettings | null | undefined;
+    if (!notifications) return;
+    const definition = (input.definition ?? form?.definition) as FormDefinition | undefined;
+    const resolved = definition ? resolveForm(definition) : undefined;
+    const problems = resolved ? routingProblems(notifications, resolved) : [];
+    const access = { allowedRoles: input.allowedRoles !== undefined ? input.allowedRoles : (form?.allowedRoles ?? null) };
+    const readers = new Set((await service.readers(access)).map((user) => user.email.toLowerCase()));
+    (notifications.staff ?? []).forEach((route, index) => {
+      for (const address of routeAddresses(route, resolved)) {
+        if (!readers.has(address)) problems.push({ path: ['staff', String(index), 'to'], message: `${address} is not an admin user who may read this form's submissions` });
+      }
+    });
+    if (problems.length) {
+      throw new errors.ValidationError('Please check the notifications', {
+        errors: problems.map((problem) => ({ path: ['notifications', ...problem.path], message: problem.message, name: 'ValidationError' })),
+      });
+    }
+    if (notifications.confirmation?.enabled && settings().confirmations.requireCaptcha && !contactSettings().turnstileSecret) {
+      throw new errors.ValidationError('Confirmation emails need Turnstile (TURNSTILE_SECRET_KEY)', {
+        code: 'CAPTCHA_REQUIRED',
+        errors: [{ path: ['notifications', 'confirmation', 'enabled'], message: 'Set up Turnstile first: without it, anyone could make the site email any address', name: 'ValidationError' }],
+      });
+    }
   }
 
   async function slugTaken(slug: string, exceptId?: number) {
@@ -164,8 +207,31 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return forms().findMany({ orderBy: { updatedAt: 'desc' }, limit: 1000 });
     },
 
+    /**
+     * Active admin users who may read this form's submissions: super admins,
+     * and roles with `submissions.read` that the form's `allowedRoles` let
+     * in. The only people notifications go to and submissions are assigned to.
+     */
+    async readers(form: Pick<FormRow, 'allowedRoles'>): Promise<Array<{ id: number; firstname?: string; lastname?: string; email: string }>> {
+      const permissions = await strapi.db.query('admin::permission').findMany({ where: { action: ACTIONS.read }, populate: { role: { select: ['id'] } } });
+      const reading = new Set(permissions.map((permission: { role?: { id: number } | null }) => permission.role?.id).filter(Boolean));
+      const users = await strapi.db.query('admin::user').findMany({
+        where: { isActive: true, blocked: false },
+        select: ['id', 'firstname', 'lastname', 'email'],
+        populate: { roles: { select: ['id', 'code'] } },
+        limit: 5000,
+      });
+      return users.filter((user: { email?: string; roles?: Array<{ id: number; code: string }> }) => {
+        const roles = user.roles ?? [];
+        if (!user.email) return false;
+        if (roles.some((role) => role.code === SUPER_ADMIN)) return true;
+        return roles.some((role) => reading.has(role.id)) && canSeeForm(user as never, form);
+      });
+    },
+
     async create(body: unknown, actor?: { firstname?: string; lastname?: string; email?: string }) {
       const input = parseInput(body, false);
+      await checkDestinations(input, null);
       if (await slugTaken(input.slug!)) throw new errors.ValidationError('This slug is already used', { errors: [{ path: ['slug'], message: 'Already used by another form', name: 'ValidationError' }] });
       const { regenerateToken: _regenerate, formStatus: _status, expectedUpdatedAt: _expected, webhooks, ...rest } = input;
       const created = await forms().create({
@@ -196,6 +262,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       if (expectedUpdatedAt && form.updatedAt && new Date(expectedUpdatedAt).getTime() !== new Date(form.updatedAt).getTime()) {
         throw refuse(409, 'CONFLICT', 'This form was changed by someone else since you opened it', { updatedAt: new Date(form.updatedAt).toISOString() });
       }
+      await checkDestinations(input, form);
       const data: Record<string, unknown> = { ...rest };
       if (webhooks !== undefined) data.webhooks = webhooksOf(webhooks, form.webhooks);
       if (regenerateToken) data.accessToken = randomToken();
@@ -256,7 +323,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return definition;
     },
 
-    async duplicate(form: FormRow) {
+    /** A draft copy; `withDestinations` false (the user may not read submissions): without notifications and webhooks. */
+    async duplicate(form: FormRow, withDestinations = true) {
       let slug = `${form.slug}-copy`.slice(0, 95);
       for (let n = 2; await slugTaken(slug); n++) slug = `${form.slug.slice(0, 90)}-copy-${n}`;
       const { id: _id, documentId: _documentId, createdAt: _c, updatedAt: _u, ...rest } = form as FormRow & Record<string, unknown>;
@@ -271,7 +339,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
           hasChanges: true,
           lastPublishedAt: null,
           accessToken: randomToken(),
-          webhooks: (form.webhooks ?? []).map((hook) => ({ ...hook, id: randomToken(9), secret: randomToken(32) })),
+          notifications: withDestinations ? form.notifications : null,
+          webhooks: withDestinations ? (form.webhooks ?? []).map((hook) => ({ ...hook, id: randomToken(9), secret: randomToken(32) })) : [],
         },
       })) as FormRow;
     },
@@ -342,14 +411,39 @@ export default ({ strapi }: { strapi: Strapi }) => {
     /** The locale a definition resolves `requested` to. */
     localeOf: (definition: FormDefinition, requested?: string) => pickLocale(definition, requested),
 
-    /** Admin view of a form: everything, webhook secrets only for `withSecrets`. */
-    toAdmin(form: FormRow, withSecrets: boolean) {
+    /**
+     * Admin view of a form: the unlisted link's token for managers
+     * (`manage`); webhook URLs and secrets only for who may change them
+     * (`integrations`: manage and read), others see `{ id, host, enabled }`.
+     */
+    toAdmin(form: FormRow, access: { manage: boolean; integrations: boolean }) {
+      const host = (url: string) => {
+        try {
+          return new URL(url).host;
+        } catch {
+          return '';
+        }
+      };
       return {
         ...form,
         availability: availability(form),
-        webhooks: (form.webhooks ?? []).map((hook) => (withSecrets ? hook : { ...hook, secret: undefined })),
-        accessToken: withSecrets ? form.accessToken : undefined,
+        webhooks: (form.webhooks ?? []).map((hook) => (access.integrations ? hook : { id: hook.id, host: host(hook.url), enabled: hook.enabled !== false })),
+        accessToken: access.manage ? form.accessToken : undefined,
       };
+    },
+
+    /** "staff: a@x, b@y; webhooks: hooks.example.com": where submissions go, for the audit log. */
+    describeDestinations(form: Pick<FormRow, 'notifications' | 'webhooks'>) {
+      const staff = [...new Set((form.notifications?.staff ?? []).flatMap((route) => routeAddresses(route)))];
+      const hooks = (form.webhooks ?? []).filter((hook) => hook.enabled !== false).map((hook) => {
+        try {
+          return new URL(hook.url).host;
+        } catch {
+          return '?';
+        }
+      });
+      const confirmation = form.notifications?.confirmation?.enabled ? `; confirmation${form.notifications.confirmation.includeFreeText ? ' (with free text)' : ''}` : '';
+      return `staff: ${staff.join(', ') || 'none'}; webhooks: ${hooks.join(', ') || 'none'}${confirmation}`;
     },
   };
 

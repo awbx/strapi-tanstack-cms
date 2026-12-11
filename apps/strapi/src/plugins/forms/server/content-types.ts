@@ -18,11 +18,14 @@
  * - webhook-delivery: one webhook call to make or made (the retry queue and
  *   the delivery log).
  * - form-start: started fills per form and day (the completion rate).
+ * - form-throttle: one row per action allowed once in a while (a
+ *   confirmation email per address and hour), claimed with a unique key:
+ *   the same answer on every replica.
  *
  * No attribute is named `status`, `locale`, `publishedAt` or `documentId`:
  * Strapi 5 reserves them (saving such an entry fails with "Invalid status").
  */
-import { DELIVERY_UID, DUPLICATE_MODES, FILE_UID, FORM_STATUSES, FORM_UID, START_UID, SUBMISSION_STATUSES, SUBMISSION_UID, VERSION_UID } from '../shared/constants';
+import { DELIVERY_UID, DUPLICATE_MODES, FILE_UID, FORM_STATUSES, FORM_UID, START_UID, SUBMISSION_STATUSES, SUBMISSION_UID, THROTTLE_UID, VERSION_UID } from '../shared/constants';
 
 const hidden = {
   'content-manager': { visible: false },
@@ -57,7 +60,7 @@ const form = {
       closedMessage: { type: 'json' },
       /** `{ type: 'message' | 'redirect' | 'another', message, url, anotherLabel }`, texts translatable. */
       success: { type: 'json' },
-      /** `{ staff: [{ to, toField, when }], confirmation: { enabled, emailField, subject, body } }`. */
+      /** `{ staff: [{ to, toField, toMap, when }], confirmation: { enabled, emailField, subject, body, includeAnswers, includeFreeText } }`. */
       notifications: { type: 'json' },
       /** `[{ id, url, secret, enabled }]`: secrets never leave the admin routes. */
       webhooks: { type: 'json', private: true },
@@ -128,6 +131,12 @@ const submission = {
       assignee: { type: 'relation', relation: 'manyToOne', target: 'admin::user' },
       /** `{ staff: 'sent' | 'failed' | 'none', confirmation: ... }`: what the notification step did. */
       notified: { type: 'json' },
+      /**
+       * Duplicate control (`duplicates: user | email`): `<mode>:<form id>:<user id or email hash>`,
+       * unique in the database so two requests at once cannot both get in.
+       * Null for spam and forms without the control.
+       */
+      dedupeKey: { type: 'string', maxLength: 120, column: { unique: true } },
     },
   },
 };
@@ -155,6 +164,8 @@ const file = {
       /** Where the bytes are (provider key). */
       storageKey: { type: 'string', required: true, maxLength: 255 },
       ipHash: { type: 'string', maxLength: 64 },
+      /** When a submission took it (null: unused, purged after `orphanHours`; upload quotas count these). */
+      attachedAt: { type: 'datetime' },
     },
   },
 };
@@ -203,6 +214,22 @@ const start = {
   },
 };
 
+const throttle = {
+  schema: {
+    kind: 'collectionType',
+    collectionName: 'forms_throttles',
+    info: { singularName: 'form-throttle', pluralName: 'form-throttles', displayName: 'Form throttle' },
+    options: { draftAndPublish: false },
+    pluginOptions: hidden,
+    attributes: {
+      /** What is limited, hashed (`confirm:<form id>:<address hash>`). Unique: one claim at a time. */
+      throttleKey: { type: 'string', required: true, maxLength: 120, column: { unique: true } },
+      /** The claim stops counting then (and is purged). */
+      expiresAt: { type: 'datetime', required: true },
+    },
+  },
+};
+
 export default {
   form,
   'form-version': formVersion,
@@ -210,6 +237,7 @@ export default {
   'form-file': file,
   'webhook-delivery': delivery,
   'form-start': start,
+  'form-throttle': throttle,
 };
 
-export const PRIVATE_TYPES = [VERSION_UID, SUBMISSION_UID, FILE_UID, DELIVERY_UID, START_UID];
+export const PRIVATE_TYPES = [VERSION_UID, SUBMISSION_UID, FILE_UID, DELIVERY_UID, START_UID, THROTTLE_UID];

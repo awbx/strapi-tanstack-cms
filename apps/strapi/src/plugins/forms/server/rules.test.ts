@@ -20,9 +20,13 @@ import {
   tokenMatches,
   verifyWebhook,
   webhookBackoff,
-  webhookUrlProblem,
   withoutPasswords,
   xlsxRow,
+  closedAnswers,
+  maskPasswords,
+  routingProblems,
+  signStartToken,
+  verifyStartToken,
 } from './rules.ts';
 
 const form = () => {
@@ -94,25 +98,51 @@ describe('notifications', () => {
         { to: ['sales@example.com'], when: condition('team', 'equals', 'sales') },
         { to: ['help@example.com', 'not an email'], when: condition('team', 'equals', 'support') },
         { toField: 'email' },
+        { toField: 'team', toMap: { support: ['Support@Example.com'], sales: ['sales-team@example.com'] } },
       ],
     };
-    assert.deepEqual(staffRecipients(settings, answers, resolved), ['all@example.com', 'help@example.com']);
-    assert.deepEqual(staffRecipients(null, answers, resolved), []);
+    // A visitor-typed address is never a recipient: `toField` only follows a choice through `toMap`.
+    assert.deepEqual(staffRecipients(settings, answers, resolved), ['all@example.com', 'help@example.com', 'support@example.com']);
+    assert.deepEqual(staffRecipients(settings, answers), ['all@example.com', 'help@example.com']);
+    assert.deepEqual(staffRecipients(settings, { ...answers, team: 'ada@example.com' }, resolved), ['all@example.com']);
+    assert.deepEqual(staffRecipients(null, answers), []);
   });
 
-  it('sends to an answer only when the editor chose the addresses or trusted the field', () => {
+  it('a select whose options are addresses routes to the chosen option; a typed address never (toFieldTrusted ignored)', () => {
     let definition = form();
     definition = addField(definition, 'select', { name: 'desk', label: 'Desk', options: [{ value: 'sales@example.com', label: 'Sales' }, { value: 'help@example.com', label: 'Help' }] }).definition;
     const withDesk = resolveForm(definition, 'en');
-    // A visitor's typed address is not a recipient unless the editor said so.
     assert.deepEqual(staffRecipients({ staff: [{ toField: 'email' }] }, { email: 'victim@example.org' }, withDesk), []);
-    assert.deepEqual(staffRecipients({ staff: [{ toField: 'email', toFieldTrusted: true }] }, { email: 'Ada@Example.com' }, withDesk), ['ada@example.com']);
-    // A select whose options are addresses: the chosen option, and only an option.
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'email', toFieldTrusted: true }] }, { email: 'victim@example.org' }, withDesk), []);
     assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'help@example.com' }, withDesk), ['help@example.com']);
     assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'victim@example.org' }, withDesk), []);
-    // Any other field, or no form to check against: nothing.
-    assert.deepEqual(staffRecipients({ staff: [{ toField: 'name', toFieldTrusted: true }] }, { name: 'x@example.org' }, withDesk), []);
     assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'help@example.com' }), []);
+    assert.deepEqual(routingProblems({ staff: [{ toField: 'desk' }] }, withDesk), [], 'options that are addresses need no map');
+    assert.deepEqual(routingProblems({ staff: [{ toField: 'email', toFieldTrusted: true }] }, withDesk).map((problem) => problem.path.join('.')), ['staff.0.toField']);
+  });
+
+  it('only lets a select or radio route, with options mapped to addresses', () => {
+    assert.deepEqual(routingProblems({ staff: [{ to: ['a@example.com'] }, { toField: 'team', toMap: { sales: ['s@example.com'] } }] }, resolved), []);
+    const problems = routingProblems({ staff: [{ toField: 'email' }, { toField: 'name', toMap: { x: ['a@example.com'] } }, { toField: 'team' }, { toField: 'team', toMap: { nope: ['a@example.com'] } }, { to: ['not an email'] }] }, resolved);
+    assert.deepEqual(problems.map((problem) => problem.path.join('.')), ['staff.0.toField', 'staff.1.toField', 'staff.2.toMap', 'staff.3.toMap.nope', 'staff.4.to']);
+  });
+
+  it('confirmations repeat only checked answers unless the editor opts in to free text', () => {
+    const typed = { name: 'Buy cheap pills at https://spam.example', email: 'victim@example.com', team: 'sales' };
+    assert.deepEqual(closedAnswers(resolved, typed), { team: 'sales' });
+    assert.deepEqual(closedAnswers(resolved, { team: 'not-an-option' }), {}, 'an "Other" answer is free text');
+    const settings = { enabled: true, subject: { en: 'Hi {{name}}' }, body: { en: 'Team {{team}}' }, includeAnswers: true };
+    const safe = confirmationEmail(settings, { form: resolved, title: 'T', answers: typed });
+    assert.equal(safe.subject, 'Hi');
+    assert.doesNotMatch(safe.text, /spam\.example/);
+    assert.match(safe.text, /Team Sales/);
+    const opted = confirmationEmail({ ...settings, includeFreeText: true }, { form: resolved, title: 'T', answers: typed });
+    assert.match(opted.subject, /spam\.example/);
+  });
+
+  it('masks password answers (left out, or "set")', () => {
+    assert.deepEqual(maskPasswords(resolved, answers), { name: 'Ada', email: 'Ada@Example.com', team: 'support' });
+    assert.deepEqual(maskPasswords(resolved, answers, 'set').secret, 'set');
   });
 
   it('writes the staff summary without passwords, the confirmation in the visitor language', () => {
@@ -124,8 +154,9 @@ describe('notifications', () => {
     const confirmation = confirmationEmail({ enabled: true, includeAnswers: true }, { form: fr, title: 'Inscription', answers });
     assert.equal(confirmation.subject, 'Nous avons bien reçu vos réponses');
     assert.match(confirmation.text, /« Inscription »/);
-    assert.match(confirmation.text, /Nom: Ada/);
-    const custom = confirmationEmail({ subject: { en: 'Hi {{name}}' }, body: { en: 'Dear {{name}}, see {{form}}' } }, { form: resolved, title: '{{secret}}', answers });
+    assert.doesNotMatch(confirmation.text, /Nom: Ada/, 'free text is not repeated by default');
+    assert.match(confirmationEmail({ enabled: true, includeAnswers: true, includeFreeText: true }, { form: fr, title: 'Inscription', answers }).text, /Nom: Ada/);
+    const custom = confirmationEmail({ subject: { en: 'Hi {{name}}' }, body: { en: 'Dear {{name}}, see {{form}}' }, includeFreeText: true }, { form: resolved, title: '{{secret}}', answers });
     assert.equal(custom.subject, 'Hi Ada');
     assert.doesNotMatch(custom.text, /scrypt/);
   });
@@ -151,12 +182,16 @@ describe('webhooks', () => {
     assert.deepEqual([1, 2, 3, 8, 20].map((attempt) => webhookBackoff(attempt, half)), [30, 60, 120, 3600, 3600]);
   });
 
-  it('wants https URLs', () => {
-    assert.equal(webhookUrlProblem('https://hooks.example.com/x'), null);
-    assert.equal(webhookUrlProblem('http://localhost:9000/x'), null);
-    assert.equal(webhookUrlProblem('http://hooks.example.com/x'), 'must be an https URL');
-    assert.equal(webhookUrlProblem('https://user:pw@hooks.example.com'), 'must not carry credentials');
-    assert.equal(webhookUrlProblem('nope'), 'is not a URL');
+  it('signs upload tickets per form and visitor, for a while', () => {
+    const now = Date.parse('2026-06-01T12:00:00Z');
+    const token = signStartToken('key', 7, 'ip-a', now + 7200_000);
+    assert.equal(verifyStartToken('key', token, 7, 'ip-a', now), true);
+    assert.equal(verifyStartToken('key', token, 8, 'ip-a', now), false, 'another form');
+    assert.equal(verifyStartToken('key', token, 7, 'ip-b', now), false, 'another visitor');
+    assert.equal(verifyStartToken('other', token, 7, 'ip-a', now), false);
+    assert.equal(verifyStartToken('key', token, 7, 'ip-a', now + 7201_000), false, 'expired');
+    assert.equal(verifyStartToken('key', `${Number(token.split('.')[0]) + 3600}.${token.split('.')[1]}`, 7, 'ip-a', now), false, 'expiry changed');
+    assert.equal(verifyStartToken('key', undefined, 7, 'ip-a', now), false);
   });
 });
 

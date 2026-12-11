@@ -132,10 +132,16 @@ export type FormOptionsResponse = z.infer<typeof formOptionsResponseSchema>;
 
 // ─── POST /api/forms/:slug/files ─────────────────────────────────────────────
 
-/** multipart/form-data: `file` (one file), `field` (the file field's path, `cv` or `attendees.photo`), `token` for unlisted forms. */
+/**
+ * multipart/form-data: `file` (one file), `field` (the file field's path,
+ * `cv` or `attendees.photo`), `token` for unlisted forms, `uploadToken`
+ * (the ticket POST .../start answered: required, 403 `START_REQUIRED`
+ * without a valid one).
+ */
 export const formFileUploadSchema = z.object({
   field: z.string().max(200),
   token: tokenSchema.optional(),
+  uploadToken: z.string().max(100).optional(),
   file: z.unknown(),
 });
 
@@ -154,7 +160,14 @@ export type FormFileResponse = z.infer<typeof formFileResponseSchema>;
 // ─── POST /api/forms/:slug/start ─────────────────────────────────────────────
 
 export const formStartRequestSchema = z.strictObject({ token: tokenSchema.optional() });
-export const formStartResponseSchema = z.object({ data: z.object({ ok: z.literal(true) }) });
+export const formStartResponseSchema = z.object({
+  data: z.object({
+    ok: z.literal(true),
+    /** While the form is open: the ticket file uploads need (`uploadToken`), for this visitor, until `uploadTokenExpiresAt`. */
+    uploadToken: z.string().optional(),
+    uploadTokenExpiresAt: z.string().optional(),
+  }),
+});
 
 // ─── POST /api/forms/:slug/submissions ───────────────────────────────────────
 
@@ -207,5 +220,7 @@ export const FORM_ERROR_CODES = [
   'FILE_TOO_LARGE',
   'RATE_LIMITED',
   'CAPTCHA',
+  'START_REQUIRED',
+  'UPLOAD_QUOTA',
 ] as const;
 export type FormErrorCode = (typeof FORM_ERROR_CODES)[number];

@@ -13933,6 +13933,7 @@ export interface operations {
                 "multipart/form-data": {
                     field: string;
                     token?: string;
+                    uploadToken?: string;
                     file: unknown;
                 };
             };
@@ -14028,6 +14029,8 @@ export interface operations {
                         data: {
                             /** @constant */
                             ok: true;
+                            uploadToken?: string;
+                            uploadTokenExpiresAt?: string;
                         };
                     };
                 };

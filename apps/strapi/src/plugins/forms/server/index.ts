@@ -5,8 +5,9 @@
  *
  * - Content types: ./content-types.ts (plugin types, private, no GraphQL).
  * - Public routes `/api/forms/*`, admin routes `/forms/*`: ./routes.ts.
- * - Cron (`server.cron.enabled`): webhook deliveries every minute; daily
- *   retention and purge of unused uploads.
+ * - Cron (`server.cron.enabled`): webhook deliveries every minute; unused
+ *   uploads purged every 15 minutes (after 2 hours); daily retention and
+ *   expired throttles.
  * - Personal data: the `privacy` service is a source of the app's privacy
  *   requests (src/api/privacy).
  * - Example forms seeded once (unless SKIP_SEED): ./seed.ts.
@@ -27,6 +28,7 @@ import options from './services/options';
 import privacy from './services/privacy';
 import stats from './services/stats';
 import submissions from './services/submissions';
+import throttle from './services/throttle';
 import webhooks from './services/webhooks';
 import { FORM_UID } from '../shared/constants';
 import type { Ctx, Strapi } from './utils';
@@ -63,11 +65,20 @@ export default {
       formsMaintenance: {
         task: guard('daily purge', async () => {
           await service('maintenance').purgeExpired();
-          await service('maintenance').purgeOrphans();
+          await service('throttle').purgeExpired();
         }),
         options: { rule: '0 50 3 * * *' },
       },
+      formsOrphans: { task: guard('unused uploads purge', () => service('maintenance').purgeOrphans()), options: { rule: '0 */15 * * * *' } },
     });
+
+    // Files attached before `attachedAt` existed: the upload quotas count unused uploads only.
+    try {
+      const marked = await service('files').backfillAttached();
+      if (marked) strapi.log.info(`[forms] ${marked} attached file(s) marked`);
+    } catch (error) {
+      strapi.log.warn(`[forms] attached files not marked: ${(error as Error).message}`);
+    }
 
     const storage = (strapi.config.get(`plugin::${PLUGIN_ID}`) as FormsConfig).storage;
     strapi.log.info(`[forms] files are stored ${storage.kind === 's3' ? `in the bucket ${storage.bucket}` : `in ${storage.dir}`}`);
@@ -94,7 +105,7 @@ export default {
 
   contentTypes,
   controllers: { admin, public: publicController },
-  services: { forms, submissions, files, options, notifications, webhooks, stats, inbox, privacy, maintenance },
+  services: { forms, submissions, files, options, notifications, webhooks, stats, inbox, privacy, maintenance, throttle },
   policies: {
     /** Any of `config.actions` (Strapi's admin::hasPermissions wants them all). */
     has(ctx: Ctx, config: { actions: string[] }) {

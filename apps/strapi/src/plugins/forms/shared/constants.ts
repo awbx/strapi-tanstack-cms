@@ -9,6 +9,7 @@ export const SUBMISSION_UID = 'plugin::forms.form-submission';
 export const FILE_UID = 'plugin::forms.form-file';
 export const DELIVERY_UID = 'plugin::forms.webhook-delivery';
 export const START_UID = 'plugin::forms.form-start';
+export const THROTTLE_UID = 'plugin::forms.form-throttle';
 
 /**
  * Admin permissions (Settings > Administration panel > Roles > Plugins >
@@ -16,7 +17,11 @@ export const START_UID = 'plugin::forms.form-start';
  * then only those roles (and super admins) see it and its submissions.
  */
 export const ACTIONS = {
-  /** Create, edit, publish, duplicate and delete forms. */
+  /**
+   * Create, edit, publish, duplicate and delete forms. Changing where
+   * submissions go (staff notifications, webhooks) also needs `read`: a
+   * role must not route answers it may not read to itself.
+   */
   manage: `plugin::${PLUGIN_ID}.forms.manage`,
   /** List and read submissions and download their files. */
   read: `plugin::${PLUGIN_ID}.submissions.read`,

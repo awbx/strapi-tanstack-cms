@@ -76,10 +76,20 @@ async function publicRequest(method: string, url: string, { body, token, ip = ne
   return { status: res.status, body: json, headers: res.headers };
 }
 
-async function upload(slug: string, field: string, bytes: Buffer, name: string, { token, ip = nextIp() }: { token?: string; ip?: string } = {}) {
+/** The upload ticket of POST .../start for this visitor. */
+async function startToken(slug: string, ip: string, token?: string): Promise<string> {
+  const res = await publicRequest('POST', `/api/forms/${slug}/start`, { body: token ? { token } : {}, ip });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  return res.body.data.uploadToken;
+}
+
+/** Uploads from one IP, with a fresh upload ticket unless `startToken` is given (or false: none). */
+async function upload(slug: string, field: string, bytes: Buffer, name: string, { token, ip = nextIp(), startToken: ticket }: { token?: string; ip?: string; startToken?: string | false } = {}) {
   const form = new FormData();
   form.set('field', field);
   if (token) form.set('token', token);
+  const uploadToken = ticket === undefined ? await startToken(slug, ip, token) : ticket;
+  if (uploadToken) form.set('uploadToken', uploadToken);
   form.set('file', new Blob([bytes]), name);
   const res = await fetch(`${app.url}/api/forms/${slug}/files`, { method: 'POST', headers: { 'x-forwarded-for': ip }, body: form });
   return { status: res.status, body: (await res.json().catch(() => null)) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -179,6 +189,9 @@ before(async () => {
       FORMS_FILES_DIR: filesDir,
       FORMS_RATE_LIMIT_ATTEMPTS_MAX: '100000',
       FORMS_RATE_LIMIT_IP_MAX: '3',
+      // The webhook receiver is on 127.0.0.1; no Turnstile in tests (each lifted in its own test).
+      FORMS_WEBHOOK_ALLOW_PRIVATE: 'true',
+      FORMS_CONFIRMATION_WITHOUT_CAPTCHA: 'true',
       ...(process.env.TEST_DATABASE_URL && { DATABASE_CLIENT: 'postgres', DATABASE_URL: process.env.TEST_DATABASE_URL }),
     },
     beforeListen(instance) {
@@ -378,11 +391,11 @@ describe('POST /api/forms/:slug/files', () => {
     }
   });
 
-  it('purges uploads no submission used after 24 hours', async () => {
+  it('purges uploads no submission used after 2 hours', async () => {
     const res = await upload('job-application', 'documents', PDF, 'orphan.pdf');
     const row = await strapi.db.query(FILE).findOne({ where: { ref: res.body.data.ref } });
-    assert.equal(await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 23 * 3600_000), 0);
-    assert.ok((await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 25 * 3600_000)) >= 1);
+    assert.equal(await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 1 * 3600_000), 0);
+    assert.ok((await strapi.plugin('forms').service('maintenance').purgeOrphans(Date.now() + 3 * 3600_000)) >= 1);
     assert.equal(await strapi.db.query(FILE).findOne({ where: { id: row.id } }), null);
     await assert.rejects(strapi.plugin('forms').service('files').storage().get(row.storageKey).then((stream: NodeJS.ReadableStream) => new Promise((resolve, reject) => stream.on('error', reject).on('data', resolve))));
   });
@@ -458,7 +471,7 @@ describe('POST /api/forms/:slug/submissions', () => {
   });
 
   it('stores spam (honeypot, too fast) without notifying, answered like any other', async () => {
-    const form = await createForm({ notifications: { staff: [{ to: ['team@example.com'] }] } });
+    const form = await createForm({ notifications: { staff: [{ to: ['admin@example.com'] }] } });
     const honeypot = await submit(form.slug, answersOf(), { website: 'http://spam.test' });
     const fast = await submit(form.slug, answersOf(), { elapsedMs: 100 });
     assert.equal(honeypot.status, 201);
@@ -513,10 +526,13 @@ describe('POST /api/forms/:slug/submissions', () => {
 
 describe('after submit', () => {
   it('emails the staff (conditional routing) and the submitter in their language', async () => {
+    // Staff are admin users who may read the form's submissions.
+    await adminWith('sales@example.com', ['plugin::forms.submissions.read']);
+    await adminWith('help@example.com', ['plugin::forms.submissions.read']);
     const form = await createForm({
       notifications: {
         staff: [{ to: ['sales@example.com'], when: condition('topic', 'equals', 'sales') }, { to: ['help@example.com'], when: condition('topic', 'equals', 'other') }],
-        confirmation: { enabled: true, subject: { en: 'Thanks {{name}}', fr: 'Merci {{name}}' }, body: { en: 'We got it.', fr: 'Bien reçu.' } },
+        confirmation: { enabled: true, subject: { en: 'Thanks {{name}}', fr: 'Merci {{name}}' }, body: { en: 'We got it.', fr: 'Bien reçu.' }, includeFreeText: true },
       },
     });
     const res = await submit(form.slug, answersOf({ name: 'Zoé', email: 'zoe@example.com' }), { locale: 'fr' });
@@ -636,8 +652,13 @@ describe('admin: forms', () => {
   });
 
   it('refuses webhook URLs that are not https', async () => {
-    const res = await admin('POST', '/forms/forms', { name: 'Hook', slug: 'hook-form', definition: smallDefinition(), webhooks: [{ url: 'http://example.com/hook' }] });
-    assert.equal(res.status, 400);
+    await withSettings(
+      (config) => ({ ...config, webhooks: { ...config.webhooks, allowPrivate: false } }),
+      async () => {
+        const res = await admin('POST', '/forms/forms', { name: 'Hook', slug: 'hook-form', definition: smallDefinition(), webhooks: [{ url: 'http://example.com/hook' }] });
+        assert.equal(res.status, 400);
+      },
+    );
   });
 });
 
@@ -905,7 +926,7 @@ describe('Content Manager and Document Service', () => {
   it('no reserved attribute names: entries save through the Document Service; the Content Manager refuses them', async () => {
     // Strapi 5's reserved names (its own id, documentId, timestamps and creator fields aside).
     const RESERVED = ['meta', 'status', 'entryId', 'strapi', 'locale', 'localizations', 'strapi_assignee', 'strapi_stage', 'then', 'document', 'id', 'documentId', 'createdAt', 'updatedAt', 'publishedAt', 'createdBy', 'updatedBy'];
-    for (const uid of [FORM, SUBMISSION, FILE, DELIVERY, 'plugin::forms.form-version', 'plugin::forms.form-start']) {
+    for (const uid of [FORM, SUBMISSION, FILE, DELIVERY, 'plugin::forms.form-version', 'plugin::forms.form-start', 'plugin::forms.form-throttle']) {
       const declared = Object.keys(app.requireDist('src/plugins/forms/server/content-types.js').default[uid.split('.').pop()!].schema.attributes);
       for (const name of declared) assert.ok(!RESERVED.includes(name) && !/^_{0,2}strapi/i.test(name), `${uid}.${name} is reserved`);
     }
@@ -936,5 +957,262 @@ describe('private types', () => {
       const names = graphql.body.data.__schema.queryType.fields.map((field: { name: string }) => field.name.toLowerCase());
       assert.ok(!names.some((name: string) => name.startsWith('forms') || name.startsWith('formsubmission') || name.startsWith('formfile') || name === 'form'), names.join(','));
     }
+  });
+});
+
+// ─── Security regressions (audit of the form builder) ────────────────────────
+
+/** Changes the plugin's settings for one test. */
+async function withSettings(patch: (config: any) => any, run: () => Promise<void>) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const config = strapi.config.get('plugin::forms');
+  try {
+    strapi.config.set('plugin::forms', patch(structuredClone(config)));
+    await run();
+  } finally {
+    strapi.config.set('plugin::forms', config);
+  }
+}
+
+async function notifiedRow(id: string) {
+  return waitFor(async () => {
+    const found = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: id } });
+    return found?.notified ? found : null;
+  }, 'notified');
+}
+
+describe('security: staff routing and confirmations', () => {
+  it('never routes staff email to an address the visitor typed', async () => {
+    const free = await admin('POST', '/forms/forms', { name: 'Route', slug: 'route-free', definition: smallDefinition(), notifications: { staff: [{ toField: 'email' }] } });
+    assert.equal(free.status, 400, JSON.stringify(free.body));
+    assert.deepEqual(free.body.error.details.errors[0].path, ['notifications', 'staff', '0', 'toField']);
+    const badOption = await admin('POST', '/forms/forms', { name: 'Route', slug: 'route-bad', definition: smallDefinition(), notifications: { staff: [{ toField: 'topic', toMap: { nope: ['admin@example.com'] } }] } });
+    assert.equal(badOption.status, 400);
+
+    // A choice routes to the addresses mapped to its options (server side).
+    const form = await createForm({ notifications: { staff: [{ toField: 'topic', toMap: { sales: ['admin@example.com'] } }] } });
+    const res = await submit(form.slug, answersOf({ topic: 'sales', email: 'visitor@example.com' }));
+    assert.equal(res.status, 201);
+    const mails = await waitFor(async () => (sent.length ? sent : null), 'staff email');
+    assert.deepEqual(mails.map((mail) => mail.to), ['admin@example.com']);
+
+    // A route saved before the fix (toField on an email field) sends nothing to the visitor's address.
+    sent = [];
+    await strapi.db.query(FORM).update({ where: { id: form.id }, data: { notifications: { staff: [{ to: ['admin@example.com'] }, { toField: 'email' }] } } });
+    const legacy = await submit(form.slug, answersOf({ email: 'victim@example.com' }));
+    await notifiedRow(legacy.body.data.id);
+    assert.deepEqual(sent.map((mail) => mail.to), ['admin@example.com']);
+  });
+
+  it('confirmations repeat no free text by default and go once per address and hour', async () => {
+    const form = await createForm({
+      notifications: { confirmation: { enabled: true, subject: { en: 'Thanks {{name}}' }, body: { en: 'About {{comment}} ({{topic}})' }, includeAnswers: true } },
+    });
+    const email = `confirm-${crypto.randomUUID().slice(0, 6)}@example.com`;
+    const first = await submit(form.slug, answersOf({ email, name: 'Buy pills at https://spam.example', topic: 'other', comment: 'Click https://phish.example' }));
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    const row = await notifiedRow(first.body.data.id);
+    assert.equal(row.notified.confirmation, 'sent');
+    const [mail] = sent.filter((candidate) => candidate.to === email);
+    assert.equal(mail.subject, 'Thanks');
+    assert.doesNotMatch(`${mail.text}${mail.html}`, /spam\.example|phish\.example/);
+    assert.match(mail.text!, /\(Other\)/, 'chosen options are repeated');
+
+    sent = [];
+    const second = await submit(form.slug, answersOf({ email: email.toUpperCase() }));
+    const again = await notifiedRow(second.body.data.id);
+    assert.equal(again.notified.confirmation, 'limited');
+    assert.equal(sent.filter((candidate) => candidate.to === email).length, 0);
+  });
+
+  it('confirmations need Turnstile (unless the deployer lifts it)', async () => {
+    const form = await createForm({ notifications: { confirmation: { enabled: true } } });
+    await withSettings(
+      (config) => ({ ...config, confirmations: { ...config.confirmations, requireCaptcha: true } }),
+      async () => {
+        const refused = await admin('POST', '/forms/forms', { name: 'C', slug: 'confirm-captcha', definition: smallDefinition(), notifications: { confirmation: { enabled: true } } });
+        assert.equal(refused.status, 400);
+        assert.equal(refused.body.error.details.code, 'CAPTCHA_REQUIRED');
+        const config = await admin('GET', '/forms/config');
+        assert.equal(config.body.data.confirmations, false);
+        // Saved before: not sent.
+        const res = await submit(form.slug, answersOf({ email: `cap-${crypto.randomUUID().slice(0, 6)}@example.com` }));
+        const row = await notifiedRow(res.body.data.id);
+        assert.equal(row.notified.confirmation, 'skipped');
+      },
+    );
+  });
+});
+
+describe('security: who may route submissions', () => {
+  it('notifications and webhooks need the submissions read permission; staff are admins who may read the form', async () => {
+    const manager = await adminWith('sec-manager@example.com', ['plugin::forms.forms.manage']);
+    const integrator = await adminWith('sec-integrator@example.com', ['plugin::forms.forms.manage', 'plugin::forms.submissions.read']);
+    const reader = await adminWith('sec-reader@example.com', ['plugin::forms.submissions.read']);
+    const form = await createForm();
+
+    // forms.manage alone cannot send future submissions anywhere.
+    assert.equal((await admin('PUT', `/forms/forms/${form.id}`, { notifications: { staff: [{ to: ['sec-manager@example.com'] }] } }, manager.token)).status, 403);
+    assert.equal((await admin('PUT', `/forms/forms/${form.id}`, { webhooks: [{ url: 'https://hooks.example.com/steal' }] }, manager.token)).status, 403);
+    assert.equal((await admin('POST', '/forms/forms', { name: 'M', slug: 'sec-manager-form', definition: smallDefinition(), webhooks: [{ url: 'https://hooks.example.com/steal' }] }, manager.token)).status, 403);
+    assert.equal((await admin('PUT', `/forms/forms/${form.id}`, { name: 'Renamed' }, manager.token)).status, 200, 'other settings stay open');
+
+    // Staff recipients: admin users who may read this form's submissions.
+    const outsider = await admin('PUT', `/forms/forms/${form.id}`, { notifications: { staff: [{ to: ['outsider@example.com'] }] } }, integrator.token);
+    assert.equal(outsider.status, 400, JSON.stringify(outsider.body));
+    const noRead = await admin('PUT', `/forms/forms/${form.id}`, { notifications: { staff: [{ to: ['sec-manager@example.com'] }] } }, integrator.token);
+    assert.equal(noRead.status, 400, 'a manager without read is not a recipient');
+    const ok = await admin('PUT', `/forms/forms/${form.id}`, { notifications: { staff: [{ to: ['sec-reader@example.com', 'admin@example.com'] }] }, webhooks: [{ url: 'https://hooks.example.com/ok' }] }, integrator.token);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const hidden = await admin('PUT', `/forms/forms/${form.id}`, { allowedRoles: [integrator.roleId], notifications: { staff: [{ to: ['sec-reader@example.com'] }] } }, integrator.token);
+    assert.equal(hidden.status, 400, 'the reader cannot see the form once restricted');
+
+    // Destination changes are in the audit log.
+    const changes = await logged({ action: 'update', contentType: FORM, entryRef: String(form.id) });
+    assert.ok(changes.some((entry: { label: string }) => /webhooks: hooks\.example\.com/.test(entry.label) && /staff: sec-reader@example\.com/.test(entry.label)), JSON.stringify(changes.map((entry: { label: string }) => entry.label)));
+
+    // On send: someone who lost access gets nothing.
+    await strapi.db.query(FORM).update({ where: { id: form.id }, data: { allowedRoles: [integrator.roleId], webhooks: [] } });
+    const res = await submit(form.slug, answersOf());
+    await notifiedRow(res.body.data.id);
+    assert.deepEqual(sent.map((mail) => mail.to), ['admin@example.com']);
+    assert.equal(reader.id > 0, true);
+  });
+
+  it('read-only roles see webhook hosts, not URLs or secrets', async () => {
+    const reader = await adminWith('sec-hooks-reader@example.com', ['plugin::forms.submissions.read']);
+    const form = await createForm({ webhooks: [{ url: 'https://hooks.example.com/path?key=secret-in-url' }] });
+    const got = await admin('GET', `/forms/forms/${form.id}`, undefined, reader.token);
+    assert.equal(got.status, 200);
+    assert.deepEqual(Object.keys(got.body.data.webhooks[0]).sort(), ['enabled', 'host', 'id']);
+    assert.equal(got.body.data.webhooks[0].host, 'hooks.example.com');
+  });
+
+  it('lists of submissions are audited', async () => {
+    const form = await createForm();
+    await submit(form.slug, answersOf());
+    assert.equal((await admin('GET', `/forms/forms/${form.id}/submissions?page=1`)).status, 200);
+    const reads = await logged({ action: 'read', contentType: SUBMISSION, entryRef: String(form.id) });
+    assert.equal(reads.length, 1);
+  });
+});
+
+describe('security: uploads', () => {
+  it('need the upload ticket of POST .../start, for this form and visitor', async () => {
+    const ip = nextIp();
+    const without = await upload('job-application', 'documents', PDF, 'a.pdf', { ip, startToken: false });
+    assert.equal(without.status, 403, JSON.stringify(without.body));
+    assert.equal(without.body.error.details.code, 'START_REQUIRED');
+    const ticket = await startToken('job-application', ip);
+    assert.equal((await upload('job-application', 'documents', PDF, 'a.pdf', { ip: nextIp(), startToken: ticket })).status, 403, 'another visitor');
+    assert.equal((await upload('event-registration', 'documents', PDF, 'a.pdf', { ip, startToken: ticket })).status, 403, 'another form');
+    assert.equal((await upload('job-application', 'documents', PDF, 'a.pdf', { ip, startToken: ticket })).status, 201);
+  });
+
+  it('caps unused uploads per IP in the database (429 UPLOAD_QUOTA)', async () => {
+    await withSettings(
+      (config) => ({ ...config, uploadQuota: { ...config.uploadQuota, ipBytes: PDF.length * 2 + 10 } }),
+      async () => {
+        const ip = nextIp();
+        assert.equal((await upload('job-application', 'documents', PDF, 'a.pdf', { ip })).status, 201);
+        assert.equal((await upload('job-application', 'documents', PDF, 'b.pdf', { ip })).status, 201);
+        const over = await upload('job-application', 'documents', PDF, 'c.pdf', { ip });
+        assert.equal(over.status, 429, JSON.stringify(over.body));
+        assert.equal(over.body.error.details.code, 'UPLOAD_QUOTA');
+        assert.equal((await upload('job-application', 'documents', PDF, 'd.pdf')).status, 201, 'other visitors are not blocked');
+      },
+    );
+    await withSettings(
+      (config) => ({ ...config, uploadQuota: { ...config.uploadQuota, totalBytes: 1 } }),
+      async () => {
+        assert.equal((await upload('job-application', 'documents', PDF, 'e.pdf')).status, 429, 'global cap');
+      },
+    );
+  });
+
+  it('purges unused uploads after 2 hours, every batch', async () => {
+    const refs = [];
+    for (let i = 0; i < 3; i += 1) refs.push((await upload('job-application', 'documents', PDF, `orphan-${i}.pdf`)).body.data.ref);
+    const maintenance = strapi.plugin('forms').service('files');
+    assert.equal(await maintenance.purgeOrphans(Date.now() + 1 * 3600_000, 1), 0);
+    assert.ok((await maintenance.purgeOrphans(Date.now() + 3 * 3600_000, 1)) >= 3);
+    assert.equal(await strapi.db.query(FILE).count({ where: { ref: { $in: refs } } }), 0);
+  });
+
+  it('stores the extension of the type found; refuses names that say another type or run', async () => {
+    const polyglot = await upload('job-application', 'cv', PDF, 'cv.pdf.hta');
+    assert.equal(polyglot.status, 400);
+    assert.equal(polyglot.body.error.details.code, 'FILE_TYPE');
+    assert.equal((await upload('job-application', 'documents', Buffer.from('@echo off\r\ndel /q C:\\\r\n'), 'run.bat')).status, 400);
+    assert.equal((await upload('job-application', 'documents', PNG, 'x.png.html')).status, 400);
+    const bare = await upload('job-application', 'cv', PDF, 'resume');
+    assert.equal(bare.status, 201);
+    assert.equal(bare.body.data.name, 'resume.pdf');
+
+    // A row stored before the fix downloads with the type's extension.
+    const cv = await upload('job-application', 'cv', PDF, 'cv.pdf');
+    const answers = { name: { first: 'P', last: 'G' }, email: `poly-${crypto.randomUUID().slice(0, 6)}@example.com`, phone: '+33612345678', position: 'editor', cv: [cv.body.data.ref], motivation: 'x', privacy: true };
+    assert.equal((await submit('job-application', answers)).status, 201);
+    await strapi.db.query(FILE).update({ where: { ref: cv.body.data.ref }, data: { name: 'cv.pdf.hta' } });
+    const download = await rawAdmin(`/forms/files/${cv.body.data.ref}`);
+    assert.match(download.headers.get('content-disposition') ?? '', /^attachment; filename="cv_pdf_hta\.pdf"/);
+  });
+});
+
+describe('security: webhooks and stored secrets', () => {
+  it('never calls private addresses outside development (checked at send time), with a generic error', async () => {
+    const saved = await admin('POST', '/forms/forms', { name: 'Hook', slug: 'hook-private', definition: smallDefinition(), webhooks: [{ url: 'https://10.0.0.5/hook' }] });
+    assert.equal(saved.status, 201, 'tests allow private receivers (FORMS_WEBHOOK_ALLOW_PRIVATE)');
+    await withSettings(
+      (config) => ({ ...config, webhooks: { ...config.webhooks, allowPrivate: false } }),
+      async () => {
+        for (const url of ['https://10.0.0.5/hook', 'https://169.254.169.254/latest', 'https://localhost/x', 'https://hooks.example.com:8443/x', 'http://hooks.example.com/x']) {
+          const refused = await admin('POST', '/forms/forms', { name: 'Hook', slug: `hook-${crypto.randomUUID().slice(0, 6)}`, definition: smallDefinition(), webhooks: [{ url }] });
+          assert.equal(refused.status, 400, url);
+        }
+        // Saved while allowed (or a public name now resolving inside): refused when sending.
+        const form = await createForm();
+        await strapi.db.query(FORM).update({ where: { id: form.id }, data: { webhooks: [{ id: 'h1', url: hook.url, secret: 'a-very-long-webhook-secret', enabled: true }] } });
+        await submit(form.slug, answersOf());
+        const row = await waitFor(async () => {
+          const found = await strapi.db.query(DELIVERY).findOne({ where: { form: { id: form.id } } });
+          return found?.attempts === 1 ? found : null;
+        }, 'an attempt');
+        assert.equal(row.lastError, 'Refused: the address is not public');
+        assert.equal(row.lastStatus, 0);
+        assert.equal(hook.received.length, 0);
+      },
+    );
+  });
+
+  it('leaves password answers out of webhooks and shows them as "set" in the admin', async () => {
+    const form = await createForm({ webhooks: [{ url: hook.url, secret: 'a-very-long-webhook-secret' }] });
+    const res = await submit(form.slug, answersOf({ pin: 'secret-1234' }));
+    await waitFor(async () => (hook.received.length ? true : null), 'a webhook');
+    const payload = JSON.parse(hook.received[0].body);
+    assert.equal('pin' in payload.submission.answers, false);
+    assert.doesNotMatch(hook.received[0].body, /scrypt/);
+    const detail = await admin('GET', `/forms/submissions/${res.body.data.id}`);
+    assert.equal(detail.body.data.answers.pin, 'set');
+    assert.doesNotMatch(JSON.stringify(detail.body), /scrypt/);
+  });
+});
+
+describe('security: duplicates', () => {
+  it('one per email holds under concurrent submissions (database uniqueness)', async () => {
+    const form = await createForm({ duplicates: 'email' });
+    const email = `race-${crypto.randomUUID().slice(0, 6)}@example.com`;
+    const results = await Promise.all([1, 2, 3, 4, 5].map(() => submit(form.slug, answersOf({ email }))));
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409, 409, 409, 409], JSON.stringify(results.map((result) => result.body?.error?.details?.code)));
+    const stored = await strapi.db.query(SUBMISSION).count({ where: { form: { id: form.id } } });
+    assert.equal(stored, 1);
+    const count = await strapi.db.query(FORM).findOne({ where: { id: form.id }, select: ['submissionCount'] });
+    assert.equal(count.submissionCount, 1, 'refused ones give their place back');
+    // The database refuses a second row with the same key (what makes the race safe on Postgres).
+    const [row] = await strapi.db.query(SUBMISSION).findMany({ where: { form: { id: form.id } } });
+    assert.ok(row.dedupeKey?.startsWith(`email:${form.id}:`));
+    await assert.rejects(strapi.db.query(SUBMISSION).create({ data: { form: form.id, version: 1, answers: {}, submissionStatus: 'new', dedupeKey: row.dedupeKey } }));
+    // Marked spam: the person may answer again.
+    assert.equal((await admin('PUT', `/forms/submissions/${row.documentId}`, { submissionStatus: 'spam' })).status, 200);
+    assert.equal((await submit(form.slug, answersOf({ email }))).status, 201);
   });
 });

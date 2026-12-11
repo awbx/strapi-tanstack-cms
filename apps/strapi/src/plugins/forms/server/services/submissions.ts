@@ -11,7 +11,10 @@
  *    replica): 429.
  * 5. Spam signals of the contact form (honeypot, fill time): stored as
  *    `spam`, never notified, answered like any other.
- * 6. Duplicate control (one per user or per email): 409.
+ * 6. Duplicate control (one per user or per email): 409. Checked first,
+ *    then enforced by the database: the submission's `dedupeKey` is unique,
+ *    so two requests at once cannot both be stored (the loser gets 409 and
+ *    its place back).
  * 7. Capacity: one atomic conditional UPDATE reserves a place
  *    (`submission_count < max_submissions`), so two replicas cannot both
  *    take the last one: 409 FULL.
@@ -29,6 +32,7 @@ import { hashIp, retryAfterSeconds, spamReason, verifyTurnstile } from '../../..
 import { errorText } from '../../../../utils/redact';
 import { availability, submitterEmail, successAction, type FormRow } from '../rules';
 import { columnOf, contactSettings, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
+import { isUniqueViolation } from './throttle';
 
 export interface SubmitContext {
   ip?: string;
@@ -104,6 +108,16 @@ export default ({ strapi }: { strapi: Strapi }) => {
     return false;
   }
 
+  /** The unique key of this answer under the form's duplicate control (null: not controlled). */
+  function dedupeKeyOf(form: FormRow, resolved: ResolvedForm, data: Record<string, unknown>, user: SubmitContext['user']): string | null {
+    if (form.duplicates === 'user' && user) return `user:${form.id}:${user.id}`;
+    if (form.duplicates === 'email') {
+      const email = submitterEmail(resolved, data, form.duplicateField);
+      if (email) return `email:${form.id}:${crypto.createHash('sha256').update(email).digest('base64url')}`;
+    }
+    return null;
+  }
+
   const service = {
     successFor(form: FormRow, resolved: ResolvedForm, answers?: Record<string, unknown>) {
       return successAction(form.success, resolved, answers);
@@ -162,10 +176,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
             ipHash,
             userAgent: context.userAgent?.slice(0, 300) || null,
             notes: [],
+            dedupeKey: reason ? null : dedupeKeyOf(form, resolved, data, context.user),
           },
         });
       } catch (error) {
         if (!reason) await releasePlace(form);
+        if (isUniqueViolation(error)) throw refuse(409, 'DUPLICATE', 'You already answered this form');
         throw error;
       }
       await getService('files').attach(fileRows, created.id);
