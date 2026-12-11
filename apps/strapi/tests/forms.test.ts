@@ -685,7 +685,7 @@ describe('admin: submissions', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.submissionStatus, 'read');
     assert.equal(res.body.data.summary.find((row: { path: string }) => row.path === 'name').text, 'Alice');
-    const reads = await logged({ action: 'read', entryId: ids[0] });
+    const reads = await logged({ action: 'read', entryRef: ids[0] });
     assert.equal(reads.length, 1);
 
     const me = await strapi.db.query('admin::user').findOne({ where: { email: 'admin@example.com' } });
@@ -743,7 +743,7 @@ describe('admin: files', () => {
     assert.equal(download.headers.get('content-type'), 'image/png');
     assert.match(download.headers.get('content-disposition') ?? '', /^attachment; filename="photo.png"/);
     assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
-    assert.equal((await logged({ action: 'download', entryId: up.body.data.ref })).length, 1);
+    assert.equal((await logged({ action: 'download', entryRef: up.body.data.ref })).length, 1);
     assert.equal((await rawAdmin('/forms/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')).status, 404);
     // Never through the public API.
     assert.ok([404, 405].includes((await publicRequest('GET', `/api/forms/job-application/files/${up.body.data.ref}`)).status));
