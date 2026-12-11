@@ -168,18 +168,21 @@ export default ({ strapi }: { strapi: any }) => {
 
     /**
      * The person behind an account (`userId`) or an address (`email`): the
-     * account's email and phone, then what the sources add (identities).
-     * An address that belongs to an account brings the account in.
+     * account's email (once confirmed) and phone, then what the sources add
+     * (verified identities). An address that belongs to a confirmed account
+     * brings the account in. An unconfirmed address proves nothing: anyone
+     * can sign up with someone else's, and must not read or erase their data.
      */
     async subjectFor({ userId, email }: { userId?: number; email?: string }): Promise<PrivacySubject> {
-      let user: { id: number; email?: string | null; phoneNumber?: string | null } | null = null;
+      let user: { id: number; email?: string | null; phoneNumber?: string | null; confirmed?: boolean | null } | null = null;
+      const fields = ['id', 'email', 'phoneNumber', 'confirmed'];
       if (userId) {
-        user = await query(USER_UID).findOne({ where: { id: userId }, select: ['id', 'email', 'phoneNumber'] });
+        user = await query(USER_UID).findOne({ where: { id: userId }, select: fields });
       } else if (email) {
-        user = await query(USER_UID).findOne({ where: { email: { $eqi: email.trim() } }, select: ['id', 'email', 'phoneNumber'] });
+        user = await query(USER_UID).findOne({ where: { email: { $eqi: email.trim() }, confirmed: true }, select: fields });
       }
       const subject: PrivacySubject = {
-        emails: normalizeEmails([email, user?.email]),
+        emails: normalizeEmails([email, user?.confirmed ? user.email : null]),
         phones: user?.phoneNumber ? [user.phoneNumber] : [],
         userId: user?.id ?? null,
       };

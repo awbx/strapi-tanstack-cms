@@ -61,9 +61,15 @@ export default ({ strapi }: { strapi: any }) => {
     /** Last: the other sources still find the user (newsletter link, workflow submitter). */
     order: 100,
 
+    /**
+     * The addresses and numbers of the account's identities, verified ones
+     * only: an identity linked from the account page may carry any email the
+     * provider did not vouch for, and must not bring in (or erase) someone
+     * else's data.
+     */
     async expand(subject: Subject) {
       if (!subject.userId) return {};
-      const rows = await identities().findMany({ where: { user: subject.userId }, select: ['email', 'phone'] });
+      const rows = await identities().findMany({ where: { user: subject.userId, verifiedAt: { $notNull: true } }, select: ['email', 'phone'] });
       return {
         emails: rows.map((row: { email?: string | null }) => row.email).filter(Boolean),
         phones: rows.map((row: { phone?: string | null }) => row.phone).filter(Boolean),
@@ -203,8 +209,9 @@ export default ({ strapi }: { strapi: any }) => {
     async subjectFor(userId: number): Promise<Subject> {
       const app = strapi.service(APP_PRIVACY);
       if (app) return app.subjectFor({ userId });
-      const user = await users().findOne({ where: { id: userId }, select: ['id', 'email', 'phoneNumber'] });
-      const subject: Subject = { emails: user?.email ? [user.email] : [], phones: user?.phoneNumber ? [user.phoneNumber] : [], userId };
+      const user = await users().findOne({ where: { id: userId }, select: ['id', 'email', 'phoneNumber', 'confirmed'] });
+      // The account's email only once confirmed (see the app's privacy service).
+      const subject: Subject = { emails: user?.email && user.confirmed ? [user.email] : [], phones: user?.phoneNumber ? [user.phoneNumber] : [], userId };
       const more = await accountSource.expand(subject);
       return { ...subject, emails: [...new Set([...subject.emails, ...(more.emails ?? [])])], phones: [...new Set([...subject.phones, ...(more.phones ?? [])])] };
     },

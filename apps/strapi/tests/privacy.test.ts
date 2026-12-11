@@ -250,6 +250,35 @@ describe('DELETE /auth/me', () => {
   });
 });
 
+describe('unverified addresses', () => {
+  const privacy = () => app.strapi.service('api::privacy.privacy');
+
+  it("an identity whose email the provider did not verify brings in nobody's data", async () => {
+    const session = await magicLinkSession();
+    const victim = `${unique('victim')}@example.com`;
+    await app.strapi.db.query(CONTACT).create({ data: { name: 'Victim', email: victim, message: 'Private words', consent: true, inboxStatus: 'new' } });
+    // Linked from the account page: any email, verified or not.
+    await app.strapi.db.query(IDENTITY).create({ data: { user: session.user.id, provider: 'oidc', providerUserId: unique('sub'), email: victim, verifiedAt: null } });
+    await app.strapi.db.query(IDENTITY).create({ data: { user: session.user.id, provider: 'microsoft', providerUserId: unique('oid'), email: `${unique('alias')}@example.com`, verifiedAt: new Date() } });
+
+    const subject = await privacy().subjectFor({ userId: session.user.id });
+    assert.ok(!subject.emails.includes(victim), JSON.stringify(subject.emails));
+    assert.equal(subject.emails.length, 2, 'the account email and the verified identity');
+    const exported = await privacy().exportFor(subject);
+    assert.ok(!JSON.stringify(exported.data.contactMessages).includes('Private words'));
+  });
+
+  it("an account whose email was never confirmed does not export or erase that address's data", async () => {
+    const victim = `${unique('victim')}@example.com`;
+    const user = await app.strapi.db.query(USER).create({ data: { username: unique('u'), email: victim, provider: 'local', confirmed: false } });
+    await app.strapi.db.query(CONTACT).create({ data: { name: 'Victim', email: victim, message: 'Mine only', consent: true, inboxStatus: 'new' } });
+    const subject = await privacy().subjectFor({ userId: user.id });
+    assert.deepEqual(subject.emails, []);
+    await privacy().eraseFor(subject);
+    assert.equal(await app.strapi.db.query(CONTACT).count({ where: { email: victim } }), 1);
+  });
+});
+
 describe('admin: requests by email', () => {
   it('super admins export and erase an address; others are refused', async () => {
     const session = await magicLinkSession();

@@ -1673,7 +1673,10 @@ When someone asks by email (no account, or cannot sign in):
 3. Export, then send the file to the person:
    `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>"}' https://<cms>/admin/privacy/export -o personal-data.json`
    (a POST: the address stays out of URLs, which proxies and access logs keep).
-   An address that belongs to an account brings the account in.
+   An address that belongs to an account brings the account in, if the
+   account's address is confirmed. Only verified addresses count: an
+   account's unconfirmed email, or a linked provider's email the provider did
+   not verify, never brings in (or erases) data filed under that address.
 4. Erase (cannot be undone; `confirm` repeats the address):
    `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>","confirm":"<address>"}' https://<cms>/admin/privacy/erase`.
    The answer lists what each source deleted or anonymized. Other admin
