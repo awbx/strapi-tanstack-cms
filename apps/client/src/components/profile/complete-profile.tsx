@@ -8,7 +8,6 @@ import {
   type ProfilePreferences,
   type ProfileWork,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Pencil } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { DefaultValues, FieldErrors, FieldValues, Resolver, UseFormReturn } from 'react-hook-form'
@@ -34,6 +33,7 @@ import {
 import type { WireAuthResult } from '@/lib/auth/server-fns'
 
 import { AboutFields, FIELD_LABELS, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 /*
  * "Complete your profile": four steps driven by the URL (`?step=`), rendered
@@ -272,7 +272,7 @@ function ProfileStepForm<T extends FieldValues>({
   }
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
-    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+    resolver: useSchemaResolver(schema) as Resolver<T, object, T>,
   })
 
   return (

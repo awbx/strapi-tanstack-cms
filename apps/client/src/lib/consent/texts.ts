@@ -1,8 +1,12 @@
 /*
  * The banner's and dialog's texts and the policy version, from Strapi's
- * Cookie consent single type in the page's language. English defaults stand
- * in for anything missing (no entry yet: a fresh database with SKIP_SEED).
+ * Cookie consent single type in the page's language. The UI catalogs'
+ * words (lib/i18n, `consent.*`) stand in for anything missing (no entry
+ * yet: a fresh database with SKIP_SEED, or a locale editors have not
+ * translated).
  */
+import { getTranslator, type Translator } from '@/lib/i18n/translate'
+
 import type { ConsentCategory } from './cookie'
 
 export interface ConsentCategoryText {
@@ -31,29 +35,35 @@ export interface ConsentSettings {
   loadVideoLabel: string
 }
 
-export const DEFAULT_CONSENT_SETTINGS: ConsentSettings = {
-  enabled: true,
-  policyVersion: 1,
-  title: 'Cookies on this site',
-  text: 'We use cookies that the site needs to work. With your permission we would also like to remember your preferences, measure how the site is used and show embedded videos, which set cookies of their own.',
-  privacyLink: null,
-  categories: {
-    necessary: { title: 'Strictly necessary', description: 'Needed for the site to work: sign-in, language, security and this choice.' },
-    preferences: { title: 'Preferences', description: 'Remember choices such as an announcement you dismissed.' },
-    analytics: { title: 'Analytics', description: 'Count visits and pages read, to improve the site.' },
-    marketing: { title: 'Marketing and embedded content', description: 'Content from other sites, such as YouTube videos, which may track you.' },
-  },
-  acceptAllLabel: 'Accept all',
-  rejectAllLabel: 'Reject all',
-  customizeLabel: 'Customize',
-  saveLabel: 'Save choices',
-  settingsTitle: 'Cookie settings',
-  settingsLinkLabel: 'Cookie settings',
-  alwaysOnLabel: 'Always on',
-  gpcNotice: 'Your browser sends a Global Privacy Control signal, so analytics and marketing start switched off.',
-  videoNotice: 'This video is hosted by YouTube, which sets cookies when it loads.',
-  loadVideoLabel: 'Load video (sets cookies)',
+/** The defaults in `t`'s language. */
+export function consentDefaults(t: Translator): ConsentSettings {
+  const category = (key: ConsentCategory) => ({ title: t(`consent.categories.${key}.title`), description: t(`consent.categories.${key}.description`) })
+  return {
+    enabled: true,
+    policyVersion: 1,
+    title: t('consent.title'),
+    text: t('consent.text'),
+    privacyLink: null,
+    categories: {
+      necessary: category('necessary'),
+      preferences: category('preferences'),
+      analytics: category('analytics'),
+      marketing: category('marketing'),
+    },
+    acceptAllLabel: t('consent.acceptAll'),
+    rejectAllLabel: t('consent.rejectAll'),
+    customizeLabel: t('consent.customize'),
+    saveLabel: t('consent.save'),
+    settingsTitle: t('consent.settingsTitle'),
+    settingsLinkLabel: t('consent.settingsLink'),
+    alwaysOnLabel: t('consent.alwaysOn'),
+    gpcNotice: t('consent.gpc'),
+    videoNotice: t('consent.video'),
+    loadVideoLabel: t('consent.loadVideo'),
+  }
 }
+
+export const DEFAULT_CONSENT_SETTINGS: ConsentSettings = consentDefaults(getTranslator('en'))
 
 /** The Strapi entry, as far as the site reads it (every field optional: older entries, partial populate). */
 export interface CookieConsentEntry {
@@ -89,9 +99,8 @@ const LABELS = [
   'loadVideoLabel',
 ] as const
 
-/** Strapi's entry over the defaults. */
-export function consentSettingsFrom(entry: CookieConsentEntry | null | undefined): ConsentSettings {
-  const d = DEFAULT_CONSENT_SETTINGS
+/** Strapi's entry over the defaults (the page language's: `consentDefaults(t)`). */
+export function consentSettingsFrom(entry: CookieConsentEntry | null | undefined, d: ConsentSettings = DEFAULT_CONSENT_SETTINGS): ConsentSettings {
   if (!entry) return d
   const settings: ConsentSettings = {
     ...d,

@@ -3,19 +3,19 @@ import { createFileRoute } from '@tanstack/react-router'
 import { MailCheck } from 'lucide-react'
 
 import { HomeButton, NewsletterStatus, NOINDEX } from '@/components/newsletter/newsletter-status'
-import { useLocale } from '@/lib/i18n/queries'
-import { newsletterCopy } from '@/lib/newsletter/copy'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 export const Route = createFileRoute('/{-$locale}/newsletter/confirmed')({
-  head: ({ match }) => ({ meta: [{ title: newsletterCopy(match.context.locale).confirmed.title }, ...NOINDEX] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('newsletter.confirmed.title') }, ...NOINDEX] }),
   component: Confirmed,
 })
 
 function Confirmed() {
-  const copy = newsletterCopy(useLocale().locale)
+  const t = useT()
   return (
-    <NewsletterStatus icon={<MailCheck />} title={copy.confirmed.title} action={<HomeButton label={copy.home} />}>
-      <p className="text-lg text-muted-foreground">{copy.confirmed.text}</p>
+    <NewsletterStatus icon={<MailCheck />} title={t('newsletter.confirmed.title')} action={<HomeButton label={t('newsletter.home')} />}>
+      <p className="text-lg text-muted-foreground">{t('newsletter.confirmed.text')}</p>
     </NewsletterStatus>
   )
 }

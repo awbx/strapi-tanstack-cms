@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@tanstack/react-start/server-only', () => ({}))
 
-import { newsletterCopy } from './copy'
+import { getTranslator } from '@/lib/i18n/translate'
 import { linkErrorReason, parseLinkError } from './links'
 import { oneClickUnsubscribe } from './one-click.server'
 
@@ -60,8 +60,8 @@ describe('link errors and copy', () => {
     expect(parseLinkError('<script>')).toBe('invalid')
   })
 
-  it('French, else English', () => {
-    expect(newsletterCopy('fr').subscribe).toBe("S'inscrire")
-    expect(newsletterCopy('uk').subscribe).toBe('Subscribe')
+  it('French, else the default locale (English)', () => {
+    expect(getTranslator('fr', 'en')('newsletter.subscribe')).toBe("S'inscrire")
+    expect(getTranslator('uk', 'en')('newsletter.subscribe')).toBe('Subscribe')
   })
 })

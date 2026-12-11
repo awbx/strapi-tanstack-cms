@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 import { type BaseFieldProps, FieldLabel } from './field-label'
+import { useT } from '@/lib/i18n/use-t'
 
 type TagsFieldProps<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>> = Omit<
   ComponentProps<typeof Input>,
@@ -33,6 +34,7 @@ export function TagsField<TFieldValues extends FieldValues = FieldValues, TName 
   ...props
 }: TagsFieldProps<TFieldValues, TName>) {
   const [draft, setDraft] = useState('')
+  const t = useT()
   return (
     <FormField
       control={control}
@@ -59,7 +61,7 @@ export function TagsField<TFieldValues extends FieldValues = FieldValues, TName 
                       {tag}
                       <button
                         type="button"
-                        aria-label={`Remove ${tag}`}
+                        aria-label={t('forms.remove', { name: tag })}
                         disabled={field.disabled}
                         onClick={() => field.onChange(tags.filter((_, other) => other !== index))}
                       >

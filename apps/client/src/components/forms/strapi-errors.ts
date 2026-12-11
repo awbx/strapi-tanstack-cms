@@ -1,4 +1,5 @@
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form'
+import { getTranslator } from '@/lib/i18n/translate'
 
 /*
  * Strapi's error body: `{ data: null, error: { status, name, message, details } }`.
@@ -18,7 +19,11 @@ interface StrapiErrorBody {
  * the rest (and entries for fields the form does not have) on the root error
  * SuperForm shows. Returns whether anything was set.
  */
-export function setStrapiErrors<T extends FieldValues>(form: UseFormReturn<T, object, unknown>, body: unknown, fallback = 'Something went wrong') {
+export function setStrapiErrors<T extends FieldValues>(
+  form: UseFormReturn<T, object, unknown>,
+  body: unknown,
+  fallback = getTranslator('en')('forms.error'),
+) {
   const error = (body as StrapiErrorBody | null)?.error
   if (!error) {
     form.setError('root', { type: 'server', message: fallback })

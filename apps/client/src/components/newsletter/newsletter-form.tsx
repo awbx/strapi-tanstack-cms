@@ -15,7 +15,6 @@
  * page's HTML stays the same for every visitor (page cache).
  */
 import { NEWSLETTER_LIMITS, newsletterFieldsSchema } from '@cms/strapi-schemas/newsletter'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { CircleCheck } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Resolver } from 'react-hook-form'
@@ -28,8 +27,9 @@ import { useTypedForm } from '@/components/forms/use-typed-form'
 import { Form } from '@/components/ui/form'
 import { $api } from '@/lib/api'
 import { useLocale } from '@/lib/i18n/queries'
-import { newsletterCopy } from '@/lib/newsletter/copy'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 export interface NewsletterFormValues {
   email: string
@@ -37,7 +37,6 @@ export interface NewsletterFormValues {
 
 const EMPTY: NewsletterFormValues = { email: '' }
 
-const resolver = standardSchemaResolver(newsletterFieldsSchema) as unknown as Resolver<NewsletterFormValues>
 
 export type NewsletterSubmit = (body: {
   email: string
@@ -84,7 +83,7 @@ function NewsletterFormView({
   submit,
 }: NewsletterFormProps & { submit: NewsletterSubmit }) {
   const { locale } = useLocale()
-  const copy = newsletterCopy(locale)
+  const t = useT()
   const [sent, setSent] = useState(false)
   const honeypotId = useId()
   const honeypot = useRef<HTMLInputElement>(null)
@@ -93,6 +92,7 @@ function NewsletterFormView({
   const turnstile = useRef<TurnstileHandle>(null)
   const [turnstileToken, setTurnstileToken] = useState<string>()
   const siteKey = useTurnstileSiteKey()
+  const resolver = useSchemaResolver(newsletterFieldsSchema) as unknown as Resolver<NewsletterFormValues>
   const form = useTypedForm<NewsletterFormValues>({ defaultValues: EMPTY, resolver })
   const footer = tone === 'footer'
 
@@ -112,7 +112,7 @@ function NewsletterFormView({
         email: values.email,
         ...(locale && { locale }),
         source,
-        consentText: copy.consent,
+        consentText: t('newsletter.consent'),
         website: honeypot.current?.value ?? '',
         elapsedMs: Math.max(0, Date.now() - startedAt.current),
         ...(turnstileToken && { turnstileToken }),
@@ -120,7 +120,7 @@ function NewsletterFormView({
       form.reset(EMPTY)
       setSent(true)
     } catch (error) {
-      setStrapiErrors(form, error, copy.error)
+      setStrapiErrors(form, error, t('newsletter.error'))
     } finally {
       // A Turnstile token works once.
       turnstile.current?.reset()
@@ -132,7 +132,7 @@ function NewsletterFormView({
       <div role="status" className={cn('flex items-start gap-3', className)}>
         <CircleCheck className={cn('mt-0.5 size-5 shrink-0', footer ? 'text-secondary-foreground' : 'text-primary')} aria-hidden />
         <p ref={status} tabIndex={-1} className={cn('text-sm leading-6 outline-none', footer && 'text-secondary-foreground/85')}>
-          {successText || copy.success}
+          {successText || t('newsletter.success')}
         </p>
       </div>
     )
@@ -155,11 +155,11 @@ function NewsletterFormView({
             <TextField
               control={form.control}
               name="email"
-              label={copy.emailLabel}
+              label={t('newsletter.emailLabel')}
               type="email"
               autoComplete="email"
               inputMode="email"
-              placeholder={copy.emailPlaceholder}
+              placeholder={t('newsletter.emailPlaceholder')}
               maxLength={NEWSLETTER_LIMITS.email}
               required
               className={cn(footer && 'border-secondary-foreground/25 bg-secondary-foreground/5 text-secondary-foreground placeholder:text-secondary-foreground/50')}
@@ -168,20 +168,20 @@ function NewsletterFormView({
           <SubmitButton
             className="h-11 px-6 sm:mt-[1.375rem]"
             variant={footer ? 'outline' : 'default'}
-            label={buttonLabel || copy.subscribe}
-            loadingText={copy.subscribing}
+            label={buttonLabel || t('newsletter.subscribe')}
+            loadingText={t('newsletter.subscribing')}
           />
         </div>
 
         {/* Honeypot: off screen, out of the tab order and the accessibility tree. */}
         <div aria-hidden="true" className="absolute -left-[10000px] top-auto size-px overflow-hidden">
-          <label htmlFor={honeypotId}>Leave this field empty</label>
+          <label htmlFor={honeypotId}>{t('forms.honeypot')}</label>
           <input ref={honeypot} id={honeypotId} type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
         </div>
 
         {siteKey && <Turnstile ref={turnstile} siteKey={siteKey} onToken={setTurnstileToken} />}
 
-        <p className={cn('text-xs leading-5', footer ? 'text-secondary-foreground/60' : 'text-muted-foreground')}>{copy.consent}</p>
+        <p className={cn('text-xs leading-5', footer ? 'text-secondary-foreground/60' : 'text-muted-foreground')}>{t('newsletter.consent')}</p>
 
         {form.formState.errors.root?.message && (
           <p
@@ -191,7 +191,7 @@ function NewsletterFormView({
               footer ? 'border-secondary-foreground/30 text-secondary-foreground' : 'border-destructive/30 bg-destructive/5 text-destructive',
             )}
           >
-            {form.formState.errors.root.message}
+            {t.message(form.formState.errors.root.message)}
           </p>
         )}
       </form>

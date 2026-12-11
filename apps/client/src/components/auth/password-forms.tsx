@@ -8,7 +8,6 @@ import {
   type ResetPassword,
   type SignUpEmail,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { CircleCheck, MailCheck } from 'lucide-react'
 import { useState } from 'react'
 
@@ -20,12 +19,13 @@ import { authClient } from '@/lib/auth/client'
 
 import { setAuthError } from './form-errors'
 import { SentNotice } from './auth-page'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<void> }) {
   const [confirmTo, setConfirmTo] = useState<string>()
   const form = useTypedForm<SignUpEmail>({
     defaultValues: { username: '', email: '', password: '' },
-    resolver: standardSchemaResolver(signUpEmailSchema),
+    resolver: useSchemaResolver(signUpEmailSchema),
   })
   if (confirmTo) {
     return (
@@ -66,7 +66,7 @@ export function ForgotPasswordForm() {
   const [sentTo, setSentTo] = useState<string>()
   const form = useTypedForm<ForgotPassword>({
     defaultValues: { email: '' },
-    resolver: standardSchemaResolver(forgotPasswordSchema),
+    resolver: useSchemaResolver(forgotPasswordSchema),
   })
   if (sentTo) {
     return (
@@ -95,7 +95,7 @@ export function ForgotPasswordForm() {
 export function ResetPasswordForm({ code, onSignedIn }: { code: string; onSignedIn: () => void | Promise<void> }) {
   const form = useTypedForm<ResetPassword>({
     defaultValues: { code, password: '', passwordConfirmation: '' },
-    resolver: standardSchemaResolver(resetPasswordSchema),
+    resolver: useSchemaResolver(resetPasswordSchema),
   })
   return (
     <SuperForm
@@ -125,7 +125,7 @@ export function ChangePasswordForm() {
   const [done, setDone] = useState(false)
   const form = useTypedForm<ChangePassword>({
     defaultValues: { currentPassword: '', password: '', passwordConfirmation: '' },
-    resolver: standardSchemaResolver(changePasswordSchema),
+    resolver: useSchemaResolver(changePasswordSchema),
   })
   return (
     <SuperForm

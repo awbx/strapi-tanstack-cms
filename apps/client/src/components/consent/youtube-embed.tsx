@@ -10,6 +10,7 @@ import { Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConsentGate, useConsent } from '@/lib/consent/context'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
 
 export interface YouTubeEmbedProps {
   id: string
@@ -18,10 +19,11 @@ export interface YouTubeEmbedProps {
 }
 
 function Player({ id, title }: { id: string; title?: string }) {
+  const t = useT()
   return (
     <iframe
       src={`https://www.youtube-nocookie.com/embed/${id}`}
-      title={title ?? 'YouTube video'}
+      title={title ?? t('consent.videoTitle')}
       className="size-full"
       loading="lazy"
       referrerPolicy="strict-origin-when-cross-origin"

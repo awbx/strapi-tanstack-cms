@@ -11,10 +11,8 @@
  * Component: sections.contact-form
  */
 import { contactFieldsSchema, CONTACT_LIMITS } from '@cms/strapi-schemas/contact'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { CircleCheck } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { Resolver } from 'react-hook-form'
 
 import { SubmitButton } from '@/components/forms/fields/submit'
 import { TextField } from '@/components/forms/fields/text'
@@ -29,8 +27,12 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { submitContactFn } from '@/lib/contact/server-fns'
-import { GENERIC_CONTACT_ERROR, type ContactResult } from '@/lib/contact/result'
+import { GENERIC_CONTACT_ERROR, tooManyMessages, type ContactResult } from '@/lib/contact/result'
+import { localizedResolver } from '@/components/forms/resolver'
+import { getTranslator, type Translator } from '@/lib/i18n/translate'
+import type { Resolver } from 'react-hook-form'
 import type { SectionOf } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 /** What the fields hold: consent starts unchecked, optional text fields empty. */
 export interface ContactFormValues {
@@ -46,11 +48,12 @@ const EMPTY: ContactFormValues = { name: '', email: '', company: '', subject: ''
 const FIELDS = Object.keys(EMPTY) as Array<keyof ContactFormValues>
 
 /**
- * The shared schema as the form's resolver. It hands onSubmit the parsed
- * values (trimmed, consent true), typed as the fields' own shape because the
- * field components take one type for both.
+ * The shared schema as the form's resolver (messages in the page's
+ * language). It hands onSubmit the parsed values (trimmed, consent true),
+ * typed as the fields' own shape because the field components take one type
+ * for both.
  */
-export const contactResolver = standardSchemaResolver(contactFieldsSchema) as unknown as Resolver<ContactFormValues>
+export const contactResolver = (t: Translator) => localizedResolver(contactFieldsSchema, t) as unknown as Resolver<ContactFormValues>
 
 type Submit = (input: { data: Record<string, unknown> }) => Promise<ContactResult>
 
@@ -65,8 +68,9 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
   const turnstile = useRef<TurnstileHandle>(null)
   const [turnstileToken, setTurnstileToken] = useState<string>()
   const siteKey = useTurnstileSiteKey()
+  const t = useT()
 
-  const form = useTypedForm<ContactFormValues>({ defaultValues: EMPTY, resolver: contactResolver })
+  const form = useTypedForm<ContactFormValues>({ defaultValues: EMPTY, resolver: contactResolver(t) })
 
   // The fill time counts from when the form can be used (hydrated), and again after "send another".
   useEffect(() => {
@@ -91,7 +95,7 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
     }).catch((): ContactResult => ({ ok: false, kind: 'error', message: GENERIC_CONTACT_ERROR }))
     // A Turnstile token works once.
     turnstile.current?.reset()
-    applyContactResult(form, result)
+    applyContactResult(form, result, t)
     if (result.ok) {
       form.reset(EMPTY)
       setSent(true)
@@ -117,13 +121,13 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                 <CircleCheck className="size-6" />
               </span>
               <Text variant="h3" as="h3" ref={successHeading} tabIndex={-1} className="outline-none">
-                Message sent
+                {t('contact.sent')}
               </Text>
               <Text className="text-muted-foreground">
-                {successMessage || 'Thank you for your message. We will get back to you soon.'}
+                {successMessage || t('contact.thanks')}
               </Text>
               <Button type="button" variant="outline" onClick={() => setSent(false)}>
-                Send another message
+                {t('contact.another')}
               </Button>
             </div>
           ) : (
@@ -138,33 +142,33 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                   void form.handleSubmit(onSubmit)(event).catch(console.error)
                 }}
               >
-                <TextField control={form.control} name="name" label="Name" autoComplete="name" maxLength={CONTACT_LIMITS.name} required />
+                <TextField control={form.control} name="name" label={t('contact.name')} autoComplete="name" maxLength={CONTACT_LIMITS.name} required />
                 <TextField
                   control={form.control}
                   name="email"
-                  label="Email"
+                  label={t('contact.email')}
                   type="email"
                   autoComplete="email"
                   maxLength={CONTACT_LIMITS.email}
                   required
                 />
-                <TextField control={form.control} name="company" label="Company" autoComplete="organization" maxLength={CONTACT_LIMITS.company} />
-                <TextField control={form.control} name="subject" label="Subject" maxLength={CONTACT_LIMITS.subject} />
+                <TextField control={form.control} name="company" label={t('contact.company')} autoComplete="organization" maxLength={CONTACT_LIMITS.company} />
+                <TextField control={form.control} name="subject" label={t('contact.subject')} maxLength={CONTACT_LIMITS.subject} />
                 <div className="sm:col-span-2">
                   <TextareaField
                     control={form.control}
                     name="message"
-                    label="Message"
+                    label={t('contact.message')}
                     rows={6}
                     maxLength={CONTACT_LIMITS.message}
-                    description={`At least ${CONTACT_LIMITS.messageMin} characters.`}
+                    description={t('contact.messageHelp', { count: CONTACT_LIMITS.messageMin })}
                     required
                   />
                 </div>
 
                 {/* Honeypot: off screen, out of the tab order and the accessibility tree. People leave it empty. */}
                 <div aria-hidden="true" className="absolute -left-[10000px] top-auto size-px overflow-hidden">
-                  <label htmlFor={honeypotId}>Leave this field empty</label>
+                  <label htmlFor={honeypotId}>{t('forms.honeypot')}</label>
                   <input ref={honeypot} id={honeypotId} type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
                 </div>
 
@@ -187,14 +191,14 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                         </FormControl>
                         <div className="flex flex-col items-start gap-1 text-sm leading-6">
                           <FormLabel className="block font-normal leading-6">
-                            {consentLabel || 'I agree that you keep my message and contact details to answer me.'}
+                            {consentLabel || t('contact.consent')}
                             <span className="text-destructive" aria-hidden>
                               {' '}
                               *
                             </span>
                           </FormLabel>
                           {privacyPath && (
-                            <Link url={privacyPath} newTab={false} text={privacyLinkLabel || 'Privacy notice'} className="text-sm" />
+                            <Link url={privacyPath} newTab={false} text={privacyLinkLabel || t('contact.privacy')} className="text-sm" />
                           )}
                         </div>
                       </div>
@@ -214,12 +218,12 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
                     role="alert"
                     className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive sm:col-span-2"
                   >
-                    {form.formState.errors.root.message}
+                    {t.message(form.formState.errors.root.message)}
                   </p>
                 )}
 
                 <div className="sm:col-span-2">
-                  <SubmitButton size="lg" className="w-full sm:w-auto" label={submitLabel || 'Send message'} loadingText="Sending…" />
+                  <SubmitButton size="lg" className="w-full sm:w-auto" label={submitLabel || t('contact.send')} loadingText={t('common.sending')} />
                 </div>
               </form>
             </Form>
@@ -238,14 +242,20 @@ export function ContactForm(props: SectionOf<'sections.contact-form'> & { submit
 export function applyContactResult(
   form: Pick<ReturnType<typeof useTypedForm<ContactFormValues>>, 'setError' | 'getValues' | 'setFocus' | 'clearErrors'>,
   result: ContactResult,
+  t: Translator = getTranslator('en'),
 ) {
   form.clearErrors('root')
   if (result.ok) return
-  if (result.kind !== 'validation') {
-    form.setError('root', { type: result.kind, message: result.message })
+  // The server's sentences are English: the page's own words for these two.
+  if (result.kind === 'rate-limited') {
+    form.setError('root', { type: result.kind, message: tooManyMessages(result.retryAfter, t) })
     return
   }
-  setStrapiErrors(form as never, { error: { message: result.message, details: { errors: result.fieldErrors } } }, GENERIC_CONTACT_ERROR)
+  if (result.kind !== 'validation') {
+    form.setError('root', { type: result.kind, message: t('contact.error') })
+    return
+  }
+  setStrapiErrors(form as never, { error: { message: result.message, details: { errors: result.fieldErrors } } }, t('contact.error'))
   const first = FIELDS.find((name) => result.fieldErrors.some((error) => error.path[0] === name))
   if (first) form.setFocus(first)
 }

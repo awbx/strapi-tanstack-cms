@@ -9,7 +9,6 @@ import {
   type PhoneVerify,
   type SignInEmail,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { Link } from '@tanstack/react-router'
 import { MailCheck, MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
@@ -26,6 +25,7 @@ import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
 import { SentNotice } from './auth-page'
 import { setAuthError } from './form-errors'
 import { OtpField } from './otp-field'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 interface SignInProps {
   /** Called once a session exists. */
@@ -35,7 +35,7 @@ interface SignInProps {
 export function PasswordSignInForm({ onSignedIn, nextUrl }: SignInProps & { nextUrl?: string }) {
   const form = useTypedForm<SignInEmail>({
     defaultValues: { email: '', password: '' },
-    resolver: standardSchemaResolver(signInEmailSchema),
+    resolver: useSchemaResolver(signInEmailSchema),
   })
   return (
     <SuperForm
@@ -69,7 +69,7 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
   const [sentTo, setSentTo] = useState<string>()
   const form = useTypedForm<MagicLinkSend>({
     defaultValues: { email: '', callbackURL },
-    resolver: standardSchemaResolver(magicLinkSendSchema),
+    resolver: useSchemaResolver(magicLinkSendSchema),
   })
   if (sentTo) {
     return (
@@ -111,11 +111,11 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
   const [phoneNumber, setPhoneNumber] = useState<string>()
   const phoneForm = useTypedForm<PhoneSendOtp>({
     defaultValues: { phoneNumber: '' },
-    resolver: standardSchemaResolver(phoneSendOtpSchema),
+    resolver: useSchemaResolver(phoneSendOtpSchema),
   })
   const codeForm = useTypedForm<PhoneVerify>({
     defaultValues: { phoneNumber: '', code: '' },
-    resolver: standardSchemaResolver(phoneVerifySchema),
+    resolver: useSchemaResolver(phoneVerifySchema),
   })
 
   if (!phoneNumber) {

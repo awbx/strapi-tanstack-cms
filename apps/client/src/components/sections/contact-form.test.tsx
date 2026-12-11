@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ContactResult } from '@/lib/contact/result'
+import { I18nProvider } from '@/lib/i18n/use-t'
 import type { SectionOf } from '@/lib/strapi/types'
 
 import { ContactForm } from './contact-form'
@@ -128,6 +129,25 @@ describe('ContactForm', () => {
     fillValid()
     send()
     expect((await screen.findByRole('alert')).textContent).toMatch(/your message was not sent/)
+  })
+
+  it('speaks French on French pages: labels, validation and the rate limit', async () => {
+    const submit = vi.fn(async (): Promise<ContactResult> => ({ ok: false, kind: 'rate-limited', retryAfter: 420, message: 'Too many messages, try again in 7 minutes.' }))
+    render(
+      <I18nProvider locale="fr">
+        <ContactForm {...section} submitLabel={null} consentLabel={null} submit={submit} />
+      </I18nProvider>,
+    )
+    const send = () => fireEvent.click(screen.getByRole('button', { name: 'Envoyer le message' }))
+    send()
+    expect(await screen.findByText('Indiquez votre nom')).toBeTruthy()
+    expect(screen.getByText('Votre message doit compter au moins 10 caractères')).toBeTruthy()
+    fireEvent.change(field(/^Nom/), { target: { value: 'Ada' } })
+    fireEvent.change(field(/^E-mail/), { target: { value: 'ada@example.com' } })
+    fireEvent.change(field(/^Message/), { target: { value: 'Bonjour, une démo ?' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /J’accepte/ }))
+    send()
+    expect((await screen.findByRole('alert')).textContent).toBe('Trop de messages, réessayez dans 7 minutes.')
   })
 
   it('hides the honeypot from people, keyboards, screen readers and autofill', () => {

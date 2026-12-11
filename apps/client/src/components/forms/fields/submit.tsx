@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n/use-t'
 
 type SubmitButtonProps = ComponentProps<typeof Button> & {
   label: string
@@ -15,7 +16,9 @@ type SubmitButtonProps = ComponentProps<typeof Button> & {
  * disabled until the page is hydrated: a click before that would let the
  * browser post the form itself and reload the page, losing what was typed.
  */
-export function SubmitButton({ label, loadingText = 'Loading…', disabled, ...props }: SubmitButtonProps) {
+export function SubmitButton({ label, loadingText, disabled, ...props }: SubmitButtonProps) {
+  const t = useT()
+  loadingText ??= t('forms.loading')
   const { formState } = useFormContext()
   const hydrated = useHydrated()
   const submitting = formState.isSubmitting

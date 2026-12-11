@@ -2,7 +2,6 @@
  * A request's page: everything that was filed, the status with its history,
  * the staff note, the comment thread, kept live over Server-Sent Events.
  */
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Eye, MessageSquare, MessageSquareWarning, Pencil } from 'lucide-react'
@@ -24,6 +23,7 @@ import type { WorkflowRequest } from '@cms/strapi-schemas/workflow-example'
 
 import { $api } from '@/lib/api'
 import { DateTime, StatusBadge } from './status-badge'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 export function RequestDetail({ documentId }: { documentId: string }) {
   const { connection, announcement } = useRequestLive(documentId)
@@ -272,7 +272,7 @@ const commentSchema = z.object({ body: z.string().trim().min(1, 'Write a comment
 function Comments({ request }: { request: WorkflowRequest }) {
   const queryClient = useQueryClient()
   const comments = request.comments
-  const form = useTypedForm<z.infer<typeof commentSchema>>({ defaultValues: { body: '' }, resolver: standardSchemaResolver(commentSchema) })
+  const form = useTypedForm<z.infer<typeof commentSchema>>({ defaultValues: { body: '' }, resolver: useSchemaResolver(commentSchema) })
   const post = $api.useMutation('post', '/workflow-example/requests/{documentId}/comments')
   const { queryKey } = requestQueries.detail(request.documentId)
 

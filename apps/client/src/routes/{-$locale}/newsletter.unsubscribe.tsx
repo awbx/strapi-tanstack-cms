@@ -8,14 +8,14 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
 import { NOINDEX } from '@/components/newsletter/newsletter-status'
 import { UnsubscribeConfirm } from '@/components/newsletter/unsubscribe-confirm'
-import { newsletterCopy } from '@/lib/newsletter/copy'
+import { translatorOf } from '@/lib/i18n/translate'
 
 export const Route = createFileRoute('/{-$locale}/newsletter/unsubscribe')({
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === 'string' ? search.token : undefined,
   }),
   head: ({ match }) => ({
-    meta: [{ title: newsletterCopy(match.context.locale).unsubscribe.title }, ...NOINDEX, { name: 'referrer', content: 'no-referrer' }],
+    meta: [{ title: translatorOf(match.context)('newsletter.unsubscribe.title') }, ...NOINDEX, { name: 'referrer', content: 'no-referrer' }],
   }),
   component: UnsubscribePage,
 })

@@ -7,7 +7,6 @@ import {
   type ProfilePreferences,
   type ProfileWork,
 } from '@cms/strapi-schemas/auth'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, Check, UserRoundPen } from 'lucide-react'
@@ -28,6 +27,7 @@ import { COMPLETE_PROFILE_PATH, isProfileComplete, profileProgress } from '@/lib
 import { cn } from '@/lib/utils'
 
 import { AboutFields, PreferencesFields, profileFormValues, profileSummary, WorkFields } from './profile-fields'
+import { useSchemaResolver } from '@/components/forms/resolver'
 
 const PART_LABELS = { about: 'About you', work: 'Work', preferences: 'Preferences' } as const
 
@@ -111,7 +111,7 @@ function ProfileGroupForm<T extends FieldValues>({
   const queryClient = useQueryClient()
   const form = useTypedForm<T, T>({
     defaultValues: defaultValues as DefaultValues<T>,
-    resolver: standardSchemaResolver(schema) as Resolver<T, object, T>,
+    resolver: useSchemaResolver(schema) as Resolver<T, object, T>,
   })
   return (
     <SuperForm
