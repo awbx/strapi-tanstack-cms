@@ -2,6 +2,8 @@
 
 A fully type-safe, component-driven CMS built with **Strapi 5.53** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
 
+Coding agents (and people new to the repo): start with [AGENTS.md](AGENTS.md), a map of every feature, its switches, code, tests and pitfalls.
+
 ## 🎯 Features
 
 - **Zero Manual Type Duplication**: Component types flow automatically from Strapi to frontend
