@@ -26,6 +26,16 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@cms/shared#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/*/Dockerfile",
+        "$TURBO_ROOT$/apps/*/Dockerfile.axis",
+        "$TURBO_ROOT$/apps/client/vite.config.ts",
+        "$TURBO_ROOT$/docker-compose.yml"
+      ]
+    },
     "@cms/sync-tool#test": {
       "dependsOn": ["^build", "@cms/shared#build", "@cms/strapi-schemas#build"]
     },
