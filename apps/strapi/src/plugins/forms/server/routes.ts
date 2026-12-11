@@ -81,6 +81,8 @@ const read = allow(ACTIONS.read, ACTIONS.manage);
 const manage = allow(ACTIONS.manage);
 
 export const adminRoutes = [
+  { method: 'GET', path: '/config', handler: 'admin.config', config: read },
+  { method: 'GET', path: '/roles', handler: 'admin.roles', config: manage },
   { method: 'GET', path: '/forms', handler: 'admin.list', config: read },
   { method: 'POST', path: '/forms', handler: 'admin.create', config: manage },
   { method: 'POST', path: '/forms/validate', handler: 'admin.validate', config: manage },
@@ -92,6 +94,7 @@ export const adminRoutes = [
   { method: 'GET', path: '/forms/:id/versions', handler: 'admin.versions', config: read },
   { method: 'GET', path: '/forms/:id/versions/:version', handler: 'admin.version', config: read },
   { method: 'GET', path: '/forms/:id/stats', handler: 'admin.stats', config: read },
+  { method: 'GET', path: '/forms/:id/assignees', handler: 'admin.assignees', config: allow(ACTIONS.read) },
   { method: 'GET', path: '/forms/:id/submissions', handler: 'admin.submissions', config: allow(ACTIONS.read) },
   { method: 'GET', path: '/forms/:id/submissions/export', handler: 'admin.exportSubmissions', config: allow(ACTIONS.export) },
   { method: 'POST', path: '/forms/:id/submissions/bulk', handler: 'admin.bulk', config: allow(ACTIONS.update, ACTIONS.delete) },

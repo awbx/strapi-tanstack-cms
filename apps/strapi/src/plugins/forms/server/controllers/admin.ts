@@ -12,8 +12,8 @@ import { errors } from '@strapi/utils';
 import { validateDefinition } from '@cms/forms';
 
 import { ACTIONS, FILE_UID, FORM_UID, SUBMISSION_UID } from '../../shared/constants';
-import { availability, canSeeForm } from '../rules';
-import { adminLabel, adminUser, audit, can, getService, visibleForm, type Ctx } from '../utils';
+import { availability, canSeeForm, SUPER_ADMIN } from '../rules';
+import { adminLabel, adminUser, audit, can, getService, settings, visibleForm, withRefusals, type Ctx } from '../utils';
 import { bulkSchema, parse, updateSchema } from '../services/inbox';
 
 /** 400 unless the admin user exists and may see the form (assignment only to people with access). */
@@ -37,12 +37,22 @@ export default {
   async list(ctx: Ctx) {
     const user = adminUser(ctx);
     const rows = (await forms().list()).filter((form: { allowedRoles?: number[] }) => canSeeForm(user, form));
+    // The newest accepted submission of each form (one indexed query per form).
+    const last = await Promise.all(
+      rows.map((form: { id: number }) =>
+        strapi.db.query(SUBMISSION_UID).findOne({ where: { form: { id: form.id }, submissionStatus: { $ne: 'spam' } }, select: ['createdAt'], orderBy: { createdAt: 'desc' } }),
+      ),
+    );
     ctx.body = {
-      data: rows.map((form: Record<string, any>) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      data: rows.map((form: Record<string, any>, index: number) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
         id: form.id,
         documentId: form.documentId,
         name: form.name,
         slug: form.slug,
+        title: form.title ?? null,
+        opensAt: form.opensAt ?? null,
+        closesAt: form.closesAt ?? null,
+        lastSubmissionAt: last[index]?.createdAt ?? null,
         formStatus: form.formStatus,
         access: form.access,
         version: form.version,
@@ -67,11 +77,55 @@ export default {
     ctx.body = { data: forms().toAdmin(form, true) };
   },
 
-  async update(ctx: Ctx) {
+  update: withRefusals(async (ctx: Ctx) => {
     const form = await visibleForm(ctx, ctx.params.id);
     const updated = await forms().update(form, ctx.request.body);
-    audit('update', FORM_UID, form.id, updated.name, Object.keys(ctx.request.body ?? {}));
+    audit('update', FORM_UID, form.id, updated.name, Object.keys(ctx.request.body ?? {}).filter((key) => key !== 'expectedUpdatedAt'));
     ctx.body = { data: forms().toAdmin(updated, true) };
+  }),
+
+  /** What the admin pages need to know about the site: its URL (share links, embeds) and the optional features. */
+  async config(ctx: Ctx) {
+    const contact = strapi.config.get('contact') as { turnstileSecret?: string } | undefined;
+    ctx.body = {
+      data: {
+        siteUrl: settings().clientUrl ?? null,
+        auth: Boolean(strapi.plugin('users-permissions')),
+        turnstile: Boolean(contact?.turnstileSecret),
+      },
+    };
+  },
+
+  /** Admin roles, for a form's "allowed roles". */
+  async roles(ctx: Ctx) {
+    const roles = await strapi.db.query('admin::role').findMany({ select: ['id', 'name', 'code', 'description'], orderBy: { name: 'asc' } });
+    ctx.body = { data: roles.map((role: { id: number; name: string; code: string }) => ({ id: role.id, name: role.name, code: role.code, superAdmin: role.code === SUPER_ADMIN })) };
+  },
+
+  /** Active admin users who can read this form's submissions: who submissions can be assigned to and notifications sent to. */
+  async assignees(ctx: Ctx) {
+    const form = await visibleForm(ctx, ctx.params.id);
+    const permissions = await strapi.db.query('admin::permission').findMany({ where: { action: ACTIONS.read }, populate: { role: { select: ['id'] } } });
+    const reading = new Set(permissions.map((permission: { role?: { id: number } | null }) => permission.role?.id).filter(Boolean));
+    const users = await strapi.db.query('admin::user').findMany({
+      where: { isActive: true, blocked: false },
+      select: ['id', 'firstname', 'lastname', 'email'],
+      populate: { roles: { select: ['id', 'code'] } },
+      limit: 1000,
+    });
+    ctx.body = {
+      data: users
+        .filter((user: { roles?: Array<{ id: number; code: string }> }) => {
+          const roles = user.roles ?? [];
+          const superAdmin = roles.some((role) => role.code === SUPER_ADMIN);
+          return superAdmin || (roles.some((role) => reading.has(role.id)) && canSeeForm(user as never, form));
+        })
+        .map((user: { id: number; firstname?: string; lastname?: string; email: string }) => ({
+          id: user.id,
+          name: [user.firstname, user.lastname].filter(Boolean).join(' ') || user.email,
+          email: user.email,
+        })),
+    };
   },
 
   /** Checks a definition without saving it: errors and warnings with JSON pointers. */

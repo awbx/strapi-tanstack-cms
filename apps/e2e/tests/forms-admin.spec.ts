@@ -1,0 +1,151 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+
+import { expect, test, type Page } from '@playwright/test'
+
+import { STRAPI_ADMIN, STRAPI_URL } from './helpers/env'
+
+/*
+ * The form builder in the admin (apps/strapi/src/plugins/forms/admin):
+ * sign in, build a small form (a yes/no question and a phone field shown
+ * only when the answer is yes), publish it, submit it through the public
+ * API, find the submission in the table, export it as CSV.
+ *
+ * FORMS_ADMIN_SHOTS=<dir> also saves screenshots of each screen there.
+ */
+const SHOTS = process.env.FORMS_ADMIN_SHOTS
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true })
+}
+
+/** Registers the first admin of a fresh database (the account the API helpers use too). */
+async function ensureAdmin(page: Page) {
+  const init = await page.request.get(`${STRAPI_URL}/admin/init`)
+  if ((await init.json()).data?.hasAdmin) return
+  const res = await page.request.post(`${STRAPI_URL}/admin/register-admin`, {
+    data: { firstname: 'E2E', lastname: 'Admin', email: STRAPI_ADMIN.email, password: STRAPI_ADMIN.password },
+  })
+  expect(res.ok()).toBe(true)
+}
+
+async function signIn(page: Page) {
+  await page.goto(`${STRAPI_URL}/admin/auth/login`)
+  await page.getByLabel('Email').fill(STRAPI_ADMIN.email)
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(STRAPI_ADMIN.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.waitForURL((url) => !url.pathname.includes('/auth/'))
+}
+
+async function pick(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+test('build a form with a condition, publish, submit, see it in the table, export CSV', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await ensureAdmin(page)
+  await signIn(page)
+
+  // A new form.
+  const stamp = Date.now().toString(36)
+  const name = `E2E builder ${stamp}`
+  const slug = `e2e-builder-${stamp}`
+  await page.goto(`${STRAPI_URL}/admin/plugins/forms`)
+  await expect(page.getByTestId('forms-table')).toBeVisible()
+  await shot(page, '01-forms-list')
+  await page.getByTestId('new-form-name').fill(name)
+  await page.getByTestId('new-form-create').click()
+  await page.waitForURL(/\/admin\/plugins\/forms\/forms\/\d+/)
+  const formId = /forms\/(\d+)/.exec(page.url())![1]
+
+  // Field 1: yes / no, named `callback`.
+  await page.getByTestId('palette-yesNo').click()
+  const props = page.getByTestId('field-properties')
+  await expect(props).toBeVisible()
+  await props.getByLabel('Label', { exact: true }).fill('Need a callback?')
+  await props.getByLabel('Field name').fill('callback')
+  await props.getByLabel('Field name').press('Tab')
+  await expect(page.getByTestId('row-callback')).toBeVisible()
+
+  // Field 2: phone number, shown only when the answer is yes.
+  await page.getByTestId('palette-shortText').click()
+  await props.getByLabel('Label', { exact: true }).fill('Phone number')
+  await props.getByLabel('Field name').fill('phone')
+  await props.getByLabel('Field name').press('Tab')
+  await expect(page.getByTestId('row-phone')).toBeVisible()
+  await pick(page, 'Visibility', 'Shown only when…')
+  await props.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: 'Add a condition' }).click()
+  await expect(page.getByTestId('row-phone')).toContainText('conditional')
+  await expect(page.getByTestId('save-state')).toHaveText('All changes saved', { timeout: 20_000 })
+  await shot(page, '02-builder')
+
+  // The live preview follows the condition.
+  await page.getByTestId('show-preview').click()
+  const preview = page.getByTestId('form-preview')
+  await expect(preview.getByText('Need a callback?')).toBeVisible()
+  await expect(preview.getByText('Phone number')).toHaveCount(0)
+  await preview.getByRole('radio', { name: 'Yes', exact: true }).click()
+  await expect(preview.getByText('Phone number')).toBeVisible()
+  await shot(page, '03-preview')
+
+  // The JSON tab holds the same definition.
+  await page.getByRole('tab', { name: /JSON/ }).click()
+  await expect(page.getByTestId('json-tab')).toContainText('Valid definition')
+  await shot(page, '04-json')
+
+  // Settings and Share.
+  await page.getByRole('tab', { name: 'Settings' }).click()
+  await expect(page.getByTestId('settings-panel')).toBeVisible()
+  await shot(page, '05-settings')
+
+  // Publish, with the list of changes.
+  await page.getByTestId('publish').click()
+  await expect(page.getByTestId('publish-diff')).toContainText('Phone number')
+  await shot(page, '06-publish')
+  await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Published as version 1')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Share' }).click()
+  await expect(page.getByTestId('share-url-en')).toHaveValue(new RegExp(`/forms/${slug}$`))
+  await expect(page.getByTestId('share-qr')).toBeVisible()
+  await expect(page.getByTestId('share-script')).toHaveValue(new RegExp(`data-form="${slug}"`))
+  await shot(page, '07-share')
+
+  // A visitor submits it (public API).
+  const headers = { 'x-forwarded-for': `203.0.113.${Math.floor(Math.random() * 200) + 20}` }
+  const submitted = await page.request.post(`${STRAPI_URL}/api/forms/${slug}/submissions`, {
+    headers,
+    data: { answers: { callback: true, phone: '+33 6 12 34 56 78' }, locale: 'en', elapsedMs: 9000, sourcePage: `/forms/${slug}` },
+  })
+  expect(submitted.status()).toBe(201)
+  // The condition holds on the server too: without "yes", a phone answer is dropped, not stored.
+  const hidden = await page.request.post(`${STRAPI_URL}/api/forms/${slug}/submissions`, {
+    headers,
+    data: { answers: { callback: false, phone: 'dropped' }, locale: 'en', elapsedMs: 9000 },
+  })
+  expect(hidden.status()).toBe(201)
+
+  // The table.
+  await page.goto(`${STRAPI_URL}/admin/plugins/forms/forms/${formId}/submissions`)
+  const table = page.getByTestId('submissions-table')
+  await expect(table).toContainText('+33 6 12 34 56 78')
+  await expect(table).not.toContainText('dropped')
+  await expect(table.locator('thead')).toContainText('Phone number')
+  await shot(page, '08-submissions')
+
+  // The detail drawer, at the URL the staff emails link to.
+  const id = (await submitted.json()).data.id as string
+  await page.goto(`${STRAPI_URL}/admin/plugins/forms/forms/${formId}/submissions/${id}`)
+  await expect(page.getByTestId('submission-detail')).toContainText('+33 6 12 34 56 78')
+  await shot(page, '09-detail')
+  await page.getByTestId('submission-detail').getByRole('button', { name: 'Close' }).click()
+
+  // CSV export.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-csv').click()])
+  expect(download.suggestedFilename()).toMatch(new RegExp(`^${slug}-\\d{4}-\\d{2}-\\d{2}\\.csv$`))
+  const csv = await readFile((await download.path())!, 'utf8')
+  expect(csv).toContain('Phone number')
+  expect(csv).toContain('+33 6 12 34 56 78')
+})

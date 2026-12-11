@@ -17,7 +17,7 @@ import { errors } from '@strapi/utils';
 import JSZip from 'jszip';
 import { z } from 'zod';
 
-import { formatAnswer, listFields, resolveForm, summarizeAnswers, type FormDefinition, type ResolvedForm } from '@cms/forms';
+import { choiceOptions, formatAnswer, listFields, resolveForm, summarizeAnswers, type FormDefinition, type ResolvedForm } from '@cms/forms';
 
 import { SUBMISSION_STATUSES, SUBMISSION_UID } from '../../shared/constants';
 import { csvLine, SHEET_END, SHEET_START, XLSX_PARTS, xlsxRow, type FormRow } from '../rules';
@@ -37,7 +37,10 @@ const listQuerySchema = z.object({
   from: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
   to: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
   q: z.string().max(200).optional(),
-  sort: z.enum(['createdAt:desc', 'createdAt:asc', 'updatedAt:desc', 'submissionStatus:asc']).default('createdAt:desc'),
+  /** A column, or an answer (`answers.<field path>:asc|desc`, sorted in the app over the scanned rows like answer filters). */
+  sort: z
+    .union([z.enum(['createdAt:desc', 'createdAt:asc', 'updatedAt:desc', 'submissionStatus:asc', 'submissionStatus:desc']), z.string().regex(/^answers\.[A-Za-z][A-Za-z0-9_.]{0,200}:(asc|desc)$/)])
+    .default('createdAt:desc'),
   answers: z.record(z.string().max(200), z.string().max(200)).optional(),
 });
 export type ListQuery = z.infer<typeof listQuerySchema>;
@@ -71,6 +74,15 @@ const endOfDay = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? new Dat
 /** An answer as text for a filter (selected values, numbers, booleans). */
 const answerAt = (answers: Record<string, unknown>, path: string) =>
   path.split('.').reduce<unknown>((at, key) => (at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined), answers);
+/** Orders answers for a sort on a field: empty last, numbers as numbers, the rest as text. */
+export function compareAnswers(a: unknown, b: unknown): number {
+  const empty = (value: unknown) => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+  if (empty(a) || empty(b)) return empty(a) === empty(b) ? 0 : empty(a) ? 1 : -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  const text = (value: unknown) => (typeof value === 'object' ? JSON.stringify(value) : String(value));
+  return text(a).localeCompare(text(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
 const matchesAnswer = (value: unknown, wanted: string): boolean =>
   Array.isArray(value) ? value.some((item) => matchesAnswer(item, wanted)) : value !== undefined && value !== null && String(value).toLowerCase() === wanted.toLowerCase();
 
@@ -109,8 +121,36 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
   const orderOf = (sort: ListQuery['sort']) => {
     const [field, direction] = sort.split(':');
+    if (field.startsWith('answers.')) return [{ createdAt: 'desc' }, { id: 'desc' }];
     return [{ [field]: direction }, { id: direction === 'asc' ? 'asc' : 'desc' }];
   };
+
+  /**
+   * Columns of the table: every top-level field of every published version
+   * (newest version's label and type first), `removed` when the current
+   * version no longer has it. Passwords are left out.
+   */
+  async function tableFields(form: FormRow) {
+    const fields: Array<{ path: string; label: string; type: string; removed: boolean; options?: Array<{ value: string; label: string }> }> = [];
+    const seen = new Set<string>();
+    for (let version = form.version; version >= 1; version -= 1) {
+      const resolved = await resolvedFor(form, version, undefined);
+      if (!resolved) continue;
+      for (const field of listFields(resolved)) {
+        if (field.parent || field.type === 'password' || seen.has(field.path)) continue;
+        seen.add(field.path);
+        const options = choiceOptions(field.schema).map((option) => ({ value: option.value, label: typeof option.label === 'string' ? option.label : option.value }));
+        fields.push({
+          path: field.path,
+          label: (typeof field.schema.title === 'string' && field.schema.title) || field.name,
+          type: field.type,
+          removed: version !== form.version,
+          ...(options.length ? { options } : {}),
+        });
+      }
+    }
+    return fields;
+  }
 
   const listItem = (row: Record<string, any>, resolved: ResolvedForm | null) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
     id: row.documentId,
@@ -121,6 +161,10 @@ export default ({ strapi }: { strapi: Strapi }) => {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     assignee: row.assignee ? { id: row.assignee.id, name: [row.assignee.firstname, row.assignee.lastname].filter(Boolean).join(' ') || row.assignee.email } : null,
+    // Every top-level answer as text (passwords left out): the table's field columns.
+    cells: resolved
+      ? Object.fromEntries(summarizeAnswers(resolved, row.answers ?? {}).filter((answer) => answer.type !== 'password' && answer.text).map((answer) => [answer.path, answer.text.slice(0, 500)]))
+      : {},
     // The first answers, for the list's columns.
     preview: resolved ? summarizeAnswers(resolved, row.answers ?? {}).filter((answer) => answer.type !== 'password' && answer.text).slice(0, 3).map((answer) => ({ label: answer.label, text: answer.text.slice(0, 200) })) : [],
   });
@@ -144,12 +188,22 @@ export default ({ strapi }: { strapi: Strapi }) => {
       let rows: Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
       let total: number;
       let truncated = false;
-      if (query.answers && Object.keys(query.answers).length) {
+      const answerSort = query.sort.startsWith('answers.') ? { path: query.sort.slice('answers.'.length).split(':')[0], desc: query.sort.endsWith(':desc') } : null;
+      if ((query.answers && Object.keys(query.answers).length) || answerSort) {
         const candidates = await submissions().findMany({ where, orderBy, populate, limit: ANSWER_SCAN_LIMIT + 1 });
         truncated = candidates.length > ANSWER_SCAN_LIMIT;
         const matching = candidates.slice(0, ANSWER_SCAN_LIMIT).filter((row: { answers: Record<string, unknown> }) =>
-          Object.entries(query.answers!).every(([path, wanted]) => matchesAnswer(answerAt(row.answers ?? {}, path), wanted)),
+          Object.entries(query.answers ?? {}).every(([path, wanted]) => matchesAnswer(answerAt(row.answers ?? {}, path), wanted)),
         );
+        if (answerSort) {
+          matching.sort((a: { answers: Record<string, unknown> }, b: { answers: Record<string, unknown> }) => {
+            const order = compareAnswers(answerAt(a.answers ?? {}, answerSort.path), answerAt(b.answers ?? {}, answerSort.path));
+            // Empty answers stay last both ways.
+            const emptyA = answerAt(a.answers ?? {}, answerSort.path) === undefined;
+            const emptyB = answerAt(b.answers ?? {}, answerSort.path) === undefined;
+            return answerSort.desc && emptyA === emptyB ? -order : order;
+          });
+        }
         total = matching.length;
         rows = matching.slice(offset, offset + query.pageSize);
       } else {
@@ -159,7 +213,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       for (const row of rows) items.push(listItem(row, await resolvedFor(form, row.version, row.language)));
       return {
         data: items,
-        meta: { pagination: { page: query.page, pageSize: query.pageSize, total, pageCount: Math.ceil(total / query.pageSize) }, truncated },
+        meta: { pagination: { page: query.page, pageSize: query.pageSize, total, pageCount: Math.ceil(total / query.pageSize) }, truncated, fields: await tableFields(form) },
       };
     },
 

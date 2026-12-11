@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
-import { addField, condition, createDefinition, setRule } from '@cms/forms';
+import { addField, condition, createDefinition, deleteField, setRule } from '@cms/forms';
 
 import { client, startStrapi } from './harness.ts';
 
@@ -641,6 +641,35 @@ describe('admin: forms', () => {
   });
 });
 
+describe('admin: builder support', () => {
+  it('config, roles, list extras and autosave conflicts', async () => {
+    const config = await admin('GET', '/forms/config');
+    assert.equal(config.status, 200);
+    assert.ok('siteUrl' in config.body.data);
+    const roles = await admin('GET', '/forms/roles');
+    assert.ok(roles.body.data.some((role: { superAdmin: boolean }) => role.superAdmin));
+
+    const form = await createForm({ opensAt: '2020-01-01T00:00:00.000Z' });
+    await submit(form.slug, answersOf());
+    const list = await admin('GET', '/forms/forms');
+    const row = list.body.data.find((item: { id: number }) => item.id === form.id);
+    assert.ok(row.lastSubmissionAt, 'last submission');
+    assert.equal(new Date(row.opensAt).toISOString(), '2020-01-01T00:00:00.000Z');
+
+    const current = (await admin('GET', `/forms/forms/${form.id}`)).body.data;
+    const saved = await admin('PUT', `/forms/forms/${form.id}`, { definition: current.definition, expectedUpdatedAt: current.updatedAt });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const stale = await admin('PUT', `/forms/forms/${form.id}`, { definition: current.definition, expectedUpdatedAt: current.updatedAt });
+    if (new Date(saved.body.data.updatedAt).getTime() !== new Date(current.updatedAt).getTime()) {
+      assert.equal(stale.status, 409, JSON.stringify(stale.body));
+      assert.equal(stale.body.error.details.code, 'CONFLICT');
+      assert.equal(stale.body.error.details.updatedAt, new Date(saved.body.data.updatedAt).toISOString());
+    }
+    const fresh = await admin('PUT', `/forms/forms/${form.id}`, { name: 'Renamed', expectedUpdatedAt: saved.body.data.updatedAt });
+    assert.equal(fresh.status, 200);
+  });
+});
+
 describe('admin: submissions', () => {
   let form: { id: number; slug: string };
   const ids: string[] = [];
@@ -678,6 +707,50 @@ describe('admin: submissions', () => {
     assert.deepEqual(paged.body.data.map((row: { id: string }) => row.id), [ids[2]]);
     assert.equal(paged.body.meta.pagination.pageCount, 2);
     assert.equal((await admin('GET', `/forms/forms/${form.id}/submissions?pageSize=1000`)).status, 400);
+  });
+
+  it('gives the table its columns (fields of every version, removed ones marked), cells and answer sorts', async () => {
+    const all = await admin('GET', `/forms/forms/${form.id}/submissions`);
+    const fields = all.body.meta.fields as Array<{ path: string; removed: boolean; type: string; options?: unknown[] }>;
+    assert.deepEqual(fields.map((field) => field.path), ['name', 'email', 'topic', 'comment', 'category']);
+    assert.ok(!fields.some((field) => field.type === 'password'), 'passwords never shown');
+    assert.equal(fields.find((field) => field.path === 'topic')!.options!.length, 2);
+    const bob = all.body.data.find((row: { id: string }) => row.id === ids[1]);
+    assert.equal(bob.cells.name, 'Bob');
+    assert.equal(bob.cells.topic, 'Other');
+    const byName = await admin('GET', `/forms/forms/${form.id}/submissions?sort=answers.name:asc`);
+    assert.equal(byName.status, 200, JSON.stringify(byName.body));
+    assert.deepEqual(byName.body.data.map((row: { cells: { name: string } }) => row.cells.name), ['Alice', 'Bob', 'Chloé']);
+    const desc = await admin('GET', `/forms/forms/${form.id}/submissions?sort=answers.name:desc`);
+    assert.deepEqual(desc.body.data.map((row: { cells: { name: string } }) => row.cells.name), ['Chloé', 'Bob', 'Alice']);
+    assert.equal((await admin('GET', `/forms/forms/${form.id}/submissions?sort=answers.__proto__x:up`)).status, 400);
+
+    // A new version without "comment": the column stays, marked removed.
+    const other = await createForm();
+    const current = await admin('GET', `/forms/forms/${other.id}`);
+    const { definition } = deleteField(current.body.data.definition, 'comment', { removeReferences: true });
+    assert.equal((await admin('PUT', `/forms/forms/${other.id}`, { definition })).status, 200);
+    assert.equal((await admin('POST', `/forms/forms/${other.id}/publish`)).status, 200);
+    const after = await admin('GET', `/forms/forms/${other.id}/submissions`);
+    const comment = after.body.meta.fields.find((field: { path: string }) => field.path === 'comment');
+    assert.equal(comment.removed, true);
+    assert.equal(after.body.meta.fields.at(-1).path, 'comment', 'removed fields come after the current ones');
+  });
+
+  it('assignees: active admins who may read this form', async () => {
+    const reader = await adminWith('assignee-reader@example.com', ['plugin::forms.submissions.read']);
+    const outsider = await adminWith('assignee-outsider@example.com', ['plugin::forms.forms.manage']);
+    const res = await admin('GET', `/forms/forms/${form.id}/assignees`);
+    assert.equal(res.status, 200);
+    const emails = res.body.data.map((user: { email: string }) => user.email);
+    assert.ok(emails.includes('admin@example.com'));
+    assert.ok(emails.includes('assignee-reader@example.com'));
+    assert.ok(!emails.includes('assignee-outsider@example.com'), 'no read permission');
+    const restricted = await createForm({ allowedRoles: [outsider.roleId] });
+    const none = await admin('GET', `/forms/forms/${restricted.id}/assignees`);
+    assert.ok(!none.body.data.some((user: { email: string }) => user.email === 'assignee-reader@example.com'), 'not in the allowed roles');
+    assert.equal((await admin('GET', `/forms/forms/${form.id}/assignees`, undefined, outsider.token)).status, 403);
+    void reader;
   });
 
   it('opens one (marked read, audited), updates status, notes and assignee', async () => {
