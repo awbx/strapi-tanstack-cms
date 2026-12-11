@@ -19,6 +19,13 @@ import type { VariantCache } from './variant-cache.server'
  * - `v` (the file's `updatedAt`) changes when a file is replaced in the Media
  *   Library at the same URL. With it the response is immutable for a year;
  *   without it, a day.
+ * - Bounded work (security audit M3): the cache key is the file (its URL in a
+ *   canonical form, `src` with a query or fragment refused), width and format,
+ *   not `v`, so made-up versions or query strings do not make new variants.
+ *   `v` only says how new the variant must be: a cached variant made before
+ *   that time is made again, at most once a minute per variant (a forged
+ *   future `v` is ignored). At most `concurrency` conversions run and
+ *   `maxQueue` wait; past that the request gets the original (302).
  */
 
 export interface ImageRequest {
@@ -60,6 +67,8 @@ export function parseImageRequest(url: URL): ImageRequest | null {
   const format = url.searchParams.get('f')
   const version = url.searchParams.get('v') ?? undefined
   if (!src || src.length > 2048) return null
+  // One file has one URL: a query or fragment would only make more cache keys.
+  if (src.includes('?') || src.includes('#')) return null
   if (!(IMAGE_WIDTHS as readonly number[]).includes(width)) return null
   if (!(IMAGE_FORMATS as readonly string[]).includes(format ?? '')) return null
   if (version !== undefined && !/^[a-z0-9]{1,16}$/.test(version)) return null
@@ -77,6 +86,32 @@ function parseHttpUrl(value: string): URL | null {
   }
 }
 
+/**
+ * The path with each segment percent-encoded one way (`%61` and `a` are the
+ * same file), or null when a segment decodes to a separator.
+ */
+function canonicalPath(pathname: string): string | null {
+  const segments: string[] = []
+  for (const segment of pathname.split('/')) {
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(segment)
+    } catch {
+      return null
+    }
+    if (decoded.includes('/') || decoded.includes('\\') || decoded === '..' || decoded === '.') return null
+    segments.push(encodeURIComponent(decoded))
+  }
+  return segments.join('/')
+}
+
+function canonical(url: URL): URL | null {
+  const path = canonicalPath(url.pathname)
+  if (path === null) return null
+  url.pathname = path
+  return url
+}
+
 /** `url` (normalised: no `..`) is under `prefix` (a URL ending in `/`). */
 function under(url: URL, prefix: string) {
   const base = parseHttpUrl(prefix)
@@ -92,13 +127,15 @@ export function resolveImageSource(src: string, settings: ImageSourceSettings): 
 
   if (src.startsWith('/') && !src.startsWith('//')) {
     // Strapi's local provider: a path on Strapi.
-    const url = parseHttpUrl(`${strapiInternal}${src}`)
+    const parsed = parseHttpUrl(`${strapiInternal}${src}`)
+    const url = parsed && canonical(parsed)
     if (!url || !under(url, `${strapiInternal}/uploads/`)) return null
     const path = url.href.slice(strapiInternal.length)
     return { fetchUrl: url.href, publicUrl: `${strapiPublic ?? strapiInternal}${path}` }
   }
 
-  const url = parseHttpUrl(src)
+  const parsed = parseHttpUrl(src)
+  const url = parsed && canonical(parsed)
   if (!url) return null
   if (strapiPublic && parseHttpUrl(strapiPublic) && under(url, `${strapiPublic}/uploads/`)) {
     const path = url.href.slice(strapiPublic.length)
@@ -121,12 +158,19 @@ export function imageSourceSettings(env: Record<string, string | undefined> = pr
   }
 }
 
-/** The cache key (and ETag) of a variant. */
-export function variantKey(request: ImageRequest): string {
+/** The cache key of a variant: the file where it is read from, the width and format (not the version). */
+export function variantKey(source: ResolvedSource, request: Pick<ImageRequest, 'width' | 'format'>): string {
   return createHash('sha256')
-    .update([request.src, request.width, request.format, request.version ?? ''].join('\n'))
+    .update([source.fetchUrl, request.width, request.format].join('\n'))
     .digest('hex')
     .slice(0, 32)
+}
+
+/** The time a version token stands for (`versionOf` in sources.ts: base 36 milliseconds). */
+export function versionTime(version: string | undefined): number | undefined {
+  if (!version) return undefined
+  const time = parseInt(version, 36)
+  return Number.isSafeInteger(time) ? time : undefined
 }
 
 /** Converts an original to `format` at most `width` wide (never wider than the original). */
@@ -165,12 +209,21 @@ export async function fetchOriginal(url: string, fetchImpl: typeof fetch = fetch
   return Buffer.concat(chunks)
 }
 
-/** At most `limit` conversions at a time (they take the CPU); the rest wait. */
-export function limiter(limit: number) {
+export class QueueFullError extends Error {
+  constructor() {
+    super('too many conversions waiting')
+  }
+}
+
+/** At most `limit` conversions at a time (they take the CPU); at most `maxWaiting` wait, the rest are refused (QueueFullError). */
+export function limiter(limit: number, maxWaiting = Infinity) {
   let running = 0
   const waiting: (() => void)[] = []
   return async <T>(task: () => Promise<T>): Promise<T> => {
-    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
+    if (running >= limit) {
+      if (waiting.length >= maxWaiting) throw new QueueFullError()
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
     running++
     try {
       return await task()
@@ -187,17 +240,25 @@ export interface ImageHandlerDeps {
   fetchOriginal?: (url: string) => Promise<Uint8Array>
   encode?: (original: Uint8Array, width: number, format: ImageFormat) => Promise<Uint8Array>
   concurrency?: number
+  /** Conversions that may wait for a slot; past it the original is sent (default 32). */
+  maxQueue?: number
   log?: (message: string) => void
+  now?: () => number
 }
 
 const YEAR = 365 * 24 * 60 * 60
 const DAY = 24 * 60 * 60
+/** A cached variant older than the version asked for is made again at most this often. */
+const REMAKE_AFTER_MS = 60_000
+/** Clock drift allowed between Strapi (which sets `updatedAt`) and this server. */
+const FUTURE_SKEW_MS = 5 * 60_000
 
 export function createImageHandler(deps: ImageHandlerDeps) {
   const read = deps.fetchOriginal ?? ((url: string) => fetchOriginal(url))
   const encode = deps.encode ?? encodeVariant
   const log = deps.log ?? console.warn
-  const run = limiter(deps.concurrency ?? 2)
+  const now = deps.now ?? Date.now
+  const run = limiter(deps.concurrency ?? 2, deps.maxQueue ?? 32)
   // One conversion per variant at a time: concurrent requests share it.
   const inFlight = new Map<string, Promise<Uint8Array>>()
 
@@ -211,37 +272,60 @@ export function createImageHandler(deps: ImageHandlerDeps) {
     const source = resolveImageSource(parsed.src, deps.settings)
     if (!source) return new Response('Not an upload of this site', { status: 400, headers: { 'cache-control': 'no-store' } })
 
-    const key = variantKey(parsed)
-    const etag = `"${key}"`
-    const cacheControl = `public, max-age=${parsed.version ? YEAR : DAY}${parsed.version ? ', immutable' : ''}`
+    const key = variantKey(source, parsed)
+    const clock = now()
+    // A version from the future is forged (or a clock far off): treated as none.
+    const asked = versionTime(parsed.version)
+    const version = asked !== undefined && asked <= clock + FUTURE_SKEW_MS ? asked : undefined
+
+    let storedAt = await deps.cache.storedAt(key)
+    let body = storedAt === undefined ? undefined : await deps.cache.get(key)
+    if (!body) storedAt = undefined
+    // Made before the version asked for (the file was replaced since): make it again, unless just made.
+    const stale = storedAt !== undefined && version !== undefined && storedAt < version
+    const remake = stale && clock - storedAt! >= REMAKE_AFTER_MS
+
+    if (!body || remake) {
+      let pending = inFlight.get(key)
+      if (!pending) {
+        const madeAt = clock
+        pending = run(async () => encode(await read(source.fetchUrl), parsed.width, parsed.format))
+        inFlight.set(key, pending)
+        pending
+          .then(
+            (bytes) => deps.cache.set(key, bytes, madeAt),
+            () => undefined,
+          )
+          .finally(() => inFlight.delete(key))
+      }
+      try {
+        body = await pending
+        storedAt = clock
+      } catch (error) {
+        if (!(error instanceof QueueFullError)) {
+          log(`[image] ${parsed.src} (${parsed.width} ${parsed.format}): ${error instanceof Error ? error.message : String(error)}; serving the original`)
+        }
+        // Not cached anywhere: a later request tries again.
+        return new Response(null, { status: 302, headers: { location: source.publicUrl, 'cache-control': 'no-store' } })
+      }
+    }
+
+    const current = !(stale && !remake)
+    const etag = `"${key}-${storedAt!.toString(36)}"`
+    const cacheControl = !current
+      ? // Maybe the old file: not kept under the new version's URL.
+        `public, max-age=${REMAKE_AFTER_MS / 1000}`
+      : version !== undefined
+        ? `public, max-age=${YEAR}, immutable`
+        : `public, max-age=${DAY}`
     const headers = {
       'content-type': IMAGE_MIME[parsed.format],
       'cache-control': cacheControl,
       etag,
       'x-content-type-options': 'nosniff',
     }
-    if (request.headers.get('if-none-match') === etag && (await deps.cache.has(key))) {
+    if (request.headers.get('if-none-match') === etag) {
       return new Response(null, { status: 304, headers })
-    }
-
-    let body = await deps.cache.get(key)
-    if (!body) {
-      let pending = inFlight.get(key)
-      if (!pending) {
-        pending = run(async () => encode(await read(source.fetchUrl), parsed.width, parsed.format))
-        inFlight.set(key, pending)
-        pending.then(
-          (bytes) => deps.cache.set(key, bytes),
-          () => undefined,
-        ).finally(() => inFlight.delete(key))
-      }
-      try {
-        body = await pending
-      } catch (error) {
-        log(`[image] ${parsed.src} (${parsed.width} ${parsed.format}): ${error instanceof Error ? error.message : String(error)}; serving the original`)
-        // Not cached anywhere: a later request tries again.
-        return new Response(null, { status: 302, headers: { location: source.publicUrl, 'cache-control': 'no-store' } })
-      }
     }
     return new Response(method === 'HEAD' ? null : (body as Uint8Array<ArrayBuffer>), {
       status: 200,

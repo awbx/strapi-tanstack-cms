@@ -15,7 +15,8 @@ async function handler(): Promise<(request: Request) => Promise<Response>> {
       import('@/lib/images/variant-cache.server'),
     ])
     const concurrency = Number(process.env.IMAGE_CONCURRENCY) || 2
-    return createImageHandler({ settings: imageSourceSettings(), cache: await variantCacheFromEnv(), concurrency })
+    const maxQueue = Number(process.env.IMAGE_QUEUE) || 32
+    return createImageHandler({ settings: imageSourceSettings(), cache: await variantCacheFromEnv(), concurrency, maxQueue })
   })()
   return store[KEY]
 }

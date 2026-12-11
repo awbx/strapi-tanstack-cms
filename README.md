@@ -767,6 +767,13 @@ shown, cropped around the point the editor chose.
   original cannot be read or converted it answers a 302 to the original, so a
   page never shows a broken image. `v` is the file's `updatedAt`: with it the
   response is `public, max-age=31536000, immutable`, without it one day.
+- The work per request is bounded: a variant is cached per file, width and
+  format (a `src` with `?` or `#` is a 400, and `%61` and `a` are the same
+  file), not per `v`, so made-up versions or query strings do not make new
+  conversions. A cached variant made before the `v` asked for (the file was
+  replaced) is made again, at most once a minute; a `v` in the future is
+  ignored. At most `IMAGE_CONCURRENCY` conversions run and `IMAGE_QUEUE` wait;
+  past that the request gets the original (302).
 - Variants are cached on disk (`IMAGE_CACHE_DIR`, the OS temp dir by default,
   `IMAGE_CACHE_MAX_MB` 512, least recently used dropped first), or in memory
   when the directory is read-only. A first conversion takes about 0.1 to 0.3 s
@@ -782,6 +789,7 @@ shown, cropped around the point the editor chose.
 | `IMAGE_CACHE_DIR` | `<tmp>/cms-image-variants` | Where variants are kept |
 | `IMAGE_CACHE_MAX_MB` | `512` | Disk cache size |
 | `IMAGE_CONCURRENCY` | `2` | Conversions at a time |
+| `IMAGE_QUEUE` | `32` | Conversions that may wait; past it the original is sent |
 
 **Why an endpoint in the client.** Three ways were compared:
 
