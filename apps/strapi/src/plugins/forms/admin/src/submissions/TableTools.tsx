@@ -1,105 +1,67 @@
 /**
- * The submissions table's tools: the column chooser (show / hide, move up /
- * down; kept per user and form) and the per-field filters (an input per
- * field type, `answers[path]=value`).
+ * The submissions table's view settings, as the Content Manager's (the cog
+ * at the end of the actions row): the displayed columns, shown / hidden and
+ * moved up / down, kept per user and form on this browser, and a reset.
  */
 import * as React from 'react';
 
-import { Box, Button, Checkbox, Field, Flex, IconButton, Modal, SingleSelect, SingleSelectOption, TextInput, Typography } from '@strapi/design-system';
-import { ArrowDown, ArrowUp } from '@strapi/icons';
+import { Checkbox, Flex, IconButton, Popover, TextButton, Typography } from '@strapi/design-system';
+import { ArrowDown, ArrowUp, Cog } from '@strapi/icons';
 
-import { filterInput, type Column, type ColumnPrefs, type TableField, type TableQuery, moveColumn, toggleColumn } from '../lib/table';
+import { moveColumn, toggleColumn, type Column, type ColumnPrefs } from '../lib/table';
 import { useT, type Translate } from '../utils/i18n';
 
 export const columnLabel = (t: Translate, column: Column) =>
-  column.kind === 'fixed'
-    ? t(`column.${column.id}`, column.label)
-    : `${column.label}${column.removed ? ` ${t('column.removed', '(removed)')}` : ''}`;
+  column.kind === 'fixed' ? t(`column.${column.id}`, column.label) : `${column.label}${column.removed ? ` ${t('column.removed', '(removed)')}` : ''}`;
 
-export function ColumnsDialog({ open, onOpenChange, columns, onChange }: { open: boolean; onOpenChange: (open: boolean) => void; columns: Array<Column & { visible: boolean }>; onChange: (prefs: ColumnPrefs) => void }) {
+type Arranged = Array<Column & { visible: boolean }>;
+
+export function ViewSettings({ columns, onChange }: { columns: Arranged; onChange: (prefs: ColumnPrefs) => void }) {
   const { t } = useT();
   return (
-    <Modal.Root open={open} onOpenChange={onOpenChange}>
-      <Modal.Content>
-        <Modal.Header>
-          <Modal.Title>{t('columns.title', 'Columns')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Typography variant="pi" textColor="neutral600">{t('columns.hint', 'Your choice is kept for this form on this browser.')}</Typography>
-          <Flex tag="ul" direction="column" alignItems="stretch" gap={1} paddingTop={3} style={{ listStyle: 'none', padding: 0 }}>
-            {columns.map((column, index) => (
-              <Flex tag="li" key={column.id} gap={2} justifyContent="space-between">
-                <Checkbox checked={column.visible} onCheckedChange={() => onChange(toggleColumn(columns, column.id))}>
-                  {columnLabel(t, column)}
-                </Checkbox>
-                <Flex gap={1}>
-                  <IconButton label={t('columns.up', 'Move {name} up', { name: column.label })} variant="ghost" size="S" disabled={index === 0} onClick={() => onChange(moveColumn(columns, column.id, -1))}>
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton label={t('columns.down', 'Move {name} down', { name: column.label })} variant="ghost" size="S" disabled={index === columns.length - 1} onClick={() => onChange(moveColumn(columns, column.id, 1))}>
-                    <ArrowDown />
-                  </IconButton>
-                </Flex>
-              </Flex>
-            ))}
+    <Popover.Root>
+      <Popover.Trigger>
+        <IconButton label={t('columns.settings', 'View settings')} data-testid="columns-button">
+          <Cog />
+        </IconButton>
+      </Popover.Trigger>
+      <Popover.Content side="bottom" align="end" sideOffset={4}>
+        <Flex alignItems="stretch" direction="column" padding={3} gap={3}>
+          <Flex tag="fieldset" direction="column" alignItems="stretch" gap={1} borderWidth={0} maxHeight="32rem" padding={1} overflow="auto">
+            <Flex justifyContent="space-between" gap={2}>
+              <Typography tag="legend" variant="pi" fontWeight="bold">
+                {t('columns.title', 'Columns')}
+              </Typography>
+              <TextButton onClick={() => onChange({ order: [], hidden: [], shown: [] })}>{t('columns.reset', 'Default columns')}</TextButton>
+            </Flex>
+            <Typography variant="pi" textColor="neutral600">
+              {t('columns.hint', 'Your choice is kept for this form on this browser.')}
+            </Typography>
+            <Flex tag="ul" direction="column" alignItems="stretch" paddingTop={2} margin={0} style={{ listStyle: 'none' }}>
+              {columns.map((column, index) => {
+                const label = columnLabel(t, column);
+                return (
+                  <Flex tag="li" key={column.id} gap={2} justifyContent="space-between" background={column.visible ? 'primary100' : 'transparent'} hasRadius paddingLeft={2} paddingRight={1} paddingTop={1} paddingBottom={1} marginBottom={1}>
+                    <Checkbox checked={column.visible} onCheckedChange={() => onChange(toggleColumn(columns, column.id))} name={column.id}>
+                      <Typography fontSize={1} textColor={column.removed ? 'neutral600' : 'neutral800'}>
+                        {label}
+                      </Typography>
+                    </Checkbox>
+                    <Flex gap={0}>
+                      <IconButton label={t('columns.up', 'Move {name} up', { name: label })} variant="ghost" size="S" disabled={index === 0} onClick={() => onChange(moveColumn(columns, column.id, -1))}>
+                        <ArrowUp />
+                      </IconButton>
+                      <IconButton label={t('columns.down', 'Move {name} down', { name: label })} variant="ghost" size="S" disabled={index === columns.length - 1} onClick={() => onChange(moveColumn(columns, column.id, 1))}>
+                        <ArrowDown />
+                      </IconButton>
+                    </Flex>
+                  </Flex>
+                );
+              })}
+            </Flex>
           </Flex>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="tertiary" onClick={() => onChange({ order: [], hidden: [], shown: [] })}>{t('columns.reset', 'Default columns')}</Button>
-          <Modal.Close>
-            <Button>{t('common.done', 'Done')}</Button>
-          </Modal.Close>
-        </Modal.Footer>
-      </Modal.Content>
-    </Modal.Root>
-  );
-}
-
-function FieldFilter({ field, value, onChange }: { field: TableField; value: string; onChange: (value: string) => void }) {
-  const { t } = useT();
-  const kind = filterInput(field);
-  const [draft, setDraft] = React.useState(value);
-  React.useEffect(() => setDraft(value), [value]);
-  const label = field.label + (field.removed ? ` ${t('column.removed', '(removed)')}` : '');
-  if (kind === 'options' || kind === 'boolean') {
-    const options = kind === 'boolean' ? [{ value: 'true', label: t('filters.yes', 'Yes') }, { value: 'false', label: t('filters.no', 'No') }] : field.options ?? [];
-    return (
-      <Field.Root name={`filter-${field.path}`}>
-        <Field.Label>{label}</Field.Label>
-        <SingleSelect value={value} placeholder={t('filters.any', 'Any')} onChange={(next: string | number) => onChange(String(next))} onClear={value ? () => onChange('') : undefined}>
-          {options.map((option) => (
-            <SingleSelectOption key={option.value} value={option.value}>{option.label}</SingleSelectOption>
-          ))}
-        </SingleSelect>
-      </Field.Root>
-    );
-  }
-  return (
-    <Field.Root name={`filter-${field.path}`} hint={kind === 'text' ? t('filters.exact', 'Exact answer') : undefined}>
-      <Field.Label>{label}</Field.Label>
-      <TextInput
-        type={kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text'}
-        value={draft}
-        onChange={(event: React.ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
-        onBlur={() => draft !== value && onChange(draft)}
-        onKeyDown={(event: React.KeyboardEvent) => event.key === 'Enter' && onChange(draft)}
-      />
-      <Field.Hint />
-    </Field.Root>
-  );
-}
-
-export function FieldFilters({ fields, query, onChange }: { fields: TableField[]; query: TableQuery; onChange: (path: string, value: string) => void }) {
-  const { t } = useT();
-  const filterable = fields.filter((field) => filterInput(field) !== 'none');
-  if (!filterable.length) return <Typography textColor="neutral600">{t('filters.none', 'No field can be filtered.')}</Typography>;
-  return (
-    <Flex gap={3} wrap="wrap" alignItems="flex-start" data-testid="field-filters">
-      {filterable.map((field) => (
-        <Box key={field.path} style={{ flex: '0 1 220px' }}>
-          <FieldFilter field={field} value={query.answers?.[field.path] ?? ''} onChange={(value) => onChange(field.path, value)} />
-        </Box>
-      ))}
-    </Flex>
+        </Flex>
+      </Popover.Content>
+    </Popover.Root>
   );
 }
