@@ -29,4 +29,18 @@ describe('emailConfig', () => {
     assert.deepEqual(config.providerOptions.auth, { user: 'api', pass: 't' });
     assert.equal(config.providerOptions.secure, false);
   });
+
+  it('requires STARTTLS with TLS 1.2+ on a remote server; not on a local catcher', () => {
+    const remote = emailConfig({ SMTP_HOST: 'live.smtp.mailtrap.io', SMTP_PORT: '587', SMTP_SECURE: 'false', EMAIL_FROM: 'a@example.com' })!;
+    assert.equal(remote.config.providerOptions.requireTLS, true);
+    assert.deepEqual(remote.config.providerOptions.tls, { minVersion: 'TLSv1.2' });
+    const implicit = emailConfig({ SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465', EMAIL_FROM: 'a@example.com' })!;
+    assert.equal(implicit.config.providerOptions.requireTLS, undefined);
+    assert.deepEqual(implicit.config.providerOptions.tls, { minVersion: 'TLSv1.2' });
+    for (const host of ['mailpit', 'localhost', '127.0.0.1']) {
+      const local = emailConfig({ SMTP_HOST: host, SMTP_PORT: '1025', EMAIL_FROM: 'a@example.com' })!;
+      assert.equal(local.config.providerOptions.requireTLS, undefined, host);
+      assert.equal(local.config.providerOptions.tls, undefined, host);
+    }
+  });
 });
