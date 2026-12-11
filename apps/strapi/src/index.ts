@@ -21,6 +21,8 @@ export default {
     limitRelatedArticles(strapi);
     // Contact messages are read in the admin only: no GraphQL queries or mutations either.
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::contact-message.contact-message').disable();
+    // Lead form submissions: posted to POST /api/lead-form-submissions only, read in the admin.
+    strapi.plugin('graphql')?.service('extension').shadowCRUD('api::lead-form-submission.lead-form-submission').disable();
     // Newsletter subscribers too (the admin and its CSV export).
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::newsletter-subscriber.newsletter-subscriber').disable();
     // Redirects: checked on save (no loops or chains), added when a published slug changes; admin only.

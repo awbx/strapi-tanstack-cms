@@ -76,6 +76,32 @@ export type ContactRequest = z.infer<typeof contactRequestSchema>;
 export const contactResponseSchema = z.object({ data: z.object({ ok: z.literal(true) }) });
 export type ContactResponse = z.infer<typeof contactResponseSchema>;
 
+// ─── Lead form (POST /api/lead-form-submissions) ──────────────────────────────
+
+export const LEAD_FORM_LIMITS = { email: 254, location: 200 } as const;
+
+/**
+ * A lead form submission (apps/strapi/src/api/lead-form-submission): an email
+ * and where on the site it was left. The inbox status is the team's, never
+ * the visitor's: unknown keys are refused.
+ */
+export const leadFormRequestSchema = z.strictObject({
+  email: contactFieldsSchema.shape.email,
+  /** Where the form was (a section name or a page path), for the team. */
+  location: singleLine(LEAD_FORM_LIMITS.location, 'location').optional(),
+  /** Honeypot: hidden from people, filled by bots. */
+  website: z.string().max(500).optional(),
+  /** Milliseconds between the form appearing and its submission. */
+  elapsedMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /** Cloudflare Turnstile response, required only when Strapi has TURNSTILE_SECRET_KEY. */
+  turnstileToken: z.string().max(2048).optional(),
+});
+export type LeadFormRequest = z.infer<typeof leadFormRequestSchema>;
+
+/** The answer to every accepted lead, bots included (a bot cannot tell the difference). */
+export const leadFormResponseSchema = contactResponseSchema;
+export type LeadFormResponse = ContactResponse;
+
 /** Links in a message (`http://`, `https://`, `www.`): more than the limit reads as spam. */
 export function countLinks(text: string): number {
   return text.match(/\bhttps?:\/\/|\bwww\./gi)?.length ?? 0;

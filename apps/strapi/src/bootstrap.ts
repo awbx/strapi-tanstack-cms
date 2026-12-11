@@ -247,7 +247,7 @@ async function ensureLocale(code: string, name: string): Promise<void> {
 // ─── Permissions ──────────────────────────────────────────────────────────────
 
 /**
- * What the site reads (and the lead form it posts), granted to every end-user
+ * What the site reads, granted to every end-user
  * role: public, authenticated and the code-defined ones (member, reviewer...,
  * created by auth-extras before this runs). A signed-in visitor's requests
  * carry their token, so Strapi checks their role, never public's: without
@@ -268,7 +268,6 @@ export async function ensureContentPermissions(): Promise<void> {
     page:                    ['find', 'findOne'],
     // Read through the pages that place them (sections.shared-section), published only.
     'shared-section':        ['find', 'findOne'],
-    'lead-form-submission':  ['create'],
     // `related`: GET /api/articles/:slug/related (routes/related.ts).
     article:                 ['find', 'findOne', 'related'],
     event:                   ['find', 'findOne'],

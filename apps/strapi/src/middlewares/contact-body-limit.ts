@@ -1,6 +1,6 @@
 /**
  * global::contact-body-limit (config/middlewares.ts, before strapi::body):
- * POST /api/contact (and the newsletter's subscribe) takes at most `maxBodyBytes` (16 KB by default) of
+ * POST /api/contact (and the newsletter's subscribe, the lead form) takes at most `maxBodyBytes` (16 KB by default) of
  * declared length, instead of the 1 MB every other JSON route may parse.
  * Without a Content-Length (chunked) the request is refused: browsers and
  * fetch always send one for a JSON body.
@@ -11,7 +11,7 @@ import type { ContactConfig } from '../utils/contact';
 type Ctx = any;
 
 /** The public forms' POSTs (not the RFC 8058 one-click unsubscribe: mail servers may send it chunked). */
-const LIMITED = new Set(['/api/contact', '/api/newsletter/subscribe']);
+const LIMITED = new Set(['/api/contact', '/api/newsletter/subscribe', '/api/lead-form-submissions']);
 
 const error = (status: number, name: string, message: string) => ({ data: null, error: { status, name, message, details: {} } });
 
