@@ -10,6 +10,8 @@
  * - Unlisted and signed-in forms are answered `Cache-Control: private,
  *   no-store` (never in a shared or page cache).
  */
+import { rm } from 'node:fs/promises';
+
 import { errors } from '@strapi/utils';
 import type { z } from 'zod';
 import {
@@ -68,6 +70,32 @@ const open = (form: FormRow) => {
   if (state !== 'open') throw state === 'full' ? refuse(409, 'FULL', 'This form has reached its maximum number of submissions') : refuse(403, state.toUpperCase(), 'This form does not take answers now');
 };
 
+/** POST .../files: checks and stores one upload (the temporary file is removed by the caller). */
+async function receive(ctx: Ctx) {
+  checkAttempts(ctx);
+  const body = parse(formFileUploadSchema, { ...(ctx.request.body ?? {}), file: undefined });
+  const { form } = await formFor(ctx, body.token);
+  open(form);
+  const definition = await getService('forms').published(form);
+  const resolved = resolveForm(definition, typeof ctx.query.locale === 'string' ? ctx.query.locale : undefined);
+  const field = fileFields(resolved).find((candidate) => candidate.path === body.field);
+  if (!field) throw new errors.ValidationError('Not a file field of this form', { code: 'VALIDATION', errors: [{ path: ['field'], message: 'Not a file field of this form', name: 'ValidationError' }] });
+  const file = ctx.request.files?.file;
+  const upload = Array.isArray(file) ? file[0] : file;
+  if (!upload?.filepath) throw new errors.ValidationError('Send one file as `file`', { code: 'VALIDATION', errors: [{ path: ['file'], message: 'Send one file', name: 'ValidationError' }] });
+  const ext = field.schema['x-cms'] ?? {};
+  const accept = (ext.accept as string[] | undefined) ?? (field.schema.items as { 'x-cms'?: { accept?: string[] } } | undefined)?.['x-cms']?.accept ?? [];
+  const data = await getService('files').upload(
+    form,
+    resolved,
+    { path: field.path, accept, maxFileSize: ext.maxFileSize as number | undefined },
+    upload,
+    hashIp(ctx.request.ip, contactSettings().ipSalt),
+  );
+  ctx.status = 201;
+  ctx.body = { data };
+}
+
 export default {
   find: withRefusals(async (ctx: Ctx) => {
     checkAttempts(ctx);
@@ -91,28 +119,14 @@ export default {
   }),
 
   upload: withRefusals(async (ctx: Ctx) => {
-    checkAttempts(ctx);
-    const body = parse(formFileUploadSchema, { ...(ctx.request.body ?? {}), file: undefined });
-    const { form } = await formFor(ctx, body.token);
-    open(form);
-    const definition = await getService('forms').published(form);
-    const resolved = resolveForm(definition, typeof ctx.query.locale === 'string' ? ctx.query.locale : undefined);
-    const field = fileFields(resolved).find((candidate) => candidate.path === body.field);
-    if (!field) throw new errors.ValidationError('Not a file field of this form', { code: 'VALIDATION', errors: [{ path: ['field'], message: 'Not a file field of this form', name: 'ValidationError' }] });
-    const file = ctx.request.files?.file;
-    const upload = Array.isArray(file) ? file[0] : file;
-    if (!upload?.filepath) throw new errors.ValidationError('Send one file as `file`', { code: 'VALIDATION', errors: [{ path: ['file'], message: 'Send one file', name: 'ValidationError' }] });
-    const ext = field.schema['x-cms'] ?? {};
-    const accept = (ext.accept as string[] | undefined) ?? (field.schema.items as { 'x-cms'?: { accept?: string[] } } | undefined)?.['x-cms']?.accept ?? [];
-    const data = await getService('files').upload(
-      form,
-      resolved,
-      { path: field.path, accept, maxFileSize: ext.maxFileSize as number | undefined },
-      upload,
-      hashIp(ctx.request.ip, contactSettings().ipSalt),
-    );
-    ctx.status = 201;
-    ctx.body = { data };
+    try {
+      await receive(ctx);
+    } finally {
+      // The parsed upload's temporary files, whatever happened (refused before reading, or stored).
+      for (const file of Object.values(ctx.request.files ?? {}).flat() as Array<{ filepath?: string }>) {
+        if (file?.filepath) await rm(file.filepath, { force: true }).catch(() => undefined);
+      }
+    }
   }),
 
   start: withRefusals(async (ctx: Ctx) => {
