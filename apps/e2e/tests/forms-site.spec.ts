@@ -295,8 +295,8 @@ test.describe('every field type', () => {
       name: { first: 'Ada', last: 'Lovelace' },
       email: 'ada@example.com',
       phone: '+33612345678',
-      // Passwords are stored hashed.
-      pin: expect.stringMatching(/^scrypt\$/),
+      // Passwords are stored hashed, and the admin only says one was given.
+      pin: 'set',
       quantity: 2,
       budget: 100,
       total: 150,
