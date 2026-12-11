@@ -632,6 +632,7 @@ describe('boot checks', () => {
     assert.deepEqual(paths(strapiAuth({})), [
       '/auth/me',
       '/auth/identities',
+      '/auth/identities/:documentId',
       '/auth/profile',
       // Your data: export, re-authentication, deletion (README "Personal data").
       '/auth/me/export',

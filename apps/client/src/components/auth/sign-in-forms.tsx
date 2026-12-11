@@ -1,4 +1,4 @@
-import type { OAuthProvider } from '@cms/shared'
+import { isOidcProvider, type OAuthProvider } from '@cms/shared'
 import {
   magicLinkSendSchema,
   phoneSendOtpSchema,
@@ -21,10 +21,12 @@ import { useTypedForm } from '@/components/forms/use-typed-form'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth/client'
 import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
+import { cn } from '@/lib/utils'
 
 import { SentNotice } from './auth-page'
 import { setAuthError } from './form-errors'
 import { OtpField } from './otp-field'
+import { PROVIDER_BUTTON_CLASSES, ProviderLogo } from './provider-logos'
 import { useSchemaResolver } from '@/components/forms/resolver'
 import { useT } from '@/lib/i18n/use-t'
 import { Trans } from '@/lib/i18n/use-t'
@@ -177,12 +179,17 @@ export function PhoneOtpForm({ onSignedIn, mode = 'signIn' }: SignInProps & { mo
 const PROVIDER_NAMES: Partial<Record<OAuthProvider, string>> = {
   github: 'GitHub',
   linkedin: 'LinkedIn',
+  oidc: 'SSO',
   vk: 'VK',
 }
 export const providerName = (provider: string) =>
   PROVIDER_NAMES[provider as OAuthProvider] ?? provider.charAt(0).toUpperCase() + provider.slice(1)
 
-/** One button per provider: a full-page redirect into the provider's sign-in. */
+/**
+ * One button per provider: a full-page redirect into the provider's sign-in.
+ * Linking an OpenID Connect provider is a same-site form POST (the relay
+ * refuses cross-site ones): it changes the account, so no GET does it.
+ */
 export function OAuthButtons({
   providers,
   callbackURL,
@@ -194,22 +201,39 @@ export function OAuthButtons({
 }) {
   const t = useT()
   if (!providers.length) return null
+  const label = (provider: OAuthProvider) =>
+    mode === 'link' ? t('auth.oauth.link', { provider: providerName(provider) }) : t('auth.oauth.continue', { provider: providerName(provider) })
+  const buttonProps = (provider: OAuthProvider) => ({
+    variant: 'outline' as const,
+    size: mode === 'link' ? ('sm' as const) : ('lg' as const),
+    className: cn(mode === 'link' ? undefined : 'w-full gap-3 px-4', PROVIDER_BUTTON_CLASSES[provider]),
+  })
   return (
     <div className={mode === 'link' ? 'flex flex-wrap gap-2' : 'grid gap-3'}>
-      {providers.map((provider) => (
-        <Button
-          key={provider}
-          type="button"
-          variant="outline"
-          size={mode === 'link' ? 'sm' : 'lg'}
-          className={mode === 'link' ? undefined : 'w-full px-4'}
-          onClick={() =>
-            void (mode === 'link' ? authClient.linkSocial : authClient.signIn.social)({ provider, callbackURL })
-          }
-        >
-          {mode === 'link' ? t('auth.oauth.link', { provider: providerName(provider) }) : t('auth.oauth.continue', { provider: providerName(provider) })}
-        </Button>
-      ))}
+      {providers.map((provider) =>
+        mode === 'link' && isOidcProvider(provider) ? (
+          <form key={provider} method="post" action={`/auth/social/${provider}`}>
+            <input type="hidden" name="intent" value="link" />
+            {callbackURL && <input type="hidden" name="nextUrl" value={callbackURL} />}
+            <Button type="submit" {...buttonProps(provider)}>
+              <ProviderLogo provider={provider} className="size-4" />
+              {label(provider)}
+            </Button>
+          </form>
+        ) : (
+          <Button
+            key={provider}
+            type="button"
+            {...buttonProps(provider)}
+            onClick={() =>
+              void (mode === 'link' ? authClient.linkSocial : authClient.signIn.social)({ provider, callbackURL })
+            }
+          >
+            <ProviderLogo provider={provider} className={mode === 'link' ? 'size-4' : 'size-5'} />
+            {label(provider)}
+          </Button>
+        ),
+      )}
     </div>
   )
 }

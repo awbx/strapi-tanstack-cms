@@ -101,6 +101,43 @@ export interface SocialProviderOptions {
   getUserInfo?: (data: { accessToken: string; grantResponse: Record<string, unknown> }) => Promise<SocialProviderProfile>;
 }
 
+/** Built-in OpenID Connect provider kinds (server/oidc/registry.ts). */
+export type OidcProviderType = 'microsoft' | 'google' | 'oidc';
+
+/**
+ * An OpenID Connect provider run by auth-extras itself (not users-permissions'
+ * grant): authorization code flow with PKCE, state and nonce; the ID token's
+ * signature (provider's JWKS), issuer, audience, expiry and nonce are checked
+ * before anyone is signed in. Endpoints come from the issuer's discovery
+ * document, so a new provider is configuration only.
+ */
+export interface OidcProviderOptions {
+  /** Which preset: `microsoft` (Entra ID v2.0), `google`, or `oidc` (any issuer). Default: the provider's key when it names one, else `oidc`. */
+  type?: OidcProviderType;
+  clientId?: string;
+  clientSecret?: string;
+  /**
+   * Microsoft: the tenant. A tenant id (or a verified domain) for one
+   * organization (the token's `tid` must match), `organizations` (any work
+   * or school account), `consumers` (personal accounts) or `common` (both).
+   * Default `organizations`.
+   */
+  tenant?: string;
+  /** Microsoft: the login host. Default `https://login.microsoftonline.com` (sovereign clouds, tests). */
+  authority?: string;
+  /** `oidc` (required) and `google` (default `https://accounts.google.com`): the issuer, discovery at `<issuer>/.well-known/openid-configuration`. */
+  issuer?: string;
+  /** Scopes. Default `openid email profile`. */
+  scope?: string[];
+  /**
+   * The `redirect_uri` registered with the provider: the client's relay.
+   * Default `${clientURL}/api/oauth/<provider>/callback`.
+   */
+  redirectURL?: string;
+  /** Extra authorization request parameters (e.g. `{ prompt: 'select_account' }`, Google's `hd`). */
+  authorizationParams?: Record<string, string>;
+}
+
 export interface AccessControlOptions {
   statement: Statement;
   roles: Roles<Statement>;
@@ -128,6 +165,8 @@ export interface StrapiAuthOptions {
   };
   /** Translated into the users-permissions grant config at boot. */
   socialProviders?: Record<string, SocialProviderOptions | undefined>;
+  /** OpenID Connect providers (`microsoft`, `google`, `oidc`), run by auth-extras. */
+  oidcProviders?: Record<string, OidcProviderOptions | undefined>;
   accountLinking?: {
     enabled?: boolean;
     /** Providers whose verified email may be linked to an existing account. */
@@ -137,8 +176,11 @@ export interface StrapiAuthOptions {
   accessControl?: AccessControlOptions | false;
   /** Base URL of the client, for default callback URLs. */
   clientURL?: string;
-  /** Limits on the send endpoints, per identifier and per IP, over `window` seconds. */
-  rateLimit?: { window?: number; maxPerIdentifier?: number; maxPerIp?: number };
+  /**
+   * Limits on the send endpoints, per identifier and per IP, over `window`
+   * seconds; `oauthStartsPerIp`: OpenID Connect sign-ins started per IP.
+   */
+  rateLimit?: { window?: number; maxPerIdentifier?: number; maxPerIp?: number; oauthStartsPerIp?: number };
   /** HMAC key for stored token hashes. Defaults to users-permissions' JWT secret. */
   secret?: string;
   /**
@@ -152,12 +194,13 @@ export interface StrapiAuthOptions {
 export interface AuthExtrasConfig {
   emailAndPassword: { enabled: boolean; requireEmailVerification: boolean; disableSignUp: boolean };
   socialProviders: Record<string, SocialProviderOptions>;
+  oidcProviders: Record<string, OidcProviderOptions & { type: OidcProviderType }>;
   accountLinking: { enabled: boolean; trustedProviders: string[] };
   magicLink?: MagicLinkOptions & { expiresIn: number; signUpOnVerify: boolean };
   phoneNumber?: PhoneNumberOptions & { expiresIn: number; signUpOnVerify: boolean; allowedAttempts: number };
   accessControl?: AccessControlOptions;
   clientURL?: string;
-  rateLimit: { window: number; maxPerIdentifier: number; maxPerIp: number };
+  rateLimit: { window: number; maxPerIdentifier: number; maxPerIp: number; oauthStartsPerIp: number };
   secret?: string;
   account: { reauthMaxAge: number };
 }
@@ -181,6 +224,13 @@ export function strapiAuth(options: StrapiAuthOptions = {}): AuthExtrasConfig {
       disableSignUp: options.emailAndPassword?.disableSignUp ?? false,
     },
     socialProviders,
+    oidcProviders: Object.fromEntries(
+      Object.entries(options.oidcProviders ?? {}).flatMap(([name, provider]) =>
+        provider
+          ? [[name, { ...provider, type: provider.type ?? (['microsoft', 'google'].includes(name) ? (name as OidcProviderType) : 'oidc') }]]
+          : [],
+      ),
+    ),
     accountLinking: {
       enabled: options.accountLinking?.enabled ?? true,
       trustedProviders: options.accountLinking?.trustedProviders ?? [],
@@ -202,6 +252,7 @@ export function strapiAuth(options: StrapiAuthOptions = {}): AuthExtrasConfig {
       window: options.rateLimit?.window ?? 15 * 60,
       maxPerIdentifier: options.rateLimit?.maxPerIdentifier ?? 5,
       maxPerIp: options.rateLimit?.maxPerIp ?? 30,
+      oauthStartsPerIp: options.rateLimit?.oauthStartsPerIp ?? 30,
     },
     ...(options.secret && { secret: options.secret }),
     account: { reauthMaxAge: options.account?.reauthMaxAge ?? 10 * 60 },

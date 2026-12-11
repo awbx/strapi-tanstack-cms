@@ -1,4 +1,5 @@
 import type { AuthExtrasConfig } from '../builder';
+import { configProblems as oidcConfigProblems } from './oidc/registry';
 import { OWNERSHIP_STATE, type OwnershipState } from './policies/can';
 import { routes as allRoutes, type RouteGroup } from './routes';
 import { PLUGIN, getConfig, getService } from './utils';
@@ -55,8 +56,25 @@ export function assertConfig(config: AuthExtrasConfig, strapi: Strapi) {
     }
   }
 
+  // OpenID Connect providers: secrets are required in production only, so a
+  // dev or test stack boots without them (the sign-in then fails at the
+  // provider). None configured: nothing to check.
+  for (const [name, provider] of Object.entries(config.oidcProviders)) {
+    const upper = name.toUpperCase();
+    const prefix = name === 'oidc' ? 'AUTH_OIDC' : upper;
+    if (config.socialProviders[name]) problems.push(`${name}: configured both as a grant provider and as OpenID Connect`);
+    problems.push(...oidcConfigProblems(name, provider));
+    const missing = [
+      !provider.clientId && `${name}: clientId is not set (${prefix}_CLIENT_ID)`,
+      !provider.clientSecret && `${name}: clientSecret is not set (${prefix}_CLIENT_SECRET)`,
+    ].filter((problem): problem is string => !!problem);
+    if (isProduction) problems.push(...missing);
+    else for (const problem of missing) strapi.log.warn(`[auth-extras] ${problem}: sign-in with ${name} will fail`);
+    if (!provider.redirectURL && !config.clientURL) problems.push(`${name}: set redirectURL, or clientURL (CLIENT_URL)`);
+  }
+
   for (const provider of config.accountLinking.trustedProviders) {
-    if (!config.socialProviders[provider]) {
+    if (!config.socialProviders[provider] && !config.oidcProviders[provider]) {
       strapi.log.warn(`[auth-extras] trusted provider "${provider}" is not configured in socialProviders`);
     }
   }
@@ -77,6 +95,7 @@ export function assertConfig(config: AuthExtrasConfig, strapi: Strapi) {
 const enabledGroups = (config: AuthExtrasConfig): Set<RouteGroup> => {
   const groups = new Set<RouteGroup>(['identities', 'profile', 'account']);
   if (config.magicLink) groups.add('magicLink');
+  if (Object.keys(config.oidcProviders ?? {}).length) groups.add('oidc');
   if (config.phoneNumber) {
     groups.add('phoneNumber');
     // Dev/E2E only: the last OTP of the console adapter, never in production.

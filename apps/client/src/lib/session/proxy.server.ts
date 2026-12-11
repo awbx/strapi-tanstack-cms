@@ -61,6 +61,8 @@ const SERVER_ONLY_ROUTES = [
   /^auth\/[^/]+\/callback$/,
   // The OAuth grant flow runs through the OAuth relay (lib/auth/oauth-relay.server.ts), never the proxy.
   /^connect\//,
+  // OpenID Connect: the authorize step answers with a sealed transaction, the callback with tokens.
+  /^auth\/oidc\//,
 ]
 
 /*

@@ -1074,7 +1074,7 @@ Strictly necessary cookies need no consent and cannot be switched off.
 | Name | Set by | Purpose | Lifetime | Category |
 | --- | --- | --- | --- | --- |
 | `cms_access`, `cms_refresh` | Client server (auth on) | The signed-in session (httpOnly) | Token lifetime, 30 days | Strictly necessary |
-| `cms_oauth_next`, `cms_oauth_sess`, `cms_oauth_sess_sig` | Client server (OAuth) | Return path and Strapi's OAuth state during a sign-in | 10 minutes | Strictly necessary |
+| `cms_oauth_next`, `cms_oauth_sess`, `cms_oauth_sess_sig` | Client server (OAuth) | Return path and the sign-in's state during a sign-in (Strapi's OAuth state, or its sealed OpenID Connect transaction: state, nonce, PKCE verifier) | 10 minutes | Strictly necessary |
 | `cms_profile_skip` | Client server (auth on) | "Skip for now" on the complete-profile step | Session | Strictly necessary |
 | `cms_preview` | Client server | Strapi preview mode for editors (httpOnly) | 1 hour | Strictly necessary |
 | `cms_locale` | Browser | The language the visitor picked in the switch | 1 year | Strictly necessary (a choice the visitor made) |
@@ -1840,6 +1840,99 @@ light and dark at 1440 and 390 px, registers the first admin through the form
 on an empty database, and signs in. Unit tests:
 `node --test src/admin/extensions/auth-screens/auth-screens.test.ts` (screen
 detection, copy, contrast of every token pair, CSS scoping).
+
+## 🔑 Sign-in with Microsoft, Google or OpenID Connect
+
+Site users (not the Strapi admin, see "Admin SSO" below) can sign in with
+**Microsoft Entra ID**, **Google** or any **OpenID Connect** provider. The
+auth-extras plugin runs the flow itself (not users-permissions' grant):
+authorization code with PKCE (S256), `state` and `nonce`; the ID token's
+signature is checked against the provider's JWKS (cached, refetched when a
+new key id shows up), then its issuer, audience (and `azp`), expiry, issue
+time, nonce and, for Microsoft, the tenant. Endpoints come from the issuer's
+discovery document, so another provider is configuration only
+(`oidcProviders` in `apps/strapi/src/auth.ts`, presets in
+`src/plugins/auth-extras/server/oidc/registry.ts`).
+
+### Turn it on
+
+1. Provider names in `CMS_FEATURES_AUTH` (or `FEATURES.auth.methods.oauth`),
+   the **same value for Strapi and the client build** (the client inlines it):
+   `CMS_FEATURES_AUTH=password,magic-link,access-control,microsoft,google`.
+2. Strapi env (production refuses to boot when an enabled provider has no
+   secret; with no provider enabled nothing is required):
+
+   | Provider | Variables |
+   | --- | --- |
+   | `microsoft` | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` (a tenant id for one organization, `organizations` (default), `consumers` or `common`) |
+   | `google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, optional `GOOGLE_HOSTED_DOMAIN` (one Workspace domain) |
+   | `oidc` | `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET`, optional `AUTH_OIDC_SCOPES` (`AUTH_OIDC_*`: `OIDC_*` is the admin SSO) |
+
+3. Register the redirect URI with the provider:
+   **`${CLIENT_URL}/api/oauth/<provider>/callback`** (e.g.
+   `https://cms.example.com/api/oauth/microsoft/callback`).
+
+**Why the client handles the callback.** The redirect URI is the site's own
+route, not Strapi's: the sealed transaction cookie and the session cookies
+stay first-party (SameSite=Lax rides the provider's top-level redirect back),
+the browser never talks to Strapi (which may not even be public), and the
+session lands in the BFF's httpOnly cookies like every other sign-in. Strapi
+still decides everything: it draws state, nonce and PKCE verifier, seals them
+(AES-256-GCM, key from `JWT_SECRET`) into the transaction the client keeps in
+`cms_oauth_sess` (path `/api/oauth`, 10 minutes, single use), stores the
+state's hash (one answer per sign-in) and verifies the code and ID token.
+
+### Flow
+
+```
+browser → /auth/social/<p>            client: POST Strapi /api/auth/oidc/<p>/authorize → { url, transaction }
+        → provider                     (PKCE S256, state, nonce, redirect_uri = the client's callback)
+        → /api/oauth/<p>/callback      client: POST Strapi /api/auth/oidc/<p>/callback { code, state, transaction }
+                                       Strapi: transaction opens, state matches and is used up, code exchanged
+                                       with the verifier, ID token verified, account resolved, session issued
+        → /auth/callback/<p>?status=   client: session cookies set → nextUrl, or complete-profile first
+```
+
+Linking from the account page is a same-site **form POST** (refused
+cross-site); the transaction names the user who started it and Strapi only
+completes it for that user. `nextUrl` is a local path, checked at each step.
+
+### Accounts and linking (the account-takeover rules)
+
+- A known identity (provider + its user id: `tid:oid` for Microsoft, `sub`
+  otherwise) signs in to its user.
+- Otherwise the email is used **only if the provider vouches for it**:
+  Google's `email_verified: true`; for Microsoft the `xms_edov: true` claim
+  (the email's domain is verified in the user's tenant). Entra's plain `email`
+  claim is whatever a tenant admin typed, so trusting it would let anyone with
+  their own tenant claim your users' addresses ("nOAuth"). Unverified: no
+  account is created or linked (`EMAIL_NOT_VERIFIED`).
+- A verified email that matches an account links to it (for providers in
+  `accountLinking.trustedProviders`; others answer "sign in, then link"). If
+  that account was a password sign-up never confirmed, its password is
+  removed first: whoever chose it never proved the address (pre-account
+  takeover).
+- A new verified email creates the account (default role, as any sign-up;
+  first and last name prefilled) and goes through "Complete your profile".
+- Signed in, the account page links more providers (any email) and removes
+  them, never the last way in (`LAST_SIGN_IN_METHOD`): a password, an email
+  link, a text code or another provider must remain.
+- Blocked accounts get no session; the provider's cancel, an unverified
+  email, an expired or replayed sign-in each have their own message.
+- Personal data: identities are in the export and deleted with the account.
+
+### Microsoft Entra ID app registration
+
+Platform **Web**, redirect URI as above, a client secret. Under **Token
+configuration → Add optional claim → ID**: `email` and `xms_edov`. Without
+`xms_edov`, existing links keep working but no new account can be created or
+linked by email with Microsoft.
+
+### Google
+
+Google Cloud console → APIs & Services → Credentials → OAuth client ID,
+type **Web application**, authorized redirect URI as above; OAuth consent
+screen with the `openid`, `email` and `profile` scopes.
 
 ## 🔐 Admin SSO (OIDC)
 

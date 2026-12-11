@@ -11,6 +11,10 @@ const hidden = {
  * One pending proof of ownership: a magic link token or a phone OTP. Only a
  * keyed hash of the secret is stored. Rows are single-use (`consumedAt`) and
  * also serve as the rate-limit log for the send endpoints.
+ *
+ * `oauth_state`: an OpenID Connect sign-in under way (the hash of its
+ * `state`, identifier `oidc:<provider>`, no personal data), so a provider's
+ * answer is accepted once only; also the per-IP limit on starting sign-ins.
  */
 const authVerification = {
   schema: {
@@ -24,7 +28,7 @@ const authVerification = {
     options: { draftAndPublish: false },
     pluginOptions: hidden,
     attributes: {
-      type: { type: 'enumeration', enum: ['magic_link', 'phone_otp'], required: true },
+      type: { type: 'enumeration', enum: ['magic_link', 'phone_otp', 'oauth_state'], required: true },
       /** Lower-cased email (magic link) or E.164 phone number (OTP). */
       identifier: { type: 'string', required: true },
       tokenHash: { type: 'string', required: true, private: true },
@@ -56,9 +60,9 @@ const authIdentity = {
     pluginOptions: hidden,
     attributes: {
       user: { type: 'relation', relation: 'manyToOne', target: 'plugin::users-permissions.user' },
-      /** `local`, `magic_link`, `phone` or an OAuth provider (`google`, `github`, ...). */
+      /** `local`, `magic_link`, `phone` or an OAuth provider (`microsoft`, `google`, `oidc`, `github`, ...). */
       provider: { type: 'string', required: true },
-      /** The provider's id for the user (email for magic links, the number for phone). */
+      /** The provider's id for the user (email for magic links, the number for phone, `tid:oid` for Microsoft, `sub` for other OpenID Connect providers). */
       providerUserId: { type: 'string', required: true },
       email: { type: 'email' },
       phone: { type: 'string' },

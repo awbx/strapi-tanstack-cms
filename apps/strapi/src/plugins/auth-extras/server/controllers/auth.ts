@@ -3,6 +3,8 @@ import {
   magicLinkLinkSchema,
   magicLinkSendSchema,
   magicLinkVerifySchema,
+  oidcAuthorizeSchema,
+  oidcCallbackSchema,
   phoneLinkSchema,
   phoneSendOtpSchema,
   phoneVerifySchema,
@@ -11,6 +13,8 @@ import {
   type MagicLinkLink,
   type MagicLinkSend,
   type MagicLinkVerify,
+  type OidcAuthorize,
+  type OidcCallback,
   type PhoneLink,
   type PhoneSendOtp,
   type PhoneVerify,
@@ -161,6 +165,46 @@ export default ({ strapi }: { strapi: any }) => {
     async listIdentities(ctx: Ctx) {
       const current = requireUser(ctx);
       ctx.body = { data: await accounts().listIdentities(current) };
+    },
+
+    /** DELETE /auth/identities/:documentId (signed in) -> 204; LAST_SIGN_IN_METHOD when it is the only way in. */
+    async unlinkIdentity(ctx: Ctx) {
+      const current = requireUser(ctx);
+      await accounts().unlinkIdentity(current, String(ctx.params.documentId ?? ''));
+      noContent(ctx);
+    },
+
+    /**
+     * POST /auth/oidc/:provider/authorize -> { url, transaction }. For the
+     * client's server (the browser never sees the transaction): `link` needs
+     * the signed-in user, whose id is sealed into the transaction.
+     */
+    async oidcAuthorize(ctx: Ctx) {
+      const { intent } = parseBody<OidcAuthorize>(oidcAuthorizeSchema, ctx.request.body);
+      if (intent === 'link') requireUser(ctx);
+      ctx.body = await getService('oidc').authorize(String(ctx.params.provider), {
+        intent,
+        userId: ctx.state.user?.id ?? null,
+        ip: ctx.request.ip,
+      });
+    },
+
+    /**
+     * POST /auth/oidc/:provider/callback -> { intent, user, created, jwt?, refreshToken? }:
+     * a session for `signIn`, the provider added to the signed-in user for `link`.
+     */
+    async oidcCallback(ctx: Ctx) {
+      const provider = String(ctx.params.provider);
+      const body = parseBody<OidcCallback>(oidcCallbackSchema, ctx.request.body);
+      const current = ctx.state.user ?? null;
+      const result = await getService('oidc').callback(provider, { ...body, userId: current?.id ?? null });
+      if (result.intent === 'link') {
+        const { user } = await accounts().resolveOidcUser(provider, result.profile, current);
+        ctx.body = { intent: 'link', user: await session().sanitizeUser(user, ctx), created: false };
+        return;
+      }
+      const { user, created } = await accounts().resolveOidcUser(provider, result.profile, null);
+      ctx.body = { intent: 'signIn', created, ...(await session().issue(ctx, user)) };
     },
 
     /** GET /auth/me/export (signed in) -> the personal data document, as a download. */

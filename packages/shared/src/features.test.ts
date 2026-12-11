@@ -49,6 +49,16 @@ describe('AUTH_FEATURES', () => {
     assert.equal(features.magicLink, true);
     assert.equal(features.phoneOtp, false);
     assert.equal(features.accessControl, true);
+    assert.deepEqual(features.oauth, FEATURES.auth.methods.oauth);
+  });
+
+  it('OAuth providers are list items, shown in button order', () => {
+    const features = resolvedWith('password,google,microsoft');
+    assert.equal(features.password, true);
+    assert.equal(features.magicLink, false);
+    assert.deepEqual(features.oauth, ['microsoft', 'google']);
+    assert.deepEqual(resolvedWith('oidc').oauth, ['oidc']);
+    assert.equal(resolvedWith('oidc').password, false);
   });
 });
 

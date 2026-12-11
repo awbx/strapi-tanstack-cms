@@ -69,7 +69,14 @@ export default ({ strapi }: { strapi: any }) => {
     return `${candidate}-${crypto.randomUUID()}`;
   }
 
-  async function createUser(data: { email: string; username: string; phoneNumber?: string; provider?: string }): Promise<User> {
+  async function createUser(data: {
+    email: string;
+    username: string;
+    phoneNumber?: string;
+    provider?: string;
+    firstName?: string;
+    lastName?: string;
+  }): Promise<User> {
     return users().create({
       data: {
         username: await freeUsername(data.username),
@@ -79,6 +86,9 @@ export default ({ strapi }: { strapi: any }) => {
         confirmed: true,
         blocked: false,
         role: await defaultRoleId(),
+        // Prefilled from the provider; the complete-profile flow still asks for the rest.
+        ...(data.firstName && { firstName: data.firstName }),
+        ...(data.lastName && { lastName: data.lastName }),
       },
     });
   }
@@ -224,6 +234,116 @@ export default ({ strapi }: { strapi: any }) => {
       const user = await createUser({ email, username: profile.username || email.split('@')[0], provider });
       await ensureIdentity(user, provider, providerUserId, { email, verified });
       return user;
+    },
+
+    /**
+     * OpenID Connect profile (ID token verified) -> user, before any session
+     * is issued. Stricter than the grant providers above, as the email is the
+     * key to existing accounts:
+     * 1. a known identity (provider + its user id) signs in to its user;
+     * 2. `link`: the signed-in user gets the identity (any email, verified or not);
+     * 3. no email the provider vouches for (`emailVerified`, ../oidc/registry):
+     *    EMAIL_NOT_VERIFIED, nothing is created or linked;
+     * 4. an account with that email: linked when account linking trusts the
+     *    provider (else ACCOUNT_EXISTS: sign in, then link). An unconfirmed
+     *    password sign-up loses its password first: whoever chose it never
+     *    proved the address (pre-account takeover);
+     * 5. else a new account, when sign-up is open (`created`: the client goes
+     *    on to complete the profile).
+     */
+    async resolveOidcUser(
+      provider: string,
+      profile: { id: string; email: string | null; emailVerified: boolean; firstName?: string; lastName?: string; username?: string },
+      linkTo?: User | null,
+    ): Promise<{ user: User; created: boolean }> {
+      const email = profile.email ? normalizeEmail(profile.email) : null;
+      const identity = await identities().findOne({ where: { provider, providerUserId: profile.id }, populate: ['user'] });
+      if (identity?.user) {
+        if (linkTo && linkTo.id !== identity.user.id) {
+          throw authError('application', AUTH_ERROR_CODES.alreadyLinked, 'This account is linked to another user');
+        }
+        return { user: identity.user, created: false };
+      }
+      if (identity) await identities().delete({ where: { id: identity.id } }); // orphan (user deleted elsewhere)
+
+      if (linkTo) {
+        await ensureIdentity(linkTo, provider, profile.id, { email, verified: profile.emailVerified });
+        return { user: linkTo, created: false };
+      }
+
+      if (!email || !profile.emailVerified) {
+        throw authError(
+          'application',
+          AUTH_ERROR_CODES.emailNotVerified,
+          'Your account at this provider has no verified email address. Sign in another way, then link it from your account page.',
+        );
+      }
+
+      const existing = await findByEmail(email);
+      if (existing) {
+        const { enabled, trustedProviders } = getConfig().accountLinking;
+        if (!enabled || !trustedProviders.includes(provider)) {
+          throw authError(
+            'application',
+            AUTH_ERROR_CODES.accountExists,
+            'An account with this email already exists. Sign in to it, then link this provider.',
+          );
+        }
+        let user = existing;
+        if (!existing.confirmed) {
+          user = await users().update({ where: { id: existing.id }, data: { confirmed: true, password: null, confirmationToken: null } });
+        }
+        await ensureIdentity(user, provider, profile.id, { email, verified: true });
+        return { user, created: false };
+      }
+
+      const settings = await advancedSettings();
+      if (!settings.allow_register) {
+        throw authError('application', AUTH_ERROR_CODES.signUpDisabled, 'Register action is actually not available.');
+      }
+      const user = await createUser({
+        email,
+        username: profile.username || email.split('@')[0],
+        provider,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+      });
+      await ensureIdentity(user, provider, profile.id, { email, verified: true });
+      return { user, created: true };
+    },
+
+    /**
+     * Removes an OAuth identity of `user`, unless it is the last way in: a
+     * password (with password sign-in on), an email link (magic link on, a
+     * real address), a text code (phone OTP on, a number), or another
+     * identity of a configured provider must remain.
+     */
+    async unlinkIdentity(user: User, documentId: string) {
+      const config = getConfig();
+      const rows: Array<Record<string, unknown> & { id: number; provider: string; documentId: string }> = await identities().findMany({
+        where: { user: user.id },
+      });
+      const target = rows.find((row) => row.documentId === documentId);
+      if (!target) throw authError('notFound', AUTH_ERROR_CODES.invalidToken, 'No such sign-in method on this account');
+      if (['local', 'magic_link', 'phone'].includes(target.provider)) {
+        throw authError('validation', AUTH_ERROR_CODES.lastSignInMethod, 'Only providers can be unlinked');
+      }
+      const stored = await users().findOne({ where: { id: user.id }, select: ['id', 'password', 'email', 'phoneNumber'] });
+      const configured = (provider: string) => !!(config.oidcProviders[provider] || config.socialProviders[provider]);
+      const remaining = [
+        config.emailAndPassword.enabled && !!stored?.password,
+        !!config.magicLink && !!stored?.email && !String(stored.email).endsWith('.invalid'),
+        !!config.phoneNumber && !!stored?.phoneNumber,
+        rows.some((row) => row.id !== target.id && configured(row.provider)),
+      ].some(Boolean);
+      if (!remaining) {
+        throw authError(
+          'validation',
+          AUTH_ERROR_CODES.lastSignInMethod,
+          'This is the only way to sign in to this account. Add another one before removing it.',
+        );
+      }
+      await identities().delete({ where: { id: target.id } });
     },
 
     async listIdentities(user: User) {

@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 
-import { AUTH_FEATURES } from '@cms/shared'
+import { AUTH_FEATURES, isOidcProvider } from '@cms/shared'
 import { getCookie, getRequestHeader, getRequestUrl, setCookie } from '@tanstack/react-start/server'
 
 import {
@@ -18,6 +18,7 @@ import {
   fetchStrapiAsUser,
   hasSessionCookies,
   strapiInternalUrl,
+  strapiSession,
 } from '@/lib/session/session.server'
 
 import { createAuthActions } from './actions.server'
@@ -33,6 +34,8 @@ export function oauthRelay() {
     strapiUrl: strapiInternalUrl(),
     strapiPublicUrl: process.env.STRAPI_PUBLIC_URL || process.env.VITE_STRAPI_URL || undefined,
     providers: AUTH_FEATURES.oauth,
+    oidcProviders: AUTH_FEATURES.oauth.filter(isOidcProvider),
+    session: strapiSession(),
   })
   return relay
 }

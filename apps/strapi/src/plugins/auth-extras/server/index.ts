@@ -6,6 +6,7 @@ import register from './register';
 import routes from './routes';
 import accounts from './services/accounts';
 import oauth from './services/oauth';
+import oidc from './services/oidc';
 import privacy from './services/privacy';
 import profile from './services/profile';
 import session from './services/session';
@@ -21,7 +22,7 @@ export default {
   },
   contentTypes,
   controllers: { auth },
-  services: { accounts, oauth, privacy, profile, session, verification },
+  services: { accounts, oauth, oidc, privacy, profile, session, verification },
   policies: { can },
   routes,
 };
