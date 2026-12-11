@@ -8,10 +8,12 @@ import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
 
 import { getAnalytics } from '@/lib/analytics'
+import { analyticsPageUrl } from '@/lib/analytics/page-url'
 import { runtimeConfig } from '@/lib/app-config'
 import { useConsent } from '@/lib/consent/context'
 
-const absolute = (href: string) => new URL(href, window.location.origin).href
+// The path and campaign parameters only: never a token or a search (lib/analytics/page-url.ts).
+const absolute = (href: string) => analyticsPageUrl(href, window.location.origin)
 
 export function AnalyticsTracker() {
   const router = useRouter()

@@ -9,6 +9,7 @@ import { requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { useT } from '@/lib/i18n/use-t'
 import { translatorOf } from '@/lib/i18n/translate'
+import { useScrubUrlParams } from '@/lib/security/scrub-url'
 
 /*
  * Target of users-permissions' reset email (`?code=`): auth-extras sets the
@@ -18,12 +19,14 @@ import { translatorOf } from '@/lib/i18n/translate'
 export const Route = createFileRoute('/auth/reset-password')({
   validateSearch: z.object({ code: z.string().min(1).max(500).optional().catch(undefined) }),
   beforeLoad: () => requireFeature(AUTH_FEATURES.password),
-  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('auth.resetPage.title') }] }),
+  // The code is in the URL: never in a Referer (lib/security/scrub-url.ts takes it out of the address bar).
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('auth.resetPage.title') }, { name: 'referrer', content: 'no-referrer' }] }),
   component: ResetPasswordPage,
 })
 
 function ResetPasswordPage() {
   const { code } = Route.useSearch()
+  useScrubUrlParams(['code'])
   const onSignedIn = useAfterSignIn(undefined)
   const t = useT()
   return (
