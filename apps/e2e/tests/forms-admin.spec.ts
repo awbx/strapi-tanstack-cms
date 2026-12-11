@@ -53,9 +53,12 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   const name = `E2E builder ${stamp}`
   const slug = `e2e-builder-${stamp}`
   await page.goto(`${STRAPI_URL}/admin/plugins/forms`)
-  await expect(page.getByTestId('forms-table')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Forms', level: 1 })).toBeVisible()
   await shot(page, '01-forms-list')
+  // "Create new form" opens a modal: the name, then the address it makes.
+  await page.getByRole('button', { name: 'Create new form' }).first().click()
   await page.getByTestId('new-form-name').fill(name)
+  await expect(page.getByTestId('new-form-slug')).toHaveValue(slug)
   await page.getByTestId('new-form-create').click()
   await page.waitForURL(/\/admin\/plugins\/forms\/forms\/\d+/)
   const formId = /forms\/(\d+)/.exec(page.url())![1]
@@ -110,7 +113,7 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   await page.getByRole('tab', { name: 'Share' }).click()
   await expect(page.getByTestId('share-url-en')).toHaveValue(new RegExp(`/forms/${slug}$`))
   await expect(page.getByTestId('share-qr')).toBeVisible()
-  await expect(page.getByTestId('share-script')).toHaveValue(new RegExp(`data-form="${slug}"`))
+  await expect(page.getByTestId('share-script')).toContainText(`data-form="${slug}"`)
   await shot(page, '07-share')
 
   // A visitor submits it (public API).
