@@ -479,7 +479,8 @@ describe('POST /api/forms/:slug/submissions', () => {
     const rows = await strapi.db.query(SUBMISSION).findMany({ where: { form: { id: form.id } } });
     assert.deepEqual(rows.map((row: { submissionStatus: string }) => row.submissionStatus), ['spam', 'spam']);
     await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(sent.length, 0);
+    // (A previous test's confirmation may still land: only this form's staff address counts.)
+    assert.equal(sent.filter((mail) => mail.to === 'admin@example.com').length, 0);
   });
 
   it('limits submissions per IP and form (429 with Retry-After)', async () => {
