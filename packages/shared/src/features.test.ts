@@ -157,3 +157,31 @@ describe('SEARCH_FEATURES', () => {
     assert.equal(searchWith('').enabled, FEATURES.search.enabled);
   });
 });
+
+/** FORMS_FEATURES as a fresh process sees it with CMS_FEATURES_FORMS set to `value`. */
+const formsWith = (value: string | undefined) => {
+  const env = { ...process.env };
+  delete env.CMS_FEATURES_FORMS;
+  if (value !== undefined) env.CMS_FEATURES_FORMS = value;
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `const m = await import(${module}); console.log(JSON.stringify(m.FORMS_FEATURES))`],
+    { env, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as { enabled: boolean };
+};
+
+describe('FORMS_FEATURES', () => {
+  it('is on by default', () => {
+    assert.equal(FEATURES.forms.enabled, true);
+    assert.equal(formsWith(undefined).enabled, true);
+    assert.equal(formsWith('').enabled, true);
+  });
+
+  it('CMS_FEATURES_FORMS=0 turns it off, =1 on', () => {
+    assert.equal(formsWith('0').enabled, false);
+    assert.equal(formsWith('false').enabled, false);
+    assert.equal(formsWith('1').enabled, true);
+  });
+});

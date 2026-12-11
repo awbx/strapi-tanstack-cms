@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalEnv": ["CMS_FEATURES_AUTH", "CMS_FEATURES_WORKFLOW_EXAMPLE", "CMS_FEATURES_SEARCH", "CMS_FEATURES_CONSENT"],
+  "globalEnv": ["CMS_FEATURES_AUTH", "CMS_FEATURES_WORKFLOW_EXAMPLE", "CMS_FEATURES_SEARCH", "CMS_FEATURES_CONSENT", "CMS_FEATURES_FORMS"],
   "tasks": {
     "dev": {
       "dependsOn": ["^build"],
