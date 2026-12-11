@@ -153,10 +153,10 @@ export interface CoreAuthClient {
   /** The account's sign-in methods (auth-extras identities). */
   listAccounts(): Promise<AuthResult<AuthIdentity[]>>;
   /**
-   * Not available: auth-extras has no route to remove an identity yet. Typed
-   * `never` so a call is a compile error rather than a 404 at run time.
+   * Removes a provider from the account (`DELETE /auth/identities/:documentId`).
+   * Strapi refuses the last way to sign in (LAST_SIGN_IN_METHOD).
    */
-  unlinkAccount?: never;
+  unlinkAccount(input: { documentId: string }): Promise<AuthResult<{ ok: true }>>;
   /** The user's sessions (devices), the current one first. */
   listSessions(): Promise<AuthResult<AuthSessionEntry[]>>;
   revokeSession(input: { id: string }): Promise<AuthResult<{ ok: true }>>;
@@ -312,6 +312,16 @@ export function createStrapiAuthClient<const Plugins extends readonly AnyPlugin[
         if (result.data) sessionChanged({ user: result.data.user });
         return result;
       }),
+    unlinkAccount: async ({ documentId }) => {
+      if (typeof documentId !== "string" || !documentId) {
+        return { data: null, error: validationError([{ path: ["documentId"], message: "Required" }]) };
+      }
+      return fromFetch(
+        // The generated spec does not declare the path parameter.
+        fetchClient.DELETE("/auth/identities/{documentId}", { params: { path: { documentId } } } as never),
+        () => ({ ok: true as const }),
+      );
+    },
     listAccounts: () =>
       fromFetch(fetchClient.GET("/auth/identities"), (body) => (body as { data: AuthIdentity[] }).data),
     listSessions: () =>

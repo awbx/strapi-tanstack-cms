@@ -37,6 +37,28 @@ export function grantSetCookies(grant: Partial<Record<StrapiGrantCookie, string>
   )
 }
 
+/*
+ * OpenID Connect sign-ins (microsoft, google, oidc) keep Strapi's sealed
+ * transaction (state, nonce, PKCE verifier; opaque here) under the grant
+ * session's cookie name, sent only to the relay's callback, for as long.
+ * Same cookie inventory entry: one sign-in under way at a time either way.
+ */
+export const OAUTH_TRANSACTION_COOKIE = OAUTH_GRANT_COOKIES['koa.sess']
+export const OAUTH_TRANSACTION_PATH = '/api/oauth'
+
+/** Set-Cookie values keeping an OpenID Connect transaction (or clearing it, null), and no grant session. */
+export function transactionSetCookies(transaction: string | null, secure: boolean) {
+  const clear = (name: string, path: string) => serializeCookie(name, '', { ...cookieOptions(secure, 0), path })
+  return [
+    ...OAUTH_GRANT_PATHS.filter((path) => path !== OAUTH_TRANSACTION_PATH).map((path) => clear(OAUTH_TRANSACTION_COOKIE, path)),
+    ...OAUTH_GRANT_PATHS.map((path) => clear(OAUTH_GRANT_COOKIES['koa.sess.sig'], path)),
+    serializeCookie(OAUTH_TRANSACTION_COOKIE, transaction ?? '', {
+      ...cookieOptions(secure, transaction ? OAUTH_GRANT_MAX_AGE : 0),
+      path: OAUTH_TRANSACTION_PATH,
+    }),
+  ]
+}
+
 /** Strapi's grant session as a Cookie header for Strapi, from the site's cookies (`read(name)`), if any. */
 export function grantCookieHeader(read: (name: string) => string | undefined) {
   const pairs = (Object.keys(OAUTH_GRANT_COOKIES) as StrapiGrantCookie[]).flatMap((strapiName) => {

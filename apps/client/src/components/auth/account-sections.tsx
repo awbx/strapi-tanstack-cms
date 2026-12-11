@@ -11,6 +11,7 @@ import { authErrorMessage } from '@/lib/auth/errors'
 import { LINK_EMAIL_CALLBACK } from '@/lib/auth/features'
 import { cn } from '@/lib/utils'
 
+import { ProviderLogo } from './provider-logos'
 import { MagicLinkForm, OAuthButtons, PhoneOtpForm, providerName } from './sign-in-forms'
 import { useT } from '@/lib/i18n/use-t'
 
@@ -35,6 +36,8 @@ export const accountQueryKeys = {
 const IDENTITY_PROVIDERS = ['local', 'magic_link', 'phone'] as const
 
 const IDENTITY_ICONS: Record<string, typeof Mail> = { local: KeyRound, magic_link: Mail, phone: Phone }
+
+const PROVIDER_LOGO = new Set(['microsoft', 'google'])
 
 
 /** One settings card on the account page: a title, a line on what it is for, then its content. */
@@ -105,6 +108,10 @@ export function IdentitiesSection() {
   const identities = useQuery(accountQueries.identities())
   const linked = new Set(identities.data?.map((identity) => identity.provider))
   const linkable = AUTH_FEATURES.oauth.filter((provider) => !linked.has(provider))
+  const unlink = useMutation({
+    mutationFn: (documentId: string) => unwrap(authClient.unlinkAccount({ documentId })),
+    meta: { invalidates: [['get', '/auth/identities']] },
+  })
   const t = useT()
   const identityLabel = (provider: string) => {
     const known = IDENTITY_PROVIDERS.find((p) => p === provider)
@@ -126,8 +133,14 @@ export function IdentitiesSection() {
       ) : (
         <ul className="divide-y rounded-xl border">
           {identities.data.map((identity) => (
-            <li key={identity.documentId} className="flex items-center gap-4 px-4 py-3">
-              <RowIcon icon={IDENTITY_ICONS[identity.provider] ?? KeyRound} />
+            <li key={identity.documentId} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+              {PROVIDER_LOGO.has(identity.provider) ? (
+                <span aria-hidden className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full">
+                  <ProviderLogo provider={identity.provider} className="size-4" />
+                </span>
+              ) : (
+                <RowIcon icon={IDENTITY_ICONS[identity.provider] ?? KeyRound} />
+              )}
               <span className="min-w-0 flex-1 text-sm">
                 <span className="block font-medium">{identityLabel(identity.provider)}</span>
                 <span className="text-muted-foreground block truncate"> {identity.email ?? identity.phone ?? ''}</span>
@@ -137,10 +150,25 @@ export function IdentitiesSection() {
                   {t('account.verified')}
                 </Badge>
               )}
+              {!IDENTITY_PROVIDERS.some((p) => p === identity.provider) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+                  aria-label={t('auth.oauth.unlinkLabel', { provider: identityLabel(identity.provider) })}
+                  disabled={unlink.isPending && unlink.variables === identity.documentId}
+                  onClick={() => unlink.mutate(identity.documentId)}
+                >
+                  <X aria-hidden />
+                  {t('auth.oauth.unlink')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
+
+      {unlink.error && <ListState error={unlink.error} />}
 
       {(AUTH_FEATURES.phoneOtp || AUTH_FEATURES.magicLink || linkable.length > 0) && (
         <div className="flex flex-wrap gap-2">
