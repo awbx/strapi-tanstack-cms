@@ -1,0 +1,17 @@
+{
+  "name": "forms",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Form builder: forms defined as JSON Schema + UI schema (@cms/forms), versions, submissions with private files, notifications, signed webhooks, exports, statistics",
+  "exports": {
+    "./strapi-admin": {
+      "import": "./admin/src/index.ts"
+    }
+  },
+  "strapi": {
+    "name": "forms",
+    "displayName": "Forms",
+    "description": "Forms built in the admin, their submissions and files",
+    "kind": "plugin"
+  }
+}
