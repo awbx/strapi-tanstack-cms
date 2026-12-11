@@ -4,8 +4,13 @@
  * submission also checks the form's own role restriction (`allowedRoles`;
  * super admins see everything): a form the user may not see answers 404.
  *
- * Reads of submissions, exports and file downloads are written to the audit
- * log (personal data).
+ * Reads of submissions (one and lists), exports and file downloads are
+ * written to the audit log (personal data), and so is every change of where
+ * submissions go (staff notifications, webhooks).
+ *
+ * Changing notifications or webhooks needs `submissions.read` on top of
+ * `forms.manage`: a role that may not read answers must not be able to send
+ * them to itself. Webhook URLs and secrets are shown only to those roles.
  */
 import { errors } from '@strapi/utils';
 
@@ -15,6 +20,7 @@ import { ACTIONS, FILE_UID, FORM_UID, SUBMISSION_UID } from '../../shared/consta
 import { availability, canSeeForm, SUPER_ADMIN } from '../rules';
 import { adminLabel, adminUser, audit, can, getService, settings, visibleForm, withRefusals, type Ctx } from '../utils';
 import { bulkSchema, parse, updateSchema } from '../services/inbox';
+import { downloadFileName } from '../sniff';
 
 /** 400 unless the admin user exists and may see the form (assignment only to people with access). */
 async function checkAssignee(id: number | null | undefined, form: { allowedRoles?: number[] | null }) {
@@ -32,6 +38,28 @@ async function visibleSubmission(ctx: Ctx) {
 }
 
 const forms = () => getService('forms');
+
+/** What this admin may see of a form's secrets. */
+const accessOf = (ctx: Ctx) => ({ manage: can(ctx, ACTIONS.manage), integrations: can(ctx, ACTIONS.manage) && can(ctx, ACTIONS.read) });
+
+const DESTINATIONS = ['notifications', 'webhooks'] as const;
+const touchesDestinations = (body: unknown) => Boolean(body && typeof body === 'object' && DESTINATIONS.some((key) => key in (body as object)));
+
+/** 403 when the body changes where submissions go and the user may not read submissions. */
+function checkIntegrations(ctx: Ctx) {
+  if (touchesDestinations(ctx.request.body) && !can(ctx, ACTIONS.read)) {
+    throw new errors.ForbiddenError('Changing notifications and webhooks needs the "Read submissions" permission');
+  }
+}
+
+/** Records where submissions go now (audit log and server log) when it changed. */
+function auditDestinations(ctx: Ctx, form: { id: number; name: string; notifications?: unknown; webhooks?: unknown }, before?: string) {
+  const now = forms().describeDestinations(form);
+  if (before === now) return;
+  const changed = DESTINATIONS.filter((key) => key in (ctx.request.body ?? {}));
+  audit('update', FORM_UID, form.id, `${form.name}: ${now}`, changed);
+  strapi.log.info(`[forms] form ${form.id} destinations set by ${adminLabel(ctx.state.user)}: ${now}`);
+}
 
 export default {
   async list(ctx: Ctx) {
@@ -67,21 +95,26 @@ export default {
 
   async get(ctx: Ctx) {
     const form = await visibleForm(ctx, ctx.params.id);
-    ctx.body = { data: forms().toAdmin(form, can(ctx, ACTIONS.manage)) };
+    ctx.body = { data: forms().toAdmin(form, accessOf(ctx)) };
   },
 
   async create(ctx: Ctx) {
+    checkIntegrations(ctx);
     const form = await forms().create(ctx.request.body, ctx.state.user);
     audit('create', FORM_UID, form.id, form.name);
+    if (touchesDestinations(ctx.request.body)) auditDestinations(ctx, form, forms().describeDestinations({}));
     ctx.status = 201;
-    ctx.body = { data: forms().toAdmin(form, true) };
+    ctx.body = { data: forms().toAdmin(form, accessOf(ctx)) };
   },
 
   update: withRefusals(async (ctx: Ctx) => {
+    checkIntegrations(ctx);
     const form = await visibleForm(ctx, ctx.params.id);
+    const before = forms().describeDestinations(form);
     const updated = await forms().update(form, ctx.request.body);
     audit('update', FORM_UID, form.id, updated.name, Object.keys(ctx.request.body ?? {}).filter((key) => key !== 'expectedUpdatedAt'));
-    ctx.body = { data: forms().toAdmin(updated, true) };
+    if (touchesDestinations(ctx.request.body)) auditDestinations(ctx, updated, before);
+    ctx.body = { data: forms().toAdmin(updated, accessOf(ctx)) };
   }),
 
   /** What the admin pages need to know about the site: its URL (share links, embeds) and the optional features. */
@@ -92,6 +125,10 @@ export default {
         siteUrl: settings().clientUrl ?? null,
         auth: Boolean(strapi.plugin('users-permissions')),
         turnstile: Boolean(contact?.turnstileSecret),
+        /** Whether confirmation emails may be turned on (Turnstile set up, or the requirement lifted). */
+        confirmations: Boolean(contact?.turnstileSecret) || !settings().confirmations.requireCaptcha,
+        /** Whether this user may change notifications and webhooks (and see webhook URLs). */
+        integrations: can(ctx, ACTIONS.manage) && can(ctx, ACTIONS.read),
       },
     };
   },
@@ -105,26 +142,13 @@ export default {
   /** Active admin users who can read this form's submissions: who submissions can be assigned to and notifications sent to. */
   async assignees(ctx: Ctx) {
     const form = await visibleForm(ctx, ctx.params.id);
-    const permissions = await strapi.db.query('admin::permission').findMany({ where: { action: ACTIONS.read }, populate: { role: { select: ['id'] } } });
-    const reading = new Set(permissions.map((permission: { role?: { id: number } | null }) => permission.role?.id).filter(Boolean));
-    const users = await strapi.db.query('admin::user').findMany({
-      where: { isActive: true, blocked: false },
-      select: ['id', 'firstname', 'lastname', 'email'],
-      populate: { roles: { select: ['id', 'code'] } },
-      limit: 1000,
-    });
+    const users = await forms().readers(form);
     ctx.body = {
-      data: users
-        .filter((user: { roles?: Array<{ id: number; code: string }> }) => {
-          const roles = user.roles ?? [];
-          const superAdmin = roles.some((role) => role.code === SUPER_ADMIN);
-          return superAdmin || (roles.some((role) => reading.has(role.id)) && canSeeForm(user as never, form));
-        })
-        .map((user: { id: number; firstname?: string; lastname?: string; email: string }) => ({
-          id: user.id,
-          name: [user.firstname, user.lastname].filter(Boolean).join(' ') || user.email,
-          email: user.email,
-        })),
+      data: users.map((user: { id: number; firstname?: string; lastname?: string; email: string }) => ({
+        id: user.id,
+        name: [user.firstname, user.lastname].filter(Boolean).join(' ') || user.email,
+        email: user.email,
+      })),
     };
   },
 
@@ -137,15 +161,16 @@ export default {
     const form = await visibleForm(ctx, ctx.params.id);
     const result = await forms().publish(form, ctx.state.user);
     audit('publish', FORM_UID, form.id, form.name);
-    ctx.body = { data: { ...forms().toAdmin(result.form, true), newVersion: result.created } };
+    ctx.body = { data: { ...forms().toAdmin(result.form, accessOf(ctx)), newVersion: result.created } };
   },
 
   async duplicate(ctx: Ctx) {
     const form = await visibleForm(ctx, ctx.params.id);
-    const copy = await forms().duplicate(form);
+    // Without the read permission the copy goes nowhere (no notifications, no webhooks).
+    const copy = await forms().duplicate(form, can(ctx, ACTIONS.read));
     audit('create', FORM_UID, copy.id, copy.name);
     ctx.status = 201;
-    ctx.body = { data: forms().toAdmin(copy, true) };
+    ctx.body = { data: forms().toAdmin(copy, accessOf(ctx)) };
   },
 
   async remove(ctx: Ctx) {
@@ -176,6 +201,8 @@ export default {
     const form = await visibleForm(ctx, ctx.params.id);
     const query = getService('inbox').parseListQuery(ctx.query ?? {});
     ctx.body = await getService('inbox').list(form, query, adminUser(ctx).id);
+    // A list shows answers (the table's cells): personal data read.
+    audit('read', SUBMISSION_UID, form.id, `${form.name}: list, page ${query.page} (${ctx.body.data.length} shown)`);
   },
 
   async exportSubmissions(ctx: Ctx) {
@@ -192,12 +219,14 @@ export default {
   },
 
   async deliveries(ctx: Ctx) {
+    if (!can(ctx, ACTIONS.read)) throw new errors.ForbiddenError('The delivery log needs the "Read submissions" permission');
     const form = await visibleForm(ctx, ctx.params.id);
     const page = Math.max(1, Number(ctx.query.page) || 1);
     ctx.body = await getService('webhooks').list(form.id, page, 50);
   },
 
   async retryDelivery(ctx: Ctx) {
+    if (!can(ctx, ACTIONS.read)) throw new errors.ForbiddenError('The delivery log needs the "Read submissions" permission');
     const form = await visibleForm(ctx, ctx.params.id);
     const row = await getService('webhooks').retry(form.id, Number(ctx.params.deliveryId));
     if (!row) throw new errors.NotFoundError('Delivery not found, or already delivered');
@@ -253,7 +282,9 @@ export default {
     audit('download', FILE_UID, file.ref, file.name);
     ctx.set('Content-Type', file.mime);
     ctx.set('Content-Length', String(file.size));
-    ctx.set('Content-Disposition', `attachment; filename="${file.name.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    // The type's extension, whatever the visitor's name said (rows stored before the check too).
+    const name = downloadFileName(file.name, file.mime);
+    ctx.set('Content-Disposition', `attachment; filename="${name.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     ctx.set('X-Content-Type-Options', 'nosniff');
     ctx.set('Content-Security-Policy', "default-src 'none'; sandbox");
     ctx.set('Cache-Control', 'private, no-store');

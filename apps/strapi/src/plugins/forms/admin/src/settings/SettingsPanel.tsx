@@ -7,18 +7,24 @@
  * rotated; delivery log with retry), duplicate control, the admin roles
  * that may see the form, and how long its submissions are kept.
  *
+ * Where submissions go is guarded like on the server: staff are picked
+ * among the admin users who may read this form (never typed), routing by
+ * answer only follows a select or radio whose options map to them,
+ * confirmations need Turnstile, and notifications and webhooks are only
+ * editable (and webhook URLs only visible) with "Read submissions".
+ *
  * Edited as a local copy, saved with one button (translated texts per
  * locale with the panel's own language switcher).
  */
 import * as React from 'react';
 
-import { Alert, Badge, Box, Button, Checkbox, Dialog, Field, Flex, IconButton, SingleSelect, SingleSelectOption, Table, Tbody, Td, TextInput, Th, Thead, Tr, Typography } from '@strapi/design-system';
+import { Alert, Badge, Box, Button, Checkbox, Dialog, Field, Flex, IconButton, MultiSelect, MultiSelectOption, SingleSelect, SingleSelectOption, Table, Tbody, Td, TextInput, Th, Thead, Tr, Typography } from '@strapi/design-system';
 import { Eye, EyeStriked, Plus, Trash, ArrowClockwise } from '@strapi/icons';
 import { useFetchClient, useNotification } from '@strapi/strapi/admin';
 
 import { choiceOptions, listFields, setTranslation, translate, type Condition, type FormDefinition } from '@cms/forms';
 
-import { API, errorLines, formatDate, randomSecret, SETTING_KEYS, type Delivery, type FormAdmin, type Settings, type SiteConfig, type StaffRoute, type Webhook } from '../api';
+import { API, DESTINATION_KEYS, errorLines, formatDate, randomSecret, SETTING_KEYS, type Delivery, type FormAdmin, type Settings, type SiteConfig, type StaffRoute, type Webhook } from '../api';
 import { ConditionEditor } from '../components/ConditionEditor';
 import { NumberRow, SelectRow, TextRow, ToggleRow, TranslatableRow } from '../components/inputs';
 import { useT } from '../utils/i18n';
@@ -38,6 +44,34 @@ export function fromLocalInput(value: string): string | null {
 }
 
 const pickSettings = (form: FormAdmin): Settings => Object.fromEntries(SETTING_KEYS.map((key) => [key, structuredClone(form[key] ?? null)])) as Settings;
+
+interface Reader {
+  id: number;
+  name: string;
+  email: string;
+}
+
+/** Admin users who may read this form: the only possible staff recipients (addresses kept that lost access are shown, to remove). */
+function StaffPicker({ name, label, value, readers, disabled, error, onChange }: { name: string; label: string; value: string[]; readers: Reader[]; disabled: boolean; error?: string; onChange: (next: string[]) => void }) {
+  const { t } = useT();
+  const known = new Set(readers.map((reader) => reader.email.toLowerCase()));
+  const lost = value.filter((address) => !known.has(address.toLowerCase()));
+  return (
+    <Field.Root name={name} error={error} hint={lost.length ? t('settings.staffLost', 'Crossed out: no longer an admin who may read this form (nothing is sent to them).') : undefined}>
+      <Field.Label>{label}</Field.Label>
+      <MultiSelect withTags disabled={disabled} placeholder={t('settings.staffPick', 'Choose admin users')} value={value} onChange={(next: string[]) => onChange(next)}>
+        {readers.map((reader) => (
+          <MultiSelectOption key={reader.email} value={reader.email}>{`${reader.name} <${reader.email}>`}</MultiSelectOption>
+        ))}
+        {lost.map((address) => (
+          <MultiSelectOption key={address} value={address}>{`${address} ✕`}</MultiSelectOption>
+        ))}
+      </MultiSelect>
+      <Field.Hint />
+      <Field.Error />
+    </Field.Root>
+  );
+}
 
 function Section({ title, description, children, testId }: { title: string; description?: string; children: React.ReactNode; testId?: string }) {
   return (
@@ -77,9 +111,20 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [roles, setRoles] = React.useState<Array<{ id: number; name: string; superAdmin: boolean }> | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [readers, setReaders] = React.useState<Reader[]>([]);
   const disabled = !canManage;
+  /** Notifications and webhooks: "Manage forms" and "Read submissions" (the server checks it too). */
+  const integrations = canManage && Boolean(config?.integrations);
+  const destinationsDisabled = !integrations;
   const dl = definition.defaultLocale;
   const dirty = JSON.stringify(value) !== saved;
+
+  React.useEffect(() => {
+    if (!integrations) return;
+    get<{ data: Reader[] }>(`${API}/forms/${form.id}/assignees`)
+      .then(({ data }) => setReaders(data.data))
+      .catch(() => setReaders([]));
+  }, [get, integrations, form.id]);
 
   React.useEffect(() => {
     if (!canManage) return;
@@ -93,24 +138,22 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
 
   const emailFields = listFields(definition).filter((field) => !field.parent && field.type === 'email');
   const fieldOptions = [{ value: '', label: t('settings.none', '—') }, ...emailFields.map((field) => ({ value: field.path, label: translate(field.schema.title, locale, dl) || field.name }))];
-  // Staff routes: a select or radio whose options are addresses, or an email field (trusted explicitly below).
-  const isAddress = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  const addressChoiceFields = listFields(definition).filter((field) => {
-    if (field.parent || !['select', 'radio'].includes(field.type)) return false;
-    const options = choiceOptions(field.schema);
-    return options.length > 0 && options.every((option) => isAddress(option.value));
-  });
-  const staffFieldOptions = [
-    ...fieldOptions,
-    ...addressChoiceFields.map((field) => ({ value: field.path, label: translate(field.schema.title, locale, dl) || field.name })),
-  ];
-  const isEmailField = (path: string | undefined) => emailFields.some((field) => field.path === path);
+  // Routing by answer: a select or radio (the visitor picks an option, never types an address).
+  const routingFields = listFields(definition).filter((field) => !field.parent && (field.type === 'select' || field.type === 'radio'));
+  const routingOptions = [{ value: '', label: t('settings.none', '—') }, ...routingFields.map((field) => ({ value: field.path, label: translate(field.schema.title, locale, dl) || field.name }))];
+  const optionsOf = (path: string | undefined) => {
+    const field = routingFields.find((candidate) => candidate.path === path);
+    return field ? choiceOptions(field.schema).map((option) => ({ value: option.value, label: translate(option.label as never, locale, dl) || option.value })) : [];
+  };
+  const errorAt = (prefix: string) => errors[prefix] ?? Object.entries(errors).find(([key]) => key.startsWith(`${prefix}.`))?.[1];
 
   const save = async () => {
     setBusy(true);
     setErrors({});
     try {
-      const { data } = await put<{ data: FormAdmin }>(`${API}/forms/${form.id}`, value);
+      // Without "Read submissions", notifications and webhooks are not sent (the server would refuse them).
+      const body = integrations ? value : Object.fromEntries(Object.entries(value).filter(([key]) => !(DESTINATION_KEYS as readonly string[]).includes(key)));
+      const { data } = await put<{ data: FormAdmin }>(`${API}/forms/${form.id}`, body);
       const next = pickSettings(data.data);
       setValue(next);
       setSaved(JSON.stringify(next));
@@ -271,52 +314,73 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
         )}
       </Section>
 
-      <Section title={t('settings.staff', 'Staff notifications')} description={t('settings.staffHint', 'Each rule emails the answers and a link to the submission. A rule with a condition only sends when it holds (e.g. “department is sales”). Spam is never notified.')} testId="settings-staff">
+      <Section title={t('settings.staff', 'Staff notifications')} description={t('settings.staffHint', 'Each rule emails the answers and a link to the submission to admin users who may read this form. A rule with a condition only sends when it holds (e.g. “department is sales”). Spam is never notified.')} testId="settings-staff">
+        {canManage && !integrations && (
+          <Alert closeLabel={t('common.close', 'Close')} variant="default" title={t('settings.integrationsOnly', 'Read only')}>
+            {t('settings.integrationsHint', 'Changing notifications and webhooks needs the “Read submissions” permission as well.')}
+          </Alert>
+        )}
         {staff.map((route, index) => (
-          <Box key={index} padding={3} background="neutral100" hasRadius>
+          <Box key={index} padding={3} background="neutral100" hasRadius data-testid={`staff-rule-${index}`}>
             <Flex direction="column" alignItems="stretch" gap={3}>
               <Flex gap={2} alignItems="flex-end">
                 <Box flex="1">
-                  <TextRow
+                  <StaffPicker
                     name={`staff-to-${index}`}
-                    label={t('settings.staffTo', 'Send to (emails, comma-separated)')}
-                    disabled={disabled}
-                    value={(route.to ?? []).join(', ')}
-                    error={errors[`notifications.staff.${index}.to`] ?? Object.entries(errors).find(([key]) => key.startsWith(`notifications.staff.${index}.to.`))?.[1]}
-                    onChange={(text) => setStaff(staff.map((item, at) => (at === index ? { ...item, to: text.split(/[,;\s]+/).filter(Boolean) } : item)))}
+                    label={t('settings.staffTo', 'Send to')}
+                    readers={readers}
+                    disabled={destinationsDisabled}
+                    value={route.to ?? []}
+                    error={errorAt(`notifications.staff.${index}.to`)}
+                    onChange={(to) => setStaff(staff.map((item, at) => (at === index ? { ...item, to } : item)))}
                   />
                 </Box>
                 <Box flex="1">
                   <SelectRow
                     name={`staff-field-${index}`}
-                    label={t('settings.staffField', 'And to the address in a field')}
-                    hint={t('settings.staffFieldHint', 'A choice whose options are addresses, or an email field you trust below.')}
-                    disabled={disabled}
+                    label={t('settings.staffField', 'Or by the answer to')}
+                    hint={routingFields.length ? t('settings.staffFieldHint', 'Map each option to admins below; a field whose options are admin addresses needs no mapping.') : t('settings.noRoutingField', 'Add a select or radio field to route by answer.')}
+                    disabled={destinationsDisabled}
                     value={route.toField ?? ''}
-                    options={staffFieldOptions}
-                    onChange={(toField) => setStaff(staff.map((item, at) => (at === index ? { ...item, toField: toField || undefined, toFieldTrusted: undefined } : item)))}
+                    options={routingOptions}
+                    error={errors[`notifications.staff.${index}.toField`]}
+                    onChange={(toField) => setStaff(staff.map((item, at) => (at === index ? { ...item, toField: toField || undefined, toMap: toField ? (item.toField === toField ? item.toMap : {}) : undefined } : item)))}
                   />
                 </Box>
-                {!disabled && (
+                {!destinationsDisabled && (
                   <IconButton label={t('settings.removeRule', 'Remove this rule')} variant="ghost" onClick={() => setStaff(staff.filter((_item, at) => at !== index))}>
                     <Trash />
                   </IconButton>
                 )}
               </Flex>
-              {isEmailField(route.toField) && (
-                <ToggleRow
-                  name={`staff-trusted-${index}`}
-                  label={t('settings.staffTrusted', 'Send to the address the visitor types')}
-                  hint={t('settings.staffTrustedHint', 'The visitor then chooses who receives the answers: anyone could use the form to email anyone. Off, this rule sends nothing to the field.')}
-                  disabled={disabled}
-                  checked={Boolean(route.toFieldTrusted)}
-                  onChange={(toFieldTrusted) => setStaff(staff.map((item, at) => (at === index ? { ...item, toFieldTrusted: toFieldTrusted || undefined } : item)))}
-                />
-              )}
+              {route.toField &&
+                optionsOf(route.toField).map((option) => (
+                  <StaffPicker
+                    key={option.value}
+                    name={`staff-map-${index}-${option.value}`}
+                    label={t('settings.staffOption', 'When “{option}” is chosen, send to', { option: option.label })}
+                    readers={readers}
+                    disabled={destinationsDisabled}
+                    value={route.toMap?.[option.value] ?? []}
+                    error={errorAt(`notifications.staff.${index}.toMap.${option.value}`)}
+                    onChange={(addresses) =>
+                      setStaff(
+                        staff.map((item, at) => {
+                          if (at !== index) return item;
+                          const toMap = { ...(item.toMap ?? {}) };
+                          if (addresses.length) toMap[option.value] = addresses;
+                          else delete toMap[option.value];
+                          return { ...item, toMap };
+                        }),
+                      )
+                    }
+                  />
+                ))}
+              {errors[`notifications.staff.${index}.toMap`] && <Typography variant="pi" textColor="danger600">{errors[`notifications.staff.${index}.toMap`]}</Typography>}
               <ConditionEditor
                 definition={definition}
                 locale={locale}
-                disabled={disabled}
+                disabled={destinationsDisabled}
                 label={t('settings.staffWhen', 'Only when (optional)')}
                 value={route.when as Condition | undefined}
                 onChange={(when) => setStaff(staff.map((item, at) => (at === index ? { ...item, when: when as StaffRoute['when'] } : item)))}
@@ -324,7 +388,7 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
             </Flex>
           </Box>
         ))}
-        {!disabled && (
+        {!destinationsDisabled && (
           <Box>
             <Button variant="secondary" size="S" startIcon={<Plus />} onClick={() => setStaff([...staff, { to: [] }])} disabled={staff.length >= 20}>
               {t('settings.addRule', 'Add a notification rule')}
@@ -334,13 +398,29 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
       </Section>
 
       <Section title={t('settings.confirmation', 'Confirmation to the submitter')} description={t('settings.confirmationHint', 'Sent in the language the form was filled in. {{field}} inserts an answer.')}>
-        <ToggleRow name="confirmEnabled" label={t('settings.confirmEnabled', 'Send a confirmation email')} disabled={disabled} checked={Boolean(confirmation.enabled)} onChange={(enabled) => setConfirmation({ enabled })} />
+        {config && config.confirmations === false && (
+          <Typography variant="pi" textColor="neutral600" tag="p">
+            {t('settings.confirmNeedsCaptcha', 'Needs Turnstile (TURNSTILE_SECRET_KEY): without it, anyone could make the site email any address.')}
+          </Typography>
+        )}
+        <ToggleRow
+          name="confirmEnabled"
+          label={t('settings.confirmEnabled', 'Send a confirmation email')}
+          disabled={destinationsDisabled || (config?.confirmations === false && !confirmation.enabled)}
+          checked={Boolean(confirmation.enabled)}
+          onChange={(enabled) => setConfirmation({ enabled })}
+        />
+        {errors['notifications.confirmation.enabled'] && <Typography variant="pi" textColor="danger600">{errors['notifications.confirmation.enabled']}</Typography>}
         {confirmation.enabled && (
           <>
-            <SelectRow name="confirmField" label={t('settings.confirmField', 'Email field')} hint={emailFields.length ? undefined : t('settings.noEmailField', 'Add an Email field to the form first.')} disabled={disabled} value={confirmation.emailField ?? ''} options={fieldOptions} onChange={(emailField) => setConfirmation({ emailField: emailField || undefined })} />
-            <TranslatableRow name="confirmSubject" label={t('settings.subject', 'Subject')} disabled={disabled} value={confirmation.subject} locale={locale} defaultLocale={dl} onChange={(text) => setConfirmation({ subject: setTranslation(confirmation.subject, locale, text, dl) })} />
-            <TranslatableRow name="confirmBody" label={t('settings.body', 'Message')} disabled={disabled} value={confirmation.body} locale={locale} defaultLocale={dl} multiline onChange={(text) => setConfirmation({ body: setTranslation(confirmation.body, locale, text, dl) })} />
-            <ToggleRow name="confirmAnswers" label={t('settings.includeAnswers', 'Include a copy of the answers')} disabled={disabled} checked={Boolean(confirmation.includeAnswers)} onChange={(includeAnswers) => setConfirmation({ includeAnswers })} />
+            <SelectRow name="confirmField" label={t('settings.confirmField', 'Email field')} hint={emailFields.length ? undefined : t('settings.noEmailField', 'Add an Email field to the form first.')} disabled={destinationsDisabled} value={confirmation.emailField ?? ''} options={fieldOptions} onChange={(emailField) => setConfirmation({ emailField: emailField || undefined })} />
+            <TranslatableRow name="confirmSubject" label={t('settings.subject', 'Subject')} disabled={destinationsDisabled} value={confirmation.subject} locale={locale} defaultLocale={dl} onChange={(text) => setConfirmation({ subject: setTranslation(confirmation.subject, locale, text, dl) })} />
+            <TranslatableRow name="confirmBody" label={t('settings.body', 'Message')} disabled={destinationsDisabled} value={confirmation.body} locale={locale} defaultLocale={dl} multiline onChange={(text) => setConfirmation({ body: setTranslation(confirmation.body, locale, text, dl) })} />
+            <ToggleRow name="confirmAnswers" label={t('settings.includeAnswers', 'Include a copy of the answers')} disabled={destinationsDisabled} checked={Boolean(confirmation.includeAnswers)} onChange={(includeAnswers) => setConfirmation({ includeAnswers })} />
+            <ToggleRow name="confirmFreeText" label={t('settings.includeFreeText', 'Also repeat what the visitor typed')} disabled={destinationsDisabled} checked={Boolean(confirmation.includeFreeText)} onChange={(includeFreeText) => setConfirmation({ includeFreeText })} />
+            <Typography variant="pi" textColor={confirmation.includeFreeText ? 'danger600' : 'neutral600'} tag="p">
+              {t('settings.freeTextRisk', 'Off: only chosen options, numbers and dates are piped in and listed. On: anyone can make the site send their own text (links, spam) to any address they type.')}
+            </Typography>
           </>
         )}
       </Section>
@@ -351,20 +431,20 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
             key={hook.id ?? `new-${index}`}
             hook={hook}
             index={index}
-            disabled={disabled}
+            disabled={destinationsDisabled}
             error={errors[`webhooks.${index}.url`]}
             onChange={(patch) => setWebhook(index, patch)}
             onRemove={() => set('webhooks', webhooks.filter((_item, at) => at !== index))}
           />
         ))}
-        {!disabled && (
+        {!destinationsDisabled && (
           <Box>
             <Button variant="secondary" size="S" startIcon={<Plus />} disabled={webhooks.length >= 10} onClick={() => set('webhooks', [...webhooks, { url: '', enabled: true }])}>
               {t('settings.addWebhook', 'Add a webhook')}
             </Button>
           </Box>
         )}
-        {canManage && form.webhooks && form.webhooks.length > 0 && <Deliveries formId={form.id} />}
+        {integrations && form.webhooks && form.webhooks.length > 0 && <Deliveries formId={form.id} />}
       </Section>
 
       <Section title={t('settings.rules', 'Duplicates, access and retention')}>
@@ -471,12 +551,20 @@ function WebhookRow({ hook, index, disabled, error, onChange, onRemove }: { hook
   const { t } = useT();
   const [reveal, setReveal] = React.useState(false);
   const secret = hook.secret ?? '';
+  if (hook.url === undefined && hook.host !== undefined) {
+    // Users who may not change webhooks see where they go, not the URL or the secret.
+    return (
+      <Box padding={3} background="neutral100" hasRadius data-testid={`webhook-${index}`}>
+        <Typography>{hook.host}</Typography> <Badge>{hook.enabled === false ? t('settings.webhookDisabled', 'Disabled') : t('settings.webhookEnabled', 'Enabled')}</Badge>
+      </Box>
+    );
+  }
   return (
     <Box padding={3} background="neutral100" hasRadius data-testid={`webhook-${index}`}>
       <Flex direction="column" alignItems="stretch" gap={2}>
         <Flex gap={2} alignItems="flex-end">
           <Box flex="1">
-            <TextRow name={`webhook-url-${index}`} label={t('settings.webhookUrl', 'URL (https)')} disabled={disabled} value={hook.url} error={error} placeholder="https://example.com/hooks/forms" onChange={(url) => onChange({ url })} />
+            <TextRow name={`webhook-url-${index}`} label={t('settings.webhookUrl', 'URL (https, public address)')} disabled={disabled} value={hook.url} error={error} placeholder="https://example.com/hooks/forms" onChange={(url) => onChange({ url })} />
           </Box>
           <Checkbox disabled={disabled} checked={hook.enabled !== false} onCheckedChange={(enabled: boolean) => onChange({ enabled })}>
             {t('settings.webhookEnabled', 'Enabled')}

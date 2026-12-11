@@ -88,13 +88,14 @@ export interface UploadedFile {
  */
 export function uploadFormFile(
   slug: string,
-  input: { field: string; file: Blob; name: string; token?: string; locale?: string },
+  input: { field: string; file: Blob; name: string; token?: string; locale?: string; uploadToken?: string },
   { onProgress, signal }: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
 ): Promise<UploadedFile> {
   return new Promise((resolve, reject) => {
     const body = new FormData()
     body.append('field', input.field)
     if (input.token) body.append('token', input.token)
+    if (input.uploadToken) body.append('uploadToken', input.uploadToken)
     body.append('file', input.file, input.name)
     const xhr = new XMLHttpRequest()
     const search = input.locale ? `?locale=${encodeURIComponent(input.locale)}` : ''
@@ -120,9 +121,27 @@ export function uploadFormFile(
   })
 }
 
-/** "Someone started filling this form" (the completion rate). Fire and forget. */
-export function startForm(slug: string, token?: string) {
-  void fetchClient.POST('/forms/{slug}/start', { params: { path: { slug } }, body: token ? { token } : {} }).catch(() => undefined)
+export interface UploadTicket {
+  uploadToken: string
+  /** ms since the epoch */
+  expiresAt: number
+}
+
+/**
+ * "Someone started filling this form" (the completion rate). Answers the
+ * ticket file uploads need (for this visitor, a couple of hours), or null
+ * (form not open, network). Never throws.
+ */
+export async function startForm(slug: string, token?: string): Promise<UploadTicket | null> {
+  try {
+    const { data } = await fetchClient.POST('/forms/{slug}/start', { params: { path: { slug } }, body: token ? { token } : {} })
+    const ticket = data?.data
+    if (!ticket?.uploadToken) return null
+    const expiresAt = ticket.uploadTokenExpiresAt ? Date.parse(ticket.uploadTokenExpiresAt) : Date.now() + 3600_000
+    return { uploadToken: ticket.uploadToken, expiresAt }
+  } catch {
+    return null
+  }
 }
 
 export interface SubmissionInput {

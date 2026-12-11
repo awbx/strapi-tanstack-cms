@@ -9,6 +9,9 @@
  * - Unlisted and signed-in forms: `Cache-Control: private, no-store` and
  *   `X-Robots-Tag: noindex` (never in a shared cache nor a search engine);
  *   the page cache also never stores a `?token=` URL (lib/cache/page-cache).
+ * - A page whose URL carries the secret `?token=`: `Referrer-Policy:
+ *   no-referrer` (header and meta tag), so the link never leaks to the
+ *   sites the page links to or loads from.
  * - Closed, full, not open yet: the page renders (200) with the form's
  *   closed message instead of the fields (renderer.tsx).
  */
@@ -35,14 +38,25 @@ export function formSearch(search: Record<string, unknown>): { token?: string } 
   return typeof token === 'string' && token.length > 0 && token.length <= 100 ? { token } : {}
 }
 
-/** This response is for one visitor: never stored by a cache, never indexed. */
+/** The headers of a page for one visitor; with the secret token in its URL, no referrer either. */
+export function privateHeaders(withToken: boolean): Record<string, string> {
+  return {
+    'cache-control': 'private, no-store',
+    'x-robots-tag': 'noindex',
+    ...(withToken && { 'referrer-policy': 'no-referrer' }),
+  }
+}
+
+/** The meta tags of a page whose URL carries the secret token (client-side navigations have no response headers). */
+export const tokenMeta = (withToken: boolean): Array<{ name: string; content: string }> => (withToken ? [{ name: 'referrer', content: 'no-referrer' }] : [])
+
+/** This response is for one visitor: never stored by a cache, never indexed (`withToken`: never sent as a referrer). */
 export const markPrivate = createIsomorphicFn()
-  .server(async () => {
+  .server(async (withToken: boolean) => {
     const { setResponseHeader } = await import('@tanstack/react-start/server')
-    setResponseHeader('cache-control', 'private, no-store')
-    setResponseHeader('x-robots-tag', 'noindex')
+    for (const [name, value] of Object.entries(privateHeaders(withToken))) setResponseHeader(name, value)
   })
-  .client(async () => undefined)
+  .client(async (_withToken: boolean) => undefined)
 
 /** Whether a form is personal: unlisted (a secret link) or for signed-in users. */
 export const isPrivateForm = (site: Pick<SiteForm, 'access' | 'noindex'>) => site.access !== 'public' || site.noindex
@@ -75,12 +89,12 @@ export async function loadForm(context: FormLoaderContext, slug: string, token: 
     site = await context.queryClient.ensureQueryData(formQueries.bySlug(slug, context.locale, token))
   } catch (error) {
     if (error instanceof FormApiError && error.code === 'AUTH_REQUIRED') {
-      await markPrivate()
+      await markPrivate(Boolean(token))
       throw redirect({ to: '/auth/sign-in', search: { nextUrl: here } })
     }
     if (error instanceof FormApiError && (error.code === 'NOT_FOUND' || error.status === 404 || error.status === 400)) throw notFound()
     throw error
   }
-  if (isPrivateForm(site) || token) await markPrivate()
+  if (isPrivateForm(site) || token) await markPrivate(Boolean(token))
   return site
 }

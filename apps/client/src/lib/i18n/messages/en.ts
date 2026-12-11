@@ -787,6 +787,7 @@ export const en = {
     removeFile: 'Remove {name}',
     fileTooBig: '{name} is larger than {size}.',
     fileWrongType: '{name} is not an accepted type of file.',
+    uploadQuota: 'Too many files were uploaded. Send the form, or try again later.',
     tooManyFiles: { one: 'You can add {count} file.', other: 'You can add {count} files.' },
     totalTooBig: 'The files are larger than {size} in total.',
     takePhoto: 'Take or choose a photo',

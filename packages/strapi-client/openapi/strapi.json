@@ -31633,6 +31633,10 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "uploadToken": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
                   "file": {}
                 },
                 "required": [
@@ -31677,6 +31681,12 @@
                         "ok": {
                           "type": "boolean",
                           "const": true
+                        },
+                        "uploadToken": {
+                          "type": "string"
+                        },
+                        "uploadTokenExpiresAt": {
+                          "type": "string"
                         }
                       },
                       "required": [

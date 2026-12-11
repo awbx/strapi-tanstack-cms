@@ -1,8 +1,8 @@
 /**
- * Daily jobs (Strapi cron, `server.cron.enabled`; CRON_ENABLED=false stops
- * them): submissions past their form's retention (or FORMS_RETENTION_DAYS),
- * and uploads no submission used within 24 hours. Every replica may run
- * them: deleting twice is harmless.
+ * Cleanup jobs (Strapi cron, `server.cron.enabled`; CRON_ENABLED=false stops
+ * them): daily, submissions past their form's retention (or
+ * FORMS_RETENTION_DAYS); every 15 minutes, uploads no submission used within
+ * 2 hours. Every replica may run them: deleting twice is harmless.
  */
 import { FORM_UID, SUBMISSION_UID } from '../../shared/constants';
 import { getService, settings, type Strapi } from '../utils';

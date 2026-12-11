@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { useT } from '@/lib/i18n/use-t'
 import { cn } from '@/lib/utils'
 
-import { startForm, submitForm, FormApiError, type SiteForm, type UploadedFile } from './api'
+import { startForm, submitForm, FormApiError, type SiteForm, type UploadTicket, type UploadedFile } from './api'
 import { controlId, FormRuntimeContext, type FormRuntime } from './context'
 import { Elements } from './elements'
 import {
@@ -114,6 +114,8 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
   const honeypot = useRef<HTMLInputElement>(null)
   const startedAt = useRef(0)
   const started = useRef(false)
+  /** The start call and its upload ticket (uploads wait for it). */
+  const ticket = useRef<Promise<UploadTicket | null> | null>(null)
   const loaded = useRef(false)
   const stepHeading = useRef<HTMLHeadingElement>(null)
   const successHeading = useRef<HTMLHeadingElement>(null)
@@ -163,10 +165,22 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valuesKey])
 
+  /** The first interaction counts a started fill; its answer is the upload ticket. */
   const markStarted = () => {
     if (started.current) return
     started.current = true
-    startForm(slug, token)
+    ticket.current = startForm(slug, token)
+  }
+
+  /** The upload ticket: from the start call, asked again when missing, about to expire, or refused (`fresh`). */
+  const uploadTicket = async (fresh = false) => {
+    markStarted()
+    let current = await ticket.current
+    if (fresh || !current || current.expiresAt - Date.now() < 60_000) {
+      ticket.current = startForm(slug, token)
+      current = await ticket.current
+    }
+    return current?.uploadToken
   }
 
   /** Focus the first field with an error (in the page's order), after the errors render. */
@@ -295,6 +309,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
     live,
     errors,
     files,
+    uploadTicket,
     rememberFile: (file: UploadedFile) => setFiles((current) => ({ ...current, [file.ref]: { name: file.name, size: file.size, type: file.type } })),
     setUploading: (key, busy) => {
       if (busy) uploads.current.add(key)

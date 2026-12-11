@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { choiceOptions, formatAnswer, listFields, resolveForm, summarizeAnswers, type FormDefinition, type ResolvedForm } from '@cms/forms';
 
 import { SUBMISSION_STATUSES, SUBMISSION_UID } from '../../shared/constants';
-import { csvLine, SHEET_END, SHEET_START, XLSX_PARTS, xlsxRow, type FormRow } from '../rules';
+import { csvLine, maskPasswords, SHEET_END, SHEET_START, XLSX_PARTS, xlsxRow, type FormRow } from '../rules';
 import { getService, type Strapi } from '../utils';
 
 export const ANSWER_SCAN_LIMIT = 5000;
@@ -82,6 +82,16 @@ export function compareAnswers(a: unknown, b: unknown): number {
   const text = (value: unknown) => (typeof value === 'object' ? JSON.stringify(value) : String(value));
   return text(a).localeCompare(text(b), undefined, { numeric: true, sensitivity: 'base' });
 }
+
+/** Without the definition: any stored password hash becomes "set". */
+const hideHashes = (value: unknown): any => // eslint-disable-line @typescript-eslint/no-explicit-any
+  typeof value === 'string' && value.startsWith('scrypt$')
+    ? 'set'
+    : Array.isArray(value)
+      ? value.map(hideHashes)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, hideHashes(inner)]))
+        : value;
 
 const matchesAnswer = (value: unknown, wanted: string): boolean =>
   Array.isArray(value) ? value.some((item) => matchesAnswer(item, wanted)) : value !== undefined && value !== null && String(value).toLowerCase() === wanted.toLowerCase();
@@ -243,7 +253,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
         notified: row.notified ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
-        answers: row.answers,
+        // Password and PIN answers are stored hashed: shown as "set", never the hash.
+        answers: resolved ? maskPasswords(resolved, row.answers ?? {}, 'set') : hideHashes(row.answers ?? {}),
         summary: resolved ? summarizeAnswers(resolved, row.answers ?? {}).map(({ path, label, type, text }) => ({ path, label, type, text })) : [],
         files: files.map((file: Record<string, unknown>) => ({ ref: file.ref, field: file.field, name: file.name, type: file.mime, size: file.size })),
       };
@@ -252,6 +263,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async update(row: Record<string, any>, input: z.infer<typeof updateSchema>, author: string) { // eslint-disable-line @typescript-eslint/no-explicit-any
       const data: Record<string, unknown> = {};
       if (input.submissionStatus) data.submissionStatus = input.submissionStatus;
+      // Spam does not count as an answer: the person may answer again.
+      if (input.submissionStatus === 'spam') data.dedupeKey = null;
       if (input.assignee !== undefined) data.assignee = input.assignee;
       if (input.note) data.notes = [...(row.notes ?? []), { at: new Date().toISOString(), author, text: input.note }];
       await submissions().update({ where: { id: row.id }, data });
@@ -268,7 +281,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
         await service.deleteRows(form.id, ids);
       } else if (input.action === 'status') {
         if (!input.submissionStatus) throw new errors.ValidationError('Choose a status');
-        await submissions().updateMany({ where: { id: { $in: ids } }, data: { submissionStatus: input.submissionStatus } });
+        await submissions().updateMany({ where: { id: { $in: ids } }, data: { submissionStatus: input.submissionStatus, ...(input.submissionStatus === 'spam' && { dedupeKey: null }) } });
         await getService('submissions').recount(form.id);
       } else {
         // One by one: the query engine's updateMany does not set relations.

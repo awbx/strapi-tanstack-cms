@@ -1204,8 +1204,9 @@ the server, in the admin and on the site.
   against, language, page, submitter, `submissionStatus` new / read /
   archived / spam / pending_payment, notes, assignee), `form-file` (private
   uploads), `webhook-delivery` (queue and log), `form-start` (started fills
-  per day). None is in the Content API, GraphQL or the Content Manager: the
-  plugin's routes are the only way in.
+  per day), `form-throttle` (once-an-hour claims: confirmation emails). None
+  is in the Content API, GraphQL or the Content Manager: the plugin's routes
+  are the only way in.
 - **Publishing**: editing a form changes its draft; publishing a changed
   definition creates version n + 1 and the site serves it (old submissions
   keep theirs). A published form purges the client's page cache.
@@ -1245,8 +1246,9 @@ the server, in the admin and on the site.
 `GET /api/forms/:slug?locale=` (the published form resolved for the
 locale), `GET /api/forms/:slug/options/:field` (options of a dropdown fed by
 events, articles, categories or pages), `POST /api/forms/:slug/files`
-(multipart upload, answers a reference), `POST /api/forms/:slug/start`
-(completion rate), `POST /api/forms/:slug/submissions`. Typed for the site
+(multipart upload with the start ticket, answers a reference),
+`POST /api/forms/:slug/start` (completion rate; answers the `uploadToken`
+uploads need), `POST /api/forms/:slug/submissions`. Typed for the site
 by `pnpm cms-types` (`@cms/strapi-schemas/forms`). Details and error codes:
 SPEC.md §11.
 
@@ -1256,7 +1258,9 @@ dates, a maximum number of submissions (an atomic reservation: never one too
 many across replicas), a closed message. Spam defences are the contact
 form's (honeypot, minimum fill time, Turnstile when `TURNSTILE_SECRET_KEY` is
 set) plus a per-IP limit per form; spam is stored as `spam`, never notified.
-Optional duplicate control: one submission per account or per email.
+Optional duplicate control: one submission per account or per email,
+enforced by a unique key in the database (two requests at once cannot both
+get in, on Postgres too).
 
 ### On the site
 
@@ -1265,7 +1269,8 @@ Optional duplicate control: one submission per account or per email.
   form is written in). Closed, full and not-yet-open forms show their closed
   message; a signed-in-only form sends visitors to sign in and back
   (`nextUrl`); an unlisted form is a 404 without its `?token=` and, with it,
-  `Cache-Control: private, no-store` and `noindex`. Public forms are in the
+  `Cache-Control: private, no-store`, `noindex` and `Referrer-Policy:
+  no-referrer` (the secret link never leaks to linked or loaded sites). Public forms are in the
   sitemap in each of their languages; unlisted and signed-in ones never.
 - **Renderer** (`apps/client/src/features/forms`, react-hook-form + shadcn):
   every field type of SPEC.md §9, steps with a progress bar and per-step
@@ -1274,8 +1279,9 @@ Optional duplicate control: one submission per account or per email.
   signed-in profile, uploads with progress, a signature pad with a typed
   alternative, a map pin (OpenStreetMap tiles, latitude/longitude inputs as
   the keyboard alternative), and the answers kept in the browser
-  (`localStorage`, per form and version, passwords excluded) so a reload
-  resumes where the visitor was; sent answers clear it.
+  (`localStorage`, per form and version, passwords excluded, at most 2
+  hours: a shared computer) so a reload resumes where the visitor was; sent
+  answers clear it.
 - **In a page**: the *Form* block (`sections.form`: the form's slug, an
   optional title and intro) in a page's or a shared section's sections. The
   seeded About page embeds the event registration.
@@ -1301,10 +1307,20 @@ Optional duplicate control: one submission per account or per email.
 
 Uploads never go to the Media Library. Each file is checked against its
 field (types, size) by its content (MIME sniffing: executables, scripts,
-SVG and HTML are refused), stored privately, and read back only by staff
-through `GET /forms/files/:ref` (admin, permission and form access checked,
-downloaded as an attachment, audited). The submitter cannot read a file back.
-Uploads no submission used are deleted after 24 hours.
+SVG, HTML or other markup anywhere in a text file, Office files with macros
+are refused), stored privately under a name with the extension of the type
+found (`cv` becomes `cv.pdf`; `cv.pdf.hta`, `run.bat` or `photo.png.html`
+are refused), and read back only by staff through `GET /forms/files/:ref`
+(admin, permission and form access checked, downloaded as an attachment,
+audited). The submitter cannot read a file back.
+
+Anonymous uploads cannot fill the storage: an upload needs the ticket
+`POST .../start` answered (signed: this form, this visitor's IP, 2 hours),
+unused uploads are capped per IP (`FORMS_UPLOAD_IP_MB`, 50, and 200
+files), per form (`FORMS_UPLOAD_FORM_MB`, 500) and in all
+(`FORMS_UPLOAD_TOTAL_MB`, 2000), counted in the database (every replica),
+and deleted 2 hours after upload by a cron job every 15 minutes (429
+`UPLOAD_QUOTA` until then).
 
 | Where | Storage |
 | --- | --- |
@@ -1317,15 +1333,32 @@ files on the container's disk.
 
 ### After a submission
 
-All after the answer, never failing it: staff emails (fixed addresses, the
-option chosen in a select or radio whose options are addresses, or an email
-field only when the editor ticks "Send to the address the visitor types": a
-visitor must not pick who gets the answers; each route with an optional
-condition, the answers and an admin link), the submitter's confirmation in the language they used (piping
-allowed), and webhooks: a signed POST per webhook
-(`x-cms-signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`),
-retried with backoff for about 4 hours by a cron job, every attempt in the
-delivery log (admin, retry button). Format: SPEC.md §14.
+All after the answer, never failing it:
+
+- **Staff emails** (the answers and an admin link) go only to admin users
+  who hold *Read submissions* and may see the form, checked when the
+  settings are saved and again when sending. A rule sends to chosen admins,
+  or follows the answer to a select or radio field whose options map to
+  admins (`toMap`, stored with the form; or options that are themselves
+  admin addresses): a visitor never types where staff email goes (the
+  earlier `toFieldTrusted` toggle is gone and ignored). Each rule can have a
+  condition.
+- **The submitter's confirmation** in the language they used. It repeats
+  only checked answers (chosen options, numbers, dates) unless the editor
+  turns on *Also repeat what the visitor typed* (anyone could then make the
+  site send their own text to any address). It needs Turnstile
+  (`TURNSTILE_SECRET_KEY`; `FORMS_CONFIRMATION_WITHOUT_CAPTCHA=true` lifts
+  it, at the deployer's risk) and goes at most once per address, form and
+  hour.
+- **Webhooks**: a signed POST per webhook
+  (`x-cms-signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`,
+  password answers left out), retried with backoff for about 4 hours by a
+  cron job, every attempt in the delivery log (admin, retry button). Only
+  https on port 443 to public addresses: the host is resolved once and the
+  call refused if any address is loopback, private, link-local, CGNAT or a
+  cloud metadata address (no SSRF); the log keeps generic errors.
+  `NODE_ENV=development` or `FORMS_WEBHOOK_ALLOW_PRIVATE=true` allow local
+  receivers. Format: SPEC.md §14.
 
 ### Permissions
 
@@ -1334,8 +1367,13 @@ Read submissions (and download files), Update submissions (status, notes,
 assignee), Export submissions, Delete submissions. A form can further be
 restricted to some admin roles (`allowedRoles`): other roles do not see it,
 its submissions or its files (super admins see everything), and only people
-who see it can be assigned. Reads of a submission, exports and downloads are
-in the [audit log](#️-audit-log).
+who see it can be assigned or notified. Changing notifications or webhooks
+needs *Read submissions* on top of *Manage forms* (a role must not route
+answers it cannot read to itself); without it they are read only and
+webhooks show their host only. Reads of a submission or of a list, exports,
+downloads and every change of where submissions go are in the
+[audit log](#️-audit-log). Password and PIN answers are stored hashed and
+shown as "set".
 
 ### Configuration
 
@@ -1344,7 +1382,10 @@ All optional (apps/strapi/.env.example): `S3_BUCKET_FORM_FILES`,
 (25), `FORMS_MAX_BODY_KB` (256), `FORMS_RETENTION_DAYS` (365; per form
 `retentionDays`), `FORMS_RATE_LIMIT_IP_MAX` (10) and
 `FORMS_RATE_LIMIT_IP_WINDOW` (600 s), `FORMS_RATE_LIMIT_ATTEMPTS_MAX` (60),
-`FORMS_WEBHOOK_TIMEOUT_MS` (10000). Submissions are personal data: they are a
+`FORMS_WEBHOOK_TIMEOUT_MS` (10000), `FORMS_UPLOAD_IP_MB` (50),
+`FORMS_UPLOAD_FORM_MB` (500), `FORMS_UPLOAD_TOTAL_MB` (2000),
+`FORMS_WEBHOOK_ALLOW_PRIVATE` (false), `FORMS_CONFIRMATION_WITHOUT_CAPTCHA`
+(false: confirmation emails need Turnstile). Submissions are personal data: they are a
 source of the [GDPR export and erasure](#️-personal-data-gdpr), and the daily
 retention purge runs with the other cron jobs (`CRON_ENABLED`).
 
@@ -1705,7 +1746,7 @@ are out of its reach: handle them by hand.
 | Contact messages | 365 days | `CONTACT_RETENTION_DAYS` (`0`: forever) | daily cron, 03:47 |
 | Lead form submissions | 365 days | `CONTACT_RETENTION_DAYS` | daily cron, 03:47 |
 | Form submissions (with their files) | 365 days, or the form's own setting | `FORMS_RETENTION_DAYS`; per form `retentionDays` (`0`: forever) | daily cron, 03:50 |
-| Form uploads no submission used | 24 hours | | daily cron, 03:50 |
+| Form uploads no submission used | 2 hours | | cron every 15 minutes |
 | Consent records | 395 days (about 13 months) | `CONSENT_LOG_RETENTION_DAYS` | daily cron, and as new ones come in |
 | Unconfirmed newsletter sign-ups | 30 days | `NEWSLETTER_PENDING_RETENTION_DAYS` | daily cron, 03:17 (`NEWSLETTER_CRON`) |
 | Unsubscribed and bounced subscribers | until deleted | | kept as proof of the opt-out |

@@ -6,7 +6,7 @@
  */
 import crypto from 'node:crypto';
 
-import { choiceOptions, evaluateCondition, listFields, type FormDefinition, pipe, summarizeAnswers, translate, type Condition, type ResolvedForm, type Translatable } from '@cms/forms';
+import { choiceOptions, evaluateCondition, fieldTypeOf, listFields, pipe, summarizeAnswers, translate, type Condition, type FormDefinition, type ResolvedForm, type Translatable } from '@cms/forms';
 
 // ─── Availability ────────────────────────────────────────────────────────────
 
@@ -69,6 +69,27 @@ export const randomToken = (bytes = 24) => crypto.randomBytes(bytes).toString('b
 /** File references: exactly 32 URL-safe characters (`cms.fileRef`). */
 export const fileRef = () => crypto.randomBytes(24).toString('base64url');
 
+/**
+ * The upload ticket of POST .../start: `<expires>.<HMAC>` over the form, the
+ * visitor's IP hash and the expiry, with a key derived from the server's
+ * secret. Uploads need one (no anonymous uploads without a started fill).
+ */
+export function signStartToken(key: string, formId: number, ipHash: string, expiresAt: number): string {
+  const expires = Math.floor(expiresAt / 1000);
+  const mac = crypto.createHmac('sha256', key).update(`forms-upload:${formId}:${ipHash}:${expires}`).digest('base64url');
+  return `${expires}.${mac}`;
+}
+
+export function verifyStartToken(key: string, token: string | null | undefined, formId: number, ipHash: string, now = Date.now()): boolean {
+  if (!token || !/^\d{1,12}\.[A-Za-z0-9_-]{43}$/.test(token)) return false;
+  const expires = Number(token.split('.')[0]) * 1000;
+  if (!(expires > now)) return false;
+  return tokenMatches(signStartToken(key, formId, ipHash, expires), token);
+}
+
+/** A key for one purpose, derived from a server secret. */
+export const deriveKey = (secret: string, purpose: string) => crypto.createHmac('sha256', secret).update(purpose).digest('hex');
+
 // ─── Per-form roles ──────────────────────────────────────────────────────────
 
 export interface AdminUser {
@@ -130,16 +151,17 @@ export function successAction(setting: SuccessSetting | null | undefined, form: 
 // ─── Notifications ───────────────────────────────────────────────────────────
 
 export interface StaffRoute {
-  /** Fixed addresses. */
+  /** Fixed addresses: admin users who may read this form's submissions (checked on save and on send). */
   to?: string[];
   /**
-   * Or the address in an answer: a select or radio field whose option values
-   * are addresses (the visitor picks one of the editor's), or an email field
-   * when `toFieldTrusted` (the visitor's own address: they choose who gets
-   * the answers, so only on purpose).
+   * Or routed by an answer: a select or radio field (`toField`). Its option
+   * values map to staff addresses (`toMap`, stored with the form, never sent
+   * to the site), or, without `toMap`, are themselves the addresses. A
+   * visitor only picks an option: they never type the address.
    */
   toField?: string;
-  /** The editor accepts that the address typed in the `toField` email field receives the staff email. */
+  toMap?: Record<string, string[]>;
+  /** No longer used (was: send to an email field's typed address): accepted and dropped on save. */
   toFieldTrusted?: boolean;
   /** Only when this condition holds on the answers (@cms/forms condition). */
   when?: Condition;
@@ -155,42 +177,143 @@ export interface NotificationSettings {
     /** Plain text with `{{field}}` piping; the answers are listed after it when `includeAnswers`. */
     body?: Translatable;
     includeAnswers?: boolean;
+    /**
+     * Also pipe and list what the visitor typed (text, email, names,
+     * addresses, "Other…" answers). Off by default: anyone can make the site
+     * send their own words to any address they type (spam, phishing).
+     */
+    includeFreeText?: boolean;
   };
 }
 
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/;
 export const isEmail = (value: unknown): value is string => typeof value === 'string' && value.length <= 254 && EMAIL.test(value);
 
-const CHOICE_TYPES = new Set(['select', 'radio']);
+/** Field types a staff route may follow: one option of a fixed list. */
+export const ROUTING_TYPES = new Set(['select', 'radio']);
 
-/**
- * The addresses a route's `toField` may send to for these answers: the
- * chosen option of a select or radio whose options are addresses, or the
- * typed address of an email field the editor trusted. Anything else (another
- * field type, an answer that is not one of the options, no form to check
- * against) sends nowhere: a visitor must not pick the recipient of the
- * team's email.
- */
-function fieldRecipients(route: StaffRoute, answers: Record<string, unknown>, form: ResolvedForm | undefined): string[] {
-  if (!route.toField || !form) return [];
-  const field = listFields(form).find((entry) => !entry.parent && entry.path === route.toField);
-  if (!field) return [];
-  const value = answers[field.path];
-  if (field.type === 'email') return route.toFieldTrusted && isEmail(value) ? [value] : [];
-  if (!CHOICE_TYPES.has(field.type)) return [];
-  const options = choiceOptions(field.schema).map((option) => option.value);
-  return typeof value === 'string' && isEmail(value) && options.includes(value) ? [value] : [];
+type SchemaOnly = Pick<ResolvedForm, 'schema'>;
+const topField = (form: SchemaOnly, name: string | undefined) => (name ? form.schema.properties?.[name] : undefined);
+
+/** The option values of a top-level select or radio field (null when `name` is not one). */
+export function routingOptions(form: SchemaOnly, name: string | undefined): string[] | null {
+  const schema = topField(form, name);
+  if (!schema || !ROUTING_TYPES.has(fieldTypeOf(schema) ?? '')) return null;
+  return choiceOptions(schema).map((option) => option.value);
 }
 
-/** Every staff address this submission goes to (routes whose condition holds), deduplicated. */
-export function staffRecipients(settings: NotificationSettings | null | undefined, answers: Record<string, unknown>, form?: ResolvedForm): string[] {
+/** A route's `toField` options: their addresses (`toMap`), or the option values when there is no map. */
+const mappedAddresses = (route: StaffRoute, form?: SchemaOnly): string[] => {
+  if (route.toMap && Object.keys(route.toMap).length) return Object.values(route.toMap).flat();
+  return route.toField && form ? (routingOptions(form, route.toField) ?? []) : [];
+};
+
+/** Every address a staff route may send to (fixed ones and those of its options), lower-cased. */
+export function routeAddresses(route: StaffRoute, form?: SchemaOnly): string[] {
+  const all = [...(route.to ?? []), ...mappedAddresses(route, form)];
+  return [...new Set(all.map((address) => String(address).trim().toLowerCase()).filter(Boolean))];
+}
+
+/** What is wrong with the staff routes for this definition (`path` under `notifications`). */
+export function routingProblems(settings: NotificationSettings | null | undefined, form: SchemaOnly): Array<{ path: string[]; message: string }> {
+  const problems: Array<{ path: string[]; message: string }> = [];
+  (settings?.staff ?? []).forEach((route, index) => {
+    const at = ['staff', String(index)];
+    for (const address of routeAddresses({ to: route.to, toMap: route.toMap })) if (!isEmail(address)) problems.push({ path: [...at, 'to'], message: `"${address}" is not an email address` });
+    if (route.toField === undefined) {
+      if (route.toMap && Object.keys(route.toMap).length) problems.push({ path: [...at, 'toMap'], message: 'Choose the field the addresses follow' });
+      return;
+    }
+    const options = routingOptions(form, route.toField);
+    if (!options) {
+      problems.push({ path: [...at, 'toField'], message: 'Only a select or radio field can route notifications (a visitor must never type the address)' });
+      return;
+    }
+    const map = route.toMap ?? {};
+    // Without a map, the option values must be the addresses themselves.
+    if (!Object.keys(map).length && (!options.length || !options.every(isEmail))) problems.push({ path: [...at, 'toMap'], message: 'Give the addresses of at least one option' });
+    for (const key of Object.keys(map)) {
+      if (!options.includes(key)) problems.push({ path: [...at, 'toMap', key], message: `"${key}" is not an option of this field` });
+    }
+  });
+  return problems;
+}
+
+/**
+ * Every staff address this submission goes to (routes whose condition
+ * holds), deduplicated. `toField` routes only follow a select or radio of
+ * `form` (its option's `toMap` addresses, or the option value itself when
+ * it is an address and there is no map): never an address typed by the
+ * visitor, whatever older settings say. The caller still keeps only admin
+ * users who may read the form.
+ */
+export function staffRecipients(settings: NotificationSettings | null | undefined, answers: Record<string, unknown>, form?: SchemaOnly): string[] {
   const out = new Set<string>();
   for (const route of settings?.staff ?? []) {
     if (route.when && !evaluateCondition(route.when, answers)) continue;
     for (const address of route.to ?? []) if (isEmail(address.trim())) out.add(address.trim().toLowerCase());
-    for (const address of fieldRecipients(route, answers, form)) out.add(address.toLowerCase());
+    if (route.toField && form) {
+      const options = routingOptions(form, route.toField);
+      const value = answers[route.toField];
+      if (!options || typeof value !== 'string' || !options.includes(value)) continue;
+      const map = route.toMap ?? {};
+      const addresses = Object.keys(map).length ? (Object.prototype.hasOwnProperty.call(map, value) ? map[value] : []) : [value];
+      for (const address of addresses ?? []) if (isEmail(address.trim())) out.add(address.trim().toLowerCase());
+    }
   }
   return [...out];
+}
+
+/** Types whose answers are checked values (numbers, dates, codes), not text the visitor wrote. */
+const CLOSED_TYPES = new Set(['number', 'currency', 'slider', 'percentage', 'date', 'time', 'datetime', 'dateRange', 'duration', 'yesNo', 'rating', 'scale', 'consent', 'country', 'language']);
+const CHOICE_TYPES = new Set(['select', 'radio', 'multiSelect', 'checkboxes', 'imageChoice', 'ranking']);
+
+/**
+ * The answers without anything the visitor typed: top-level answers of
+ * closed types, choices only when they are options of the field (no
+ * "Other…" text), numeric calculations. What a confirmation may repeat
+ * by default.
+ */
+export function closedAnswers(form: SchemaOnly, answers: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, schema] of Object.entries(form.schema.properties ?? {})) {
+    const value = answers[name];
+    if (value === undefined) continue;
+    const type = fieldTypeOf(schema) ?? '';
+    if (CLOSED_TYPES.has(type)) out[name] = value;
+    else if (type === 'calculated' && typeof value === 'number') out[name] = value;
+    else if (CHOICE_TYPES.has(type)) {
+      const options = new Set(choiceOptions(schema).map((option) => option.value));
+      if (Array.isArray(value)) {
+        const kept = value.filter((item) => typeof item === 'string' && options.has(item));
+        if (kept.length) out[name] = kept;
+      } else if (typeof value === 'string' && options.has(value)) out[name] = value;
+    }
+  }
+  return out;
+}
+
+/**
+ * Password and PIN answers (stored hashed) left out (`replacement`
+ * undefined: webhooks) or replaced (`"set"`: the admin), in repeaters too.
+ */
+export function maskPasswords(form: SchemaOnly, answers: Record<string, unknown>, replacement?: string): Record<string, unknown> {
+  const visit = (properties: Record<string, unknown> | undefined, value: Record<string, unknown>): Record<string, unknown> => {
+    const out: Record<string, unknown> = { ...value };
+    for (const [name, schema] of Object.entries(properties ?? {})) {
+      if (!(name in out)) continue;
+      const type = fieldTypeOf(schema as never);
+      if (type === 'password') {
+        if (replacement === undefined) delete out[name];
+        else if (out[name] !== null && out[name] !== '') out[name] = replacement;
+      } else if (type === 'repeater' && Array.isArray(out[name])) {
+        const items = (schema as { items?: { properties?: Record<string, unknown> } }).items?.properties;
+        out[name] = (out[name] as unknown[]).map((item) => (item && typeof item === 'object' && !Array.isArray(item) ? visit(items, item as Record<string, unknown>) : item));
+      }
+    }
+    return out;
+  };
+  return visit(form.schema.properties as Record<string, unknown> | undefined, answers ?? {});
 }
 
 const oneLine = (value: string, max: number) => {
@@ -233,15 +356,17 @@ const DEFAULT_BODY: Translatable = {
 
 /**
  * The submitter's confirmation, in the language they filled the form in.
- * The text is the editor's, with answers piped in, sent as plain text (and
- * escaped HTML): a visitor can make the site send their own words to the
- * address they typed, so the routes keep the per-IP limits.
+ * The text is the editor's, sent as plain text (and escaped HTML). Only
+ * checked answers (choices, numbers, dates) are piped in and listed, unless
+ * the editor opted in to `includeFreeText`: a visitor can make the site
+ * send whatever they type to the address they type.
  */
 export function confirmationEmail(settings: NotificationSettings['confirmation'], input: { form: ResolvedForm; title: string; answers: Record<string, unknown> }) {
-  const subject = oneLine(pipe(translate(settings?.subject ?? DEFAULT_SUBJECT, input.form.locale, input.form.defaultLocale) || translate(DEFAULT_SUBJECT, input.form.locale, 'en'), input.form, input.answers), 150);
+  const answers = settings?.includeFreeText ? input.answers : closedAnswers(input.form, input.answers);
+  const subject = oneLine(pipe(translate(settings?.subject ?? DEFAULT_SUBJECT, input.form.locale, input.form.defaultLocale) || translate(DEFAULT_SUBJECT, input.form.locale, 'en'), input.form, answers), 150);
   const template = translate(settings?.body ?? DEFAULT_BODY, input.form.locale, input.form.defaultLocale) || translate(DEFAULT_BODY, input.form.locale, 'en');
-  const body = pipe(template.replace(/\{\{\s*form\s*\}\}/g, input.title.replace(/\{\{/g, '{ {')), input.form, input.answers);
-  const lines = [body, ...(settings?.includeAnswers ? ['', ...answerLines(input.form, input.answers)] : [])];
+  const body = pipe(template.replace(/\{\{\s*form\s*\}\}/g, input.title.replace(/\{\{/g, '{ {')), input.form, answers);
+  const lines = [body, ...(settings?.includeAnswers ? ['', ...answerLines(input.form, answers)] : [])];
   const text = lines.join('\n');
   return { subject, text, html: htmlOf(text) };
 }
@@ -286,19 +411,6 @@ export function verifyWebhook(secret: string, body: string, header: string, tole
 export function webhookBackoff(attempt: number, random = Math.random): number {
   const base = Math.min(3600, 30 * 2 ** Math.max(0, attempt - 1));
   return Math.round(base * (0.9 + random() * 0.2));
-}
-
-/** Webhook URLs: https (http only to localhost, for development). Private addresses are the deployer's call. */
-export function webhookUrlProblem(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    if (parsed.username || parsed.password) return 'must not carry credentials';
-    if (parsed.protocol === 'https:') return null;
-    if (parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) return null;
-    return 'must be an https URL';
-  } catch {
-    return 'is not a URL';
-  }
 }
 
 // ─── Exports ─────────────────────────────────────────────────────────────────

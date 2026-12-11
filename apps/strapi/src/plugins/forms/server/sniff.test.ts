@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 
-import { accepts, safeFileName, sniff, zipEntries } from './sniff.ts';
+import { accepts, downloadFileName, safeFileName, sniff, storedFileName, zipEntries } from './sniff.ts';
 
 const bytes = (...parts: Array<string | number[]>) => Buffer.concat(parts.map((part) => (typeof part === 'string' ? Buffer.from(part, 'utf8') : Buffer.from(part))));
 
@@ -95,5 +95,42 @@ describe('sniff', () => {
     assert.equal(safeFileName(''), 'file');
     assert.equal(safeFileName(`${'a'.repeat(300)}.pdf`).length, 200);
     assert.ok(safeFileName(`${'a'.repeat(300)}.pdf`).endsWith('.pdf'));
+  });
+});
+
+describe('file names and hidden content', () => {
+  const pdf = bytes('%PDF-1.7\n...');
+  it('rewrites the extension from the type found, refuses one that names another type or runs', () => {
+    assert.equal(storedFileName('my cv.pdf', 'application/pdf'), 'my cv.pdf');
+    assert.equal(storedFileName('CV.PDF', 'application/pdf'), 'CV.pdf');
+    assert.equal(storedFileName('cv', 'application/pdf'), 'cv.pdf');
+    assert.equal(storedFileName('notes.v2', 'text/plain'), 'notes.v2.txt');
+    assert.equal(storedFileName('photo.jpeg', 'image/jpeg'), 'photo.jpeg');
+    assert.equal(storedFileName('cv.pdf.hta', 'application/pdf'), null, 'polyglot with a script extension');
+    assert.equal(storedFileName('run.bat', 'text/plain'), null, 'a batch file is text');
+    assert.equal(storedFileName('photo.png.html', 'image/png'), null);
+    assert.equal(storedFileName('cv.png', 'application/pdf'), null, 'the name says another type');
+    for (const ext of ['cmd', 'ps1', 'hta', 'js', 'vbs', 'lnk', 'iso', 'exe', 'msi', 'scr', 'jar', 'sh', 'docm']) {
+      assert.equal(storedFileName(`x.${ext}`, 'text/plain'), null, ext);
+    }
+    assert.equal(downloadFileName('cv.pdf.hta', 'application/pdf'), 'cv_pdf_hta.pdf', 'older rows download with the type extension');
+    assert.equal(sniff(pdf, 'cv.pdf.hta').mime, 'application/pdf');
+  });
+
+  it('finds markup anywhere in a text file, not only at the start', () => {
+    const padded = `${'a,b,c\n'.repeat(2000)}<script>alert(1)</script>\n`;
+    assert.ok(padded.length > 4096);
+    assert.equal(sniff(bytes(padded), 'list.csv').refused, 'markup');
+    assert.equal(sniff(bytes(`${'x'.repeat(70_000)}<svg onload=alert(1)>`), 'notes.txt').refused, 'markup');
+    assert.equal(sniff(bytes('price < 10 and > 2\n'), 'notes.txt').refused, undefined);
+  });
+
+  it('refuses Office and OpenDocument files with macros', () => {
+    const docm = zip([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'word/document.xml', data: '<w/>' }, { name: 'word/vbaProject.bin', data: 'x' }]);
+    assert.equal(sniff(docm, 'cv.docx').refused, 'macro');
+    const xlsm = zip([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'xl/vbaProject.bin', data: 'x' }]);
+    assert.equal(sniff(xlsm, 'a.xlsx').refused, 'macro');
+    const odt = zip([{ name: 'mimetype', data: 'application/vnd.oasis.opendocument.text' }, { name: 'Basic/Standard/Module1.xml', data: '<x/>' }]);
+    assert.equal(sniff(odt, 'a.odt').refused, 'macro');
   });
 });

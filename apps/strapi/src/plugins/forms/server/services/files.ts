@@ -4,8 +4,13 @@
  * read back by staff only (admin download route). Never in the Media
  * Library; bytes in the private storage (../storage.ts).
  *
- * Unattached uploads are purged after 24 hours (cron), and a submission's
- * files go with it (deletion, retention, GDPR erasure).
+ * Abuse of anonymous uploads (filling the storage with files no submission
+ * uses) is bounded: an upload needs the ticket of POST .../start (the
+ * controller), unused uploads are capped per IP, per form and in all
+ * (`uploadQuota`, summed in the database: every replica sees the same), and
+ * purged after `orphanHours` (2) by a cron job every 15 minutes, batch after
+ * batch until none is left. A submission's files go with it (deletion,
+ * retention, GDPR erasure).
  */
 import crypto from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
@@ -15,9 +20,9 @@ import { submissionError, type FieldError, type FileUse, type ResolvedForm } fro
 import { FILE_UID } from '../../shared/constants';
 import type { FormsConfig } from '../config';
 import { fileRef, type FormRow } from '../rules';
-import { accepts, safeFileName, sniff } from '../sniff';
+import { accepts, safeFileName, sniff, storedFileName } from '../sniff';
 import { createStorage, type FileStorage } from '../storage';
-import { refuse, settings, type Strapi } from '../utils';
+import { columnOf, refuse, settings, type Strapi } from '../utils';
 
 export interface UploadedFile {
   filepath: string;
@@ -61,6 +66,34 @@ export default ({ strapi }: { strapi: Strapi }) => {
     return rows.length;
   }
 
+  /** Bytes and files of unused uploads younger than `orphanHours` (per IP, per form, in all). */
+  async function unusedUploads(filter: { ipHash?: string; formId?: number }) {
+    const column = (attribute: string) => columnOf(FILE_UID, attribute).column;
+    const { table } = columnOf(FILE_UID, 'size');
+    const cutoff = new Date(Date.now() - settings().orphanHours * 3600_000);
+    let query = strapi.db.connection(table).whereNull(column('attachedAt')).andWhere(column('createdAt'), '>', cutoff);
+    if (filter.ipHash) query = query.andWhere(column('ipHash'), filter.ipHash);
+    if (filter.formId) {
+      // The form is a relation (join table): the storage key starts with the form id.
+      query = query.andWhere(column('storageKey'), 'like', `${filter.formId}/%`);
+    }
+    const [row] = await query.sum({ bytes: column('size') }).count({ files: 'id' });
+    return { bytes: Number(row?.bytes ?? 0), files: Number(row?.files ?? 0) };
+  }
+
+  /** 429 UPLOAD_QUOTA when one more upload of `size` bytes would pass a limit (per IP, per form, in all). */
+  async function checkQuota(formId: number, ipHash: string, size: number) {
+    const { uploadQuota: quota, orphanHours } = settings();
+    const refused = (scope: string) => {
+      strapi.log.warn(`[forms] upload refused on form ${formId}: unused uploads ${scope} at their limit`);
+      return refuse(429, 'UPLOAD_QUOTA', 'Too many files uploaded. Please send the form, or try again later.', { retryAfter: orphanHours * 3600 });
+    };
+    const byIp = await unusedUploads({ ipHash });
+    if (byIp.bytes + size > quota.ipBytes || byIp.files + 1 > quota.ipFiles) throw refused('per IP');
+    if ((await unusedUploads({ formId })).bytes + size > quota.formBytes) throw refused('per form');
+    if ((await unusedUploads({})).bytes + size > quota.totalBytes) throw refused('in all');
+  }
+
   return {
     storage: store,
 
@@ -78,12 +111,14 @@ export default ({ strapi }: { strapi: Strapi }) => {
           throw refuse(413, 'FILE_TOO_LARGE', error.message, { errors: [{ ...error, path: [field.path] }] });
         }
         if (upload.size === 0) throw refuse(400, 'FILE_TYPE', 'The file is empty', { errors: [{ path: [field.path], message: 'The file is empty.', name: 'ValidationError' }] });
+        await checkQuota(form.id, ipHash, upload.size);
         const bytes = await readFile(upload.filepath);
-        const name = safeFileName(upload.originalFilename ?? 'file');
-        const detected = sniff(bytes, name);
-        if (detected.refused || !accepts(field.accept, detected.mime)) {
+        const detected = sniff(bytes, safeFileName(upload.originalFilename ?? 'file'));
+        // Stored (and downloaded) with the extension of the type found; a name saying another type, or one that runs, is refused.
+        const name = detected.refused ? null : storedFileName(upload.originalFilename ?? 'file', detected.mime);
+        if (detected.refused || !name || !accepts(field.accept, detected.mime)) {
           const error = submissionError(resolved, field.path, 'fileType', { types: field.accept.join(', ') });
-          strapi.log.info(`[forms] upload refused on form ${form.id} (${detected.refused ?? detected.mime})`);
+          strapi.log.info(`[forms] upload refused on form ${form.id} (${detected.refused ?? (name ? detected.mime : 'extension')})`);
           throw refuse(400, 'FILE_TYPE', error.message, { errors: [{ ...error, path: [field.path] }] });
         }
         const ref = fileRef();
@@ -150,7 +185,21 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
     /** Links the uploads to their submission (one by one: the query engine's updateMany does not set relations). */
     async attach(rows: FileRow[], submissionId: number) {
-      for (const row of rows) await files().update({ where: { id: row.id }, data: { submission: submissionId } });
+      const attachedAt = new Date();
+      for (const row of rows) await files().update({ where: { id: row.id }, data: { submission: submissionId, attachedAt } });
+    },
+
+    /** Marks files attached before `attachedAt` existed (once, at boot): the quotas count only unused uploads. */
+    async backfillAttached() {
+      let marked = 0;
+      for (let round = 0; round < 1000; round++) {
+        const rows = await files().findMany({ where: { attachedAt: { $null: true }, submission: { id: { $notNull: true } } }, select: ['id'], limit: 500 });
+        if (!rows.length) break;
+        const attachedAt = new Date();
+        await files().updateMany({ where: { id: { $in: rows.map((row: { id: number }) => row.id) } }, data: { attachedAt } });
+        marked += rows.length;
+      }
+      return marked;
     },
 
     async forSubmission(submissionId: number): Promise<FileRow[]> {
@@ -166,11 +215,17 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return removeRows(await files().findMany({ where, limit: 100_000 }));
     },
 
-    /** Uploads no submission used within `orphanHours`. */
-    async purgeOrphans(now = Date.now()) {
+    /** Uploads no submission used within `orphanHours`, batch after batch until none is left. */
+    async purgeOrphans(now = Date.now(), batch = 500) {
       const cutoff = new Date(now - settings().orphanHours * 3600_000);
-      const rows = (await files().findMany({ where: { submission: { id: { $null: true } }, createdAt: { $lt: cutoff } }, limit: 5000 })) as FileRow[];
-      const removed = await removeRows(rows);
+      let removed = 0;
+      // Bounded: each round deletes its rows (even when the bytes could not be), so it ends.
+      for (let round = 0; round < 10_000; round++) {
+        const rows = (await files().findMany({ where: { submission: { id: { $null: true } }, createdAt: { $lt: cutoff } }, orderBy: { id: 'asc' }, limit: batch })) as FileRow[];
+        if (!rows.length) break;
+        removed += await removeRows(rows);
+        if (rows.length < batch) break;
+      }
       if (removed) strapi.log.info(`[forms] ${removed} unused upload(s) purged`);
       return removed;
     },

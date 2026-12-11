@@ -1948,6 +1948,7 @@ export interface PluginFormsFormFile extends Struct.CollectionTypeSchema {
     };
   };
   attributes: {
+    attachedAt: Schema.Attribute.DateTime;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2072,6 +2073,10 @@ export interface PluginFormsFormSubmission extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    dedupeKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
     email: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 254;
@@ -2120,6 +2125,47 @@ export interface PluginFormsFormSubmission extends Struct.CollectionTypeSchema {
         maxLength: 300;
       }>;
     version: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface PluginFormsFormThrottle extends Struct.CollectionTypeSchema {
+  collectionName: 'forms_throttles';
+  info: {
+    displayName: 'Form throttle';
+    pluralName: 'form-throttles';
+    singularName: 'form-throttle';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'plugin::forms.form-throttle'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    throttleKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -3222,6 +3268,7 @@ declare module '@strapi/strapi' {
       'plugin::forms.form-file': PluginFormsFormFile;
       'plugin::forms.form-start': PluginFormsFormStart;
       'plugin::forms.form-submission': PluginFormsFormSubmission;
+      'plugin::forms.form-throttle': PluginFormsFormThrottle;
       'plugin::forms.form-version': PluginFormsFormVersion;
       'plugin::forms.webhook-delivery': PluginFormsWebhookDelivery;
       'plugin::i18n.locale': PluginI18NLocale;

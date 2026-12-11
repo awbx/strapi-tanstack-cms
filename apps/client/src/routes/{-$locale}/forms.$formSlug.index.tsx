@@ -10,7 +10,7 @@ import { ContentContainer } from '@/components/layout/content-container'
 import { NotFoundPage } from '@/components/status/error-page'
 import { formQueries } from '@/features/forms/api'
 import { profileOf } from '@/features/forms/model'
-import { formLanguages, formPath, formSearch, isPrivateForm, loadForm } from '@/features/forms/page'
+import { formLanguages, formPath, formSearch, isPrivateForm, loadForm, tokenMeta } from '@/features/forms/page'
 import { FormRenderer } from '@/features/forms/renderer'
 import { useLocale } from '@/lib/i18n/queries'
 import { translatorOf } from '@/lib/i18n/translate'
@@ -30,6 +30,7 @@ export const Route = createFileRoute('/{-$locale}/forms/$formSlug/')({
       title: site.title,
       description: site.description,
       noindex: isPrivateForm(site),
+      hasToken: Boolean(deps.token),
       site: seo,
       ...formLanguages(site, formPath, context),
     }
@@ -37,8 +38,8 @@ export const Route = createFileRoute('/{-$locale}/forms/$formSlug/')({
   head: ({ loaderData, match }) => {
     const t = translatorOf(match.context)
     if (!loaderData) return { meta: [{ title: t('formBuilder.notFound') }] }
-    const { title, description, noindex, site, links } = loaderData
-    return seoHead({
+    const { title, description, noindex, hasToken, site, links } = loaderData
+    const head = seoHead({
       metadata: noindex ? ({ noindex: true } as never) : null,
       title,
       description,
@@ -46,6 +47,8 @@ export const Route = createFileRoute('/{-$locale}/forms/$formSlug/')({
       site,
       jsonLd: noindex ? undefined : (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site, t), { name: title, path: url }], site.origin))],
     })
+    // The secret link must not leak as a referrer.
+    return { ...head, meta: [...(head.meta ?? []), ...tokenMeta(Boolean(hasToken))] }
   },
   component: FormPage,
   notFoundComponent: FormNotFound,

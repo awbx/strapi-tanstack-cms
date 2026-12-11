@@ -7,6 +7,8 @@
  *   unlisted form's existence is not revealed).
  * - `signed-in` forms without a valid site session: 401 AUTH_REQUIRED.
  * - Every request counts against a per-IP attempt limit (this replica).
+ * - Uploads need the ticket POST .../start answers (signed: this form, this
+ *   visitor's IP, `orphanHours`): 403 START_REQUIRED without one.
  * - Unlisted and signed-in forms are answered `Cache-Control: private,
  *   no-store` (never in a shared or page cache).
  */
@@ -25,7 +27,7 @@ import {
 import { fileFields, listFields, resolveForm } from '@cms/forms';
 
 import { createAttemptLimiter, hashIp, validationErrors, type Limit } from '../../../../utils/contact';
-import { availability, tokenMatches, type FormRow } from '../rules';
+import { availability, deriveKey, signStartToken, tokenMatches, verifyStartToken, type FormRow } from '../rules';
 import { contactSettings, getService, refuse, settings, siteUser, withRefusals, type Ctx } from '../utils';
 
 let limiter: ReturnType<typeof createAttemptLimiter> | undefined;
@@ -45,6 +47,10 @@ function checkAttempts(ctx: Ctx) {
 }
 
 const notFound = () => refuse(404, 'NOT_FOUND', 'Form not found');
+
+const ipHashOf = (ctx: Ctx) => hashIp(ctx.request.ip, contactSettings().ipSalt);
+/** The key of upload tickets, derived from the server's secret (CONTACT_IP_SALT or APP_KEYS): the same on every replica. */
+const ticketKey = () => deriveKey(contactSettings().ipSalt, 'forms-upload-ticket');
 
 /** The form at `:slug` if this visitor may see it. */
 async function formFor(ctx: Ctx, token: string | undefined): Promise<{ form: FormRow; user: { id: number; email?: string } | null }> {
@@ -76,6 +82,10 @@ async function receive(ctx: Ctx) {
   const body = parse(formFileUploadSchema, { ...(ctx.request.body ?? {}), file: undefined });
   const { form } = await formFor(ctx, body.token);
   open(form);
+  const ipHash = ipHashOf(ctx);
+  if (!verifyStartToken(ticketKey(), body.uploadToken, form.id, ipHash)) {
+    throw refuse(403, 'START_REQUIRED', 'Start the form again to upload files', {});
+  }
   const definition = await getService('forms').published(form);
   const resolved = resolveForm(definition, typeof ctx.query.locale === 'string' ? ctx.query.locale : undefined);
   const field = fileFields(resolved).find((candidate) => candidate.path === body.field);
@@ -90,7 +100,7 @@ async function receive(ctx: Ctx) {
     resolved,
     { path: field.path, accept, maxFileSize: ext.maxFileSize as number | undefined },
     upload,
-    hashIp(ctx.request.ip, contactSettings().ipSalt),
+    ipHash,
   );
   ctx.status = 201;
   ctx.body = { data };
@@ -139,8 +149,14 @@ export default {
     checkAttempts(ctx);
     const body = parse(formStartRequestSchema, ctx.request.body);
     const { form } = await formFor(ctx, body.token);
-    if (availability(form) === 'open') await getService('submissions').start(form);
-    ctx.body = { data: { ok: true } };
+    if (availability(form) !== 'open') {
+      ctx.body = { data: { ok: true } };
+      return;
+    }
+    await getService('submissions').start(form);
+    const expiresAt = Date.now() + settings().orphanHours * 3600_000;
+    ctx.set('Cache-Control', 'private, no-store');
+    ctx.body = { data: { ok: true, uploadToken: signStartToken(ticketKey(), form.id, ipHashOf(ctx), expiresAt), uploadTokenExpiresAt: new Date(Math.floor(expiresAt / 1000) * 1000).toISOString() } };
   }),
 
   submit: withRefusals(async (ctx: Ctx) => {

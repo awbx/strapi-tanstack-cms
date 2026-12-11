@@ -8,11 +8,17 @@
  *   (`claimedAt` empty or stale) before it is sent.
  * - POST JSON, `X-CMS-Signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`,
  *   `X-CMS-Event`, `X-CMS-Delivery` (the row's id: receivers deduplicate).
+ * - Only to public addresses (../net.ts): the host is resolved once, every
+ *   address checked (no loopback, private, link-local, CGNAT or metadata
+ *   address), and the connection made to those; the log keeps a generic
+ *   error, never internal details. FORMS_WEBHOOK_ALLOW_PRIVATE / development
+ *   lift it.
  * - A 2xx answer delivers it; anything else is retried with exponential
  *   backoff (30 s, 1 min, 2 min … 1 h), at most 8 attempts, then `failed`
  *   (the admin can retry it).
  */
 import { DELIVERY_UID } from '../../shared/constants';
+import { deliveryError, postWebhook } from '../net';
 import { signWebhook, webhookBackoff, type FormRow } from '../rules';
 import { settings, type Strapi } from '../utils';
 import type { StoredSubmission } from './notifications';
@@ -62,10 +68,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
     let status = 0;
     let error: string | null = null;
     try {
-      const response = await fetch(hook.url, {
-        method: 'POST',
-        redirect: 'manual',
-        headers: {
+      status = await postWebhook(
+        hook.url,
+        {
           'content-type': 'application/json',
           'user-agent': 'cms-forms-webhook/1',
           'x-cms-event': row.event,
@@ -73,13 +78,11 @@ export default ({ strapi }: { strapi: Strapi }) => {
           'x-cms-signature': signWebhook(hook.secret, body),
         },
         body,
-        signal: AbortSignal.timeout(config.timeoutMs),
-      });
-      status = response.status;
-      await response.body?.cancel().catch(() => undefined);
+        { timeoutMs: config.timeoutMs, allowPrivate: config.allowPrivate },
+      );
       if (status < 200 || status >= 300) error = `HTTP ${status}`;
     } catch (failure) {
-      error = (failure as Error).message.slice(0, 500);
+      error = deliveryError(failure);
     }
     if (!error) {
       await deliveries().update({ where: { id: row.id }, data: { deliveryStatus: 'delivered', attempts, lastStatus: status, lastError: null, deliveredAt: new Date(), nextAt: null, claimedAt: null } });
