@@ -215,6 +215,17 @@ describe('files', () => {
     await waitFor(() => expect(screen.queryByText('cv.pdf')).toBeNull())
   })
 
+  it('sends the upload ticket of the start call, and asks a new one once when it is refused', async () => {
+    startForm.mockResolvedValueOnce({ uploadToken: 'ticket-1', expiresAt: Date.now() + 3600_000 }).mockResolvedValueOnce({ uploadToken: 'ticket-2', expiresAt: Date.now() + 3600_000 })
+    const { FormApiError } = await import('./api')
+    uploadFormFile.mockRejectedValueOnce(new FormApiError('Start again', 403, 'START_REQUIRED')).mockResolvedValueOnce({ ref: 'ref-1', name: 'cv.pdf', size: 2048, type: 'application/pdf' })
+    const { container } = show(small([['file', 'cv', { accept: ['application/pdf'] }]]))
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' })] } })
+    expect(await screen.findByText('cv.pdf uploaded.')).toBeTruthy()
+    expect(uploadFormFile.mock.calls.map((call) => (call[1] as { uploadToken?: string }).uploadToken)).toEqual(['ticket-1', 'ticket-2'])
+    expect(startForm).toHaveBeenCalledTimes(2)
+  })
+
   it('refuses a type the field does not accept, before uploading', async () => {
     const site = small([['file', 'cv', { accept: ['application/pdf'] }]])
     const { container } = show(site)

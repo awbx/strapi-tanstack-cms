@@ -87,11 +87,17 @@ function useUploader(props: FieldProps) {
       await Promise.all(
         accepted.map(async (entry) => {
           try {
-            const uploaded: UploadedFile = await uploadFormFile(
-              runtime.slug,
-              { field: props.fieldPath, file: entry.blob, name: entry.name, token: runtime.token, locale: runtime.form.locale },
-              { onProgress: (progress) => setPending((current) => current.map((item) => (item.key === entry.key ? { ...item, progress } : item))) },
-            )
+            const send = async (fresh: boolean) =>
+              uploadFormFile(
+                runtime.slug,
+                { field: props.fieldPath, file: entry.blob, name: entry.name, token: runtime.token, locale: runtime.form.locale, uploadToken: await runtime.uploadTicket(fresh) },
+                { onProgress: (progress) => setPending((current) => current.map((item) => (item.key === entry.key ? { ...item, progress } : item))) },
+              )
+            // A ticket refused (expired, another network): one more try with a new one.
+            const uploaded: UploadedFile = await send(false).catch((error: unknown) => {
+              if (error instanceof FormApiError && error.code === 'START_REQUIRED') return send(true)
+              throw error
+            })
             runtime.rememberFile(uploaded)
             setPending((current) => current.filter((item) => item.key !== entry.key))
             const next = single ? [uploaded.ref] : [...refsRef.current, uploaded.ref]
@@ -104,7 +110,9 @@ function useUploader(props: FieldProps) {
                 ? t('formBuilder.fileWrongType', { name: entry.name })
                 : code === 'FILE_TOO_LARGE'
                   ? t('formBuilder.fileTooBig', { name: entry.name, size: formatBytes(maxBytes) })
-                  : `${t('forms.uploadFailed')}: ${entry.name}`
+                  : code === 'UPLOAD_QUOTA'
+                    ? t('formBuilder.uploadQuota')
+                    : `${t('forms.uploadFailed')}: ${entry.name}`
             setPending((current) => current.map((item) => (item.key === entry.key ? { ...item, error: message } : item)))
           }
         }),

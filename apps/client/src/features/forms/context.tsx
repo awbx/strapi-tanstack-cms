@@ -22,6 +22,8 @@ export interface FormRuntime {
   rememberFile: (file: UploadedFile) => void
   /** Uploads in progress (submitting waits for them). */
   setUploading: (path: string, busy: boolean) => void
+  /** The upload ticket of POST .../start (asked once, again when it expires or `fresh`). */
+  uploadTicket: (fresh?: boolean) => Promise<string | undefined>
   /** Limits of the server. */
   limits: { maxFileBytes: number; maxSubmissionBytes: number }
   /** Levels added to the definition's headings (h2 → h3 under a step's title or a section's): the page's outline. */

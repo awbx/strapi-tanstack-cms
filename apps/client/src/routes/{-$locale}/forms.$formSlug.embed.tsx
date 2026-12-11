@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { formQueries } from '@/features/forms/api'
 import { embedSourcePage, postToParent } from '@/features/forms/embed'
-import { formPath, formSearch, loadForm } from '@/features/forms/page'
+import { formPath, formSearch, loadForm, tokenMeta } from '@/features/forms/page'
 import { FormRenderer } from '@/features/forms/renderer'
 import { localizeHref } from '@/lib/i18n/locales'
 import { useLocale } from '@/lib/i18n/queries'
@@ -26,10 +26,10 @@ export const Route = createFileRoute('/{-$locale}/forms/$formSlug/embed')({
   loader: async ({ context, params, deps, location }) => {
     try {
       const site = await loadForm(context, params.formSlug, deps.token, location.href)
-      return { title: site.title, signIn: false }
+      return { title: site.title, signIn: false, hasToken: Boolean(deps.token) }
     } catch (error) {
       // Signed-in only: the sign-in page cannot be framed; a link to the form's page instead.
-      if (isRedirect(error)) return { title: params.formSlug, signIn: true }
+      if (isRedirect(error)) return { title: params.formSlug, signIn: true, hasToken: Boolean(deps.token) }
       throw error
     }
   },
@@ -40,6 +40,8 @@ export const Route = createFileRoute('/{-$locale}/forms/$formSlug/embed')({
         { title: loaderData ? t('formBuilder.embedTitle', { title: loaderData.title }) : t('formBuilder.notFound') },
         // The form's own page is the one to index.
         { name: 'robots', content: 'noindex' },
+        // The secret link must not leak as a referrer.
+        ...tokenMeta(Boolean(loaderData?.hasToken)),
       ],
     }
   },

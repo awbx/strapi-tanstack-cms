@@ -204,8 +204,11 @@ export interface Draft {
 /** One draft per form and published version: answers to an older version are not restored. */
 export const draftKey = (slug: string, version: number) => `cms-form-draft:${slug}:v${version}`
 
-/** Uploads not used by a submission are deleted after 24 hours: older drafts are dropped. */
-export const DRAFT_MAX_AGE_MS = 23 * 60 * 60 * 1000
+/**
+ * Drafts are personal data in the browser (a shared computer): dropped after
+ * 2 hours (unused uploads and their tickets last as long), and on submit.
+ */
+export const DRAFT_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
 function storage(): Storage | null {
   try {

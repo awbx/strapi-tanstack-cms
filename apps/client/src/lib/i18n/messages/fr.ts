@@ -786,6 +786,7 @@ export const fr: Catalog = {
     removeFile: 'Retirer {name}',
     fileTooBig: '{name} dépasse {size}.',
     fileWrongType: '{name} n’est pas un type de fichier accepté.',
+    uploadQuota: 'Trop de fichiers ont été envoyés. Envoyez le formulaire ou réessayez plus tard.',
     tooManyFiles: { one: 'Vous pouvez ajouter {count} fichier.', other: 'Vous pouvez ajouter {count} fichiers.' },
     totalTooBig: 'Les fichiers dépassent {size} au total.',
     takePhoto: 'Prendre ou choisir une photo',
