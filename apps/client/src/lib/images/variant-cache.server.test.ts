@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -51,6 +51,10 @@ describe('diskVariantCache', () => {
   })
 
   it('is null when the directory cannot be written', async () => {
-    expect(await diskVariantCache('/proc/definitely/not/writable', 1024)).toBeNull()
+    // A path under a regular file fails at once everywhere (ENOTDIR); /proc
+    // hangs on Linux CI instead of refusing.
+    const file = join(await mkdtemp(join(tmpdir(), 'variant-cache-')), 'a-file')
+    await writeFile(file, '')
+    expect(await diskVariantCache(join(file, 'cache'), 1024)).toBeNull()
   })
 })

@@ -200,7 +200,7 @@ describe('the request stepper', () => {
     expect(await screen.findByText('Detail page')).toBeTruthy()
     expect(calls.at(-1)).toMatchObject({ method: 'POST', path: `/api/workflow-example/requests/${ID}/submit` })
     expect(router.state.location.pathname).toBe(`/requests/${ID}`)
-  })
+  }, 20_000) // many steps of real typing: slow on a busy CI runner
 
   it('goes back keeping the values', async () => {
     renderStepper()
