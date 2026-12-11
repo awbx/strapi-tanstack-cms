@@ -159,7 +159,11 @@ export function generateOpenApiCheck(models: Model[], specPaths: Record<string, 
   for (const m of models) {
     if (m.kind === "component") continue;
     const [route, method] = m.kind === "collectionType" ? [`/${m.pluralName}`, "post"] : [`/${m.singularName}`, "put"];
-    if (!specPaths[route]?.[method]?.requestBody) continue;
+    const requestBody = specPaths[route]?.[method]?.requestBody;
+    if (!requestBody) continue;
+    // A custom route on the core path (POST /lead-form-submissions takes its own body, no `data`).
+    const bodySchema = requestBody.content?.["application/json"]?.schema;
+    if (bodySchema?.properties && !("data" in bodySchema.properties)) continue;
     const S = `typeof s.${schemaName(m)}`;
     const B = `Body<paths[${JSON.stringify(route)}][${JSON.stringify(method)}]>`;
     const n = camel(m.name);
