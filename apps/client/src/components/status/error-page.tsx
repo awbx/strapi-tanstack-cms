@@ -58,8 +58,9 @@ export function HomeButton({ variant = 'outline' }: { variant?: 'default' | 'out
 
 /** A path marked gone (410) in Strapi's redirects: the content was removed for good. */
 export function GonePage() {
+  const t = useT()
   return (
-    <ErrorPage code="410" title="This page is gone" description="The content that was here has been removed and will not come back.">
+    <ErrorPage code="410" title={t('status.goneTitle')} description={t('status.goneText')}>
       <HomeButton variant="default" />
     </ErrorPage>
   )

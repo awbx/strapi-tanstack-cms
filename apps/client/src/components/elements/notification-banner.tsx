@@ -267,7 +267,7 @@ export const NotificationBanner = React.forwardRef<HTMLDivElement, NotificationB
               type="button"
               onClick={() => setPaused((value) => !value)}
               aria-pressed={paused}
-              aria-label="Pause announcements"
+              aria-label={t('banner.pause')}
               className={cn(controlButton, 'motion-reduce:hidden')}
             >
               {paused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}

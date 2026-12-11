@@ -1,4 +1,5 @@
 import {
+  accountReauthRequestSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   phoneSendOtpSchema,
@@ -36,6 +37,7 @@ const SCHEMAS: Array<[string, z.ZodType]> = [
   ['forgot password', forgotPasswordSchema],
   ['reset password', resetPasswordSchema],
   ['change password', changePasswordSchema],
+  ['confirm password (account deletion)', accountReauthRequestSchema],
   ['phone', phoneSendOtpSchema],
   ['phone code', phoneVerifySchema],
   ['profile about', profileAboutSchema],

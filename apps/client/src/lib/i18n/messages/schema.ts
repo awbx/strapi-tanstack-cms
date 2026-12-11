@@ -71,6 +71,7 @@ export const SCHEMA_MESSAGE_IDS = [
   'Write a comment',
   'Write a comment first',
   'Invalid value',
+  'Enter your password',
   // Server functions' own errors (lib/auth)
   'Sign in first',
   // Contact results (lib/contact/result.ts) and Strapi's answers

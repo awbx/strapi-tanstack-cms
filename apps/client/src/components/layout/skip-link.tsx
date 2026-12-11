@@ -7,17 +7,13 @@
 import type * as React from 'react'
 
 import { cn } from '@/lib/utils'
+import { getTranslator } from '@/lib/i18n/translate'
 
 export const MAIN_CONTENT_ID = 'main-content'
 
-const LABELS: Record<string, string> = {
-  en: 'Skip to content',
-  fr: 'Aller au contenu',
-}
-
-/** The link's text in the page's language; English for any other. */
+/** The link's text in the page's language (lib/i18n catalogs); English for a language without one. */
 export function skipLinkLabel(locale: string | undefined): string {
-  return LABELS[(locale ?? 'en').slice(0, 2).toLowerCase()] ?? LABELS.en
+  return getTranslator(locale ?? 'en')('layout.skipToContent')
 }
 
 /** Focuses the main landmark (and scrolls to it); false when the page has none. */
