@@ -15,6 +15,7 @@ import { generateSEOMeta } from './seo-meta'
 import { generateOpenGraphMeta, type OpenGraphConfig } from './opengraph-meta'
 import { generateTwitterMeta, type TwitterCardConfig } from './twitter-meta'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
+import { altTextOf } from '@/lib/utils/alt-text'
 
 export interface MetaDescriptor {
   title?: string
@@ -59,7 +60,7 @@ export function metadataToMeta(
     ogConfig.image = normalizeStrapiUrl(metadata.shareImage.url)
     ogConfig.imageWidth = metadata.shareImage.width ?? undefined
     ogConfig.imageHeight = metadata.shareImage.height ?? undefined
-    ogConfig.imageAlt = metadata.shareImage.alternativeText || title
+    ogConfig.imageAlt = altTextOf(metadata.shareImage) || title
   }
 
   const ogMeta = generateOpenGraphMeta(ogConfig)
@@ -75,7 +76,7 @@ export function metadataToMeta(
 
   if (metadata.shareImage) {
     twitterConfig.image = normalizeStrapiUrl(metadata.shareImage.url)
-    twitterConfig.imageAlt = metadata.shareImage.alternativeText || title
+    twitterConfig.imageAlt = altTextOf(metadata.shareImage) || title
   }
 
   const twitterMeta = generateTwitterMeta(twitterConfig)

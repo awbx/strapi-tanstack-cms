@@ -22,6 +22,7 @@ import { YouTubeEmbed } from '@/components/consent/youtube-embed'
 import { useLocalizeHref } from '@/lib/i18n/queries'
 import { cn } from '@/lib/utils'
 import { isExternalUrl, normalizeStrapiUrl } from '@/lib/utils/url'
+import { altTextOf } from '@/lib/utils/alt-text'
 
 /** Class names per element (for containers that style elements one by one rather than by descendant selectors). */
 export type RichTextClasses = Partial<
@@ -180,7 +181,7 @@ class Renderer {
     const img = (
       <img
         src={normalizeStrapiUrl(src)}
-        alt={str(node.attrs?.alt) ?? ''}
+        alt={altTextOf({ alternativeText: str(node.attrs?.alt) })}
         title={str(node.attrs?.title)}
         width={width}
         height={int(node.attrs?.height)}

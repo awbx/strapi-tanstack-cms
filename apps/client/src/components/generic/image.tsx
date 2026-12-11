@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { getResponsiveImageUrl, getImageSrcSet } from '@/lib/utils/url'
+import { altTextOf } from '@/lib/utils/alt-text'
 import type { Media as StrapiMedia } from '@/lib/strapi/types'
 import { AspectRatio } from '@/components/ui/aspect-ratio'
 
@@ -61,7 +62,8 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
 
     const src = getResponsiveImageUrl(media, 'large')
     const srcSet = getImageSrcSet(media)
-    const imgAlt = alt ?? media.alternativeText ?? ''
+    // The editor's alternative text, else decorative (alt=""): never the file name.
+    const imgAlt = altTextOf(media, alt)
 
     const imgElement = (
       <img

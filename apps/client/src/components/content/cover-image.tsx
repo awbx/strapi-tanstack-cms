@@ -1,9 +1,11 @@
 import { cn } from '@/lib/utils'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
+import { altTextOf } from '@/lib/utils/alt-text'
 
 export interface CoverMedia {
   url: string
   alternativeText?: string | null
+  name?: string | null
   width?: number | null
   height?: number | null
 }
@@ -29,7 +31,7 @@ export function CoverImage({
     return (
       <img
         src={normalizeStrapiUrl(image.url)}
-        alt={image.alternativeText ?? ''}
+        alt={altTextOf(image)}
         width={image.width ?? undefined}
         height={image.height ?? undefined}
         loading={eager ? 'eager' : 'lazy'}
