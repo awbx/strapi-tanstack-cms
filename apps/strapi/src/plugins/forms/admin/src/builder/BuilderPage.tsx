@@ -21,7 +21,7 @@ import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-route
 import { findReferences, validateDefinition, type FormDefinition } from '@cms/forms';
 
 import { ACTIONS, PLUGIN_ID } from '../../../shared/constants';
-import { API, errorCode, errorLines, formatDate, type FormAdmin, type Schedule, type ScheduleAction, type SiteConfig } from '../api';
+import { API, errorCode, errorLines, formatDate, type FormAdmin, type ScheduleAction, type ScheduleLists, type SiteConfig } from '../api';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FormHeader, type FormTab } from '../components/FormHeader';
 import { backupDiffers, clearBackup, readBackup, writeBackup } from '../lib/backup';
@@ -300,12 +300,12 @@ function Builder({ form, setForm, restored }: BuilderProps) {
     }
   };
 
-  const onSchedules = (schedules: Schedule[]) => setForm((current) => (current ? { ...current, schedules } : current));
+  const onSchedules = (lists: ScheduleLists) => setForm((current) => (current ? { ...current, ...lists } : current));
   const schedulePublish = async (at: Date) => {
     if (isDirty(store.getState()) && !(await save())) return false;
-    const schedules = await scheduleApi.create('publish', at);
-    if (!schedules) return false;
-    onSchedules(schedules);
+    const lists = await scheduleApi.create('publish', at);
+    if (!lists) return false;
+    onSchedules(lists);
     toggleNotification({ type: 'success', message: t('schedule.done', 'Scheduled.') });
     return true;
   };

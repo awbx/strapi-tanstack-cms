@@ -45,11 +45,24 @@ export interface Schedule {
   action: ScheduleAction;
   publishAt: string;
   createdAt: string;
-  createdBy: { id: number; name: string } | null;
+  createdBy: { id: number | null; name: string } | null;
   /** The draft was edited after this was scheduled (a scheduled publish keeps the version reviewed then). */
   draftChangedSince: boolean;
-  /** Failed schedules: why. */
-  error?: string;
+}
+
+/** A schedule that gave up (kept until dismissed with DELETE …/schedule/:id). */
+export interface FailedSchedule {
+  id: number | string;
+  action: ScheduleAction;
+  publishAt: string;
+  error: string;
+  failedAt: string | null;
+}
+
+/** What POST / DELETE …/schedule answer (in `data`). */
+export interface ScheduleLists {
+  schedules: Schedule[];
+  failedSchedules: FailedSchedule[];
 }
 
 /** A webhook; users who may not change webhooks only get `{ id, host, enabled }`. */
@@ -116,7 +129,7 @@ export interface FormAdmin {
   /** Pending scheduled changes, soonest first (feat/forms-schedule). */
   schedules?: Schedule[];
   /** Schedules that could not run (e.g. the draft became invalid). */
-  failedSchedules?: Schedule[];
+  failedSchedules?: FailedSchedule[];
 }
 
 /** The settings PUT /forms/forms/:id takes (everything but the definition). */

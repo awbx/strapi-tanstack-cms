@@ -138,7 +138,8 @@ test('build a form with a condition, publish, submit, see it in the table, expor
   // The JSON tab holds the same definition.
   await page.getByRole('tab', { name: /JSON/ }).click()
   await expect(page.getByTestId('json-tab')).toContainText('Valid definition')
-  await expect(page.getByTestId('json-tab')).toContainText('Enter a valid SIRET number')
+  // The editor only renders what is on screen; the check lists the new message (not yet in French).
+  await expect(page.getByTestId('json-issues')).toContainText('/schema/properties/siret/x-cms/messages/pattern')
   await shot(page, '04-json')
 
   // Settings and Share.

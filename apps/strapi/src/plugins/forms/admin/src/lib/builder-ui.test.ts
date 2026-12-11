@@ -14,7 +14,7 @@ import { computeMarks, markKey, serverErrorPointers } from './marks.ts';
 import { filterPalette, PALETTE } from './palette.ts';
 import { checkPattern, PATTERN_PRESETS, presetOf, testPattern } from './pattern.ts';
 import { classifySaveFailure, retryDelay } from './save.ts';
-import { formatScheduleTime, headerSchedule, pendingSchedules, scheduleProblem } from './schedule.ts';
+import { formatScheduleTime, headerSchedule, pendingSchedules, readScheduleLists, scheduleProblem } from './schedule.ts';
 
 function sample(): FormDefinition {
   let definition = createDefinition({ locales: ['en', 'fr'] });
@@ -190,7 +190,7 @@ describe('scheduling', () => {
   it('header: the soonest pending schedule, a stale scheduled publish, failures; bad shapes ignored', () => {
     const state = headerSchedule({
       schedules: [schedule(2, 'close', '2027-01-10T00:00:00Z'), schedule(1, 'publish', '2026-12-20T08:00:00Z', true), { id: 3, action: 'explode', publishAt: 'x' } as never, null as never],
-      failedSchedules: [schedule(9, 'publish', '2026-12-01T00:00:00Z')],
+      failedSchedules: [{ id: 9, action: 'publish', publishAt: '2026-12-01T00:00:00Z', error: 'invalid draft', failedAt: null }],
     });
     assert.equal(state.next?.id, 1);
     assert.equal(state.stale, true);
@@ -198,6 +198,13 @@ describe('scheduling', () => {
     assert.deepEqual([...state.scheduled].sort(), ['close', 'publish']);
     assert.deepEqual(headerSchedule(undefined), { next: null, stale: false, failed: 0, scheduled: new Set() });
     assert.equal(pendingSchedules({ schedules: 'oops' as never }).length, 0);
+  });
+
+  it('reads the lists of a schedule answer, whatever comes back', () => {
+    const lists = { schedules: [schedule(1, 'publish', '2026-12-20T08:00:00Z')], failedSchedules: [] };
+    assert.deepEqual(readScheduleLists({ data: lists }), lists);
+    assert.deepEqual(readScheduleLists({ data: { schedules: 'x' } }), { schedules: [], failedSchedules: [] });
+    assert.deepEqual(readScheduleLists(null), { schedules: [], failedSchedules: [] });
   });
 
   it('formats a time in a time zone', () => {

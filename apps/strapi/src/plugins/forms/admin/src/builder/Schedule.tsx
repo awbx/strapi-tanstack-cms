@@ -15,9 +15,9 @@ import { Box, Button, DateTimePicker, Field, Flex, Modal, Popover, Typography } 
 import { Clock, WarningCircle } from '@strapi/icons';
 import { useFetchClient, useNotification } from '@strapi/strapi/admin';
 
-import { API, errorLines, type FormAdmin, type Schedule, type ScheduleAction } from '../api';
+import { API, errorCode, errorLines, type FormAdmin, type Schedule, type ScheduleAction, type ScheduleLists } from '../api';
 import { scheduleActionText } from '../components/ScheduleBadge';
-import { adminTimeZone, formatScheduleTime, headerSchedule, MAX_SCHEDULE_DAYS, pendingSchedules, scheduleProblem } from '../lib/schedule';
+import { adminTimeZone, formatScheduleTime, headerSchedule, MAX_SCHEDULE_DAYS, pendingSchedules, readScheduleLists, scheduleProblem } from '../lib/schedule';
 import { useT, type Translate } from '../utils/i18n';
 
 export const problemText = (t: Translate, problem: ReturnType<typeof scheduleProblem>) =>
@@ -54,30 +54,38 @@ export function ScheduleTimeField({ value, onChange, showError }: { value: Date 
   );
 }
 
-/** Sends a schedule; returns the new pending list (null when refused, already notified). */
+/** Sends a schedule or cancels one; returns the form's lists after it (null when refused, already notified). */
 export function useScheduleApi(formId: number) {
+  const { t } = useT();
   const { post, del } = useFetchClient();
   const { toggleNotification } = useNotification();
-  const read = (data: unknown): Schedule[] => {
-    const list = (data as { schedules?: unknown } | undefined)?.schedules ?? (data as { data?: { schedules?: unknown } } | undefined)?.data?.schedules;
-    return Array.isArray(list) ? (list as Schedule[]) : [];
+  const refused = (failure: unknown) => {
+    const { code } = errorCode(failure);
+    const known: Record<string, string> = {
+      PAST: t('schedule.past', 'Choose a time in the future.'),
+      TOO_FAR: t('schedule.tooFar', 'Choose a time within a year.'),
+      NOT_PUBLISHED: t('schedule.notPublished', 'Publish the form (or schedule its publication before that time) first.'),
+      RUNNING: t('schedule.running', 'This schedule is running right now: it can no longer be cancelled.'),
+    };
+    toggleNotification({ type: 'danger', message: (code && known[code]) || errorLines(failure).join(' · ') });
   };
   return {
-    create: async (action: ScheduleAction, at: Date): Promise<Schedule[] | null> => {
+    create: async (action: ScheduleAction, at: Date): Promise<ScheduleLists | null> => {
       try {
         const { data } = await post(`${API}/forms/${formId}/schedule`, { publishAt: at.toISOString(), action });
-        return read(data);
+        return readScheduleLists(data);
       } catch (failure) {
-        toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+        refused(failure);
         return null;
       }
     },
-    cancel: async (id: Schedule['id']): Promise<Schedule[] | null> => {
+    /** Cancels a pending schedule or dismisses a failed one. */
+    cancel: async (id: Schedule['id']): Promise<ScheduleLists | null> => {
       try {
         const { data } = await del(`${API}/forms/${formId}/schedule/${id}`);
-        return read(data);
+        return readScheduleLists(data);
       } catch (failure) {
-        toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+        refused(failure);
         return null;
       }
     },
@@ -85,7 +93,7 @@ export function useScheduleApi(formId: number) {
 }
 
 /** "Schedule close / reopen", or changing the time of a pending schedule. */
-export function ScheduleDialog({ form, action, replacing, open, onOpenChange, onScheduled }: { form: FormAdmin; action: ScheduleAction; replacing?: Schedule; open: boolean; onOpenChange: (open: boolean) => void; onScheduled: (schedules: Schedule[]) => void }) {
+export function ScheduleDialog({ form, action, replacing, open, onOpenChange, onScheduled }: { form: FormAdmin; action: ScheduleAction; replacing?: Schedule; open: boolean; onOpenChange: (open: boolean) => void; onScheduled: (lists: ScheduleLists) => void }) {
   const { t } = useT();
   const api = useScheduleApi(form.id);
   const [at, setAt] = React.useState<Date | null>(null);
@@ -103,10 +111,11 @@ export function ScheduleDialog({ form, action, replacing, open, onOpenChange, on
     setBusy(true);
     try {
       // A new time is a new schedule; the old one is cancelled once the new one is accepted.
-      let schedules = await api.create(replacing?.action ?? action, at);
-      if (schedules && replacing) schedules = (await api.cancel(replacing.id)) ?? schedules;
-      if (schedules) {
-        onScheduled(schedules);
+      let lists = await api.create(replacing?.action ?? action, at);
+      // A new publish replaces the pending one on the server; close / reopen add up, so the old time goes.
+      if (lists && replacing && replacing.action !== 'publish') lists = (await api.cancel(replacing.id)) ?? lists;
+      if (lists) {
+        onScheduled(lists);
         onOpenChange(false);
       }
     } finally {
@@ -145,7 +154,7 @@ export function ScheduleDialog({ form, action, replacing, open, onOpenChange, on
 }
 
 /** The header's "Scheduled …" indicator with its popover (nothing when nothing is scheduled). */
-export function ScheduleIndicator({ form, onSchedules }: { form: FormAdmin; onSchedules: (schedules: Schedule[]) => void }) {
+export function ScheduleIndicator({ form, onSchedules }: { form: FormAdmin; onSchedules: (lists: ScheduleLists) => void }) {
   const { t, locale } = useT();
   const api = useScheduleApi(form.id);
   const state = headerSchedule(form);
@@ -188,8 +197,8 @@ export function ScheduleIndicator({ form, onSchedules }: { form: FormAdmin; onSc
                       size="S"
                       variant="danger-light"
                       onClick={async () => {
-                        const schedules = await api.cancel(item.id);
-                        if (schedules) onSchedules(schedules);
+                        const lists = await api.cancel(item.id);
+                        if (lists) onSchedules(lists);
                       }}
                     >
                       {t('schedule.cancel', 'Cancel the schedule')}
@@ -198,11 +207,28 @@ export function ScheduleIndicator({ form, onSchedules }: { form: FormAdmin; onSc
                 </Flex>
               </Box>
             ))}
-            {state.failed > 0 && (
-              <Typography variant="pi" textColor="danger600">
-                {t('schedule.failed', '{n} scheduled change(s) could not run: {reasons}', { n: state.failed, reasons: (form.failedSchedules ?? []).map((item) => item.error ?? item.action).join(', ') })}
-              </Typography>
-            )}
+            {(form.failedSchedules ?? []).map((item) => (
+              <Box key={`failed-${item.id}`} padding={3} background="danger100" hasRadius data-testid="schedule-failed">
+                <Flex direction="column" alignItems="stretch" gap={2}>
+                  <Typography fontWeight="bold" textColor="danger700">
+                    {t('schedule.failedItem', 'Did not run: {what}', { what: scheduleActionText(t, item.action, formatScheduleTime(item.publishAt, locale)) })}
+                  </Typography>
+                  <Typography variant="pi" textColor="neutral800">{item.error}</Typography>
+                  <Box>
+                    <Button
+                      size="S"
+                      variant="tertiary"
+                      onClick={async () => {
+                        const lists = await api.cancel(item.id);
+                        if (lists) onSchedules(lists);
+                      }}
+                    >
+                      {t('schedule.dismiss', 'Dismiss')}
+                    </Button>
+                  </Box>
+                </Flex>
+              </Box>
+            ))}
           </Flex>
         </Popover.Content>
       </Popover.Root>

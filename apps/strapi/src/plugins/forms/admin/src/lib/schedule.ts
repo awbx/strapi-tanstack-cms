@@ -3,7 +3,7 @@
  * checks the schedule form makes before sending (the server checks again),
  * what the header shows, and dates in the admin's time zone. Plain data.
  */
-import type { FormAdmin, Schedule, ScheduleAction } from '../api.ts';
+import type { FormAdmin, Schedule, ScheduleAction, ScheduleLists } from '../api.ts';
 
 /** The server refuses schedules further than this. */
 export const MAX_SCHEDULE_DAYS = 365;
@@ -65,4 +65,10 @@ export function formatScheduleTime(iso: string, adminLocale: string, timeZone: s
   } catch {
     return date.toISOString();
   }
+}
+
+/** The lists of a schedule answer (`{ data: { schedules, failedSchedules } }`); anything else counts as empty. */
+export function readScheduleLists(body: unknown): ScheduleLists {
+  const data = ((body as { data?: unknown } | null | undefined)?.data ?? body) as Partial<ScheduleLists> | null | undefined;
+  return { schedules: Array.isArray(data?.schedules) ? data!.schedules! : [], failedSchedules: Array.isArray(data?.failedSchedules) ? data!.failedSchedules! : [] };
 }
