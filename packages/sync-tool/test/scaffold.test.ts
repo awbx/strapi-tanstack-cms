@@ -175,13 +175,15 @@ describe('plan', () => {
   })
 
   it('no slug: by documentId; no draft & publish: sorted by the title field', () => {
-    const plan = planFor(models, 'lead-form-submission')
-    expect(plan).toMatchObject({ slugField: undefined, param: 'leadFormSubmissionId', preset: undefined })
+    const plan = planFor(models, 'shared-section')
+    expect(plan).toMatchObject({ slugField: undefined, param: 'sharedSectionId' })
     const files = scaffoldFiles(plan).map((f) => f.path)
-    expect(files).toContain(`routes/${LOC}/lead-form-submissions.$leadFormSubmissionId.tsx`)
-    // Not localized: no locale in its queries.
-    expect(scaffoldFiles(plan)[0].content).not.toContain('locale')
-    expect(scaffoldFiles(plan)[0].content).toContain("$api.queryOptions('get', '/lead-form-submissions/{id}', {")
+    expect(files).toContain(`routes/${LOC}/shared-sections.$sharedSectionId.tsx`)
+    expect(scaffoldFiles(plan)[0].content).toContain("$api.queryOptions('get', '/shared-sections/{id}', {")
+    // No draft & publish, not localized (the lead form, though it has no public read route): sorted by its title field, no locale.
+    const lead = planFor(models, 'lead-form-submission')
+    expect(lead.sort).toBe('email:asc')
+    expect(scaffoldFiles(lead)[0].content).not.toContain('locale')
     expect(planFor(models, 'category').sort).toBe('name:asc')
   })
 

@@ -2,8 +2,8 @@
  * Scaffolded code typechecks in the client: a temp copy of apps/client with
  * the hand-written article and event routes replaced by scaffolded ones (with
  * preview mode, like the hand-written ones), and
- * every other content type scaffolded with --form (category, lead form
- * submission: no slug, global: single type, page: required component), route
+ * every other content type scaffolded with --form (category, shared
+ * section: no slug, global: single type, page: required component), route
  * tree regenerated, then the client's tsc. Zero errors, no `any`.
  */
 import * as fs from 'node:fs/promises'
@@ -13,7 +13,7 @@ import { readModels } from '../src/cms-types/model.js'
 import { planFor, readPreviewKinds, scaffoldFiles, writeScaffold } from '../src/scaffold/index.js'
 import { createTempClient, type TempClient } from './temp-client.js'
 
-const TYPES = ['article', 'event', 'category', 'lead-form-submission', 'global', 'page']
+const TYPES = ['article', 'event', 'category', 'shared-section', 'global', 'page']
 const LOC = '{-$locale}'
 const HAND_WRITTEN = [
   'articles',
@@ -50,7 +50,7 @@ describe('scaffolded code in a temp client', () => {
 
   it('registers the new routes', async () => {
     const tree = await fs.readFile(path.join(client.src, 'routeTree.gen.ts'), 'utf-8')
-    for (const id of ['/categories/', '/categories/$categorySlug', '/lead-form-submissions/$leadFormSubmissionId', '/global', '/pages/$pageSlug']) {
+    for (const id of ['/categories/', '/categories/$categorySlug', '/shared-sections/$sharedSectionId', '/global', '/pages/$pageSlug']) {
       expect(tree).toContain(`'/${LOC}${id}'`)
     }
   })
