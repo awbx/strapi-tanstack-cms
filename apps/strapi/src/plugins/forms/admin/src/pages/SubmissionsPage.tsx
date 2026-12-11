@@ -9,8 +9,8 @@
  */
 import * as React from 'react';
 
-import { Badge, Box, Button, Checkbox, EmptyStateLayout, Field, Flex, SingleSelect, SingleSelectOption, Table, Tbody, Td, TextInput, Th, Thead, Tr, Typography, VisuallyHidden } from '@strapi/design-system';
-import { CaretDown, CaretUp, Cross, Download, Filter, Layout } from '@strapi/icons';
+import { Badge, Box, Button, Checkbox, Link as DSLink, EmptyStateLayout, Field, Flex, SingleSelect, SingleSelectOption, Table, Tbody, Td, TextInput, Th, Thead, Tr, Typography, VisuallyHidden } from '@strapi/design-system';
+import { ArrowLeft, CaretDown, CaretUp, Cross, Download, Filter, Layout } from '@strapi/icons';
 import { Layouts, Page, useAuth, useFetchClient, useNotification, useRBAC } from '@strapi/strapi/admin';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -170,7 +170,7 @@ export const SubmissionsPage = () => {
       <Layouts.Header
         title={t('submissions.title', 'Submissions: {name}', { name: form.name })}
         subtitle={t('submissions.count', '{n} found', { n: pagination.total }) + (list.meta.truncated ? ` · ${t('submissions.truncated', 'answer filters and sorts scan the newest 5000 only')}` : '')}
-        navigationAction={<Link to={`${HOME}/forms/${id}`}>{t('submissions.back', '← The form')}</Link>}
+        navigationAction={<DSLink tag={Link} to={`${HOME}/forms/${id}`} startIcon={<ArrowLeft />}>{t('submissions.back', 'The form')}</DSLink>}
         primaryAction={
           <Flex gap={2}>
             <Button variant="tertiary" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>{t('submissions.stats', 'Statistics')}</Button>

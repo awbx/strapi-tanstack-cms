@@ -285,8 +285,9 @@ export function Detail({ id, formName, assignees, can, onClose, onChange }: Prop
               <Box flex="1 1 200px">
                 <Field.Root name="assignee">
                   <Field.Label>{t('detail.assignee', 'Assigned to')}</Field.Label>
-                  <SingleSelect disabled={!can.update} value={detail.assignee ? String(detail.assignee.id) : ''} placeholder={assigneeName(detail.assignee) || t('detail.nobody', 'Nobody')} onChange={(value: string | number) => void update({ assignee: value ? Number(value) : null })}>
-                    <SingleSelectOption value="">{t('detail.nobody', 'Nobody')}</SingleSelectOption>
+                  <SingleSelect disabled={!can.update} value={detail.assignee ? String(detail.assignee.id) : 'none'} onChange={(value: string | number) => void update({ assignee: value === 'none' ? null : Number(value) })}>
+                    <SingleSelectOption value="none">{t('detail.nobody', 'Nobody')}</SingleSelectOption>
+                    {detail.assignee && !assignees.some((user) => user.id === detail.assignee!.id) && <SingleSelectOption value={String(detail.assignee.id)}>{assigneeName(detail.assignee)}</SingleSelectOption>}
                     {assignees.map((user) => (
                       <SingleSelectOption key={user.id} value={String(user.id)}>{user.name}</SingleSelectOption>
                     ))}

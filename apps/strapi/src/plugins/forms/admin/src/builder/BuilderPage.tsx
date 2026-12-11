@@ -7,8 +7,8 @@
  */
 import * as React from 'react';
 
-import { Alert, Badge, Box, Button, Field, Flex, IconButton, Modal, SingleSelect, SingleSelectOption, Tabs, TextInput, Typography } from '@strapi/design-system';
-import { ArrowClockwise, ArrowsCounterClockwise, Monitor, Phone } from '@strapi/icons';
+import { Alert, Link as DSLink, Badge, Box, Button, Field, Flex, IconButton, Modal, SingleSelect, SingleSelectOption, Tabs, TextInput, Typography } from '@strapi/design-system';
+import { ArrowClockwise, ArrowLeft, ArrowsCounterClockwise, Monitor, Phone } from '@strapi/icons';
 import { Layouts, Page, useFetchClient, useNotification, useRBAC } from '@strapi/strapi/admin';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -263,7 +263,7 @@ export function BuilderPage() {
             <Typography variant="pi" textColor="neutral600" aria-live="polite" data-testid="save-state">{statusText[saveState]}</Typography>
           </Flex>
         }
-        navigationAction={<Link to={HOME}>{t('builder.allForms', '← All forms')}</Link>}
+        navigationAction={<DSLink tag={Link} to={HOME} startIcon={<ArrowLeft />}>{t('builder.allForms', 'All forms')}</DSLink>}
         primaryAction={
           <Flex gap={2}>
             <Button variant="tertiary" tag={Link} to="submissions">{t('builder.submissions', 'Submissions ({n})', { n: form.submissionCount ?? 0 })}</Button>
