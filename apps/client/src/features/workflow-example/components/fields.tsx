@@ -15,18 +15,15 @@ import { FormControl, FormDescription, FormField, FormItem, FormMessage } from '
 import { cn } from '@/lib/utils'
 
 import type { DetailsForm } from '../schemas'
-import { KIND_LABELS } from '../status'
+import { kindLabel, REQUEST_KINDS } from '../status'
 import type { Equipment, RequestKind } from '@cms/strapi-schemas/workflow-example'
+import { useT } from '@/lib/i18n/use-t'
 
 const KIND_ICONS: Record<RequestKind, typeof Package> = { room: Presentation, equipment: Package, event: CalendarDays }
-const KIND_HINTS: Record<RequestKind, string> = {
-  room: 'A meeting room at one of our sites, for a day.',
-  equipment: 'Projectors, laptops, chairs: from the shared stock.',
-  event: 'A talk, meetup or workshop at one of our venues.',
-}
 
 /** What the request is for, as three radio cards. */
 export function KindField<T extends FieldValues, N extends FieldPath<T>>({ control, name, label }: BaseFieldProps<T, N>) {
+  const t = useT()
   return (
     <FormField
       control={control}
@@ -43,7 +40,7 @@ export function KindField<T extends FieldValues, N extends FieldPath<T>>({ contr
               </span>
             </legend>
             <div className="grid gap-3 sm:grid-cols-3">
-              {(Object.keys(KIND_LABELS) as RequestKind[]).map((kind) => {
+              {REQUEST_KINDS.map((kind) => {
                 const Icon = KIND_ICONS[kind]
                 const checked = field.value === kind
                 return (
@@ -73,8 +70,8 @@ export function KindField<T extends FieldValues, N extends FieldPath<T>>({ contr
                       </span>
                       {checked && <Check aria-hidden className="text-primary size-4" />}
                     </span>
-                    <span className="font-medium">{KIND_LABELS[kind]}</span>
-                    <span className="text-muted-foreground text-sm text-pretty">{KIND_HINTS[kind]}</span>
+                    <span className="font-medium">{kindLabel(t, kind)}</span>
+                    <span className="text-muted-foreground text-sm text-pretty">{t(`requests.kindHint.${kind}`)}</span>
                   </label>
                 )
               })}
@@ -161,6 +158,7 @@ export function TagPickerField<T extends FieldValues, N extends FieldPath<T>>({
   description,
   options,
 }: BaseFieldProps<T, N> & { options: readonly NativeOption[] }) {
+  const t = useT()
   return (
     <FormField
       control={control}
@@ -174,7 +172,7 @@ export function TagPickerField<T extends FieldValues, N extends FieldPath<T>>({
             <div role="group" aria-label={label}>
               <p className="mb-2 text-sm font-medium">{label}</p>
               {options.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No tags yet.</p>
+                <p className="text-muted-foreground text-sm">{t('requests.form.noTags')}</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {options.map((option) => {
@@ -212,6 +210,7 @@ export function ItemsField({ control, equipment }: { control: Control<DetailsFor
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
   const items = useWatch({ control, name: 'items' })
   const byId = new Map(equipment.map((entry) => [entry.documentId, entry]))
+  const t = useT()
 
   return (
     <FormField
@@ -221,10 +220,13 @@ export function ItemsField({ control, equipment }: { control: Control<DetailsFor
         <FormItem className="md:col-span-2">
           <fieldset className="space-y-3">
             <legend className="mb-1 text-sm font-medium">
-              Equipment<span className="text-destructive" aria-hidden> *</span>
+              {t('requests.form.equipment')}
+              <span className="text-destructive" aria-hidden>
+                {' '}*
+              </span>
             </legend>
             {fields.length === 0 && (
-              <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-center text-sm">No items yet. Add the first one.</p>
+              <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-center text-sm">{t('requests.form.noItems')}</p>
             )}
             <ol className="space-y-3">
               {fields.map((row, index) => {
@@ -234,29 +236,29 @@ export function ItemsField({ control, equipment }: { control: Control<DetailsFor
                     <NativeSelectField
                       control={control}
                       name={`items.${index}.equipment`}
-                      label={`Item ${index + 1}`}
-                      placeholder="Choose equipment"
+                      label={t('requests.form.item', { n: index + 1 })}
+                      placeholder={t('requests.form.itemPlaceholder')}
                       required
-                      description={chosen ? `${chosen.stock} in stock · ${chosen.sku}` : undefined}
+                      description={chosen ? t('requests.form.inStock', { stock: chosen.stock, sku: chosen.sku }) : undefined}
                       options={equipment.map((entry) => ({
                         value: entry.documentId,
-                        label: `${entry.name} (${entry.stock} in stock)`,
+                        label: t('requests.form.option', { name: entry.name, stock: entry.stock }),
                         disabled: entry.stock === 0,
                       }))}
                     />
-                    <NumberField control={control} name={`items.${index}.quantity`} label="Quantity" min={1} max={chosen?.stock ?? 50} required />
+                    <NumberField control={control} name={`items.${index}.quantity`} label={t('requests.form.quantity')} min={1} max={chosen?.stock ?? 50} required />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       className="text-muted-foreground hover:text-destructive self-end sm:mt-7 sm:self-start"
-                      aria-label={`Remove item ${index + 1}`}
+                      aria-label={t('requests.form.removeItem', { n: index + 1 })}
                       onClick={() => remove(index)}
                     >
                       <Trash2 aria-hidden />
                     </Button>
                     <div className="sm:col-span-3">
-                      <TextField control={control} name={`items.${index}.note`} label="Note" placeholder="Optional, e.g. with HDMI adapter" />
+                      <TextField control={control} name={`items.${index}.note`} label={t('requests.form.note')} placeholder={t('requests.form.notePlaceholder')} />
                     </div>
                   </li>
                 )
@@ -264,7 +266,7 @@ export function ItemsField({ control, equipment }: { control: Control<DetailsFor
             </ol>
             <Button type="button" variant="outline" size="sm" onClick={() => append({ equipment: '', quantity: 1, note: '' })} disabled={fields.length >= 20}>
               <Plus aria-hidden />
-              Add item
+              {t('requests.form.addItem')}
             </Button>
           </fieldset>
           <FormMessage />

@@ -70,6 +70,9 @@ export const SCHEMA_MESSAGE_IDS = [
   'Add at least one item',
   'Write a comment',
   'Write a comment first',
+  'Invalid value',
+  // Server functions' own errors (lib/auth)
+  'Sign in first',
   // Contact results (lib/contact/result.ts) and Strapi's answers
   'Please check the form.',
   'Your message is too long.',

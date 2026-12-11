@@ -10,6 +10,7 @@ import { parseAsString, parseAsStringLiteral } from 'nuqs'
 import { requestQueries } from '../queries'
 import { fromRequest, type RequestFormValues, STEP_IDS } from '../schemas'
 import { initialStep, RequestStepper } from './request-stepper'
+import { useT } from '@/lib/i18n/use-t'
 
 /** The form's URL state. `at` (a history token) belongs to the stepper. */
 export const requestFormSearch = {
@@ -48,28 +49,38 @@ function PageShell({ eyebrow, title, description, back, children }: { eyebrow: s
   )
 }
 
-const backLink = (
-  <Link
-    to="/requests"
-    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
-  >
-    <ArrowLeft aria-hidden className="size-4" />
-    All requests
-  </Link>
-)
+function BackLink() {
+  const t = useT()
+  return (
+    <Link
+      to="/requests"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+    >
+      <ArrowLeft aria-hidden className="size-4" />
+      {t('requests.all')}
+    </Link>
+  )
+}
 
 export function NewRequestPage({ id, step, user }: { id: string | null; step: string | null; user: User }) {
   // In the cache already (the loader), so this renders on the server too.
   const request = useQuery({ ...requestQueries.detail(id ?? ''), enabled: Boolean(id) }).data?.data ?? null
   const values = fromRequest(request, contactDefaults(user))
+  const t = useT()
   return (
     <PageShell
-      eyebrow="New request"
-      title={request?.title ? request.title : 'File a request'}
-      description="Three short steps, then a review. Each step is saved as a draft, so you can stop and pick it up later."
-      back={backLink}
+      eyebrow={t('requests.form.newEyebrow')}
+      title={request?.title ? request.title : t('requests.file')}
+      description={t('requests.form.newText')}
+      back={<BackLink />}
     >
-      <RequestStepper request={request} values={values} step={initialStep(values, step, request ? 'furthest' : 'start')} submitLabel="Submit request" syncId />
+      <RequestStepper
+        request={request}
+        values={values}
+        step={initialStep(values, step, request ? 'furthest' : 'start')}
+        submitLabel={t('requests.form.submit')}
+        syncId
+      />
     </PageShell>
   )
 }
@@ -77,21 +88,22 @@ export function NewRequestPage({ id, step, user }: { id: string | null; step: st
 export function EditRequestPage({ documentId, step }: { documentId: string; step: string | null }) {
   const request = useSuspenseQuery(requestQueries.detail(documentId)).data.data
   const values = fromRequest(request)
+  const t = useT()
   return (
-    <PageShell eyebrow="Changes requested" title={request.title} description="Update what staff asked for, then send it again." back={backLink}>
+    <PageShell eyebrow={t('requests.form.changesEyebrow')} title={request.title} description={t('requests.form.changesText')} back={<BackLink />}>
       {request.lastNote && (
         <aside
-          aria-label="Note from staff"
+          aria-label={t('requests.form.staffNote')}
           className="mb-8 flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:p-5 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-50"
         >
           <MessageSquareWarning aria-hidden className="mt-0.5 size-5 shrink-0" />
           <div>
-            <p className="font-semibold">Staff asked for changes</p>
+            <p className="font-semibold">{t('requests.form.staffChanges')}</p>
             <p className="mt-1 whitespace-pre-line">{request.lastNote}</p>
           </div>
         </aside>
       )}
-      <RequestStepper request={request} values={values} step={initialStep(values, step, 'review')} submitLabel="Resubmit" />
+      <RequestStepper request={request} values={values} step={initialStep(values, step, 'review')} submitLabel={t('requests.form.resubmit')} />
     </PageShell>
   )
 }

@@ -4,6 +4,7 @@ import { EditRequestPage, requestFormSearch } from '@/features/workflow-example/
 import { loadFormOptions, loadRequest } from '@/features/workflow-example/loaders'
 import { isEditable } from '@/features/workflow-example/status'
 import { searchValidator } from '@/lib/search'
+import { translatorOf } from '@/lib/i18n/translate'
 
 const validate = searchValidator(requestFormSearch)
 
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/_protected/requests/$documentId_/edit')({
     if (!isEditable(request)) throw redirect({ to: '/requests/$documentId', params: { documentId } })
     if (request.status === 'draft') throw redirect({ to: '/requests/new', search: { id: documentId } })
   },
-  head: () => ({ meta: [{ title: 'Edit request' }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('requests.meta.edit') }, { name: 'robots', content: 'noindex' }] }),
   component: EditRequestRoute,
 })
 

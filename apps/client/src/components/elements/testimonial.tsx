@@ -12,6 +12,7 @@ import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 import type { SectionOf } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 type ElementsTestimonial = SectionOf<'sections.testimonials-group'>['testimonials'][number]
 
@@ -23,6 +24,7 @@ export interface TestimonialProps extends ElementsTestimonial {
 export const Testimonial = React.forwardRef<HTMLElement, TestimonialProps>(
   ({ authorName, authorTitle, link, logo, picture, text, className, size = 'default' }, ref) => {
     const large = size === 'large'
+    const t = useT()
     const avatarSrc = picture?.url ? normalizeStrapiUrl(picture.url) : undefined
     const initials = authorName
       ? authorName
@@ -101,7 +103,7 @@ export const Testimonial = React.forwardRef<HTMLElement, TestimonialProps>(
           <div className={cn(large ? 'mt-6' : 'mt-5')}>
             <Link
               url={link}
-              text="Read the story"
+              text={t('content.readStory')}
               newTab={false}
               variant="none"
               className="rounded-sm text-sm font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

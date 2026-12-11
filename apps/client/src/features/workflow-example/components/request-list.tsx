@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { requestQueries } from '../queries'
-import { KIND_LABELS, STATUS_LABELS } from '../status'
+import { kindLabel, statusLabel } from '../status'
 import { REQUEST_STATUSES, type RequestStatus } from '@cms/strapi-schemas/workflow-example'
 import { DateTime, StatusBadge } from './status-badge'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
 
 /** `/requests?status=in_review` */
 export const requestListSearch = {
@@ -28,6 +30,7 @@ export function RequestList() {
   const shown = status ? all.filter((request) => request.status === status) : all
   const counts = new Map<RequestStatus, number>()
   for (const request of all) counts.set(request.status, (counts.get(request.status) ?? 0) + 1)
+  const t = useT()
 
   return (
     <div className="relative isolate">
@@ -37,29 +40,27 @@ export function RequestList() {
           <div className="space-y-3">
             <p className="text-primary flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase">
               <span aria-hidden className="bg-primary h-px w-6" />
-              Example workflow
+              {t('requests.list.eyebrow')}
             </p>
-            <h1 className="text-4xl font-semibold sm:text-5xl">Your requests</h1>
-            <p className="text-muted-foreground max-w-prose text-pretty">
-              Rooms, equipment and events you asked for, and the ones colleagues added you to.
-            </p>
+            <h1 className="text-4xl font-semibold sm:text-5xl">{t('requests.list.title')}</h1>
+            <p className="text-muted-foreground max-w-prose text-pretty">{t('requests.list.text')}</p>
           </div>
           <Button asChild size="lg" className="self-start sm:self-auto">
             <Link to="/requests/new">
               <Plus aria-hidden />
-              File a request
+              {t('requests.file')}
             </Link>
           </Button>
         </header>
 
         {all.length > 0 && (
-          <nav aria-label="Filter by status" className="-mx-4 overflow-x-auto px-4 pt-6 sm:mx-0 sm:px-0">
+          <nav aria-label={t('requests.list.filter')} className="-mx-4 overflow-x-auto px-4 pt-6 sm:mx-0 sm:px-0">
             <ul className="flex gap-2 pb-1">
-              <FilterChip label="All" count={all.length} active={!status} href={serialize('/requests', {})} onSelect={() => void setSearch({ status: null })} />
+              <FilterChip label={t('requests.list.all')} count={all.length} active={!status} href={serialize('/requests', {})} onSelect={() => void setSearch({ status: null })} />
               {REQUEST_STATUSES.filter((value) => counts.has(value) || value === status).map((value) => (
                 <FilterChip
                   key={value}
-                  label={STATUS_LABELS[value]}
+                  label={statusLabel(t, value)}
                   count={counts.get(value) ?? 0}
                   active={status === value}
                   href={serialize('/requests', { status: value })}
@@ -73,28 +74,24 @@ export function RequestList() {
         <div className="pt-6">
           {shown.length === 0 ? (
             <ListEmpty
-              title={status ? `Nothing ${STATUS_LABELS[status].toLowerCase()}` : 'No requests yet'}
-              description={
-                status
-                  ? 'No request has this status right now.'
-                  : 'Need a room, some equipment or a venue for an event? File a request and follow it here.'
-              }
+              title={status ? t('requests.list.nothing', { status: statusLabel(t, status).toLowerCase() }) : t('requests.list.none')}
+              description={status ? t('requests.list.nothingText') : t('requests.list.noneText')}
             >
               {status ? (
                 <Button variant="outline" size="lg" onClick={() => void setSearch({ status: null })}>
-                  Show all requests
+                  {t('requests.list.showAll')}
                 </Button>
               ) : (
                 <Button asChild size="lg">
                   <Link to="/requests/new">
                     <Plus aria-hidden />
-                    File a request
+                    {t('requests.file')}
                   </Link>
                 </Button>
               )}
             </ListEmpty>
           ) : (
-            <ul className="divide-y rounded-2xl border bg-card shadow-xs" aria-label="Requests">
+            <ul className="divide-y rounded-2xl border bg-card shadow-xs" aria-label={t('requests.list.label')}>
               {shown.map((request) => (
                 <li key={request.documentId}>
                   <Link
@@ -104,16 +101,19 @@ export function RequestList() {
                   >
                     <span className="min-w-0 flex-1 space-y-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-semibold">{request.title || 'Untitled draft'}</span>
+                        <span className="truncate font-semibold">{request.title || t('requests.list.untitled')}</span>
                         {request.access === 'watcher' && (
                           <span className="text-muted-foreground inline-flex items-center gap-1 text-xs font-medium">
                             <Eye aria-hidden className="size-3.5" />
-                            Watching
+                            {t('requests.watching')}
                           </span>
                         )}
                       </span>
                       <span className="text-muted-foreground block text-sm">
-                        {KIND_LABELS[request.kind]} · updated <DateTime value={request.updatedAt} withTime={false} />
+                        <Trans
+                          k="requests.list.updated"
+                          values={{ kind: kindLabel(t, request.kind), date: <DateTime value={request.updatedAt} withTime={false} /> }}
+                        />
                       </span>
                     </span>
                     <StatusBadge status={request.status} />
