@@ -20,7 +20,7 @@ import { FormRenderer } from '@/features/forms/renderer'
 import { useLocale } from '@/lib/i18n/queries'
 import type { SectionOf } from '@/lib/strapi/types'
 
-export function FormSection({ formSlug, title, intro }: SectionOf<'sections.form'>) {
+export function Form({ formSlug, title, intro }: SectionOf<'sections.form'>) {
   const { locale } = useLocale()
   const titleId = useId()
   const { data: site, isPending } = useQuery({ ...formQueries.bySlug(formSlug, locale), enabled: FORMS_FEATURES.enabled && !!formSlug })

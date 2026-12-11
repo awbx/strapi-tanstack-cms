@@ -186,6 +186,7 @@ describe("dynamic zones", () => {
         case "sections.contact-form":
         case "sections.newsletter-signup":
         case "sections.shared-section":
+        case "sections.form":
           return section.__component;
         default:
           return assertNever(section);
