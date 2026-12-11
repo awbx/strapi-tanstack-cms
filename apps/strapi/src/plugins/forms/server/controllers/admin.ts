@@ -65,6 +65,7 @@ export default {
   async list(ctx: Ctx) {
     const user = adminUser(ctx);
     const rows = (await forms().list()).filter((form: { allowedRoles?: number[] }) => canSeeForm(user, form));
+    const next = await getService('schedules').nextFor(rows.map((form: { id: number }) => form.id));
     // The newest accepted submission of each form (one indexed query per form).
     const last = await Promise.all(
       rows.map((form: { id: number }) =>
@@ -89,13 +90,15 @@ export default {
         submissionCount: form.submissionCount ?? 0,
         maxSubmissions: form.maxSubmissions ?? null,
         updatedAt: form.updatedAt,
+        /** The soonest pending schedule (publish, close or open), if any. */
+        nextSchedule: next.get(form.id) ?? null,
       })),
     };
   },
 
   async get(ctx: Ctx) {
     const form = await visibleForm(ctx, ctx.params.id);
-    ctx.body = { data: forms().toAdmin(form, accessOf(ctx)) };
+    ctx.body = { data: { ...forms().toAdmin(form, accessOf(ctx)), ...(await getService('schedules').forForm(form)) } };
   },
 
   async create(ctx: Ctx) {
@@ -163,6 +166,23 @@ export default {
     audit('publish', FORM_UID, form.id, form.name);
     ctx.body = { data: { ...forms().toAdmin(result.form, accessOf(ctx)), newVersion: result.created } };
   },
+
+  /** Schedules a publish (of the draft as it is now), a close or a reopen. */
+  async schedule(ctx: Ctx) {
+    const form = await visibleForm(ctx, ctx.params.id);
+    const result = await getService('schedules').create(form, ctx.request.body, ctx.state.user);
+    const body = (ctx.request.body ?? {}) as { action?: string; publishAt?: string };
+    audit('update', FORM_UID, form.id, `${form.name}: ${body.action ?? 'publish'} scheduled for ${new Date(String(body.publishAt)).toISOString()}`, ['schedule']);
+    ctx.body = { data: result };
+  },
+
+  /** Cancels a pending schedule (or dismisses a failed one). */
+  cancelSchedule: withRefusals(async (ctx: Ctx) => {
+    const form = await visibleForm(ctx, ctx.params.id);
+    const { row, ...result } = await getService('schedules').cancel(form, ctx.params.scheduleId);
+    audit('update', FORM_UID, form.id, `${form.name}: scheduled ${row.action} for ${new Date(row.publishAt).toISOString()} ${row.scheduleState === 'failed' ? 'dismissed' : 'cancelled'}`, ['schedule']);
+    ctx.body = { data: result };
+  }),
 
   async duplicate(ctx: Ctx) {
     const form = await visibleForm(ctx, ctx.params.id);

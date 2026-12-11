@@ -812,13 +812,15 @@ otherwise), and the delivery log needs both too.
 
 | Route | Permission | |
 | --- | --- | --- |
-| `GET /forms/forms` | read or manage | Forms the user may see: `id, documentId, name, slug, formStatus, access, version, hasChanges, availability, submissionCount, maxSubmissions, updatedAt` |
+| `GET /forms/forms` | read or manage | Forms the user may see: `id, documentId, name, slug, formStatus, access, version, hasChanges, availability, submissionCount, maxSubmissions, updatedAt, nextSchedule` (`{ action, publishAt } \| null`: the soonest pending schedule) |
 | `POST /forms/forms` | manage | Create: `{ name, slug, definition, …settings }` → 201 the form |
 | `POST /forms/forms/validate` | manage | `{ definition }` → `{ ok, errors, warnings }` (§2) |
-| `GET /forms/forms/:id` | read or manage | The form with its settings and draft `definition`; `accessToken` for managers; webhook URLs and secrets for managers who may read submissions |
+| `GET /forms/forms/:id` | read or manage | The form with its settings and draft `definition`; `accessToken` for managers; webhook URLs and secrets for managers who may read submissions; `schedules` and `failedSchedules` (below) |
 | `PUT /forms/forms/:id` | manage | Any of the settings, `definition` (draft: the site keeps the published version), `formStatus: "closed" \| "published"` (close / reopen), `regenerateToken: true` (new unlisted link) |
 | `DELETE /forms/forms/:id` | manage | With its versions, submissions, files and deliveries |
 | `POST /forms/forms/:id/publish` | manage | Publishes the draft: a new version when it changed (`newVersion`), else reopens |
+| `POST /forms/forms/:id/schedule` | manage | `{ publishAt, action? }` → `{ schedules, failedSchedules }` (Schedules, below) |
+| `DELETE /forms/forms/:id/schedule/:scheduleId` | manage | Cancels a pending schedule or dismisses a failed one → `{ schedules, failedSchedules }` |
 | `POST /forms/forms/:id/duplicate` | manage | A draft copy (`<slug>-copy`), new webhook secrets |
 | `GET /forms/forms/:id/versions` | read or manage | `[{ id, version, publishedBy, createdAt }]`, newest first |
 | `GET /forms/forms/:id/versions/:version` | read or manage | `{ version, definition }` (render old submissions with their version) |
@@ -832,6 +834,69 @@ otherwise), and the delivery log needs both too.
 | `PUT /forms/submissions/:id` | submissions.manage | `{ submissionStatus?, assignee? (admin user id, null unassigns; must see the form), note? (appended) }` |
 | `DELETE /forms/submissions/:id` | submissions.delete | With its files and deliveries |
 | `GET /forms/files/:ref` | submissions.read | Streams the file as an attachment (`nosniff`, sandboxed CSP, no cache) |
+
+### Schedules
+
+A publish, close or reopen planned for a time. Every answer is wrapped in
+`data` like the other admin routes: `POST` and `DELETE` answer
+`{ "data": { "schedules": Schedule[], "failedSchedules": FailedSchedule[] } }`
+(the form's lists after the change); `GET /forms/forms/:id` has both lists
+beside the form's fields.
+
+```ts
+// POST /forms/forms/:id/schedule
+{ publishAt: string; action?: 'publish' | 'close' | 'open' } // ISO 8601 with Z or an offset; action defaults to publish
+
+Schedule = {
+  id: string;
+  action: 'publish' | 'close' | 'open';
+  publishAt: string;          // ISO 8601, UTC
+  createdAt: string;
+  createdBy: { id: number | null; name: string } | null; // name: "Ada Admin (ada@example.com)"
+  draftChangedSince: boolean; // publish: the draft differs from the snapshot; close/open: false
+}
+FailedSchedule = { id: string; action: 'publish' | 'close' | 'open'; publishAt: string; error: string; failedAt: string | null }
+```
+
+- `schedules`: pending ones (a run in progress included), soonest first.
+  `failedSchedules`: the last 10 that gave up, newest first; they stay until
+  dismissed (`DELETE`) or the form is deleted.
+- `publish` validates the current draft exactly as `POST …/publish` (400
+  `DEFINITION`, same errors), stores a snapshot of it and its hash: that
+  snapshot goes live, whatever the draft becomes (`draftChangedSince`). One
+  pending publish per form: a new one replaces it. When it runs: a new
+  version if the snapshot differs from the live one (`publishedBy`:
+  `system (scheduled by <admin>)`), the form `published` (a closed form
+  reopens, as with the button), `hasChanges` true if the draft moved on.
+- `close` sets `formStatus: closed`; `open` sets `formStatus: published`
+  and also clears an `opensAt` still ahead and a `closesAt` already past (so
+  the form takes answers). Both need a form that is published, or has a
+  pending publish at or before that time (else 400 `NOT_PUBLISHED`); they
+  add up with each other and with a publish.
+- 400 (path `publishAt`): `PAST` (not after now), `TOO_FAR` (more than 365
+  days ahead); a malformed body (unknown key, bad action, a date without
+  offset) is a 400 with the field paths. `DELETE`: 404 for an unknown id,
+  another form's schedule or one already done; 409 `RUNNING` while it runs.
+- Runs: a Strapi cron job every minute (`server.cron.enabled`,
+  `CRON_ENABLED=false` stops it; also 5 s after boot) on every replica. Each
+  due schedule is claimed with one conditional UPDATE (`scheduleState`
+  `pending` → `running`): one replica runs it, on Postgres and SQLite. It
+  goes through the services of the manual actions (version, site purge) and
+  writes an audit entry with actor `system` and the scheduling admin in the
+  label (`publish`, or `update` with `changedFields` for close / open).
+  A failed run is retried 1, 5 and 15 minutes later (4 runs in all), then
+  `failed` with the error (and an audit entry). A run left `running` by a
+  process that died is taken again after 10 minutes, as a failed run.
+  Scheduling and cancelling are audited (`update`, `changedFields:
+  ["schedule"]`).
+- Storage: `plugin::forms.form-schedule` (private: no Content Manager,
+  GraphQL or cache purge), times in UTC; deleting a form deletes its
+  schedules.
+- The publish-schedule homepage widget (`GET /publish-schedule/upcoming`)
+  lists them too, for admins with a forms permission who may see the form:
+  `id: "form-schedule:<id>"`, `contentType: "plugin::forms.form"`,
+  `typeLabel: "Form"`, the form's name as `title`, `url:
+  "/plugins/forms/forms/<id>"`.
 
 Form settings (`PUT`/`POST` body, all optional on update): `name`, `slug`,
 `title` / `description` / `closedMessage` (Translatable), `access`

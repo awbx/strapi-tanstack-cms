@@ -21,11 +21,15 @@
  * - form-throttle: one row per action allowed once in a while (a
  *   confirmation email per address and hour), claimed with a unique key:
  *   the same answer on every replica.
+ * - form-schedule: a publish, close or reopen planned for a time (the
+ *   publish one carries the snapshot reviewed when it was scheduled), run by
+ *   the every-minute job (services/schedules.ts), claimed with a conditional
+ *   update so one replica runs it.
  *
  * No attribute is named `status`, `locale`, `publishedAt` or `documentId`:
  * Strapi 5 reserves them (saving such an entry fails with "Invalid status").
  */
-import { DELIVERY_UID, DUPLICATE_MODES, FILE_UID, FORM_STATUSES, FORM_UID, START_UID, SUBMISSION_STATUSES, SUBMISSION_UID, THROTTLE_UID, VERSION_UID } from '../shared/constants';
+import { DELIVERY_UID, DUPLICATE_MODES, FILE_UID, FORM_STATUSES, FORM_UID, SCHEDULE_ACTIONS, SCHEDULE_STATES, SCHEDULE_UID, START_UID, SUBMISSION_STATUSES, SUBMISSION_UID, THROTTLE_UID, VERSION_UID } from '../shared/constants';
 
 const hidden = {
   'content-manager': { visible: false },
@@ -230,8 +234,43 @@ const throttle = {
   },
 };
 
+const schedule = {
+  schema: {
+    kind: 'collectionType',
+    collectionName: 'forms_schedules',
+    info: { singularName: 'form-schedule', pluralName: 'form-schedules', displayName: 'Form schedule' },
+    options: { draftAndPublish: false },
+    pluginOptions: hidden,
+    attributes: {
+      form: { type: 'relation', relation: 'manyToOne', target: FORM_UID },
+      action: { type: 'enumeration', enum: [...SCHEDULE_ACTIONS], required: true },
+      /** When it was asked to run (UTC). */
+      publishAt: { type: 'datetime', required: true },
+      /** `publish`: the draft definition when it was scheduled (what goes live). */
+      definition: { type: 'json' },
+      /** sha256 of the snapshot (keys sorted): `draftChangedSince` compares the draft with it. */
+      snapshotHash: { type: 'string', maxLength: 64 },
+      /** The admin user who scheduled it (not `createdBy`: Strapi reserves it). Name kept if the user is deleted. */
+      scheduledById: { type: 'integer' },
+      scheduledByName: { type: 'string', maxLength: 255 },
+      /** Not `status` (reserved by Strapi 5). */
+      scheduleState: { type: 'enumeration', enum: [...SCHEDULE_STATES], default: 'pending', required: true },
+      /** Runs started (a failed run is tried again later, up to the limit). */
+      attempts: { type: 'integer', default: 0, required: true },
+      lastError: { type: 'text' },
+      /** When it may run next: `publishAt`, later after a failed attempt (backoff). */
+      runAt: { type: 'datetime', required: true },
+      claimedAt: { type: 'datetime' },
+      /** host:pid:random of the process that claimed it. */
+      claimedBy: { type: 'string', maxLength: 120 },
+      finishedAt: { type: 'datetime' },
+    },
+  },
+};
+
 export default {
   form,
+  'form-schedule': schedule,
   'form-version': formVersion,
   'form-submission': submission,
   'form-file': file,
@@ -240,4 +279,4 @@ export default {
   'form-throttle': throttle,
 };
 
-export const PRIVATE_TYPES = [VERSION_UID, SUBMISSION_UID, FILE_UID, DELIVERY_UID, START_UID, THROTTLE_UID];
+export const PRIVATE_TYPES = [VERSION_UID, SUBMISSION_UID, FILE_UID, DELIVERY_UID, START_UID, THROTTLE_UID, SCHEDULE_UID];

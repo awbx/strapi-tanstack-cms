@@ -1305,12 +1305,26 @@ the server, in the admin and on the site.
   against, language, page, submitter, `submissionStatus` new / read /
   archived / spam / pending_payment, notes, assignee), `form-file` (private
   uploads), `webhook-delivery` (queue and log), `form-start` (started fills
-  per day), `form-throttle` (once-an-hour claims: confirmation emails). None
+  per day), `form-throttle` (once-an-hour claims: confirmation emails),
+  `form-schedule` (scheduled publish, close and reopen). None
   is in the Content API, GraphQL or the Content Manager: the plugin's routes
   are the only way in.
 - **Publishing**: editing a form changes its draft; publishing a changed
   definition creates version n + 1 and the site serves it (old submissions
   keep theirs). A published form purges the client's page cache.
+- **Scheduled publishing**: `POST /forms/forms/:id/schedule` (Manage
+  forms, and the form's roles) plans a publish of the draft as it is now
+  (validated like Publish, snapshotted: what goes live is what was
+  reviewed; the form says when the draft changed since), a close or a
+  reopen, up to a year ahead. One pending publish per form (a new one
+  replaces it); closes and reopens add up. A cron job every minute
+  (`CRON_ENABLED`) runs what is due through the same code as the buttons
+  (new version, cache purge), once across replicas (a conditional UPDATE
+  claims each schedule, SQLite and Postgres alike); the audit log records
+  it as `system`, naming who scheduled it. A failed run is retried after 1,
+  5 and 15 minutes, then shown as failed with its error. Pending ones are
+  in the publish-schedule homepage widget too. Content type
+  `form-schedule` (private). Routes and shapes: SPEC.md §12.
 - **Admin** (left menu, Forms; English and French):
   - the forms list (search, status and access filters, open / close dates,
     submissions and the last one; edit, share, duplicate, delete);

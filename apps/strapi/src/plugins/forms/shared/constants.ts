@@ -10,6 +10,7 @@ export const FILE_UID = 'plugin::forms.form-file';
 export const DELIVERY_UID = 'plugin::forms.webhook-delivery';
 export const START_UID = 'plugin::forms.form-start';
 export const THROTTLE_UID = 'plugin::forms.form-throttle';
+export const SCHEDULE_UID = 'plugin::forms.form-schedule';
 
 /**
  * Admin permissions (Settings > Administration panel > Roles > Plugins >
@@ -42,3 +43,10 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
 export const DUPLICATE_MODES = ['none', 'user', 'email'] as const;
 export type DuplicateMode = (typeof DUPLICATE_MODES)[number];
+
+/** What a schedule does at its time: publish a reviewed snapshot, close the form, or reopen it. */
+export const SCHEDULE_ACTIONS = ['publish', 'close', 'open'] as const;
+export type ScheduleAction = (typeof SCHEDULE_ACTIONS)[number];
+
+/** pending: waits for `runAt`. running: claimed by one Strapi process. done / failed: ran (failed after its retries). */
+export const SCHEDULE_STATES = ['pending', 'running', 'done', 'failed'] as const;

@@ -98,6 +98,8 @@ export const adminRoutes = [
   { method: 'PUT', path: '/forms/:id', handler: 'admin.update', config: manage },
   { method: 'DELETE', path: '/forms/:id', handler: 'admin.remove', config: manage },
   { method: 'POST', path: '/forms/:id/publish', handler: 'admin.publish', config: manage },
+  { method: 'POST', path: '/forms/:id/schedule', handler: 'admin.schedule', config: manage },
+  { method: 'DELETE', path: '/forms/:id/schedule/:scheduleId', handler: 'admin.cancelSchedule', config: manage },
   { method: 'POST', path: '/forms/:id/duplicate', handler: 'admin.duplicate', config: manage },
   { method: 'GET', path: '/forms/:id/versions', handler: 'admin.versions', config: read },
   { method: 'GET', path: '/forms/:id/versions/:version', handler: 'admin.version', config: read },

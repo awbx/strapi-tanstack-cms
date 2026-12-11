@@ -7,13 +7,15 @@
  * version they were validated against. Publishing an unchanged definition
  * only reopens the form.
  */
+import { createHash } from 'node:crypto';
+
 import { errors } from '@strapi/utils';
 import { z } from 'zod';
 
 import { pickLocale, resolveForm, translate, validateDefinition, type FormDefinition, type ResolvedForm, type Translatable } from '@cms/forms';
 import { FORM_SLUG } from '@cms/strapi-schemas/forms';
 
-import { ACTIONS, DELIVERY_UID, FORM_UID, START_UID, SUBMISSION_UID, VERSION_UID } from '../../shared/constants';
+import { ACTIONS, DELIVERY_UID, FORM_UID, SCHEDULE_UID, START_UID, SUBMISSION_UID, VERSION_UID } from '../../shared/constants';
 import { webhookUrlProblem } from '../net';
 import { availability, canSeeForm, randomToken, routeAddresses, routingProblems, SUPER_ADMIN, type FormRow, type NotificationSettings } from '../rules';
 import { adminLabel, contactSettings, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
@@ -119,9 +121,13 @@ function checkDefinition(definition: unknown): FormDefinition {
   return definition as FormDefinition;
 }
 
-const stable = (value: unknown): string => JSON.stringify(value, (_key, inner) =>
+/** JSON with object keys sorted: two definitions with the same content compare equal. */
+export const stable = (value: unknown): string => JSON.stringify(value, (_key, inner) =>
   inner && typeof inner === 'object' && !Array.isArray(inner) ? Object.fromEntries(Object.keys(inner).sort().map((key) => [key, inner[key]])) : inner,
 );
+
+/** sha256 of a definition's stable JSON (a schedule's snapshot hash). */
+export const definitionHash = (definition: unknown): string => createHash('sha256').update(stable(definition)).digest('hex');
 
 export default ({ strapi }: { strapi: Strapi }) => {
   const forms = () => strapi.db.query(FORM_UID);
@@ -282,18 +288,24 @@ export default ({ strapi }: { strapi: Strapi }) => {
       return updated;
     },
 
-    /** Publishes the current definition: a new version when it changed. */
-    async publish(form: FormRow, actor?: { firstname?: string; lastname?: string; email?: string }) {
-      const definition = checkDefinition(form.definition);
+    /**
+     * Publishes the current definition: a new version when it changed.
+     * `options.definition`: publish that one instead (a scheduled publish's
+     * snapshot); the draft then keeps `hasChanges` if it moved on since.
+     * `options.publishedBy`: the version's author label (default: the actor).
+     */
+    async publish(form: FormRow, actor?: { firstname?: string; lastname?: string; email?: string } | null, options: { definition?: unknown; publishedBy?: string } = {}) {
+      const definition = checkDefinition(options.definition ?? form.definition);
       const latest = form.version ? await versions().findOne({ where: { form: { id: form.id }, version: form.version } }) : null;
       let version = form.version;
       if (!latest || stable(latest.definition) !== stable(definition)) {
         version = (form.version ?? 0) + 1;
-        await versions().create({ data: { form: form.id, version, definition, publishedBy: adminLabel(actor) } });
+        await versions().create({ data: { form: form.id, version, definition, publishedBy: (options.publishedBy ?? adminLabel(actor)).slice(0, 255) } });
       }
+      const hasChanges = options.definition !== undefined && stable(form.definition) !== stable(definition);
       const updated = (await forms().update({
         where: { id: form.id },
-        data: { formStatus: 'published', version, hasChanges: false, lastPublishedAt: new Date() },
+        data: { formStatus: 'published', version, hasChanges, lastPublishedAt: new Date() },
       })) as FormRow;
       purgeSite('publish');
       strapi.log.info(`[forms] form ${form.id} published (version ${version})`);
@@ -345,8 +357,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
       })) as FormRow;
     },
 
-    /** Deletes the form with its versions, submissions, files (and their bytes), deliveries and counters. */
+    /** Deletes the form with its versions, submissions, files (and their bytes), deliveries, counters and schedules. */
     async delete(form: FormRow) {
+      await strapi.db.query(SCHEDULE_UID).deleteMany({ where: { form: { id: form.id } } });
       await getService('files').deleteWhere({ form: { id: form.id } });
       await strapi.db.query(DELIVERY_UID).deleteMany({ where: { form: { id: form.id } } });
       await strapi.db.query(SUBMISSION_UID).deleteMany({ where: { form: { id: form.id } } });
