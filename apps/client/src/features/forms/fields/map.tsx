@@ -24,6 +24,7 @@ import { FieldShell } from '../field-shell'
 import { NATIVE_INPUT, type FieldProps } from './types'
 
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+// i18n-ignore: OpenStreetMap's required attribution, a proper name and a link
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 
 interface Point {
