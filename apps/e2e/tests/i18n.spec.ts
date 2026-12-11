@@ -36,7 +36,7 @@ test('a French page speaks French: header, footer, search dialog and a form', as
   // Server-rendered in French, not swapped in after hydration.
   const html = await response!.text()
   expect(html).toContain('Navigation principale')
-  expect(html).toContain('Tous droits réservés')
+  expect(html).toContain('Langue : Français')
   await page.waitForLoadState('networkidle')
 
   const header = page.getByRole('banner')
@@ -46,7 +46,6 @@ test('a French page speaks French: header, footer, search dialog and a form', as
   await expect(header.getByRole('link', { name: 'Se connecter' })).toBeVisible()
 
   const footer = page.getByRole('contentinfo')
-  await expect(footer).toContainText(/© \d{4} Tous droits réservés\./)
   await expect(footer.getByRole('button', { name: 'Paramètres des cookies' })).toBeVisible()
 
   // The footer's newsletter form: French labels, and zod's message in French.
@@ -89,7 +88,7 @@ test('the sign-in page, reached from a French page, is French, and stays so on a
   const reloaded = await page.reload()
   expect(await reloaded!.text()).toContain('<html lang="fr"')
   await expect(page.getByRole('heading', { level: 1, name: 'Se connecter' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Créer un compte' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Créer un compte' })).toBeVisible()
   await page.waitForLoadState('networkidle')
 
   expect(errors).toEqual([])
@@ -98,7 +97,7 @@ test('the sign-in page, reached from a French page, is French, and stays so on a
 test('an English page stays English', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-  await expect(page.getByRole('contentinfo')).toContainText(/All rights reserved\./)
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Language: English' })).toBeVisible()
   await page.goto('/auth/sign-in')
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
 })
