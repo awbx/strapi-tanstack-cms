@@ -74,39 +74,60 @@ export default ({ strapi }: { strapi: any }) => {
   };
 
   return {
-    /** POST /auth/magic-link/send -> 204. Same answer whether or not the email has an account. */
+    /**
+     * POST /auth/magic-link/send -> 204. Same answer whether or not the email
+     * has an account. `purpose: 'link'` (signed in): a link that adds the
+     * address to this account only (the token carries the user's id); an
+     * account with a verified address must have signed in recently to
+     * replace it (REAUTH_REQUIRED).
+     */
     async magicLinkSend(ctx: Ctx) {
       const config = magicLinkConfig();
       const body = parseBody<MagicLinkSend>(magicLinkSendSchema, ctx.request.body);
       const email = normalizeEmail(body.email);
+      const linking = body.purpose === 'link';
+      const current = linking ? requireUser(ctx) : null;
+      if (current && (await accounts().hasVerifiedEmail(current))) {
+        await getService('privacy').assertRecent(current, ctx.state.session?.id);
+      }
       await verification().assertSendAllowed('magic_link', email, ctx.request.ip);
 
       if (await accounts().canReceive('email', email, config.signUpOnVerify, ctx.state.user)) {
-        const meta = body.callbackURL ? { callbackURL: body.callbackURL } : undefined;
+        const meta = {
+          ...(current ? { purpose: 'link', userId: current.id } : { purpose: 'signIn' }),
+          ...(body.callbackURL && { callbackURL: body.callbackURL }),
+        };
         const token = await verification().createMagicLinkToken(email, config.expiresIn, ctx.request.ip, meta);
         const url = new URL(config.url);
         url.searchParams.set('token', token);
         if (body.callbackURL) url.searchParams.set('callbackURL', body.callbackURL);
+        // The landing page asks "Add <email> to your account?" before linking.
+        if (current) url.searchParams.set('email', email);
         await (config.sendMagicLink ?? sendMagicLinkEmail)({ email, url: url.toString(), token }, { strapi });
       }
       noContent(ctx);
     },
 
-    /** POST /auth/magic-link/verify -> { jwt, refreshToken, user } */
+    /** POST /auth/magic-link/verify -> { jwt, refreshToken, user }. Sign-in links only. */
     async magicLinkVerify(ctx: Ctx) {
       const config = magicLinkConfig();
       const body = parseBody<MagicLinkVerify>(magicLinkVerifySchema, ctx.request.body);
-      const { email } = await verification().consumeMagicLinkToken(body.token);
+      const { email } = await verification().consumeMagicLinkToken(body.token, { purpose: 'signIn' });
       const user = await accounts().signInWithEmail(email, config.signUpOnVerify);
       ctx.body = await session().issue(ctx, user);
     },
 
-    /** POST /auth/magic-link/link (signed in) -> { user }: sets the link's email on the account. */
+    /**
+     * POST /auth/magic-link/link (signed in) -> { user }: sets the link's
+     * email on the account. Only a link this same user asked for
+     * (`purpose: 'link'`): a sign-in link or another account's is refused, so
+     * a crafted link cannot put someone else's address on the account.
+     */
     async magicLinkLink(ctx: Ctx) {
       magicLinkConfig();
       const current = requireUser(ctx);
       const body = parseBody<MagicLinkLink>(magicLinkLinkSchema, ctx.request.body);
-      const { email } = await verification().consumeMagicLinkToken(body.token);
+      const { email } = await verification().consumeMagicLinkToken(body.token, { purpose: 'link', userId: current.id });
       const user = await accounts().addEmail(current, email);
       ctx.body = { user: await session().sanitizeUser(user, ctx) };
     },

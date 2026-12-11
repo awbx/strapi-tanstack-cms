@@ -529,7 +529,7 @@ describe('adding a phone or an email', () => {
     const session = await phoneSignIn();
     assert.match(session.user.email, /@phone\.invalid$/);
     const address = email();
-    await api.post('/api/auth/magic-link/send', { email: address }, { token: session.jwt });
+    await api.post('/api/auth/magic-link/send', { email: address, purpose: 'link' }, { token: session.jwt });
     const res = await api.post('/api/auth/magic-link/link', { token: lastLinkTo(address).token }, { token: session.jwt });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.user.email, address);

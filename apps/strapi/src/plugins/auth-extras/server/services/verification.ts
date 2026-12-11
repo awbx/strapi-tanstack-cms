@@ -21,6 +21,16 @@ interface VerificationRow {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * What a magic link token is for, stored with it (`linkData`): `signIn`, or
+ * `link` (adds the address to `userId`, the signed-in user who asked).
+ * Rows from before purposes existed are sign-in links.
+ */
+export type MagicLinkGrant = { purpose: 'signIn' } | { purpose: 'link'; userId: number };
+
+const grantOf = (data: Record<string, unknown> | null | undefined): MagicLinkGrant =>
+  data?.purpose === 'link' && typeof data.userId === 'number' ? { purpose: 'link', userId: data.userId } : { purpose: 'signIn' };
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default ({ strapi }: { strapi: any }) => {
   const query = () => strapi.db.query(VERIFICATION_UID);
@@ -117,12 +127,20 @@ export default ({ strapi }: { strapi: any }) => {
       return token;
     },
 
-    /** Consumes a magic link token. Returns the email and meta it was issued for. */
-    async consumeMagicLinkToken(token: string): Promise<{ email: string; meta: Record<string, unknown> | null }> {
+    /**
+     * Consumes a magic link token issued for `expected`: a sign-in link only
+     * signs in, a link token only adds its address to the user who asked for
+     * it. A token for anything else is refused without being used up.
+     * Returns the email and meta it was issued for.
+     */
+    async consumeMagicLinkToken(token: string, expected: MagicLinkGrant): Promise<{ email: string; meta: Record<string, unknown> | null }> {
       const row: VerificationRow | null = await query().findOne({ where: { type: 'magic_link', tokenHash: hashSecret(token) } });
-      if (!row || row.consumedAt || isExpired(row) || !(await consume(row))) {
-        throw authError('validation', AUTH_ERROR_CODES.invalidToken, 'Invalid or expired link');
-      }
+      const invalid = () => authError('validation', AUTH_ERROR_CODES.invalidToken, 'Invalid or expired link');
+      if (!row || row.consumedAt || isExpired(row)) throw invalid();
+      const grant = grantOf(row.linkData);
+      const matches =
+        grant.purpose === expected.purpose && (grant.purpose === 'signIn' || (expected.purpose === 'link' && grant.userId === expected.userId));
+      if (!matches || !(await consume(row))) throw invalid();
       return { email: row.identifier, meta: row.linkData ?? null };
     },
 
@@ -135,7 +153,9 @@ export default ({ strapi }: { strapi: any }) => {
 
     /**
      * Checks a code against the latest pending one for the number. Every try
-     * uses one of `allowedAttempts`; then the code is dead.
+     * uses one of `allowedAttempts`; then the code is dead. Over a day, a
+     * number gets `rateLimit.maxOtpFailuresPerDay` wrong codes in all (new
+     * codes do not reset it): the guessing budget of one number.
      */
     async consumeOtp(phoneNumber: string, code: string, allowedAttempts: number) {
       const row: VerificationRow | null = await query().findOne({
@@ -144,6 +164,15 @@ export default ({ strapi }: { strapi: any }) => {
       });
       if (!row || isExpired(row)) {
         throw authError('validation', AUTH_ERROR_CODES.invalidCode, 'Invalid or expired code');
+      }
+      const today: VerificationRow[] = await query().findMany({
+        where: { type: 'phone_otp', identifier: phoneNumber, createdAt: { $gt: new Date(Date.now() - DAY) } },
+        select: ['id', 'attempts', 'linkData'],
+      });
+      // Tries that matched are marked `verified` (below); the rest were wrong.
+      const failures = today.reduce((sum, entry) => sum + (entry.attempts ?? 0) - (entry.linkData?.verified ? 1 : 0), 0);
+      if (failures >= getConfig().rateLimit.maxOtpFailuresPerDay) {
+        throw authError('rateLimit', AUTH_ERROR_CODES.tooManyAttempts, 'Too many attempts, try again tomorrow');
       }
       // Take an attempt atomically before comparing: parallel guesses cannot share one.
       const meta = strapi.db.metadata.get(VERIFICATION_UID);
@@ -159,6 +188,7 @@ export default ({ strapi }: { strapi: any }) => {
       if (!safeEqualHex(row.tokenHash, otpHash(phoneNumber, code)) || !(await consume(row))) {
         throw authError('validation', AUTH_ERROR_CODES.invalidCode, 'Invalid or expired code');
       }
+      await query().update({ where: { id: row.id }, data: { linkData: { verified: true } } });
     },
   };
 };
