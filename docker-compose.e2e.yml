@@ -65,6 +65,35 @@ services:
       meilisearch:
         condition: service_healthy
 
+  # Stand-in OpenID Connect provider for "Continue with Microsoft / Google"
+  # (apps/e2e/mock-oidc, tests/auth-oidc.spec.ts): the script is built into
+  # the image, not bind-mounted. Strapi and the browser (the client's network
+  # namespace) both reach it as http://mock-oidc:9400.
+  mock-oidc:
+    build:
+      context: apps/e2e/mock-oidc
+      dockerfile_inline: |
+        FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75
+        COPY server.mjs /srv/server.mjs
+        USER node
+        CMD ["node", "/srv/server.mjs"]
+    image: cms-e2e-mock-oidc:${E2E_TAG:-local}
+    init: true
+    logging: *logging
+    environment:
+      PORT: "9400"
+      MOCK_OIDC_BASE: http://mock-oidc:9400
+      MS_TENANT: 11111111-2222-3333-4444-555555555555
+      MICROSOFT_CLIENT_ID: e2e-microsoft
+      MICROSOFT_CLIENT_SECRET: e2e-microsoft-secret
+      GOOGLE_CLIENT_ID: e2e-google
+      GOOGLE_CLIENT_SECRET: e2e-google-secret
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:9400/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   strapi:
     build:
       context: .
@@ -73,7 +102,7 @@ services:
         PUBLIC_URL: http://strapi:1337
         # workflow-example:begin
         # The example workflow's admin page is bundled at build time.
-        CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
         CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
         # workflow-example:end
     image: cms-strapi:${E2E_TAG:-e2e}
@@ -86,8 +115,16 @@ services:
     environment:
       # Not production: allows the console SMS adapter and AUTH_DEV_OTP.
       NODE_ENV: development
-      # @cms/shared: end-user auth on, every method without a third-party secret.
-      CMS_FEATURES_AUTH: "1"
+      # @cms/shared: end-user auth on, every method, and Microsoft and Google
+      # sign-in against the mock-oidc service (no real provider in CI).
+      CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
+      MICROSOFT_CLIENT_ID: e2e-microsoft
+      MICROSOFT_CLIENT_SECRET: e2e-microsoft-secret
+      MICROSOFT_TENANT: 11111111-2222-3333-4444-555555555555
+      MICROSOFT_AUTHORITY: http://mock-oidc:9400/ms
+      GOOGLE_CLIENT_ID: e2e-google
+      GOOGLE_CLIENT_SECRET: e2e-google-secret
+      GOOGLE_ISSUER: http://mock-oidc:9400/google
       CMS_FEATURES_WORKFLOW_EXAMPLE: "1" # the example workflow (apps/strapi/src/plugins/workflow-example)
       AUTH_DEV_OTP: "true"
       # GET /api/e2e/review-queue, guarded by plugin::auth-extras.can (src/e2e.ts).
@@ -131,6 +168,8 @@ services:
         condition: service_healthy
       meilisearch-keys:
         condition: service_completed_successfully
+      mock-oidc:
+        condition: service_healthy
 
   client:
     build:
@@ -140,7 +179,7 @@ services:
         # Media URLs in the browser: resolvable from the Playwright container.
         VITE_STRAPI_URL: http://strapi:1337
         # Inlined into the bundle: the UI's auth switches match Strapi's.
-        CMS_FEATURES_AUTH: "1"
+        CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
         CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
     image: cms-client:${E2E_TAG:-e2e}
     init: true
