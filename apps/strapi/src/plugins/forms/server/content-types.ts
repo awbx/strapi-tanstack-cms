@@ -10,13 +10,17 @@
  *   settings; `version` is the published version (0: never published).
  * - form-version: immutable snapshot of a published definition. Submissions
  *   point to the version they were validated against.
- * - form-submission: the answers (JSON), the submitter, its status, notes,
+ * - form-submission: the answers (JSON), the submitter, its status
+ *   (`submissionStatus`), language, notes,
  *   assignee and a search text (plain column, searched with `$containsi`:
  *   the same query on Postgres and SQLite).
  * - form-file: a private uploaded file (metadata; bytes in the storage).
  * - webhook-delivery: one webhook call to make or made (the retry queue and
  *   the delivery log).
  * - form-start: started fills per form and day (the completion rate).
+ *
+ * No attribute is named `status`, `locale`, `publishedAt` or `documentId`:
+ * Strapi 5 reserves them (saving such an entry fails with "Invalid status").
  */
 import { DELIVERY_UID, DUPLICATE_MODES, FILE_UID, FORM_STATUSES, FORM_UID, START_UID, SUBMISSION_STATUSES, SUBMISSION_UID, VERSION_UID } from '../shared/constants';
 
@@ -39,7 +43,8 @@ const form = {
       /** `{ en, fr }`: the page title and the description of the standalone page. */
       title: { type: 'json' },
       description: { type: 'json' },
-      status: { type: 'enumeration', enum: [...FORM_STATUSES], default: 'draft', required: true },
+      /** Not `status`: Strapi 5 reserves it (draft/published) on every content type. */
+      formStatus: { type: 'enumeration', enum: [...FORM_STATUSES], default: 'draft', required: true },
       access: { type: 'enumeration', enum: ['public', 'signed-in', 'unlisted'], default: 'public', required: true },
       /** The secret of an unlisted form's link. */
       accessToken: { type: 'string', private: true, maxLength: 100 },
@@ -104,9 +109,11 @@ const submission = {
       answers: { type: 'json', required: true },
       /** Every answer as text, lower-cased: the admin's search. */
       searchText: { type: 'text' },
-      status: { type: 'enumeration', enum: [...SUBMISSION_STATUSES], default: 'new', required: true },
+      /** Not `status` (reserved by Strapi 5). */
+      submissionStatus: { type: 'enumeration', enum: [...SUBMISSION_STATUSES], default: 'new', required: true },
       spamReason: { type: 'string', maxLength: 40 },
-      locale: { type: 'string', maxLength: 20 },
+      /** The locale the visitor filled the form in. Not `locale` (reserved by Strapi's i18n). */
+      language: { type: 'string', maxLength: 20 },
       /** The page the form was on (path). */
       sourcePage: { type: 'string', maxLength: 300 },
       /** The signed-in site user who submitted, if any. */
@@ -166,7 +173,8 @@ const delivery = {
       url: { type: 'string', required: true, maxLength: 2000 },
       event: { type: 'string', required: true, maxLength: 60 },
       payload: { type: 'json', required: true },
-      status: { type: 'enumeration', enum: ['pending', 'delivered', 'failed'], default: 'pending', required: true },
+      /** Not `status` (reserved by Strapi 5). */
+      deliveryStatus: { type: 'enumeration', enum: ['pending', 'delivered', 'failed'], default: 'pending', required: true },
       attempts: { type: 'integer', default: 0, required: true },
       nextAt: { type: 'datetime' },
       /** HTTP status of the last attempt (0: no answer). */

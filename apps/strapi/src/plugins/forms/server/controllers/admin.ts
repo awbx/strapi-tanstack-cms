@@ -43,7 +43,7 @@ export default {
         documentId: form.documentId,
         name: form.name,
         slug: form.slug,
-        status: form.status,
+        formStatus: form.formStatus,
         access: form.access,
         version: form.version,
         hasChanges: Boolean(form.hasChanges),
@@ -165,9 +165,9 @@ export default {
     const row = await visibleSubmission(ctx);
     const data = await getService('inbox').detail(row);
     // Opening a new submission marks it read (not for spam).
-    if (row.status === 'new' && can(ctx, ACTIONS.update)) {
-      await getService('inbox').update(row, { status: 'read' }, adminLabel(ctx.state.user));
-      data.status = 'read';
+    if (row.submissionStatus === 'new' && can(ctx, ACTIONS.update)) {
+      await getService('inbox').update(row, { submissionStatus: 'read' }, adminLabel(ctx.state.user));
+      data.submissionStatus = 'read';
     }
     audit('read', SUBMISSION_UID, row.documentId, row.form.name);
     ctx.body = { data };

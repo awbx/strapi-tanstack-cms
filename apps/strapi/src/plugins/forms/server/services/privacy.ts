@@ -46,9 +46,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
           version: row.version,
           answers: row.answers,
           files: files.map((file: { name: string; mime: string; size: number }) => ({ name: file.name, type: file.mime, size: file.size })),
-          locale: row.locale ?? null,
+          language: row.language ?? null,
           sourcePage: row.sourcePage ?? null,
-          status: row.status,
+          status: row.submissionStatus,
           createdAt: iso(row.createdAt),
         });
       }

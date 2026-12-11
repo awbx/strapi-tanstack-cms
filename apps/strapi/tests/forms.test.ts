@@ -299,7 +299,7 @@ describe('GET /api/forms/:slug', () => {
     assert.equal((await publicRequest('GET', `/api/forms/${over.slug}`)).body.data.availability, 'closed');
 
     const closed = await createForm();
-    await admin('PUT', `/forms/forms/${closed.id}`, { status: 'closed' });
+    await admin('PUT', `/forms/forms/${closed.id}`, { formStatus: 'closed' });
     assert.equal((await publicRequest('GET', `/api/forms/${closed.slug}`)).body.data.availability, 'closed');
     assert.equal((await submit(closed.slug, answersOf())).body.error.details.code, 'CLOSED');
   });
@@ -419,8 +419,8 @@ describe('POST /api/forms/:slug/submissions', () => {
     assert.equal(hidden.status, 201, JSON.stringify(hidden.body));
     const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: hidden.body.data.id } });
     assert.equal(row.answers.comment, undefined, 'a hidden field is stripped');
-    assert.equal(row.status, 'new');
-    assert.equal(row.locale, 'en');
+    assert.equal(row.submissionStatus, 'new');
+    assert.equal(row.language, 'en');
     assert.match(row.ipHash, /^[0-9a-f]{64}$/);
   });
 
@@ -440,7 +440,7 @@ describe('POST /api/forms/:slug/submissions', () => {
     assert.deepEqual(res.body.data.success, { type: 'message', message: 'Merci Linus, nous enverrons le devis détaillé à linus@example.com.' });
     const row = await strapi.db.query(SUBMISSION).findOne({ where: { documentId: res.body.data.id } });
     assert.equal(row.answers.estimate, 10 * 350 + 600);
-    assert.equal(row.locale, 'fr');
+    assert.equal(row.language, 'fr');
     assert.equal(row.sourcePage, '/fr/forms/quote-request');
 
     const app2 = await createForm();
@@ -464,7 +464,7 @@ describe('POST /api/forms/:slug/submissions', () => {
     assert.equal(honeypot.status, 201);
     assert.equal(fast.status, 201);
     const rows = await strapi.db.query(SUBMISSION).findMany({ where: { form: { id: form.id } } });
-    assert.deepEqual(rows.map((row: { status: string }) => row.status), ['spam', 'spam']);
+    assert.deepEqual(rows.map((row: { submissionStatus: string }) => row.submissionStatus), ['spam', 'spam']);
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(sent.length, 0);
   });
@@ -543,7 +543,7 @@ describe('after submit', () => {
       const row = await strapi.db.query(DELIVERY).findOne({ where: { form: { id: form.id } } });
       return row?.attempts === 1 ? row : null;
     }, 'a failed attempt');
-    assert.equal(first.status, 'pending');
+    assert.equal(first.deliveryStatus, 'pending');
     assert.equal(first.lastStatus, 500);
     assert.ok(new Date(first.nextAt).getTime() > Date.now());
 
@@ -558,11 +558,11 @@ describe('after submit', () => {
     hook.status = 204;
     const log = await admin('GET', `/forms/forms/${form.id}/deliveries`);
     assert.equal(log.status, 200);
-    assert.equal(log.body.data[0].status, 'pending');
+    assert.equal(log.body.data[0].deliveryStatus, 'pending');
     assert.equal(log.body.data[0].payload, undefined, 'the log lists, the payload stays');
     const retried = await admin('POST', `/forms/forms/${form.id}/deliveries/${first.id}/retry`);
     assert.equal(retried.status, 200, JSON.stringify(retried.body));
-    assert.equal(retried.body.data.status, 'delivered');
+    assert.equal(retried.body.data.deliveryStatus, 'delivered');
     assert.equal((await admin('POST', `/forms/forms/${form.id}/deliveries/${first.id}/retry`)).status, 404, 'delivered: nothing to retry');
   });
 });
@@ -624,7 +624,7 @@ describe('admin: forms', () => {
     const copy = await admin('POST', `/forms/forms/${form.id}/duplicate`);
     assert.equal(copy.status, 201);
     assert.equal(copy.body.data.slug, `${form.slug}-copy`);
-    assert.equal(copy.body.data.status, 'draft');
+    assert.equal(copy.body.data.formStatus, 'draft');
     assert.notEqual(copy.body.data.webhooks[0].secret, got.body.data.webhooks[0].secret);
 
     await submit(form.slug, answersOf());
@@ -668,9 +668,9 @@ describe('admin: submissions', () => {
 
     const search = await admin('GET', `/forms/forms/${form.id}/submissions?q=chlo`);
     assert.deepEqual(search.body.data.map((row: { id: string }) => row.id), [ids[2]]);
-    const fr = await admin('GET', `/forms/forms/${form.id}/submissions?locale=fr`);
+    const fr = await admin('GET', `/forms/forms/${form.id}/submissions?language=fr`);
     assert.equal(fr.body.meta.pagination.total, 1);
-    const spam = await admin('GET', `/forms/forms/${form.id}/submissions?status=spam`);
+    const spam = await admin('GET', `/forms/forms/${form.id}/submissions?submissionStatus=spam`);
     assert.equal(spam.body.meta.pagination.total, 1);
     const byAnswer = await admin('GET', `/forms/forms/${form.id}/submissions?answers[topic]=other`);
     assert.deepEqual(byAnswer.body.data.map((row: { id: string }) => row.id), [ids[1]]);
@@ -683,20 +683,20 @@ describe('admin: submissions', () => {
   it('opens one (marked read, audited), updates status, notes and assignee', async () => {
     const res = await admin('GET', `/forms/submissions/${ids[0]}`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.data.status, 'read');
+    assert.equal(res.body.data.submissionStatus, 'read');
     assert.equal(res.body.data.summary.find((row: { path: string }) => row.path === 'name').text, 'Alice');
     const reads = await logged({ action: 'read', entryId: ids[0] });
     assert.equal(reads.length, 1);
 
     const me = await strapi.db.query('admin::user').findOne({ where: { email: 'admin@example.com' } });
-    const updated = await admin('PUT', `/forms/submissions/${ids[0]}`, { status: 'archived', note: 'Called back', assignee: me.id });
+    const updated = await admin('PUT', `/forms/submissions/${ids[0]}`, { submissionStatus: 'archived', note: 'Called back', assignee: me.id });
     assert.equal(updated.status, 200, JSON.stringify(updated.body));
-    assert.equal(updated.body.data.status, 'archived');
+    assert.equal(updated.body.data.submissionStatus, 'archived');
     assert.equal(updated.body.data.notes[0].text, 'Called back');
     assert.equal(updated.body.data.assignee.id, me.id);
-    const mine = await admin('GET', `/forms/forms/${form.id}/submissions?assignee=me&status=archived`);
+    const mine = await admin('GET', `/forms/forms/${form.id}/submissions?assignee=me&submissionStatus=archived`);
     assert.equal(mine.body.meta.pagination.total, 1);
-    assert.equal((await admin('PUT', `/forms/submissions/${ids[0]}`, { status: 'paid' })).status, 400);
+    assert.equal((await admin('PUT', `/forms/submissions/${ids[0]}`, { submissionStatus: 'paid' })).status, 400);
   });
 
   it('exports CSV and XLSX, formula-safe, and audits it', async () => {
@@ -717,7 +717,7 @@ describe('admin: submissions', () => {
   });
 
   it('bulk: status, assign, delete', async () => {
-    const read = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[1], ids[2]], action: 'status', status: 'read' });
+    const read = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[1], ids[2]], action: 'status', submissionStatus: 'read' });
     assert.equal(read.status, 200);
     assert.equal(read.body.data.count, 2);
     const assign = await admin('POST', `/forms/forms/${form.id}/submissions/bulk`, { ids: [ids[1]], action: 'assign', assignee: null });
@@ -781,7 +781,7 @@ describe('permissions', () => {
     assert.equal((await admin('POST', '/forms/forms', { name: 'x', slug: 'x-form', definition: smallDefinition() }, reader.token)).status, 403);
     assert.equal((await admin('GET', `/forms/forms/${open.id}/submissions/export`, undefined, reader.token)).status, 403);
     assert.equal((await admin('DELETE', `/forms/submissions/${openSubmission.body.data.id}`, undefined, reader.token)).status, 403);
-    assert.equal((await admin('PUT', `/forms/submissions/${openSubmission.body.data.id}`, { status: 'archived' }, reader.token)).status, 403);
+    assert.equal((await admin('PUT', `/forms/submissions/${openSubmission.body.data.id}`, { submissionStatus: 'archived' }, reader.token)).status, 403);
     assert.equal((await admin('POST', `/forms/forms/${open.id}/submissions/bulk`, { ids: [openSubmission.body.data.id], action: 'delete' }, reader.token)).status, 403);
     // Manager of the restricted form: sees it, but reading submissions is another permission.
     assert.equal((await admin('GET', `/forms/forms/${restricted.id}`, undefined, manager.token)).status, 200);
@@ -825,6 +825,31 @@ describe('personal data and retention', () => {
     assert.ok(removed >= 1);
     assert.equal(await strapi.db.query(SUBMISSION).count({ where: { form: { id: short.id } } }), 0);
     assert.equal(await strapi.db.query(SUBMISSION).count({ where: { form: { id: keep.id } } }), 1);
+  });
+});
+
+describe('Content Manager and Document Service', () => {
+  it('no reserved attribute names: entries save through the Document Service; the Content Manager refuses them', async () => {
+    // Strapi 5's reserved names (its own id, documentId, timestamps and creator fields aside).
+    const RESERVED = ['meta', 'status', 'entryId', 'strapi', 'locale', 'localizations', 'strapi_assignee', 'strapi_stage', 'then', 'document', 'id', 'documentId', 'createdAt', 'updatedAt', 'publishedAt', 'createdBy', 'updatedBy'];
+    for (const uid of [FORM, SUBMISSION, FILE, DELIVERY, 'plugin::forms.form-version', 'plugin::forms.form-start']) {
+      const declared = Object.keys(app.requireDist('src/plugins/forms/server/content-types.js').default[uid.split('.').pop()!].schema.attributes);
+      for (const name of declared) assert.ok(!RESERVED.includes(name) && !/^_{0,2}strapi/i.test(name), `${uid}.${name} is reserved`);
+    }
+    const form = await createForm();
+    const res = await submit(form.slug, answersOf());
+    // What the Content Manager's save runs (and where a `status` attribute fails with "Invalid status").
+    const updated = await strapi.documents(SUBMISSION).update({ documentId: res.body.data.id, data: { submissionStatus: 'archived' } });
+    assert.equal(updated.submissionStatus, 'archived');
+    const formRow = await strapi.db.query(FORM).findOne({ where: { id: form.id } });
+    const renamed = await strapi.documents(FORM).update({ documentId: formRow.documentId, data: { name: 'Renamed', formStatus: 'closed' } });
+    assert.equal(renamed.formStatus, 'closed');
+    // Hidden from the Content Manager: its save route refuses these types (even for super admins),
+    // so nothing bypasses the per-form roles; the plugin's routes are the only way in.
+    const cm = '/content-manager/collection-types';
+    assert.equal((await admin('PUT', `${cm}/${SUBMISSION}/${res.body.data.id}`, { submissionStatus: 'read' })).status, 403);
+    const reader = await adminWith('cm-reader@example.com', ['plugin::forms.submissions.read']);
+    assert.equal((await admin('GET', `${cm}/${SUBMISSION}`, undefined, reader.token)).status, 403);
   });
 });
 

@@ -22,14 +22,14 @@ export const WEBHOOK_EVENT = 'submission.created';
 const STALE_CLAIM_MS = 5 * 60_000;
 const BATCH = 20;
 
-export function webhookPayload(form: Pick<FormRow, 'id' | 'documentId' | 'slug' | 'name' | 'version'>, submission: StoredSubmission & { locale?: string }) {
+export function webhookPayload(form: Pick<FormRow, 'id' | 'documentId' | 'slug' | 'name' | 'version'>, submission: StoredSubmission & { language?: string | null }) {
   return {
     event: WEBHOOK_EVENT,
     form: { documentId: form.documentId, slug: form.slug, name: form.name, version: form.version },
     submission: {
       id: submission.documentId,
       createdAt: new Date(submission.createdAt).toISOString(),
-      locale: submission.locale ?? null,
+      locale: submission.language ?? null,
       sourcePage: submission.sourcePage,
       answers: submission.answers,
       // Names and types only: the bytes are read in the admin.
@@ -44,7 +44,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
   async function claim(id: number, now: Date): Promise<boolean> {
     const { count } = await deliveries().updateMany({
-      where: { id, status: 'pending', $or: [{ claimedAt: { $null: true } }, { claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) } }] },
+      where: { id, deliveryStatus: 'pending', $or: [{ claimedAt: { $null: true } }, { claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) } }] },
       data: { claimedAt: now },
     });
     return count === 1;
@@ -55,7 +55,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     const hook = (row.form?.webhooks ?? []).find((candidate) => candidate.id === row.webhookId);
     const attempts = row.attempts + 1;
     if (!hook || hook.enabled === false) {
-      await deliveries().update({ where: { id: row.id }, data: { status: 'failed', attempts, lastError: 'The webhook was removed or disabled', claimedAt: null } });
+      await deliveries().update({ where: { id: row.id }, data: { deliveryStatus: 'failed', attempts, lastError: 'The webhook was removed or disabled', claimedAt: null } });
       return;
     }
     const body = JSON.stringify({ ...(row.payload as object), deliveryId: row.id });
@@ -82,14 +82,14 @@ export default ({ strapi }: { strapi: Strapi }) => {
       error = (failure as Error).message.slice(0, 500);
     }
     if (!error) {
-      await deliveries().update({ where: { id: row.id }, data: { status: 'delivered', attempts, lastStatus: status, lastError: null, deliveredAt: new Date(), nextAt: null, claimedAt: null } });
+      await deliveries().update({ where: { id: row.id }, data: { deliveryStatus: 'delivered', attempts, lastStatus: status, lastError: null, deliveredAt: new Date(), nextAt: null, claimedAt: null } });
       return;
     }
     const failed = attempts >= config.maxAttempts;
     await deliveries().update({
       where: { id: row.id },
       data: {
-        status: failed ? 'failed' : 'pending',
+        deliveryStatus: failed ? 'failed' : 'pending',
         attempts,
         lastStatus: status,
         lastError: error,
@@ -104,7 +104,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     let sent = 0;
     for (;;) {
       const due = await deliveries().findMany({
-        where: { status: 'pending', $or: [{ nextAt: { $null: true } }, { nextAt: { $lte: now } }] },
+        where: { deliveryStatus: 'pending', $or: [{ nextAt: { $null: true } }, { nextAt: { $lte: now } }] },
         orderBy: { id: 'asc' },
         limit: BATCH,
         populate: { form: { select: ['id', 'webhooks'] } },
@@ -123,13 +123,13 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
   return {
     /** Queues one delivery per enabled webhook; sends them now (not waited for). */
-    async enqueue(form: FormRow, submission: StoredSubmission & { locale?: string }) {
+    async enqueue(form: FormRow, submission: StoredSubmission & { language?: string | null }) {
       const hooks = (form.webhooks ?? []).filter((hook) => hook.enabled !== false);
       if (!hooks.length) return 0;
       const payload = webhookPayload(form, submission);
       for (const hook of hooks) {
         await deliveries().create({
-          data: { form: form.id, submission: submission.id, webhookId: hook.id, url: hook.url, event: WEBHOOK_EVENT, payload, status: 'pending', attempts: 0, nextAt: new Date() },
+          data: { form: form.id, submission: submission.id, webhookId: hook.id, url: hook.url, event: WEBHOOK_EVENT, payload, deliveryStatus: 'pending', attempts: 0, nextAt: new Date() },
         });
       }
       void this.run();
@@ -154,7 +154,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       const [rows, total] = await Promise.all([
         deliveries().findMany({
           where,
-          select: ['id', 'webhookId', 'url', 'event', 'status', 'attempts', 'nextAt', 'lastStatus', 'lastError', 'deliveredAt', 'createdAt'],
+          select: ['id', 'webhookId', 'url', 'event', 'deliveryStatus', 'attempts', 'nextAt', 'lastStatus', 'lastError', 'deliveredAt', 'createdAt'],
           populate: { submission: { select: ['documentId'] } },
           orderBy: { id: 'desc' },
           offset: (page - 1) * pageSize,
@@ -167,11 +167,11 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
     /** A failed (or pending) delivery is tried again now. */
     async retry(formId: number, id: number) {
-      const row = await deliveries().findOne({ where: { id, form: { id: formId } }, select: ['id', 'status'] });
-      if (!row || row.status === 'delivered') return null;
-      await deliveries().update({ where: { id }, data: { status: 'pending', nextAt: new Date(), claimedAt: null, attempts: 0 } });
+      const row = await deliveries().findOne({ where: { id, form: { id: formId } }, select: ['id', 'deliveryStatus'] });
+      if (!row || row.deliveryStatus === 'delivered') return null;
+      await deliveries().update({ where: { id }, data: { deliveryStatus: 'pending', nextAt: new Date(), claimedAt: null, attempts: 0 } });
       await this.run();
-      return deliveries().findOne({ where: { id }, select: ['id', 'status', 'attempts', 'lastStatus', 'lastError', 'deliveredAt'] });
+      return deliveries().findOne({ where: { id }, select: ['id', 'deliveryStatus', 'attempts', 'lastStatus', 'lastError', 'deliveredAt'] });
     },
   };
 };

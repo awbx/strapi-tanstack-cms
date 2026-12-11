@@ -4,7 +4,7 @@
  * deletion and the exports.
  *
  * Filtering and search run in the database on plain columns (status,
- * assignee, version, locale, dates, `searchText` with `$containsi`), the
+ * assignee, version, language, dates, `searchText` with `$containsi`), the
  * same query on Postgres and SQLite: no JSON operators, no generated
  * column, no full-text index to maintain per engine. Filters on one answer
  * (`answers[field]=value`) need the JSON: they run in the app over at most
@@ -29,21 +29,21 @@ const EXPORT_BATCH = 500;
 const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
-  status: z.union([z.enum(SUBMISSION_STATUSES), z.literal('all')]).optional(),
+  submissionStatus: z.union([z.enum(SUBMISSION_STATUSES), z.literal('all')]).optional(),
   /** An admin user id, `me` or `none`. */
   assignee: z.union([z.coerce.number().int().positive(), z.enum(['me', 'none'])]).optional(),
   version: z.coerce.number().int().positive().optional(),
-  locale: z.string().max(20).optional(),
+  language: z.string().max(20).optional(),
   from: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
   to: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
   q: z.string().max(200).optional(),
-  sort: z.enum(['createdAt:desc', 'createdAt:asc', 'updatedAt:desc', 'status:asc']).default('createdAt:desc'),
+  sort: z.enum(['createdAt:desc', 'createdAt:asc', 'updatedAt:desc', 'submissionStatus:asc']).default('createdAt:desc'),
   answers: z.record(z.string().max(200), z.string().max(200)).optional(),
 });
 export type ListQuery = z.infer<typeof listQuerySchema>;
 
 export const updateSchema = z.strictObject({
-  status: z.enum(SUBMISSION_STATUSES).optional(),
+  submissionStatus: z.enum(SUBMISSION_STATUSES).optional(),
   /** Admin user id; null unassigns. */
   assignee: z.number().int().positive().nullable().optional(),
   /** Appends a note. */
@@ -53,7 +53,7 @@ export const updateSchema = z.strictObject({
 export const bulkSchema = z.strictObject({
   ids: z.array(z.string().max(100)).min(1).max(500),
   action: z.enum(['status', 'assign', 'delete']),
-  status: z.enum(SUBMISSION_STATUSES).optional(),
+  submissionStatus: z.enum(SUBMISSION_STATUSES).optional(),
   assignee: z.number().int().positive().nullable().optional(),
 });
 
@@ -92,13 +92,13 @@ export default ({ strapi }: { strapi: Strapi }) => {
   function whereOf(form: FormRow, query: ListQuery, adminId: number) {
     const and: Record<string, unknown>[] = [{ form: { id: form.id } }];
     // Spam only when asked for.
-    if (query.status && query.status !== 'all') and.push({ status: query.status });
-    else if (!query.status) and.push({ status: { $ne: 'spam' } });
+    if (query.submissionStatus && query.submissionStatus !== 'all') and.push({ submissionStatus: query.submissionStatus });
+    else if (!query.submissionStatus) and.push({ submissionStatus: { $ne: 'spam' } });
     if (query.assignee === 'me') and.push({ assignee: { id: adminId } });
     else if (query.assignee === 'none') and.push({ assignee: { id: { $null: true } } });
     else if (typeof query.assignee === 'number') and.push({ assignee: { id: query.assignee } });
     if (query.version) and.push({ version: query.version });
-    if (query.locale) and.push({ locale: query.locale });
+    if (query.language) and.push({ language: query.language });
     if (query.from) and.push({ createdAt: { $gte: new Date(query.from) } });
     if (query.to) and.push({ createdAt: { $lte: endOfDay(query.to) } });
     for (const word of (query.q ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
@@ -114,9 +114,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
   const listItem = (row: Record<string, any>, resolved: ResolvedForm | null) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
     id: row.documentId,
-    status: row.status,
+    submissionStatus: row.submissionStatus,
     version: row.version,
-    locale: row.locale,
+    language: row.language,
     email: row.email ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -156,7 +156,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
         [rows, total] = await Promise.all([submissions().findMany({ where, orderBy, populate, offset, limit: query.pageSize }), submissions().count({ where })]);
       }
       const items = [];
-      for (const row of rows) items.push(listItem(row, await resolvedFor(form, row.version, row.locale)));
+      for (const row of rows) items.push(listItem(row, await resolvedFor(form, row.version, row.language)));
       return {
         data: items,
         meta: { pagination: { page: query.page, pageSize: query.pageSize, total, pageCount: Math.ceil(total / query.pageSize) }, truncated },
@@ -178,9 +178,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
         id: row.documentId,
         form: { id: row.form.id, name: row.form.name, slug: row.form.slug },
         version: row.version,
-        status: row.status,
+        submissionStatus: row.submissionStatus,
         spamReason: row.spamReason ?? null,
-        locale: row.locale,
+        language: row.language,
         sourcePage: row.sourcePage,
         email: row.email,
         user: row.user ? { id: row.user.id, username: row.user.username, email: row.user.email } : null,
@@ -197,11 +197,11 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
     async update(row: Record<string, any>, input: z.infer<typeof updateSchema>, author: string) { // eslint-disable-line @typescript-eslint/no-explicit-any
       const data: Record<string, unknown> = {};
-      if (input.status) data.status = input.status;
+      if (input.submissionStatus) data.submissionStatus = input.submissionStatus;
       if (input.assignee !== undefined) data.assignee = input.assignee;
       if (input.note) data.notes = [...(row.notes ?? []), { at: new Date().toISOString(), author, text: input.note }];
       await submissions().update({ where: { id: row.id }, data });
-      if (input.status && (input.status === 'spam') !== (row.status === 'spam')) await getService('submissions').recount(row.form.id);
+      if (input.submissionStatus && (input.submissionStatus === 'spam') !== (row.submissionStatus === 'spam')) await getService('submissions').recount(row.form.id);
       return Object.keys(data);
     },
 
@@ -213,8 +213,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
       if (input.action === 'delete') {
         await service.deleteRows(form.id, ids);
       } else if (input.action === 'status') {
-        if (!input.status) throw new errors.ValidationError('Choose a status');
-        await submissions().updateMany({ where: { id: { $in: ids } }, data: { status: input.status } });
+        if (!input.submissionStatus) throw new errors.ValidationError('Choose a status');
+        await submissions().updateMany({ where: { id: { $in: ids } }, data: { submissionStatus: input.submissionStatus } });
         await getService('submissions').recount(form.id);
       } else {
         // One by one: the query engine's updateMany does not set relations.
@@ -274,8 +274,8 @@ export default ({ strapi }: { strapi: Strapi }) => {
             yield [
               row.documentId,
               new Date(row.createdAt).toISOString(),
-              row.status,
-              row.locale,
+              row.submissionStatus,
+              row.language,
               row.version,
               row.email,
               row.sourcePage,

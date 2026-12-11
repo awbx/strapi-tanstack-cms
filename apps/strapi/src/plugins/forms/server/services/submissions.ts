@@ -93,12 +93,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
   async function isDuplicate(form: FormRow, resolved: ResolvedForm, data: Record<string, unknown>, user: SubmitContext['user']) {
     if (form.duplicates === 'user') {
       if (!user) throw refuse(401, 'AUTH_REQUIRED', 'Sign in to answer this form');
-      return Boolean(await submissions().findOne({ where: { form: { id: form.id }, user: { id: user.id }, status: { $ne: 'spam' } }, select: ['id'] }));
+      return Boolean(await submissions().findOne({ where: { form: { id: form.id }, user: { id: user.id }, submissionStatus: { $ne: 'spam' } }, select: ['id'] }));
     }
     if (form.duplicates === 'email') {
       const email = submitterEmail(resolved, data, form.duplicateField);
       if (!email) return false;
-      return Boolean(await submissions().findOne({ where: { form: { id: form.id }, email, status: { $ne: 'spam' } }, select: ['id'] }));
+      return Boolean(await submissions().findOne({ where: { form: { id: form.id }, email, submissionStatus: { $ne: 'spam' } }, select: ['id'] }));
     }
     return false;
   }
@@ -152,9 +152,9 @@ export default ({ strapi }: { strapi: Strapi }) => {
             version: form.version,
             answers: data,
             searchText: searchText(resolved, data).toLowerCase().slice(0, 100_000),
-            status: reason ? 'spam' : 'new',
+            submissionStatus: reason ? 'spam' : 'new',
             spamReason: reason,
-            locale: resolved.locale,
+            language: resolved.locale,
             sourcePage: input.sourcePage ?? null,
             user: context.user?.id ?? null,
             email: submitterEmail(resolved, data, form.duplicateField) ?? (context.user?.email ? String(context.user.email).toLowerCase() : null),
@@ -190,7 +190,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
 
     /** Sets the form's count to its stored non-spam submissions (after deletions and status changes). */
     async recount(formId: number) {
-      const count = await submissions().count({ where: { form: { id: formId }, status: { $ne: 'spam' } } });
+      const count = await submissions().count({ where: { form: { id: formId }, submissionStatus: { $ne: 'spam' } } });
       await strapi.db.query(FORM_UID).update({ where: { id: formId }, data: { submissionCount: count } });
       return count;
     },

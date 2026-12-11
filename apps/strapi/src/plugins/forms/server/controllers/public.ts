@@ -51,7 +51,7 @@ async function formFor(ctx: Ctx, token: string | undefined): Promise<{ form: For
   const slug = formSlugSchema.safeParse(ctx.params.slug);
   if (!slug.success) throw notFound();
   const form: FormRow | null = await getService('forms').findBySlug(slug.data);
-  if (!form || form.status === 'draft' || !form.version) throw notFound();
+  if (!form || form.formStatus === 'draft' || !form.version) throw notFound();
   if (form.access === 'unlisted' && !tokenMatches(form.accessToken, token)) throw notFound();
   const user = await siteUser(ctx);
   if (form.access === 'signed-in' && !user) throw refuse(401, 'AUTH_REQUIRED', 'Sign in to open this form');

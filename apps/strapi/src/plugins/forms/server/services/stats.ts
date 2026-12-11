@@ -29,12 +29,12 @@ export default ({ strapi }: { strapi: Strapi }) => ({
     const to = new Date();
     const from = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate() - (span - 1)));
     const submissions = strapi.db.query(SUBMISSION_UID);
-    const rows: Array<{ createdAt: string | Date; status: string }> = await submissions.findMany({
+    const rows: Array<{ createdAt: string | Date; submissionStatus: string }> = await submissions.findMany({
       where: { form: { id: form.id }, createdAt: { $gte: from } },
-      select: ['createdAt', 'status'],
+      select: ['createdAt', 'submissionStatus'],
       limit: 200_000,
     });
-    const accepted = rows.filter((row) => row.status !== 'spam');
+    const accepted = rows.filter((row) => row.submissionStatus !== 'spam');
     const byDay = new Map<string, number>();
     for (const row of accepted) {
       const day = new Date(row.createdAt).toISOString().slice(0, 10);
@@ -47,7 +47,7 @@ export default ({ strapi }: { strapi: Strapi }) => ({
     const startTotal = starts.reduce((sum, row) => sum + Number(row.count), 0);
     const byStatus: Record<string, number> = {};
     for (const status of SUBMISSION_STATUSES) {
-      const count = await submissions.count({ where: { form: { id: form.id }, status } });
+      const count = await submissions.count({ where: { form: { id: form.id }, submissionStatus: status } });
       if (count) byStatus[status] = count;
     }
     const allTime = Object.entries(byStatus).reduce((sum, [status, count]) => (status === 'spam' ? sum : sum + count), 0);

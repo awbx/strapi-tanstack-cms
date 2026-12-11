@@ -36,13 +36,13 @@ const form = () => {
 describe('availability', () => {
   const now = Date.parse('2026-06-01T12:00:00Z');
   it('follows status, dates and capacity', () => {
-    assert.equal(availability({ status: 'draft' }, now), 'closed');
-    assert.equal(availability({ status: 'closed' }, now), 'closed');
-    assert.equal(availability({ status: 'published' }, now), 'open');
-    assert.equal(availability({ status: 'published', opensAt: '2026-06-02T00:00:00Z' }, now), 'scheduled');
-    assert.equal(availability({ status: 'published', closesAt: '2026-06-01T11:59:59Z' }, now), 'closed');
-    assert.equal(availability({ status: 'published', maxSubmissions: 2, submissionCount: 2 }, now), 'full');
-    assert.equal(availability({ status: 'published', maxSubmissions: 2, submissionCount: 1 }, now), 'open');
+    assert.equal(availability({ formStatus: 'draft' }, now), 'closed');
+    assert.equal(availability({ formStatus: 'closed' }, now), 'closed');
+    assert.equal(availability({ formStatus: 'published' }, now), 'open');
+    assert.equal(availability({ formStatus: 'published', opensAt: '2026-06-02T00:00:00Z' }, now), 'scheduled');
+    assert.equal(availability({ formStatus: 'published', closesAt: '2026-06-01T11:59:59Z' }, now), 'closed');
+    assert.equal(availability({ formStatus: 'published', maxSubmissions: 2, submissionCount: 2 }, now), 'full');
+    assert.equal(availability({ formStatus: 'published', maxSubmissions: 2, submissionCount: 1 }, now), 'open');
   });
 
   it('compares tokens exactly', () => {

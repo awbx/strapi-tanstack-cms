@@ -19,7 +19,7 @@ export interface FormRow {
   name: string;
   title?: Translatable | null;
   description?: Translatable | null;
-  status: 'draft' | 'published' | 'closed';
+  formStatus: 'draft' | 'published' | 'closed';
   access: 'public' | 'signed-in' | 'unlisted';
   accessToken?: string | null;
   opensAt?: string | Date | null;
@@ -45,8 +45,8 @@ export interface FormRow {
 const time = (value: string | Date | null | undefined) => (value ? new Date(value).getTime() : null);
 
 /** Whether a published form takes answers now. */
-export function availability(form: Pick<FormRow, 'status' | 'opensAt' | 'closesAt' | 'maxSubmissions' | 'submissionCount'>, now = Date.now()): Availability {
-  if (form.status !== 'published') return 'closed';
+export function availability(form: Pick<FormRow, 'formStatus' | 'opensAt' | 'closesAt' | 'maxSubmissions' | 'submissionCount'>, now = Date.now()): Availability {
+  if (form.formStatus !== 'published') return 'closed';
   const opens = time(form.opensAt);
   const closes = time(form.closesAt);
   if (opens !== null && now < opens) return 'scheduled';

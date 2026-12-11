@@ -80,7 +80,7 @@ export const formInputSchema = z.strictObject({
   retentionDays: z.number().int().min(0).max(36_500).nullable(),
   definition: z.record(z.string(), z.unknown()),
   /** `closed` closes a published form; `published` reopens one (never publishes a new version: POST .../publish). */
-  status: z.enum(['published', 'closed']),
+  formStatus: z.enum(['published', 'closed']),
   /** true: a new unlisted link (the old one stops working). */
   regenerateToken: z.literal(true),
 });
@@ -160,7 +160,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async create(body: unknown, actor?: { firstname?: string; lastname?: string; email?: string }) {
       const input = parseInput(body, false);
       if (await slugTaken(input.slug!)) throw new errors.ValidationError('This slug is already used', { errors: [{ path: ['slug'], message: 'Already used by another form', name: 'ValidationError' }] });
-      const { regenerateToken: _regenerate, status: _status, webhooks, ...rest } = input;
+      const { regenerateToken: _regenerate, formStatus: _status, webhooks, ...rest } = input;
       const created = await forms().create({
         data: {
           title: null,
@@ -170,7 +170,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
           ...rest,
           webhooks: webhooksOf(webhooks ?? null, []),
           accessToken: randomToken(),
-          status: 'draft',
+          formStatus: 'draft',
           version: 0,
           submissionCount: 0,
           hasChanges: true,
@@ -185,7 +185,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       if (input.slug && input.slug !== form.slug && (await slugTaken(input.slug, form.id))) {
         throw new errors.ValidationError('This slug is already used', { errors: [{ path: ['slug'], message: 'Already used by another form', name: 'ValidationError' }] });
       }
-      const { regenerateToken, status, webhooks, definition, ...rest } = input;
+      const { regenerateToken, formStatus: status, webhooks, definition, ...rest } = input;
       const data: Record<string, unknown> = { ...rest };
       if (webhooks !== undefined) data.webhooks = webhooksOf(webhooks, form.webhooks);
       if (regenerateToken) data.accessToken = randomToken();
@@ -196,12 +196,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
       }
       if (status) {
         if (status === 'published' && !form.version) throw new errors.ValidationError('Publish the form first', { code: 'NOT_PUBLISHED' });
-        if (form.status === 'draft' && status === 'closed') throw new errors.ValidationError('Only a published form can be closed');
-        data.status = status;
+        if (form.formStatus === 'draft' && status === 'closed') throw new errors.ValidationError('Only a published form can be closed');
+        data.formStatus = status;
       }
       const updated = (await forms().update({ where: { id: form.id }, data })) as FormRow;
       // The site shows the published form: settings it renders changed (texts, dates, status).
-      if (form.status !== 'draft' || updated.status !== 'draft') purgeSite('update');
+      if (form.formStatus !== 'draft' || updated.formStatus !== 'draft') purgeSite('update');
       return updated;
     },
 
@@ -216,7 +216,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       }
       const updated = (await forms().update({
         where: { id: form.id },
-        data: { status: 'published', version, hasChanges: false, lastPublishedAt: new Date() },
+        data: { formStatus: 'published', version, hasChanges: false, lastPublishedAt: new Date() },
       })) as FormRow;
       purgeSite('publish');
       strapi.log.info(`[forms] form ${form.id} published (version ${version})`);
@@ -255,7 +255,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
           ...rest,
           name: `${form.name} (copy)`.slice(0, 200),
           slug,
-          status: 'draft',
+          formStatus: 'draft',
           version: 0,
           submissionCount: 0,
           hasChanges: true,
@@ -275,7 +275,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       await strapi.db.query(START_UID).deleteMany({ where: { formId: form.id } });
       await forms().delete({ where: { id: form.id } });
       cache.forEach((_value, key) => key.startsWith(`${form.id}:`) && cache.delete(key));
-      if (form.status !== 'draft') purgeSite('delete');
+      if (form.formStatus !== 'draft') purgeSite('delete');
     },
 
     /**
