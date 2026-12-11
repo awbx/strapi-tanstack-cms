@@ -30,7 +30,26 @@ export default ({ env }) => {
     'global::contact-body-limit',
     // The form builder's public POSTs: JSON and file size limits (src/plugins/forms).
     'global::forms-body-limit',
-    'strapi::body',
+    // Any other Content API body: 256 KB declared at most (API_MAX_BODY_KB).
+    { name: 'global::api-body-limit', config: { maxBytes: env.int('API_MAX_BODY_KB', 256) * 1024 } },
+    {
+      name: 'strapi::body',
+      config: {
+        // The admin's JSON (the form builder's definitions reach 1 MB); the
+        // Content API is held to less above. Forms and text bodies are small.
+        jsonLimit: '1mb',
+        formLimit: '256kb',
+        textLimit: '256kb',
+        // Media Library uploads: UPLOAD_MAX_FILE_MB per file (200, formidable's
+        // own default), a bounded number of files and fields per request.
+        formidable: {
+          maxFileSize: env.int('UPLOAD_MAX_FILE_MB', 200) * 1024 * 1024,
+          maxFiles: 50,
+          maxFields: 200,
+          maxFieldsSize: 2 * 1024 * 1024,
+        },
+      },
+    },
     'strapi::session',
     'strapi::favicon',
     'strapi::public',

@@ -3,9 +3,11 @@
  * POST /api/contact (and the newsletter's subscribe, the lead form) takes at most `maxBodyBytes` (16 KB by default) of
  * declared length, instead of the 1 MB every other JSON route may parse.
  * Without a Content-Length (chunked) the request is refused: browsers and
- * fetch always send one for a JSON body.
+ * fetch always send one for a JSON body. The path is compared as the router matches
+ * it (normalizePath: /api/Contact/ is /api/contact).
  */
 import type { ContactConfig } from '../utils/contact';
+import { normalizePath } from '../utils/request-path';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -18,7 +20,7 @@ const error = (status: number, name: string, message: string) => ({ data: null, 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default (_config: unknown, { strapi }: { strapi: any }) =>
   async (ctx: Ctx, next: () => Promise<void>) => {
-    if (ctx.method !== 'POST' || !LIMITED.has(ctx.path.replace(/\/+$/, ''))) return next();
+    if (ctx.method !== 'POST' || !LIMITED.has(normalizePath(ctx.path))) return next();
     const { maxBodyBytes } = strapi.config.get('contact') as ContactConfig;
     const declared = ctx.get('content-length');
     if (declared === '') {
