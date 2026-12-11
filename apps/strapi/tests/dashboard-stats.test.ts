@@ -53,7 +53,11 @@ async function seed(strapi: any) { // eslint-disable-line @typescript-eslint/no-
   await docs(ARTICLE).publish({ documentId: a2.documentId, locale: 'en' });
   await new Promise((r) => setTimeout(r, 5));
   await docs(ARTICLE).update({ documentId: a2.documentId, locale: 'en', data: { title: 'Beta, edited' } });
-  await docs(ARTICLE).create({ data: { title: 'Gamma', slug: 'gamma' }, locale: 'en' });
+  // Gamma's cover has no alt text (the health widget counts it as in use).
+  const noAlt = await strapi.db.query('plugin::upload.file').create({
+    data: { name: 'no-alt', hash: 'no-alt', ext: '.x', mime: 'image/png', size: 30, url: '/uploads/no-alt', provider: 'local', alternativeText: null },
+  });
+  await docs(ARTICLE).create({ data: { title: 'Gamma', slug: 'gamma', coverImage: noAlt.id }, locale: 'en' });
 
   // Events: two upcoming (one draft only, one cancelled), one past.
   const now = Date.now();
@@ -93,13 +97,15 @@ async function seed(strapi: any) { // eslint-disable-line @typescript-eslint/no-
   await user({ username: 'u3', email: 'u3@example.com', blocked: true, provider: 'google' });
   await user({ username: 'u4', email: 'u4@example.com', createdAt: new Date(now - 40 * DAY) });
 
-  // Media: two images (one without alt text), one PDF, one video.
+  // Media: three images (one without alt text, used as Gamma's cover; one
+  // whose alt text is its file name), one PDF, one video.
   const file = (name: string, mime: string, size: number, alternativeText: string | null) =>
     strapi.db.query('plugin::upload.file').create({
       data: { name, hash: name, ext: '.x', mime, size, url: `/uploads/${name}`, provider: 'local', alternativeText },
     });
   await file('photo', 'image/jpeg', 120.5, 'A photo');
-  await file('no-alt', 'image/png', 30, null);
+  // 'no-alt' (Gamma's cover) is made with the articles.
+  await file('IMG_0042.jpg', 'image/jpeg', 1, 'IMG_0042.jpg');
   await file('brochure', 'application/pdf', 800, null);
   await file('clip', 'video/mp4', 5000, null);
 
@@ -230,15 +236,16 @@ describe('dashboard stats routes', () => {
 
   it('summarises the media library', async () => {
     const data = await stats('media');
-    assert.equal(data.files, 4);
+    assert.equal(data.files, 5);
     assert.deepEqual(
       Object.fromEntries(Object.entries(data.byKind).map(([k, v]) => [k, (v as { count: number }).count])),
-      { image: 2, video: 1, audio: 0, document: 1 },
+      { image: 3, video: 1, audio: 0, document: 1 },
     );
-    assert.equal(data.totalBytes, Math.round((120.5 + 30 + 800 + 5000) * 1000));
+    assert.equal(data.totalBytes, Math.round((120.5 + 30 + 1 + 800 + 5000) * 1000));
     assert.deepEqual(data.largest.map((f: { name: string }) => f.name), ['clip', 'brochure', 'photo']);
-    assert.equal(data.imagesMissingAlt, 1);
-    assert.equal(data.images, 2);
+    // No alt text, and a file name as alt text.
+    assert.equal(data.imagesMissingAlt, 2);
+    assert.equal(data.images, 3);
   });
 
   it('finds content health problems', async () => {
@@ -248,13 +255,15 @@ describe('dashboard stats routes', () => {
     assert.deepEqual([articles.entries, articles.missingMeta, articles.missingShareImage], [4, 2, 4]);
     assert.deepEqual(
       data.withoutCover.map((c: { uid: string; count: number }) => [c.uid, c.count]),
-      [[ARTICLE, 4], [EVENT, 3]],
+      [[ARTICLE, 3], [EVENT, 3]],
     );
     const single = Object.fromEntries(data.singleLocale.types.map((t: { uid: string; count: number; documents: number }) => [t.uid, [t.count, t.documents]]));
     assert.deepEqual(single[ARTICLE], [2, 3]);
     assert.deepEqual(single[PAGE], [1, 2]);
     assert.equal(data.navigation.checked, 6);
     assert.deepEqual(data.navigation.broken.map((b: { path: string }) => b.path).sort(), ['/articles/missing', '/careers']);
+    // Images without usable alt text: 'no-alt' (Gamma's cover) and 'IMG_0042.jpg' (unused).
+    assert.deepEqual(data.altText, { images: 3, missing: 2, inUse: 1, url: '/plugins/upload' });
     assert.ok(data.issues > 0);
   });
 
@@ -296,6 +305,7 @@ describe('dashboard stats permissions', () => {
     assert.equal(activity.totals.created, 4);
     const health = await stats('health', editorToken);
     assert.equal(health.navigation, null, 'no navigation access');
+    assert.equal(health.altText, null, 'no media library access');
   });
 
   it('refuses the widgets of data the role cannot read (403)', async () => {
