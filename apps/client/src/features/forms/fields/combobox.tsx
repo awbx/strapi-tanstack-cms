@@ -90,9 +90,10 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] p-0">
-        <Command shouldFilter={!onSearch} label={label}>
+        {/* cmdk names its input with `label` (aria-labelledby wins over aria-label): the search's own name. */}
+        <Command shouldFilter={!onSearch} label={searchLabel ?? t('formBuilder.search')}>
           <CommandInput placeholder={t('formBuilder.search')} aria-label={searchLabel ?? t('formBuilder.search')} onValueChange={onSearch} />
-          <CommandList className="max-h-72">
+          <CommandList className="max-h-72" label={label}>
             {loading ? (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground" role="status">
                 {t('formBuilder.loadingOptions')}
