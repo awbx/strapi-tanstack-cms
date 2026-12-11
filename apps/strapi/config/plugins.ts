@@ -84,6 +84,17 @@ export default ({ env }: { env: any }) => {
       enabled: true,
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'publish-schedule'),
     },
+    // Admin audit log (README "Audit log"): who created, changed, published or
+    // deleted what, admin sign-ins; read-only page for super admins and roles
+    // with "Read the audit log". Daily purge by Strapi cron.
+    'audit-log': {
+      enabled: true,
+      resolve: path.join(__dirname, '..', 'src', 'plugins', 'audit-log'),
+      config: {
+        retentionDays: env.int('AUDIT_LOG_RETENTION_DAYS', 180),
+        enabled: !['1', 'true'].includes(env('SKIP_AUDIT', '')),
+      },
+    },
     // Site search (README "Search"): the official Meilisearch plugin indexes
     // published pages, articles and events (src/search). Off unless
     // FEATURES.search (@cms/shared, on by default; CMS_FEATURES_SEARCH=0 turns
