@@ -57,6 +57,46 @@ export const readLocaleCookie = createIsomorphicFn()
   // The browser never redirects on it (server only, see the root beforeLoad).
   .client(async (_config: LocaleConfig): Promise<string | null> => null)
 
+/** The cookie's language from a `Cookie` header or `document.cookie`, if it is one of the site's. */
+export function localeFromCookieHeader(header: string | null | undefined, config: LocaleConfig): string | null {
+  const match = new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=([^;]*)`).exec(header ?? '')
+  const value = match ? decodeURIComponent(match[1]!) : undefined
+  return isLocaleCode(value, config) ? value : null
+}
+
+const readRememberedCookie = createIsomorphicFn()
+  .server(async (config: LocaleConfig): Promise<string | null> => {
+    const { getCookie } = await import('@tanstack/react-start/server')
+    const value = getCookie(LOCALE_COOKIE)
+    return isLocaleCode(value, config) ? value : null
+  })
+  .client(async (config: LocaleConfig): Promise<string | null> => localeFromCookieHeader(document.cookie, config))
+
+/** The language of the last localized page shown in this browser tab (client navigations). */
+let lastPageLocale: string | null = null
+
+/**
+ * The language of a page outside the localized routes (auth, account,
+ * requests, a 404): the one the visitor was reading. A link from `/fr/...`
+ * keeps French (and writes the `cms_locale` cookie, so a reload, an OAuth
+ * round trip or a magic link stays in it); a page loaded directly reads the
+ * cookie; else the default locale. Server and browser read the same cookie,
+ * so the render hydrates without a mismatch.
+ */
+export async function unlocalizedPageLocale(config: LocaleConfig, { write = true }: { write?: boolean } = {}): Promise<string> {
+  const remembered = await readRememberedCookie(config)
+  if (typeof document !== 'undefined' && lastPageLocale && isLocaleCode(lastPageLocale, config)) {
+    if (write && remembered !== lastPageLocale) writeLocaleCookie(lastPageLocale)
+    return lastPageLocale
+  }
+  return remembered ?? config.defaultLocale
+}
+
+/** Called for every localized page shown (root layout effect): what `unlocalizedPageLocale` carries over. */
+export function rememberPageLocale(locale: string) {
+  if (typeof document !== 'undefined') lastPageLocale = locale
+}
+
 /** Remembers the visitor's choice for a year. */
 export function writeLocaleCookie(locale: string) {
   const secure = window.location.protocol === 'https:' ? '; Secure' : ''
