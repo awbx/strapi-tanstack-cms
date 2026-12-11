@@ -2,11 +2,13 @@ import { AUTH_FEATURES, WORKFLOW_EXAMPLE_FEATURES } from '@cms/shared' // workfl
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { LogOut, ShieldCheck, ShieldMinus } from 'lucide-react'
+import { z } from 'zod'
 
 import { accountQueries, IdentitiesSection, SessionsSection, SettingsCard } from '@/components/auth/account-sections'
 import { Can } from '@/components/auth/can'
 import { RequestsAccountCard } from '@/features/workflow-example/components/links' // workflow-example
 import { ChangePasswordForm } from '@/components/auth/password-forms'
+import { YourDataSection } from '@/components/auth/your-data-section'
 import { CompleteProfileCard, ProfileDetailsSection } from '@/components/profile/profile-section'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,6 +16,8 @@ import { authClient } from '@/lib/auth/client'
 import { useReloadSession } from '@/lib/auth/use-after-sign-in'
 
 export const Route = createFileRoute('/_protected/account/')({
+  // `?confirm=delete`: back from signing in again to delete the account (lib/auth/account-data.ts).
+  validateSearch: z.object({ confirm: z.enum(['delete']).optional().catch(undefined) }),
   head: () => ({ meta: [{ title: 'Account' }, { name: 'robots', content: 'noindex' }] }),
   // Rendered on the server with the page; a failure shows in its section.
   loader: ({ context: { queryClient } }) =>
@@ -31,11 +35,13 @@ const SECTIONS = [
   { id: 'sign-in-methods', label: 'Sign-in methods', shown: true },
   { id: 'password', label: 'Password', shown: AUTH_FEATURES.password },
   { id: 'devices', label: 'Devices', shown: true },
+  { id: 'your-data', label: 'Your data', shown: true },
   { id: 'sign-out', label: 'Sign out', shown: true },
 ].filter((section) => section.shown)
 
 function AccountPage() {
   const { user } = Route.useRouteContext()
+  const { confirm } = Route.useSearch()
   const { data: session } = authClient.useSession()
   const router = useRouter()
   const reloadSession = useReloadSession()
@@ -147,6 +153,8 @@ function AccountPage() {
             )}
 
             <SessionsSection />
+
+            <YourDataSection user={current} confirmDelete={confirm === 'delete'} />
 
             <SettingsCard
               id="sign-out"

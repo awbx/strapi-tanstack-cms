@@ -89,6 +89,9 @@ export const socialCallbackFn = createServerFn({ method: 'POST' })
 
 export const signOutFn = createServerFn({ method: 'POST' }).handler(async () => toWire(await (await actions()).signOut()))
 
+/** Deletes the signed-in account (GDPR erasure) and clears the session cookies. */
+export const deleteAccountFn = createServerFn({ method: 'POST' }).handler(async () => toWire(await (await actions()).deleteAccount()))
+
 // ─── Complete your profile ────────────────────────────────────────────────────
 
 const profileActions = async () => (await import('./request-actions.server')).requestProfileActions()

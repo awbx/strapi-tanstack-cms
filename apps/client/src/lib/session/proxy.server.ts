@@ -63,6 +63,13 @@ const SERVER_ONLY_ROUTES = [
   /^connect\//,
 ]
 
+/*
+ * Same idea per method: deleting the account (DELETE /auth/me) ends the
+ * session, so it is a server function that clears the cookies with it
+ * (deleteAccountFn). GET /auth/me stays open.
+ */
+const SERVER_ONLY_METHOD_ROUTES: Array<{ method: string; route: RegExp }> = [{ method: 'DELETE', route: /^auth\/me$/ }]
+
 /* Above this, or for uploads, the body is streamed (and a 401 cannot be retried). */
 const MAX_BUFFERED_BODY = 1024 * 1024
 
@@ -119,6 +126,9 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/', readCache 
     }
 
     const method = request.method.toUpperCase()
+    if (SERVER_ONLY_METHOD_ROUTES.some((entry) => entry.method === method && entry.route.test(decodeURIComponent(path)))) {
+      return strapiError(404, 'NotFoundError', 'Not Found')
+    }
     // SameSite=Lax already keeps the cookies off cross-site POSTs; this refuses them outright.
     if (!SAFE_METHODS.has(method) && request.headers.get('sec-fetch-site') === 'cross-site') {
       return strapiError(403, 'ForbiddenError', 'Cross-site request refused')

@@ -248,6 +248,18 @@ describe('BFF proxy: what it refuses', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('keeps account deletion server-side (it ends the session), not the session user', async () => {
+    const { proxy, calls } = setup(strapi())
+    const cookies = { [ACCESS_COOKIE]: NEW, [REFRESH_COOKIE]: 'r1' }
+    for (const path of ['auth/me', 'auth/%6De']) {
+      expect((await proxy(browserRequest(path, { method: 'DELETE', cookies }))).status, path).toBe(404)
+    }
+    expect(calls('/api/auth/me')).toHaveLength(0)
+    expect((await proxy(browserRequest('auth/me', { cookies }))).status).toBe(200)
+    expect((await proxy(browserRequest('auth/me/export', { cookies }))).status).toBe(200)
+    expect(calls('/api/auth/me')).toHaveLength(1)
+  })
+
   it('does not leave /api', async () => {
     const { proxy, fetchMock } = setup(strapi())
     for (const path of ['%2e%2e/admin', 'articles/%2E%2E/%2e%2e/admin', 'a%2fb', 'a%5c..%5cadmin']) {

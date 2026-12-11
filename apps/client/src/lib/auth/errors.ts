@@ -12,6 +12,8 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
   SIGN_UP_DISABLED: 'There is no account for this address, and sign-up is closed.',
   ALREADY_LINKED: 'This sign-in method already belongs to another account.',
   BLOCKED: 'This account is blocked. Contact us if you think this is a mistake.',
+  REAUTH_REQUIRED: 'For your security, confirm it is you again before deleting your account.',
+  INVALID_PASSWORD: 'This password is not correct.',
 }
 
 /* users-permissions errors carry no code: recognised by their message. */
