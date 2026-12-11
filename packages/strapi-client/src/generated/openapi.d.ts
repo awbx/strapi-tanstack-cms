@@ -5174,7 +5174,7 @@ export interface operations {
     "lead-form-submission/get/lead_form_submissions": {
         parameters: {
             query?: {
-                fields?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
+                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -5184,7 +5184,7 @@ export interface operations {
                 "pagination[pageSize]"?: number;
                 "pagination[start]"?: number;
                 "pagination[limit]"?: number;
-                sort?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
+                sort?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
                     [key: string]: "asc" | "desc";
                 } | {
                     [key: string]: "asc" | "desc";
@@ -5214,7 +5214,7 @@ export interface operations {
                              * @description An enum field
                              * @enum {string}
                              */
-                            status?: "seen" | "contacted" | "ignored";
+                            inboxStatus?: "seen" | "contacted" | "ignored";
                             /** @description A string field */
                             location?: string;
                             /** @description A datetime field */
@@ -5278,7 +5278,7 @@ export interface operations {
     "lead-form-submission/post/lead_form_submissions": {
         parameters: {
             query?: {
-                fields?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
+                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
                 populate?: "*" | unknown | unknown[];
             };
             header?: never;
@@ -5295,7 +5295,7 @@ export interface operations {
                          * @description An enum field
                          * @enum {string}
                          */
-                        status?: "seen" | "contacted" | "ignored";
+                        inboxStatus?: "seen" | "contacted" | "ignored";
                         /** @description A string field */
                         location?: string;
                         /** @description A datetime field */
@@ -5322,7 +5322,7 @@ export interface operations {
                              * @description An enum field
                              * @enum {string}
                              */
-                            status?: "seen" | "contacted" | "ignored";
+                            inboxStatus?: "seen" | "contacted" | "ignored";
                             /** @description A string field */
                             location?: string;
                             /** @description A datetime field */
@@ -5386,12 +5386,12 @@ export interface operations {
     "lead-form-submission/get/lead_form_submissions_by_id": {
         parameters: {
             query?: {
-                fields?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
+                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
                 populate?: "*" | unknown | unknown[];
                 filters?: {
                     [key: string]: unknown;
                 };
-                sort?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
+                sort?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
                     [key: string]: "asc" | "desc";
                 } | {
                     [key: string]: "asc" | "desc";
@@ -5422,7 +5422,7 @@ export interface operations {
                              * @description An enum field
                              * @enum {string}
                              */
-                            status?: "seen" | "contacted" | "ignored";
+                            inboxStatus?: "seen" | "contacted" | "ignored";
                             /** @description A string field */
                             location?: string;
                             /** @description A datetime field */
@@ -5486,7 +5486,7 @@ export interface operations {
     "lead-form-submission/put/lead_form_submissions_by_id": {
         parameters: {
             query?: {
-                fields?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
+                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
                 populate?: "*" | unknown | unknown[];
             };
             header?: never;
@@ -5505,7 +5505,7 @@ export interface operations {
                          * @description An enum field
                          * @enum {string}
                          */
-                        status?: "seen" | "contacted" | "ignored";
+                        inboxStatus?: "seen" | "contacted" | "ignored";
                         /** @description A string field */
                         location?: string;
                         /** @description A datetime field */
@@ -5532,7 +5532,7 @@ export interface operations {
                              * @description An enum field
                              * @enum {string}
                              */
-                            status?: "seen" | "contacted" | "ignored";
+                            inboxStatus?: "seen" | "contacted" | "ignored";
                             /** @description A string field */
                             location?: string;
                             /** @description A datetime field */
@@ -5596,7 +5596,7 @@ export interface operations {
     "lead-form-submission/delete/lead_form_submissions_by_id": {
         parameters: {
             query?: {
-                fields?: ("email" | "status" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
+                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
                 populate?: "*" | unknown | unknown[];
                 filters?: {
                     [key: string]: unknown;

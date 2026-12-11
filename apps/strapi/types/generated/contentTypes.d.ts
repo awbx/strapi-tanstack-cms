@@ -738,6 +738,10 @@ export interface ApiConsentRecordConsentRecord
     marketing: Schema.Attribute.Boolean &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<false>;
+    pageLocale: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
     policyVersion: Schema.Attribute.Integer & Schema.Attribute.Required;
     preferences: Schema.Attribute.Boolean &
       Schema.Attribute.Required &
@@ -777,6 +781,11 @@ export interface ApiContactMessageContactMessage
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 254;
       }>;
+    inboxStatus: Schema.Attribute.Enumeration<
+      ['new', 'read', 'answered', 'spam']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'new'>;
     ipHash: Schema.Attribute.String & Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -804,9 +813,6 @@ export interface ApiContactMessageContactMessage
       }>;
     publishedAt: Schema.Attribute.DateTime;
     spamReason: Schema.Attribute.String & Schema.Attribute.Private;
-    status: Schema.Attribute.Enumeration<['new', 'read', 'answered', 'spam']> &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'new'>;
     subject: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 150;
@@ -1214,6 +1220,7 @@ export interface ApiLeadFormSubmissionLeadFormSubmission
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     email: Schema.Attribute.String;
+    inboxStatus: Schema.Attribute.Enumeration<['seen', 'contacted', 'ignored']>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1222,7 +1229,6 @@ export interface ApiLeadFormSubmissionLeadFormSubmission
       Schema.Attribute.Private;
     location: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    status: Schema.Attribute.Enumeration<['seen', 'contacted', 'ignored']>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1274,6 +1280,10 @@ export interface ApiNewsletterSubscriberNewsletterSubscriber
     > &
       Schema.Attribute.Private;
     nextSyncAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    preferredLocale: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
     providerId: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 100;
@@ -1285,7 +1295,7 @@ export interface ApiNewsletterSubscriberNewsletterSubscriber
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'admin'>;
-    status: Schema.Attribute.Enumeration<
+    subscriptionStatus: Schema.Attribute.Enumeration<
       ['pending', 'subscribed', 'unsubscribed', 'bounced']
     > &
       Schema.Attribute.Required &
@@ -1588,8 +1598,8 @@ export interface PluginAuditLogLog extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    entryId: Schema.Attribute.String;
     entryLocale: Schema.Attribute.String;
+    entryRef: Schema.Attribute.String;
     ip: Schema.Attribute.String;
     label: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -1678,13 +1688,13 @@ export interface PluginAuthExtrasAuthVerification
     expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
     identifier: Schema.Attribute.String & Schema.Attribute.Required;
     ip: Schema.Attribute.String & Schema.Attribute.Private;
+    linkData: Schema.Attribute.JSON & Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'plugin::auth-extras.auth-verification'
     > &
       Schema.Attribute.Private;
-    meta: Schema.Attribute.JSON & Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     tokenHash: Schema.Attribute.String &
       Schema.Attribute.Required &
@@ -2056,13 +2066,13 @@ export interface PluginPublishScheduleSchedule
     > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
-    scheduledBy: Schema.Attribute.String;
-    scheduledById: Schema.Attribute.Integer;
-    status: Schema.Attribute.Enumeration<
+    runStatus: Schema.Attribute.Enumeration<
       ['pending', 'running', 'done', 'failed', 'cancelled']
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'pending'>;
+    scheduledBy: Schema.Attribute.String;
+    scheduledById: Schema.Attribute.Integer;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2682,9 +2692,7 @@ export interface PluginWorkflowExampleRequest
     >;
     neededOn: Schema.Attribute.Date;
     publishedAt: Schema.Attribute.DateTime;
-    reviewer: Schema.Attribute.Relation<'manyToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    status: Schema.Attribute.Enumeration<
+    requestStatus: Schema.Attribute.Enumeration<
       [
         'draft',
         'submitted',
@@ -2696,6 +2704,8 @@ export interface PluginWorkflowExampleRequest
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'draft'>;
+    reviewer: Schema.Attribute.Relation<'manyToOne', 'admin::user'> &
+      Schema.Attribute.Private;
     submitter: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.user'

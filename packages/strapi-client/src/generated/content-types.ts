@@ -116,7 +116,7 @@ export interface ContentTypes {
       analytics: boolean;
       marketing: boolean;
       gpc: boolean;
-      locale: string | null;
+      pageLocale: string | null;
       createdAt: string;
       updatedAt: string;
       publishedAt: string | null;
@@ -130,7 +130,7 @@ export interface ContentTypes {
       analytics: 'boolean';
       marketing: 'boolean';
       gpc: 'boolean';
-      locale: 'string';
+      pageLocale: 'string';
       createdAt: 'date';
       updatedAt: 'date';
       publishedAt: 'date';
@@ -148,7 +148,7 @@ export interface ContentTypes {
       subject: string | null;
       message: string;
       consent: boolean;
-      status: 'new' | 'read' | 'answered' | 'spam';
+      inboxStatus: 'new' | 'read' | 'answered' | 'spam';
       pagePath: string | null;
       pageLocale: string | null;
       createdAt: string;
@@ -164,7 +164,7 @@ export interface ContentTypes {
       subject: 'string';
       message: 'string';
       consent: 'boolean';
-      status: 'enum';
+      inboxStatus: 'enum';
       pagePath: 'string';
       pageLocale: 'string';
       createdAt: 'date';
@@ -307,7 +307,7 @@ export interface ContentTypes {
       id: number;
       documentId: string;
       email: string | null;
-      status: 'seen' | 'contacted' | 'ignored' | null;
+      inboxStatus: 'seen' | 'contacted' | 'ignored' | null;
       location: string | null;
       createdAt: string;
       updatedAt: string;
@@ -317,7 +317,7 @@ export interface ContentTypes {
       id: 'number';
       documentId: 'string';
       email: 'string';
-      status: 'enum';
+      inboxStatus: 'enum';
       location: 'string';
       createdAt: 'date';
       updatedAt: 'date';
@@ -331,9 +331,9 @@ export interface ContentTypes {
       id: number;
       documentId: string;
       email: string;
-      status: 'pending' | 'subscribed' | 'unsubscribed' | 'bounced';
+      subscriptionStatus: 'pending' | 'subscribed' | 'unsubscribed' | 'bounced';
       source: 'footer' | 'section' | 'profile' | 'admin';
-      locale: string | null;
+      preferredLocale: string | null;
       confirmedAt: string | null;
       requestedAt: string | null;
       unsubscribedAt: string | null;
@@ -350,9 +350,9 @@ export interface ContentTypes {
       id: 'number';
       documentId: 'string';
       email: 'string';
-      status: 'enum';
+      subscriptionStatus: 'enum';
       source: 'enum';
-      locale: 'string';
+      preferredLocale: 'string';
       confirmedAt: 'date';
       requestedAt: 'date';
       unsubscribedAt: 'date';
