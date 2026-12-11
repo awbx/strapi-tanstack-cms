@@ -101,4 +101,12 @@ describe('Markdown in an existing database', () => {
 
     assert.equal(await migrateRichText(app.strapi.db.connection, columns), 0);
   });
+
+  it('skips a table or column that is not there, without a schema lookup', async () => {
+    const missing = [
+      { table: 'no_such_table', column: 'content' },
+      { table: 'articles', column: 'no_such_column' },
+    ];
+    assert.equal(await migrateRichText(app.strapi.db.connection, missing), 0);
+  });
 });

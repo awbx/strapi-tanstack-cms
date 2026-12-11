@@ -88,16 +88,29 @@ const DOC_PREFIX = '{"type":"doc"';
  * comes back later (a restored history version, an old dump). Returns the
  * number of values converted.
  */
+/** Postgres undefined_table / undefined_column, SQLite "no such table/column". */
+function isMissingRelation(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as { code?: string; message?: string };
+  return code === '42P01' || code === '42703' || /no such (table|column)/i.test(message ?? '');
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function migrateRichText(knex: any, columns: RichTextColumn[], log: (message: string) => void = () => {}): Promise<number> {
   let converted = 0;
   for (const { table, column } of columns) {
-    if (!(await knex.schema.hasTable(table)) || !(await knex.schema.hasColumn(table, column))) continue;
-    const rows: Array<{ id: number; value: string }> = await knex(table)
-      .select('id', `${column} as value`)
-      .whereNotNull(column)
-      .whereNot(column, '')
-      .whereNot(column, 'like', `${DOC_PREFIX}%`);
+    // No schema lookup (information_schema): hosted Postgres roles may not
+    // read it. A table or column that is not there yet is skipped.
+    let rows: Array<{ id: number; value: string }>;
+    try {
+      rows = await knex(table)
+        .select('id', `${column} as value`)
+        .whereNotNull(column)
+        .whereNot(column, '')
+        .whereNot(column, 'like', `${DOC_PREFIX}%`);
+    } catch (error) {
+      if (isMissingRelation(error)) continue;
+      throw error;
+    }
     let count = 0;
     for (const row of rows) {
       const next = richTextFieldValue(row.value);
