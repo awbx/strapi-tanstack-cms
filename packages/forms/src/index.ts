@@ -28,6 +28,7 @@ export { computeCalculations, fileFields, settle, SUBMISSION_LIMITS, submissionE
 export { DEFINITION_LIMITS, REFUSED_MIME, validateDefinition, type DefinitionIssue, type DefinitionReport } from './definition.ts';
 export { pipe, pipedReferences } from './piping.ts';
 export { unsafePatternReason } from './regex-safety.ts';
+export { safeLinkHref } from './links.ts';
 export { countryName, formatAnswer, languageName, searchText, summarizeAnswers, type AnswerRow } from './format.ts';
 export { builtInMessage, defaultText, formatBytes } from './messages.ts';
 export { childrenOf, elementAt, listFields, pathToScope, schemaAt, scopeToPath, stepsOf, walkUi } from './walk.ts';

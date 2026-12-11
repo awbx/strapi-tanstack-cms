@@ -9,7 +9,7 @@ import * as React from 'react';
 import { Box, Button, Checkbox, Field, Flex, MultiSelect, MultiSelectOption, NumberInput, Radio, SingleSelect, SingleSelectOption, Textarea, TextInput, Typography } from '@strapi/design-system';
 import { ArrowDown, ArrowUp, Star } from '@strapi/icons';
 
-import { choiceOptions, COUNTRY_CODES, countryName, defaultText, fieldTypeOf, formatAnswer, LANGUAGE_CODES, languageName, type ControlElement, type DataFieldType, type JsonSchema } from '@cms/forms';
+import { choiceOptions, COUNTRY_CODES, countryName, defaultText, fieldTypeOf, formatAnswer, LANGUAGE_CODES, languageName, safeLinkHref, type ControlElement, type DataFieldType, type JsonSchema } from '@cms/forms';
 
 /** A file reference stand-in (the shape the server's `cms.fileRef` accepts). */
 export const PREVIEW_REF = 'preview_file_reference_000000000'.slice(0, 32);
@@ -549,14 +549,16 @@ export function Widget(props: WidgetProps) {
       );
     case 'consent': {
       const link = x.link as { href?: string; label?: string } | undefined;
+      // Only http(s), mailto and site paths (no javascript: in the admin's own origin).
+      const href = safeLinkHref(link?.href);
       return (
         <Flex gap={2} wrap="wrap">
           <Checkbox id={id} disabled={disabled} checked={value === true} onCheckedChange={(checked: boolean) => onChange(checked ? true : undefined)}>
             {label(schema.title)}
           </Checkbox>
-          {link?.href && (
-            <a href={link.href} target="_blank" rel="noreferrer">
-              {label(link.label, link.href)}
+          {link && href && (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {label(link.label, href)}
             </a>
           )}
         </Flex>

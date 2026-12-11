@@ -7,6 +7,7 @@ import { compile } from './ajv.ts';
 import { formulaReferences, FormulaError, parseFormula } from './expression.ts';
 import { builtinDefsUsed, BUILTIN_DEFS, choiceList, FILE_TYPES, fieldTypeOf, isStructureType, isValidFieldName } from './fields.ts';
 import { isLocaleCode, isTranslatable, missingTranslations, walkTexts } from './i18n.ts';
+import { safeLinkHref } from './links.ts';
 import { pipedReferences } from './piping.ts';
 import { resolveForm } from './resolve.ts';
 import type { Condition, FormDefinition, JsonSchema, UISchemaElement } from './types.ts';
@@ -117,6 +118,9 @@ export function validateDefinition(input: unknown): DefinitionReport {
       }
       if (type === 'calculated') {
         if (typeof ext.formula !== 'string') fail([...at, 'x-cms', 'formula'], `"${name}": a calculated field needs a formula`);
+      }
+      if (ext.link !== undefined && (!isObject(ext.link) || !safeLinkHref(ext.link.href))) {
+        fail([...at, 'x-cms', 'link', 'href'], `"${name}": the link must be an https, http or mailto URL, or a path on the site`);
       }
       if (type === 'repeater') {
         if (!isObject(field.items) || field.items.type !== 'object') fail([...at, 'items'], `"${name}": a repeater's items must be objects`);

@@ -46,6 +46,17 @@ describe('validateDefinition', () => {
     assert.match(messages(addField(base(), 'calculated', { name: 'c', formula: '1 +' }).definition)[0], /Unexpected end/);
   });
 
+  it('refuses consent links that are not http(s), mailto or a site path', () => {
+    const withLink = (href: unknown) =>
+      mutate((definition) => {
+        definition.schema.properties!.a['x-cms'] = { ...definition.schema.properties!.a['x-cms'], link: { href, label: 'Privacy' } } as never;
+      });
+    for (const href of ['/privacy', 'https://example.com/privacy', 'mailto:dpo@example.com']) assert.deepEqual(messages(withLink(href)), [], href);
+    for (const href of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<script>alert(1)</script>', '//evil.example', '/\\evil.example', 'vbscript:x', 42]) {
+      assert.match(messages(withLink(href)).join(' '), /the link must be/, String(href));
+    }
+  });
+
   it('refuses calculated fields that depend on each other in a loop', () => {
     let definition = addField(base(), 'calculated', { name: 'x', formula: 'y + 1' }).definition;
     definition = addField(definition, 'calculated', { name: 'y', formula: 'x + 1' }).definition;
