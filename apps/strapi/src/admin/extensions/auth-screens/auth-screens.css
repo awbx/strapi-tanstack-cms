@@ -1,0 +1,403 @@
+/*
+ * Sizes in px: the admin's root font size is 10px (62.5%), the site's 16px.
+ *
+ * The admin's sign-in screens in the site's sign-in design
+ * (apps/client/src/routes/auth/route.tsx, components/auth/auth-page.tsx).
+ * Every rule is scoped to html[data-acme-auth], which ./index.ts sets only
+ * while an auth screen shows; colours are the --acme-auth-* tokens it sets
+ * from the admin theme (../../theme.ts, ./tokens.ts).
+ *
+ * Strapi's elements are reached through the data attributes index.ts adds
+ * (layout, header, card, intro) and plain tags, never its generated class
+ * names. Selectors start with `html[data-acme-auth]` to outrank the Design
+ * System's single-class rules without !important.
+ */
+
+/* Page: one column; from 1024px the form on the left, the brand panel on the right. */
+html[data-acme-auth] body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1280px;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 16px;
+  background: var(--acme-auth-bg);
+  color: var(--acme-auth-ink);
+}
+html[data-acme-auth] body > #strapi {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  html[data-acme-auth] body {
+    padding: 0 24px;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-acme-auth] body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 64px;
+    padding: 40px 32px;
+  }
+}
+
+/* The wordmark, top left of the form column, on the line of Strapi's language menu. */
+html[data-acme-auth] [data-acme-auth-brand] {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  height: 32px;
+  margin-top: 20px;
+  color: var(--acme-auth-ink);
+  pointer-events: none;
+}
+html[data-acme-auth] [data-acme-auth-brand] svg {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+@media (min-width: 1024px) {
+  html[data-acme-auth] [data-acme-auth-brand] {
+    margin-top: 4px;
+  }
+}
+
+/* Strapi's layout: the language menu on top, then the form, top-aligned, at most 448px wide. */
+html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] > * {
+  padding: 0;
+}
+html[data-acme-auth] [data-acme-auth-header] [role='combobox'] {
+  border-radius: 12px;
+}
+html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] + * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 448px;
+  margin: 0 auto;
+  padding: 48px 0 64px;
+}
+@media (min-width: 1024px) {
+  html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] {
+    margin-top: 0;
+  }
+  html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] + * {
+    padding-top: 64px;
+  }
+}
+@media (min-width: 1280px) {
+  html[data-acme-auth] [data-acme-auth-layout] > [data-acme-auth-header] + * {
+    padding-top: 80px;
+  }
+}
+
+/* No card: the form sits on the page, as on the site. */
+html[data-acme-auth] [data-acme-auth-card] {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Heading block: eyebrow, h1, one sentence; left-aligned; Strapi's logo makes way for the wordmark. */
+html[data-acme-auth] [data-acme-auth-intro] {
+  align-items: stretch;
+  margin-bottom: 32px;
+}
+html[data-acme-auth] [data-acme-auth-intro] > img {
+  display: none;
+}
+html[data-acme-auth] [data-acme-auth-intro] > * {
+  padding: 0;
+}
+html[data-acme-auth] [data-acme-auth-layout] h1 {
+  margin: 0;
+  color: var(--acme-auth-ink);
+  font-family: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-align: left;
+  text-wrap: balance;
+}
+@media (min-width: 640px) {
+  html[data-acme-auth] [data-acme-auth-layout] h1 {
+    font-size: 44px;
+  }
+}
+/* The eyebrow: a short vermilion rule, then the screen's word (index.ts, copy.ts). Decoration: no alt text. */
+html[data-acme-auth] [data-acme-auth-layout] h1[data-acme-eyebrow]::before {
+  content: attr(data-acme-eyebrow);
+  content: attr(data-acme-eyebrow) / '';
+  display: block;
+  margin-bottom: 12px;
+  padding-left: 32px;
+  background: linear-gradient(currentColor, currentColor) left center / 24px 1px no-repeat;
+  color: var(--acme-auth-primary);
+  font-family: 'Instrument Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+html[data-acme-auth] [data-acme-auth-intro] :is(p, span):not(h1 *):not([role='alert']):not([role='alert'] *) {
+  display: block;
+  margin-top: 12px;
+  color: var(--acme-auth-muted);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+  text-wrap: pretty;
+}
+html[data-acme-auth] [data-acme-auth-intro] [role='alert'] {
+  margin-top: 16px;
+}
+
+/* Fields: 44px, 12px corners, on the card colour; a 3px vermilion halo on focus. */
+html[data-acme-auth] [data-acme-auth-card] label {
+  color: var(--acme-auth-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+html[data-acme-auth] [data-acme-auth-card] div:has(> input:not([type='checkbox'], [aria-hidden='true'])) {
+  min-height: 44px;
+  border-color: var(--acme-auth-border);
+  border-radius: 12px;
+  background: var(--acme-auth-card);
+  box-shadow: 0 1px 2px rgba(18, 22, 31, 0.04);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+html[data-acme-auth] [data-acme-auth-card] div:has(> input:not([type='checkbox'], [aria-hidden='true'])):focus-within {
+  border-color: var(--acme-auth-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acme-auth-primary) 35%, transparent);
+}
+html[data-acme-auth] [data-acme-auth-card] input:not([type='checkbox']) {
+  min-height: 42px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  color: var(--acme-auth-ink);
+  font-size: 15px;
+}
+
+/* "Show password": a 32px target around Strapi's 16px icon (WCAG 2.5.8 asks 24px). */
+html[data-acme-auth] [data-acme-auth-card] div:has(> input[type='password']) button[type='button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -8px -8px -8px 0;
+  border-radius: 8px;
+}
+
+/* The main button: a 48px vermilion pill, as the site's sign-in button. */
+html[data-acme-auth] [data-acme-auth-card] button[type='submit'] {
+  min-height: 48px;
+  padding-inline: 28px;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--acme-auth-button) 20%, transparent);
+}
+html[data-acme-auth] [data-acme-auth-card] button[type='submit'] > span {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+html[data-acme-auth] [data-acme-auth-card] :is(button, a, [role='checkbox']):focus-visible {
+  outline: 2px solid var(--acme-auth-primary);
+  outline-offset: 2px;
+}
+
+/* SSO (strapi-plugin-oidc-sso): "or continue with", then an outlined pill like the site's OAuth buttons. */
+html[data-acme-auth] form:has(> [data-oidc-sso-button]) {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+html[data-acme-auth] form[data-acme-or]:has(> [data-oidc-sso-button])::after {
+  content: attr(data-acme-or);
+  content: attr(data-acme-or) / '';
+  order: 1;
+  display: block;
+  background:
+    linear-gradient(var(--acme-auth-border), var(--acme-auth-border)) left center / calc(50% - 88px) 1px no-repeat,
+    linear-gradient(var(--acme-auth-border), var(--acme-auth-border)) right center / calc(50% - 88px) 1px no-repeat;
+  color: var(--acme-auth-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.18em;
+  text-align: center;
+  text-transform: uppercase;
+}
+html[data-acme-auth] form > [data-oidc-sso-button] {
+  order: 2;
+  min-height: 48px;
+  margin: 0;
+  border: 1px solid var(--acme-auth-border);
+  border-radius: 999px;
+  background: var(--acme-auth-card);
+  color: var(--acme-auth-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+html[data-acme-auth] form > [data-oidc-sso-button]:hover {
+  border-color: var(--acme-auth-muted);
+  background: var(--acme-auth-bg);
+  color: var(--acme-auth-ink);
+}
+html[data-acme-auth] form > [data-oidc-sso-button]:focus-visible {
+  outline: 2px solid var(--acme-auth-primary);
+  outline-offset: 2px;
+}
+html[data-acme-auth] form > [data-oidc-sso-alert] {
+  order: -1;
+  margin: 0;
+  border-radius: 12px;
+}
+
+/* What follows the form ("Forgot your password?", "Ready to sign in?"): the site's auth footer. */
+html[data-acme-auth] [data-acme-auth-after] {
+  justify-content: flex-start;
+  margin-top: 32px;
+  border-top: 1px solid var(--acme-auth-border);
+}
+html[data-acme-auth] [data-acme-auth-after] > * {
+  padding-top: 24px;
+}
+html[data-acme-auth] [data-acme-auth-after] a {
+  color: var(--acme-auth-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The brand panel (aria-hidden): ink navy, a vermilion sun in the corner with two rings, a dot grid. */
+html[data-acme-auth] [data-acme-auth-panel] {
+  display: none;
+}
+@media (min-width: 1024px) {
+  html[data-acme-auth] [data-acme-auth-panel] {
+    position: sticky;
+    top: 40px;
+    isolation: isolate;
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+    height: calc(100svh - 80px);
+    min-height: 544px;
+    padding: 48px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--acme-auth-panel-bg);
+    color: var(--acme-auth-panel-fg);
+    font-family: 'Instrument Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+@media (min-width: 1280px) {
+  html[data-acme-auth] [data-acme-auth-panel] {
+    padding: 56px;
+  }
+}
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-dots] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(currentColor 1px, transparent 1.2px) 0 0 / 22px 22px;
+  opacity: 0.12;
+  mask-image: linear-gradient(to top, black, transparent 80%);
+}
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-sun],
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-ring] {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+}
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-sun] {
+  top: -80px;
+  right: -80px;
+  width: 288px;
+  height: 288px;
+  background: var(--acme-auth-button);
+}
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-ring='1'] {
+  top: -160px;
+  right: -160px;
+  width: 448px;
+  height: 448px;
+  border: 1px solid color-mix(in srgb, var(--acme-auth-button) 40%, transparent);
+}
+html[data-acme-auth] [data-acme-auth-panel] > [data-acme-auth-panel-ring='2'] {
+  top: -240px;
+  right: -240px;
+  width: 608px;
+  height: 608px;
+  border: 1px solid color-mix(in srgb, var(--acme-auth-panel-fg) 10%, transparent);
+}
+html[data-acme-auth] [data-acme-auth-panel-brand] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+html[data-acme-auth] [data-acme-auth-panel-brand] > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--acme-auth-panel-highlight);
+}
+html[data-acme-auth] [data-acme-auth-panel-copy] {
+  max-width: 448px;
+}
+html[data-acme-auth] [data-acme-auth-panel-tagline] {
+  margin: 0;
+  font-family: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  font-size: 48px;
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+html[data-acme-auth] [data-acme-auth-panel-tagline] > span {
+  color: var(--acme-auth-panel-highlight);
+}
+html[data-acme-auth] [data-acme-auth-panel-text] {
+  max-width: 384px;
+  margin: 24px 0 0;
+  color: color-mix(in srgb, var(--acme-auth-panel-fg) 75%, transparent);
+  font-size: 16px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+@media (min-width: 1280px) {
+  html[data-acme-auth] [data-acme-auth-panel-tagline] {
+    font-size: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-acme-auth] [data-acme-auth-card] div:has(> input) {
+    transition: none;
+  }
+}

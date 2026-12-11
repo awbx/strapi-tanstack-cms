@@ -3,10 +3,10 @@
  * site's tokens in apps/client/src/styles.css: warm paper surfaces, ink navy
  * text, vermilion primary, deep navy secondary, soft peach accent.
  *
- * Each value is the sRGB hex of the oklch() colour in its comment. The brand
- * vermilion (oklch(0.6 0.2 33), #de3f20) is a little too light for white
- * button text at WCAG AA, so primary600 is the same hue one step darker; the
- * dark theme keeps the site's own dark-mode vermilion with ink text on it.
+ * Each value is the sRGB hex of the oklch() colour in its comment. The light
+ * primary600 is the site's own vermilion (oklch(0.555 0.2 33), darkened from
+ * 0.6 for white text at WCAG AA, as on the site); the dark theme keeps the
+ * site's dark-mode vermilion with ink text on it.
  *
  * Text pairs checked at AA (4.5:1) in both modes: button text on
  * buttonPrimary600/500, primary600 links on neutral0/100, primary600 and
@@ -21,10 +21,10 @@ const light = {
     primary100: '#fff2eb', // oklch(0.97 0.018 45)
     primary200: '#ffcebf', // oklch(0.89 0.06 38)
     primary500: '#ef5b36', // oklch(0.66 0.19 35)
-    primary600: '#d1320f', // oklch(0.565 0.2 33)
+    primary600: '#ce2e09', // oklch(0.555 0.2 33), the site's --primary
     primary700: '#a8260f', // oklch(0.48 0.17 32)
     buttonPrimary500: '#be260b', // oklch(0.52 0.19 32), hover
-    buttonPrimary600: '#d1320f', // oklch(0.565 0.2 33)
+    buttonPrimary600: '#ce2e09', // oklch(0.555 0.2 33), the site's --primary
     buttonNeutral0: '#fefbf8', // oklch(0.99 0.005 80), --primary-foreground
     // Warm paper to ink
     neutral0: '#ffffff', // --card
@@ -70,7 +70,7 @@ const light = {
   },
   shadows: {
     filterShadow: '0px 1px 4px rgba(18, 22, 31, 0.08)',
-    focus: focusRing('209, 50, 15'),
+    focus: focusRing('206, 46, 9'),
     focusShadow: '0px 0px 6px rgba(239, 91, 54, 0.6)',
     popupShadow: '0px 2px 15px rgba(18, 22, 31, 0.1)',
     tableShadow: '0px 1px 4px rgba(18, 22, 31, 0.08)',
