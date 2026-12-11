@@ -26462,7 +26462,21 @@
                   "callbackURL": {
                     "type": "string",
                     "maxLength": 2000,
-                    "pattern": "^\\/(?![/\\\\])"
+                    "allOf": [
+                      {
+                        "pattern": "^\\/(?![/\\\\])"
+                      },
+                      {
+                        "pattern": "^[^\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"
+                      }
+                    ]
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "signIn",
+                      "link"
+                    ]
                   }
                 },
                 "required": [
@@ -28506,7 +28520,14 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 100,
-                    "pattern": "^\\S(.*\\S)?$"
+                    "allOf": [
+                      {
+                        "pattern": "^\\S(.*\\S)?$"
+                      },
+                      {
+                        "pattern": "^[^@]*$"
+                      }
+                    ]
                   },
                   "jobTitle": {
                     "anyOf": [

@@ -36,11 +36,18 @@ export const otpCodeSchema = z.string().regex(/^\d{6}$/, 'The code has 6 digits'
 /** Optional device id; sessions are per device (`/auth/sessions`, `/auth/logout`). */
 export const deviceIdSchema = z.string().min(1).max(200);
 
-/** A path on the client to land on after sign-in. Relative only (no open redirect). */
+/**
+ * A path on the client to land on after sign-in. Relative only (no open
+ * redirect): not `//host` nor `/\host`, and no backslash or control
+ * character anywhere (browsers drop tabs and newlines from URLs, so
+ * `/\t/evil.example` would become `//evil.example`).
+ */
 export const callbackPathSchema = z
   .string()
   .max(2000)
-  .regex(/^\/(?![/\\])/, 'callbackURL must be a path on this site, e.g. /account');
+  .regex(/^\/(?![/\\])/, 'callbackURL must be a path on this site, e.g. /account')
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^\\\u0000-\u001f\u007f-\u009f\u2028\u2029]*$/, 'callbackURL must be a path on this site, e.g. /account');
 
 // ─── Email and password (users-permissions `/auth/local*`) ────────────────────
 
@@ -50,8 +57,15 @@ export const signInEmailSchema = z.object({
 });
 export type SignInEmail = z.infer<typeof signInEmailSchema>;
 
+/** No `@`: users-permissions signs in by email or username, so a username shaped like an email would shadow that address. */
+export const usernameSchema = z
+  .string()
+  .min(3)
+  .max(100)
+  .regex(/^[^@]*$/, 'A username cannot contain @');
+
 export const signUpEmailSchema = z.object({
-  username: z.string().min(3).max(100),
+  username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
 });
@@ -149,33 +163,46 @@ export type OidcCallback = z.infer<typeof oidcCallbackSchema>;
 
 // ─── Magic link ───────────────────────────────────────────────────────────────
 
-export const magicLinkSendSchema = z.object({
+/**
+ * What a magic link is for: `signIn` (default), or `link`: adding the address
+ * to the signed-in account that asked for it (the token is bound to that
+ * user; `/auth/magic-link/link` takes only such tokens, `/verify` never).
+ */
+export const magicLinkPurposeSchema = z.enum(['signIn', 'link']);
+export type MagicLinkPurpose = z.infer<typeof magicLinkPurposeSchema>;
+
+/*
+ * Auth request bodies are strict: unknown fields are a 400 (a padded body
+ * would otherwise get its own users-permissions rate-limit key).
+ */
+export const magicLinkSendSchema = z.strictObject({
   email: emailSchema,
   /** Where the client sends the user after verifying; passed through the link. */
   callbackURL: callbackPathSchema.optional(),
+  purpose: magicLinkPurposeSchema.optional(),
 });
 export type MagicLinkSend = z.infer<typeof magicLinkSendSchema>;
 
-export const magicLinkVerifySchema = z.object({
+export const magicLinkVerifySchema = z.strictObject({
   token: z.string().min(16).max(200),
   deviceId: deviceIdSchema.optional(),
 });
 export type MagicLinkVerify = z.infer<typeof magicLinkVerifySchema>;
 
 /** Adds the email of a magic link to the signed-in user (authenticated). */
-export const magicLinkLinkSchema = z.object({
+export const magicLinkLinkSchema = z.strictObject({
   token: z.string().min(16).max(200),
 });
 export type MagicLinkLink = z.infer<typeof magicLinkLinkSchema>;
 
 // ─── Phone OTP ────────────────────────────────────────────────────────────────
 
-export const phoneSendOtpSchema = z.object({
+export const phoneSendOtpSchema = z.strictObject({
   phoneNumber: phoneNumberSchema,
 });
 export type PhoneSendOtp = z.infer<typeof phoneSendOtpSchema>;
 
-export const phoneVerifySchema = z.object({
+export const phoneVerifySchema = z.strictObject({
   phoneNumber: phoneNumberSchema,
   code: otpCodeSchema,
   deviceId: deviceIdSchema.optional(),
@@ -183,7 +210,7 @@ export const phoneVerifySchema = z.object({
 export type PhoneVerify = z.infer<typeof phoneVerifySchema>;
 
 /** Adds a verified phone number to the signed-in user (authenticated). */
-export const phoneLinkSchema = z.object({
+export const phoneLinkSchema = z.strictObject({
   phoneNumber: phoneNumberSchema,
   code: otpCodeSchema,
 });
@@ -219,12 +246,13 @@ const personName = (label: string) =>
     .max(60, `${label} is at most 60 characters`)
     .regex(/\S/, `Enter your ${label.toLowerCase()}`);
 
-/** Same bounds as sign-up; uniqueness is checked by the server. */
+/** Same bounds as sign-up (no `@` either); uniqueness is checked by the server. */
 export const profileUsernameSchema = z
   .string('Choose a username')
   .min(3, 'At least 3 characters')
   .max(100, 'At most 100 characters')
-  .regex(/^\S(.*\S)?$/, 'No spaces at the start or end');
+  .regex(/^\S(.*\S)?$/, 'No spaces at the start or end')
+  .regex(/^[^@]*$/, 'A username cannot contain @');
 
 const optionalText = (max: number) => z.string().max(max, `At most ${max} characters`);
 

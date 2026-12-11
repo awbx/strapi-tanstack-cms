@@ -11676,7 +11676,9 @@ export interface operations {
                 "application/json": {
                     /** Format: email */
                     email: string;
-                    callbackURL?: string;
+                    callbackURL?: string & (unknown & unknown);
+                    /** @enum {string} */
+                    purpose?: "signIn" | "link";
                 };
             };
         };
@@ -12649,7 +12651,7 @@ export interface operations {
                 "application/json": {
                     firstName?: string;
                     lastName?: string;
-                    username?: string;
+                    username?: string & (unknown & unknown);
                     jobTitle?: string | null;
                     company?: string | null;
                     teamSize?: (("solo" | "small" | "medium" | "large" | "enterprise") | "") | null;

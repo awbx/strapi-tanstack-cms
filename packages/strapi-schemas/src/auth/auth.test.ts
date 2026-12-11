@@ -32,6 +32,27 @@ describe('auth schemas', () => {
     assert.ok(!magicLinkSendSchema.safeParse({ email: 'a@b.co', callbackURL: '/\\evil.test' }).success);
   });
 
+  it('refuses control characters and backslashes in callback paths', () => {
+    for (const callbackURL of ['/\t/evil.test', '/\n/evil.test', '/a\\b', '/%0a', '/ok\u0000', '/x\u007f', '/ ']) {
+      const parsed = magicLinkSendSchema.safeParse({ email: 'a@b.co', callbackURL });
+      assert.ok(callbackURL === '/%0a' ? parsed.success : !parsed.success, JSON.stringify(callbackURL));
+    }
+    assert.ok(magicLinkSendSchema.safeParse({ email: 'a@b.co', callbackURL: '/account?link=email#x' }).success);
+  });
+
+  it('magic link: a purpose (signIn or link), and no unknown fields', () => {
+    assert.ok(magicLinkSendSchema.safeParse({ email: 'a@b.co', purpose: 'link' }).success);
+    assert.ok(!magicLinkSendSchema.safeParse({ email: 'a@b.co', purpose: 'admin' }).success);
+    assert.ok(!magicLinkSendSchema.safeParse({ email: 'a@b.co', extra: 1 }).success);
+    assert.ok(!phoneVerifySchema.safeParse({ phoneNumber: '+212612345678', code: '123456', extra: 1 }).success);
+  });
+
+  it('usernames never contain @ (they would shadow an email at sign-in)', () => {
+    assert.ok(!profileUpdateSchema.safeParse({ username: 'ada@example.com' }).success);
+    assert.ok(!signUpEmailSchema.safeParse({ username: 'ada@example.com', email: 'a@b.co', password: 'correct horse' }).success);
+    assert.ok(profileUpdateSchema.safeParse({ username: 'ada.lovelace' }).success);
+  });
+
   it('caps passwords at 72 bytes', () => {
     const base = { username: 'someone', email: 'a@b.co' };
     assert.ok(signUpEmailSchema.safeParse({ ...base, password: 'correct horse' }).success);
