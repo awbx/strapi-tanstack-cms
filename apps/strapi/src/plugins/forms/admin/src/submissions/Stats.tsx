@@ -1,87 +1,154 @@
 /**
- * A form's statistics (GET /forms/forms/:id/stats): submissions and starts
- * per day as bars, totals, completion rate (submissions / starts) and the
- * count per status.
+ * A form's statistics (GET /forms/forms/:id/stats), compact: totals and the
+ * completion rate (submissions / starts), the count per status, and the
+ * submissions per day as a small bar chart drawn like the dashboard's
+ * widgets (an SVG in the admin theme's colours, a tooltip per day).
+ * Loaded only when the panel is opened.
  */
 import * as React from 'react';
 
-import { Box, Flex, SingleSelect, SingleSelectOption, Typography } from '@strapi/design-system';
-import { useFetchClient } from '@strapi/strapi/admin';
+import { Box, Flex, Grid, Loader, SingleSelect, SingleSelectOption, Typography } from '@strapi/design-system';
+import { useTheme } from 'styled-components';
 
-import { API, type Stats as StatsData } from '../api';
+import type { Stats as StatsData } from '../api';
 import { bars } from '../lib/table';
 import { useT } from '../utils/i18n';
+import { StatusBadge } from './shared';
+import { useFormsPluginSubmissionStatsQuery } from './submissionsApi';
 
-const WIDTH = 640;
-const HEIGHT = 120;
+const HEIGHT = 64;
 
 function Tile({ label, value }: { label: string; value: string | number }) {
   return (
-    <Box padding={3} background="neutral100" hasRadius style={{ minWidth: 120 }}>
-      <Typography variant="pi" textColor="neutral600" tag="p">{label}</Typography>
-      <Typography variant="beta" tag="p">{value}</Typography>
+    <Flex direction="column" alignItems="stretch" gap={1} padding={3} background="neutral100" hasRadius height="100%">
+      <Typography variant="sigma" textColor="neutral600">
+        {label}
+      </Typography>
+      <Typography variant="beta" tag="p" textColor="neutral800">
+        {value}
+      </Typography>
+    </Flex>
+  );
+}
+
+function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
+  const ref = React.useRef<T>(null);
+  const [width, setWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+function Chart({ stats }: { stats: StatsData }) {
+  const { t, locale } = useT();
+  const colors = (useTheme() as unknown as { colors: Record<string, string> }).colors;
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [active, setActive] = React.useState<number | null>(null);
+  const drawn = React.useMemo(() => (width ? bars(stats.submissions, width, HEIGHT - 2) : []), [stats.submissions, width]);
+  const starts = React.useMemo(() => new Map(stats.starts.map((day) => [day.day, day.count])), [stats.starts]);
+  const dayFormat = React.useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }), [locale]);
+  const max = Math.max(1, ...stats.submissions.map((day) => day.count));
+  const bar = active === null ? null : drawn[active];
+  return (
+    <Box ref={ref} position="relative" width="100%" onMouseLeave={() => setActive(null)}>
+      {width > 0 && (
+        <svg width={width} height={HEIGHT} role="img" aria-label={t('stats.chart', 'Submissions per day, highest {max}', { max })} style={{ display: 'block', overflow: 'visible' }}>
+          <line x1={0} x2={width} y1={HEIGHT - 0.5} y2={HEIGHT - 0.5} stroke={colors.neutral200} />
+          {drawn.map((item, index) => (
+            <g key={item.day}>
+              {item.count > 0 && <rect x={item.x} y={item.y} width={item.width} height={Math.max(2, item.height)} rx={Math.min(2, item.width / 2)} fill={active === index ? colors.primary700 : colors.primary600} opacity={active === null || active === index ? 1 : 0.55} />}
+              <rect x={item.x - 1} y={0} width={item.width + 2} height={HEIGHT} fill="transparent" onMouseEnter={() => setActive(index)} />
+            </g>
+          ))}
+        </svg>
+      )}
+      {bar && (
+        <Box
+          position="absolute"
+          background="neutral900"
+          hasRadius
+          paddingLeft={2}
+          paddingRight={2}
+          paddingTop={1}
+          paddingBottom={1}
+          style={{ bottom: HEIGHT + 6, left: Math.min(Math.max(0, bar.x + bar.width / 2 - 80), width - 160), width: 160, pointerEvents: 'none', textAlign: 'center', zIndex: 2 }}
+        >
+          <Typography variant="pi" textColor="neutral0">
+            {dayFormat.format(new Date(bar.day))}: <strong>{bar.count}</strong> · {t('stats.started', '{n} started', { n: starts.get(bar.day) ?? 0 })}
+          </Typography>
+        </Box>
+      )}
+      {drawn.length > 0 && (
+        <Flex justifyContent="space-between" paddingTop={1}>
+          <Typography variant="pi" textColor="neutral500">
+            {dayFormat.format(new Date(drawn[0].day))}
+          </Typography>
+          <Typography variant="pi" textColor="neutral500">
+            {dayFormat.format(new Date(drawn[drawn.length - 1].day))}
+          </Typography>
+        </Flex>
+      )}
     </Box>
   );
 }
 
-export function Stats({ formId, reload }: { formId: string | number; reload: number }) {
-  const { t, locale } = useT();
-  const { get } = useFetchClient();
+export default function Stats({ formId }: { formId: string }) {
+  const { t } = useT();
   const [days, setDays] = React.useState(30);
-  const [stats, setStats] = React.useState<StatsData | null>(null);
-  const [failed, setFailed] = React.useState(false);
-
-  React.useEffect(() => {
-    get<{ data: StatsData }>(`${API}/forms/${formId}/stats?days=${days}`)
-      .then(({ data }) => setStats(data.data))
-      .catch(() => setFailed(true));
-  }, [get, formId, days, reload]);
-
-  if (failed) return <Typography textColor="danger600">{t('stats.failed', 'Statistics could not be loaded.')}</Typography>;
-  if (!stats) return <Typography>{t('common.loading', 'Loading…')}</Typography>;
-  const drawn = bars(stats.submissions, WIDTH, HEIGHT);
-  const starts = new Map(stats.starts.map((day) => [day.day, day.count]));
+  const { data: stats, error } = useFormsPluginSubmissionStatsQuery({ formId, days });
+  if (error && !stats) return <Typography textColor="danger600">{t('stats.failed', 'Statistics could not be loaded.')}</Typography>;
+  if (!stats)
+    return (
+      <Flex justifyContent="center" padding={6}>
+        <Loader small>{t('common.loading', 'Loading…')}</Loader>
+      </Flex>
+    );
   const rate = stats.totals.completionRate;
-  const dayFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
-  const max = Math.max(1, ...stats.submissions.map((day) => day.count));
-
   return (
-    <Flex direction="column" alignItems="stretch" gap={3} data-testid="stats">
-      <Flex gap={3} wrap="wrap" alignItems="flex-end">
-        <Tile label={t('stats.submissions', 'Submissions ({n} days)', { n: days })} value={stats.totals.submissions} />
-        <Tile label={t('stats.starts', 'Started')} value={stats.totals.starts} />
-        <Tile label={t('stats.rate', 'Completion rate')} value={rate === null ? '—' : `${Math.round(rate * 100)} %`} />
-        <Tile label={t('stats.spam', 'Spam')} value={stats.totals.spam} />
-        <Tile label={t('stats.allTime', 'All time')} value={stats.totals.allTime} />
-        <Box>
-          <SingleSelect aria-label={t('stats.period', 'Period')} value={String(days)} onChange={(value: string | number) => setDays(Number(value))} size="S">
-            {[7, 30, 90, 365].map((n) => (
-              <SingleSelectOption key={n} value={String(n)}>{t('stats.days', '{n} days', { n })}</SingleSelectOption>
-            ))}
-          </SingleSelect>
-        </Box>
+    <Flex direction="column" alignItems="stretch" gap={4} data-testid="stats">
+      <Flex justifyContent="space-between" alignItems="center" gap={2}>
+        <Typography variant="delta" tag="h2">
+          {t('submissions.stats', 'Statistics')}
+        </Typography>
+        <SingleSelect aria-label={t('stats.period', 'Period')} value={String(days)} onChange={(value: string | number) => setDays(Number(value))} size="S">
+          {[7, 30, 90, 365].map((n) => (
+            <SingleSelectOption key={n} value={String(n)}>
+              {t('stats.days', '{n} days', { n })}
+            </SingleSelectOption>
+          ))}
+        </SingleSelect>
       </Flex>
-      <Flex gap={2} wrap="wrap">
+      <Grid.Root gap={3}>
+        <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
+          <Tile label={t('stats.submissions', 'Submissions ({n} days)', { n: days })} value={stats.totals.submissions} />
+        </Grid.Item>
+        <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
+          <Tile label={t('stats.starts', 'Started')} value={stats.totals.starts} />
+        </Grid.Item>
+        <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
+          <Tile label={t('stats.rate', 'Completion rate')} value={rate === null ? '-' : `${Math.round(rate * 100)} %`} />
+        </Grid.Item>
+        <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
+          <Tile label={t('stats.allTime', 'All time')} value={stats.totals.allTime} />
+        </Grid.Item>
+      </Grid.Root>
+      <Chart stats={stats} />
+      <Flex gap={3} wrap="wrap">
         {Object.entries(stats.totals.byStatus).map(([status, count]) => (
-          <Typography key={status} variant="pi" textColor="neutral600">
-            {t(`submission.${status}`, status)}: {count}
-          </Typography>
+          <Flex key={status} gap={1}>
+            <StatusBadge status={status} />
+            <Typography variant="omega" textColor="neutral800">
+              {count}
+            </Typography>
+          </Flex>
         ))}
       </Flex>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT + 20}`} width="100%" style={{ maxWidth: WIDTH }} role="img" aria-label={t('stats.chart', 'Submissions per day, highest {max}', { max })}>
-        <line x1={0} x2={WIDTH} y1={HEIGHT} y2={HEIGHT} stroke="#dcdce4" />
-        {drawn.map((bar) => (
-          <rect key={bar.day} x={bar.x} y={bar.y} width={bar.width} height={Math.max(bar.height, bar.count ? 1 : 0)} rx={1} fill="#4945ff">
-            <title>{`${dayFormat.format(new Date(bar.day))}: ${bar.count} · ${t('stats.started', '{n} started', { n: starts.get(bar.day) ?? 0 })}`}</title>
-          </rect>
-        ))}
-        {drawn.length > 0 && (
-          <>
-            <text x={0} y={HEIGHT + 14} fontSize={10} fill="#666687">{dayFormat.format(new Date(drawn[0].day))}</text>
-            <text x={WIDTH} y={HEIGHT + 14} fontSize={10} fill="#666687" textAnchor="end">{dayFormat.format(new Date(drawn[drawn.length - 1].day))}</text>
-          </>
-        )}
-      </svg>
     </Flex>
   );
 }
