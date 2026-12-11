@@ -12,6 +12,7 @@ import catalog from './controllers/catalog';
 import requests from './controllers/requests';
 import routes from './routes';
 import events from './services/events';
+import privacy from './services/privacy';
 import requestService from './services/requests';
 import { getService } from './utils';
 
@@ -41,6 +42,6 @@ export default {
   },
   contentTypes,
   controllers: { admin, catalog, requests },
-  services: { requests: requestService, events },
+  services: { requests: requestService, events, privacy },
   routes,
 };

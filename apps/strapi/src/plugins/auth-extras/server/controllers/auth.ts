@@ -1,4 +1,5 @@
 import {
+  accountReauthRequestSchema,
   magicLinkLinkSchema,
   magicLinkSendSchema,
   magicLinkVerifySchema,
@@ -6,6 +7,7 @@ import {
   phoneSendOtpSchema,
   phoneVerifySchema,
   profileUpdateSchema,
+  type AccountReauthRequest,
   type MagicLinkLink,
   type MagicLinkSend,
   type MagicLinkVerify,
@@ -159,6 +161,42 @@ export default ({ strapi }: { strapi: any }) => {
     async listIdentities(ctx: Ctx) {
       const current = requireUser(ctx);
       ctx.body = { data: await accounts().listIdentities(current) };
+    },
+
+    /** GET /auth/me/export (signed in) -> the personal data document, as a download. */
+    async exportMe(ctx: Ctx) {
+      const current = requireUser(ctx);
+      const document = await getService('privacy').exportFor(current.id);
+      const day = new Date().toISOString().slice(0, 10);
+      ctx.set('Content-Disposition', `attachment; filename="my-data-${day}.json"`);
+      ctx.set('Cache-Control', 'private, no-store');
+      ctx.body = document;
+    },
+
+    /** GET /auth/me/reauth (signed in) -> { method, recentSignIn, maxAgeSeconds } */
+    async reauthStatus(ctx: Ctx) {
+      const current = requireUser(ctx);
+      ctx.body = await getService('privacy').reauthStatus(current, ctx.state.session?.id);
+    },
+
+    /** POST /auth/me/reauth (signed in, with a password) -> the status, now recent. */
+    async reauth(ctx: Ctx) {
+      const current = requireUser(ctx);
+      const { password } = parseBody<AccountReauthRequest>(accountReauthRequestSchema, ctx.request.body);
+      await getService('privacy').confirmPassword(current, ctx.state.session?.id, password);
+      ctx.body = await getService('privacy').reauthStatus(current, ctx.state.session?.id);
+    },
+
+    /**
+     * DELETE /auth/me (signed in, session confirmed recently) -> 204. The
+     * account, its identities and sessions, its newsletter subscription,
+     * contact and lead messages; workflow requests are anonymized.
+     */
+    async deleteMe(ctx: Ctx) {
+      const current = requireUser(ctx);
+      await getService('privacy').assertRecent(current, ctx.state.session?.id);
+      await getService('privacy').deleteAccount(current.id);
+      noContent(ctx);
     },
 
     /** GET /auth/phone/dev/last-otp?phoneNumber= (dev only, AUTH_DEV_OTP=true) -> { code } */

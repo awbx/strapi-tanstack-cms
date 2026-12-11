@@ -39,5 +39,7 @@ export const authConfig = (env: Env) => {
       AUTH_FEATURES.phoneOtp && phoneNumber({ sendOTP: consoleSms(), signUpOnVerify: true }),
     ],
     accessControl: AUTH_FEATURES.accessControl && { statement, roles, defaultRole: 'member' },
+    // Deleting an account without a password needs a sign-in this recent (seconds).
+    account: { reauthMaxAge: env.int('AUTH_REAUTH_MAX_AGE', 600) },
   });
 };

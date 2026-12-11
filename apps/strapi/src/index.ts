@@ -4,6 +4,7 @@ import { registerE2ERoutes } from './e2e';
 import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
+import { registerPrivacyAdminRoutes, registerRetentionCron } from './utils/privacy-admin';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
 
@@ -28,6 +29,9 @@ export default {
     // Only with E2E_ROUTES=true outside production (apps/e2e).
     registerE2ERoutes(strapi);
     registerNewsletterAdminRoutes(strapi);
+    // Personal data requests by email (super admins) and the inbox retention cron.
+    registerPrivacyAdminRoutes(strapi);
+    registerRetentionCron(strapi);
     await describeRelatedArticlesField(strapi);
     await bootstrap();
     if (revalidator) await startRevalidation(strapi, revalidator);
