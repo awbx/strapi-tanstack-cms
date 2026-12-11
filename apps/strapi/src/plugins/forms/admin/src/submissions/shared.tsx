@@ -58,10 +58,11 @@ export function useForm(formId: string) {
 
 const EMPTY: Assignee[] = [];
 
-const VARIANT: Record<string, 'secondary' | 'neutral' | 'danger' | 'warning' | 'alternative' | 'success'> = {
-  new: 'secondary',
+const VARIANT: Record<string, 'primary' | 'secondary' | 'neutral' | 'danger' | 'warning' | 'alternative' | 'success'> = {
+  new: 'primary',
   read: 'neutral',
-  archived: 'alternative',
+  // `alternative` fails the contrast check in the site's admin theme.
+  archived: 'secondary',
   spam: 'danger',
   pending_payment: 'warning',
 };

@@ -55,10 +55,12 @@ function HeaderCell({ column, label, sort, onSort }: { column: Column; label: st
       {label}
     </Typography>
   );
-  if (!column.sort) return <Th>{text}</Th>;
+  // The design system's cells are grid cells: a header says it is one (aria-sort needs it).
+  if (!column.sort) return <Th role="columnheader">{text}</Th>;
   return (
     <Th
-      aria-sort={direction ?? 'none'}
+      role="columnheader"
+      aria-sort={direction}
       tabIndex={0}
       onClick={() => onSort(column)}
       onKeyDown={(event: React.KeyboardEvent) => {
