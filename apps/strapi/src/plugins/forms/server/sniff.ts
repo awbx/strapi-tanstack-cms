@@ -3,8 +3,11 @@
  * browser's Content-Type. Pure (no relative imports): unit tested in
  * sniff.test.ts.
  *
- * Executables, scripts, HTML, SVG and anything unrecognized are refused,
- * whatever a form accepts. Recognized: PDF, PNG, JPEG, GIF, WebP, HEIC/HEIF,
+ * Executables, scripts, HTML, SVG (anywhere in a text file), Office files
+ * with macros and anything unrecognized are refused, whatever a form
+ * accepts. The stored name gets the extension of the type found
+ * (`storedFileName`): a name whose extension says something else
+ * (`cv.pdf.hta`, `run.bat`, `photo.png.html`) is refused. Recognized: PDF, PNG, JPEG, GIF, WebP, HEIC/HEIF,
  * Office Open XML (docx, xlsx, pptx), OpenDocument (odt, ods, odp), legacy
  * Office (doc, xls, ppt: by the name's extension once the OLE2 signature
  * matched), RTF, ZIP and text (txt, csv, md, by extension; UTF-8 or
@@ -16,7 +19,7 @@ export interface Sniffed {
   /** The MIME type to store and serve. */
   mime: string;
   /** Why the file is refused, whatever the form accepts. */
-  refused?: 'executable' | 'script' | 'markup' | 'unknown';
+  refused?: 'executable' | 'script' | 'markup' | 'macro' | 'unknown';
 }
 
 const starts = (bytes: Uint8Array, signature: number[], offset = 0) =>
@@ -74,29 +77,24 @@ function odfMimetype(bytes: Uint8Array): string | null {
   }
 }
 
-/** UTF-8 text, or single-byte text (Windows-1252 / Latin-1 CSV exports): no NUL, no control characters but tab, CR, LF, FF. */
-function isText(bytes: Uint8Array): boolean {
-  const sample = bytes.subarray(0, 64 * 1024);
-  if (sample.includes(0)) return false;
+/**
+ * The whole file as text when it is UTF-8 or single-byte text (Windows-1252
+ * / Latin-1 CSV exports): no NUL, no control characters but tab, CR, LF, FF.
+ * Null otherwise.
+ */
+function asText(bytes: Uint8Array): string | null {
+  if (bytes.includes(0)) return null;
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(sample.length < bytes.length ? trimPartial(sample) : sample);
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    text = Buffer.from(sample).toString('latin1');
+    text = Buffer.from(bytes).toString('latin1');
   }
-  return !/[\u0001-\u0008\u000b\u000e-\u001f\u007f]/.test(text);
+  return /[\u0001-\u0008\u000b\u000e-\u001f\u007f]/.test(text) ? null : text;
 }
 
-/** Drops a UTF-8 sequence cut at the end of a sample. */
-function trimPartial(sample: Uint8Array): Uint8Array {
-  let end = sample.length;
-  for (let back = 1; back <= 3 && end - back >= 0; back++) {
-    const byte = sample[end - back];
-    if ((byte & 0xc0) === 0xc0) return sample.subarray(0, end - back);
-    if ((byte & 0x80) === 0) break;
-  }
-  return sample;
-}
+/** Markup a browser or viewer would run or render, anywhere in a text file. */
+const MARKUP = /<\s*(script|svg|html|iframe|object|embed|body|head|meta|link|style|form|img|base|xml|xsl|math)\b|<\?xml|<!doctype|<!\[cdata\[/i;
 
 /** The whole file (or at least its first and last 64 KB for ZIP-based formats). */
 export function sniff(bytes: Uint8Array, name = ''): Sniffed {
@@ -132,11 +130,15 @@ export function sniff(bytes: Uint8Array, name = ''): Sniffed {
   if (ascii(bytes, 0, 5) === '{\\rtf') return { mime: 'application/rtf' };
   if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]) || starts(bytes, [0x50, 0x4b, 0x05, 0x06])) {
     const odf = odfMimetype(bytes);
-    if (odf && /^application\/vnd\.oasis\.opendocument\.[a-z.-]+$/.test(odf)) return { mime: odf };
     const entries = zipEntries(bytes);
     if (entries.some((entry) => /\.(exe|dll|bat|cmd|com|scr|msi|js|vbs|ps1|jar|sh|app\/)$/i.test(entry))) {
       return { mime: 'application/zip', refused: 'executable' };
     }
+    // Macros: VBA in Office Open XML (a docm renamed docx…), Basic or scripts in OpenDocument.
+    if (entries.some((entry) => /(^|\/)vbaProject\.bin$|(^|\/)vbaData\.xml$|^(Basic|Scripts)\//i.test(entry))) {
+      return { mime: 'application/zip', refused: 'macro' };
+    }
+    if (odf && /^application\/vnd\.oasis\.opendocument\.[a-z.-]+$/.test(odf)) return { mime: odf };
     if (entries.includes('[Content_Types].xml')) {
       if (entries.some((entry) => entry.startsWith('word/'))) return { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
       if (entries.some((entry) => entry.startsWith('xl/'))) return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
@@ -145,11 +147,10 @@ export function sniff(bytes: Uint8Array, name = ''): Sniffed {
     if (entries.some((entry) => entry === 'META-INF/MANIFEST.MF' || entry.endsWith('.class'))) return { mime: 'application/java-archive', refused: 'executable' };
     return { mime: 'application/zip' };
   }
-  if (isText(bytes)) {
-    const head = Buffer.from(bytes.subarray(0, 4096)).toString('utf8').replace(/^﻿/, '').trimStart().toLowerCase();
-    if (head.startsWith('#!')) return { mime: 'text/x-shellscript', refused: 'script' };
-    if (head.startsWith('<') && /<(svg|html|!doctype|script|\?xml|xml|body|head|iframe)\b/.test(head)) return { mime: 'text/html', refused: 'markup' };
-    if (/<script\b|<svg\b|<html\b/.test(head)) return { mime: 'text/html', refused: 'markup' };
+  const text = asText(bytes);
+  if (text !== null) {
+    if (text.replace(/^﻿/, '').trimStart().startsWith('#!')) return { mime: 'text/x-shellscript', refused: 'script' };
+    if (MARKUP.test(text)) return { mime: 'text/html', refused: 'markup' };
     return { mime: TEXT[ext] ?? 'text/plain' };
   }
   return { mime: 'application/octet-stream', refused: 'unknown' };
@@ -174,4 +175,65 @@ export function safeFileName(name: string): string {
   if (clean.length <= 200) return clean;
   const ext = extension(clean);
   return ext ? `${clean.slice(0, 199 - ext.length)}.${ext}` : clean.slice(0, 200);
+}
+
+/** The extensions of each type found, the first one the canonical. */
+const EXTENSIONS: Record<string, string[]> = {
+  'application/pdf': ['pdf'],
+  'image/png': ['png'],
+  'image/jpeg': ['jpg', 'jpeg', 'jpe', 'jfif'],
+  'image/gif': ['gif'],
+  'image/webp': ['webp'],
+  'image/heic': ['heic', 'heif'],
+  'image/heif': ['heif', 'heic'],
+  'image/avif': ['avif'],
+  'application/msword': ['doc'],
+  'application/vnd.ms-excel': ['xls'],
+  'application/vnd.ms-powerpoint': ['ppt'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+  'application/vnd.oasis.opendocument.text': ['odt'],
+  'application/vnd.oasis.opendocument.spreadsheet': ['ods'],
+  'application/vnd.oasis.opendocument.presentation': ['odp'],
+  'application/vnd.oasis.opendocument.graphics': ['odg'],
+  'application/rtf': ['rtf'],
+  'application/zip': ['zip'],
+  'text/plain': ['txt', 'text', 'log'],
+  'text/csv': ['csv'],
+  'text/markdown': ['md', 'markdown'],
+};
+
+/** Extensions that run, open as a page or carry a macro: never on a stored name. */
+export const DANGEROUS_EXTENSIONS = new Set(
+  (
+    'exe dll com cpl msi msp msc scr pif bat cmd ps1 psm1 psd1 ps1xml vbs vbe js jse mjs cjs wsf wsh wsc hta lnk url scf reg inf ' +
+    'iso img vhd vhdx dmg app appx msix appinstaller jar class sh bash zsh csh ksh command run bin elf apk deb rpm ' +
+    'html htm xhtml shtml mht mhtml svg svgz xml xsl xslt php phtml asp aspx jsp py pyc pl rb cgi ' +
+    'docm dotm xlsm xltm xlam pptm potm ppam sldm chm gadget application desktop settingcontent-ms library-ms search-ms'
+  ).split(' '),
+);
+const KNOWN_EXTENSIONS = new Set([...Object.values(EXTENSIONS).flat(), ...DANGEROUS_EXTENSIONS]);
+
+/**
+ * The name to store and to download a file of type `mime` under: its
+ * extension is the type's (`cv` -> `cv.pdf`, `CV.PDF` -> `CV.pdf`,
+ * `notes.v2` -> `notes.v2.txt`). Null when the name's extension names
+ * another type or one that runs (`cv.pdf.hta`, `run.bat` as text,
+ * `photo.png.html`): refused.
+ */
+export function storedFileName(name: string, mime: string): string | null {
+  const clean = safeFileName(name);
+  const allowed = EXTENSIONS[mime];
+  const match = /^(.+)\.([A-Za-z0-9-]{1,20})$/.exec(clean);
+  const ext = match?.[2].toLowerCase() ?? '';
+  if (match && DANGEROUS_EXTENSIONS.has(ext)) return null;
+  if (match && allowed?.includes(ext)) return `${match[1]}.${ext}`;
+  if (match && KNOWN_EXTENSIONS.has(ext)) return null;
+  return `${clean.slice(0, 190)}.${allowed?.[0] ?? 'bin'}`;
+}
+
+/** The name a stored file is downloaded under: always the type's extension, whatever an older row kept. */
+export function downloadFileName(name: string, mime: string): string {
+  return storedFileName(name, mime) ?? `${safeFileName(name).replace(/\./g, '_').slice(0, 190)}.${EXTENSIONS[mime]?.[0] ?? 'bin'}`;
 }
