@@ -292,6 +292,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
       else uploads.current.delete(key)
     },
     limits: site.files,
+    headingShift: headingLevel - 2 + (multiStep ? 1 : 0),
     captcha: site.spam.turnstile && siteKey ? <Turnstile ref={turnstile} siteKey={siteKey} onToken={setTurnstileToken} /> : undefined,
   }
   const hasCaptchaElement = useMemo(() => JSON.stringify(form.uischema).includes('"widget":"captcha"'), [form.uischema])

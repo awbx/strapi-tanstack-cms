@@ -24,6 +24,8 @@ export interface FormRuntime {
   setUploading: (path: string, busy: boolean) => void
   /** Limits of the server. */
   limits: { maxFileBytes: number; maxSubmissionBytes: number }
+  /** Levels added to the definition's headings (h2 → h3 under a step's title or a section's): the page's outline. */
+  headingShift: number
   /** Turnstile goes where the definition puts a captcha element (else before the buttons). */
   captcha?: React.ReactNode
 }

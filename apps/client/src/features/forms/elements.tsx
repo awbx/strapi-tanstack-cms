@@ -102,7 +102,7 @@ export function Elements({ elements, scope }: { elements: readonly UISchemaEleme
 
 export function Element({ element, scope }: { element: UISchemaElement; scope: Scope }) {
   const pipe = usePipe()
-  const { form, captcha } = useFormRuntime()
+  const { form, captcha, headingShift } = useFormRuntime()
   if (!element || typeof element !== 'object') return null
   if (!ruleShows(element.rule, scope.data)) return null
   const enabled = scope.enabled && ruleEnables(element.rule, scope.data)
@@ -150,7 +150,8 @@ export function Element({ element, scope }: { element: UISchemaElement; scope: S
       if (!text) return null
       if (widget === 'heading') {
         const level = Math.min(4, Math.max(2, Number(ext.level) || 2))
-        const Heading = `h${level}` as 'h2' | 'h3' | 'h4'
+        // Under the page's or the step's own heading: one level down per level above it.
+        const Heading = `h${Math.min(6, level + headingShift)}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
         return <Heading className={cn('font-semibold', level === 2 ? 'text-2xl' : level === 3 ? 'text-xl' : 'text-lg')}>{text}</Heading>
       }
       return <p className="whitespace-pre-line text-base leading-7 text-muted-foreground">{text}</p>
