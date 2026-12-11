@@ -4,6 +4,7 @@ import { AUTH_FEATURES, FORMS_FEATURES, SEARCH_FEATURES, WORKFLOW_EXAMPLE_FEATUR
 
 import { authConfig } from '../src/auth';
 import { searchPluginConfig } from '../src/search/config';
+import { adminSsoUserMapping } from '../src/utils/admin-sso';
 import { emailConfig } from '../src/utils/email';
 import { sentryConfig } from '../src/utils/sentry';
 import { uploadConfig } from '../src/utils/upload';
@@ -157,22 +158,16 @@ export default ({ env }: { env: any }) => {
           `${(optional('PUBLIC_URL') ?? 'http://localhost:1337').replace(/\/+$/, '')}/oidc-sso/callback`,
         scopes: env.array('OIDC_SCOPES', ['openid', 'profile', 'email']),
 
-        // userMapping is a function: receives verified claims, returns Strapi admin user fields.
-        // Throw to reject the login. Adjust per-IdP if your provider uses non-standard claim names.
-        userMapping: (claims: Record<string, any>) => {
-          const fullName: string = typeof claims.name === 'string' ? claims.name.trim() : '';
-          const parts = fullName.length > 0 ? fullName.split(/\s+/) : [];
-          const fallbackFirst = parts[0] ?? '';
-          const fallbackLast = parts.length > 1 ? parts.slice(1).join(' ') : '';
-          return {
-            email: claims.preferred_username ?? claims.email,
-            firstName: claims.given_name ?? fallbackFirst,
-            lastName: claims.family_name ?? fallbackLast,
-          };
-        },
+        // Claims (signature-checked) -> admin user fields; throwing refuses the
+        // sign-in. Only an email the provider vouches for (email_verified, or
+        // Entra's xms_edov), never preferred_username (src/utils/admin-sso.ts).
+        userMapping: adminSsoUserMapping,
 
         autoCreateUsers: env.bool('OIDC_AUTO_CREATE', false),
         defaultRoles: env.array('OIDC_DEFAULT_ROLES', []),
+        // Email domains allowed to sign in (comma-separated). Empty: any
+        // domain the provider vouches for; set it for any multi-tenant or
+        // public provider (README "Admin SSO").
         allowedDomains: env.array('OIDC_ALLOWED_DOMAINS', []),
         useUserinfo: env.bool('OIDC_USE_USERINFO', false),
         buttonLabel: env('OIDC_BUTTON_LABEL', 'Login with SSO'),
