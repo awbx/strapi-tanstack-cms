@@ -80,7 +80,7 @@ test('the default locale\'s prefix redirects, an unknown one is a 404', async ({
 test('pages announce their language\'s feed, and the articles list links to it', async ({ page }) => {
   await page.goto('/fr/articles')
   await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute('href', '/fr/rss.xml')
-  await expect(page.getByRole('main').getByRole('link', { name: 'RSS feed' })).toHaveAttribute('href', '/fr/rss.xml')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Flux RSS' })).toHaveAttribute('href', '/fr/rss.xml')
 
   await page.goto('/')
   await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute('href', '/rss.xml')
