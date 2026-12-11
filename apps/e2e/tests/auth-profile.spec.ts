@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { PASSWORD, unique, uniqueEmail } from './helpers/data'
-import { skipCompleteProfile } from './helpers/auth'
+import { openMagicLink, skipCompleteProfile } from './helpers/auth'
 import { linkFromMail } from './helpers/mailpit'
 
 /**
@@ -106,7 +106,7 @@ test('"Skip for now" goes on, and the account page offers to finish later', asyn
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email)
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click()
   await expect(page.getByRole('status').filter({ hasText: `If ${email} can sign in, a link is on its way` })).toBeVisible()
-  await page.goto(await linkFromMail(email, /\/auth\/magic-link\?token=/))
+  await openMagicLink(page, await linkFromMail(email, /\/auth\/magic-link\?token=/))
 
   await expect(page).toHaveURL(completeProfile('/articles'))
   await skipCompleteProfile(page)

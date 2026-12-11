@@ -42,6 +42,7 @@ export const SCHEMA_MESSAGE_IDS = [
   'At least {n} characters',
   'At most {n} characters',
   'No spaces at the start or end',
+  'A username cannot contain @',
   'Choose a language',
   // Workflow example (strapi-schemas/workflow-example and the client's steps)
   'The title needs at least {n} characters',

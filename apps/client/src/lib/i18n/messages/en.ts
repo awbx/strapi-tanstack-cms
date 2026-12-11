@@ -325,6 +325,11 @@ export const en = {
       incomplete: 'This link is incomplete. Ask for a new one.',
       addingPending: 'Adding the email to your account…',
       pending: 'Checking your link…',
+      confirmSignInText: 'Continue only if you asked for this sign-in link.',
+      confirmAdd: 'Add {email} to your account?',
+      confirmAddUnknown: 'Add this email address to your account?',
+      confirmAddText: 'Continue only if you asked for this link from your account page.',
+      add: 'Add email',
     },
     phoneOtp: {
       help: 'Pick your country, then type your number. We text you a code.',
