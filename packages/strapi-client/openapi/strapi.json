@@ -3558,6 +3558,74 @@
                                             "number",
                                             "null"
                                           ]
+                                        },
+                                        "mime": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "updatedAt": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "formats": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string"
+                                              },
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "url": {
+                                                    "type": "string"
+                                                  },
+                                                  "width": {
+                                                    "type": "number"
+                                                  },
+                                                  "height": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "url",
+                                                  "width",
+                                                  "height"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "focalPoint": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -3566,7 +3634,11 @@
                                         "url",
                                         "alternativeText",
                                         "width",
-                                        "height"
+                                        "height",
+                                        "mime",
+                                        "updatedAt",
+                                        "formats",
+                                        "focalPoint"
                                       ],
                                       "additionalProperties": false
                                     },

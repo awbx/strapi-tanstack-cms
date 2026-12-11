@@ -2458,6 +2458,19 @@ export interface operations {
                                     alternativeText: string | null;
                                     width: number | null;
                                     height: number | null;
+                                    mime: string | null;
+                                    updatedAt: string | null;
+                                    formats: {
+                                        [key: string]: {
+                                            url: string;
+                                            width: number;
+                                            height: number;
+                                        };
+                                    } | null;
+                                    focalPoint: {
+                                        x: number;
+                                        y: number;
+                                    } | null;
                                 } | null;
                             }[];
                             tags: {
