@@ -165,12 +165,13 @@ function Detail({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex gap-3">
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-      <div>
-        <dt className="text-muted-foreground">{label}</dt>
-        <dd className="mt-1 font-medium">{children}</dd>
-      </div>
+    // dt and dd straight in the dl's div (the icon goes in the term).
+    <div>
+      <dt className="flex items-center gap-3 text-muted-foreground">
+        <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+        {label}
+      </dt>
+      <dd className="mt-1 pl-7 font-medium">{children}</dd>
     </div>
   )
 }
