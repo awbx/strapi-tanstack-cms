@@ -153,7 +153,7 @@ export function SearchHitRow({ hit }: { hit: SearchHit }) {
             <Highlight segments={hit.snippet} className="text-foreground" />
           </p>
         )}
-        <p className="mt-3 truncate font-mono text-xs text-muted-foreground/80">{hit.url}</p>
+        <p className="mt-3 truncate font-mono text-xs text-muted-foreground">{hit.url}</p>
       </div>
       {hit.image && (
         <img
