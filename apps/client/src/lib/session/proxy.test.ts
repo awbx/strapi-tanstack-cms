@@ -326,6 +326,26 @@ describe('BFF proxy: streamed bodies', () => {
     expect(parsed.get('fileInfo')).toBe(JSON.stringify({ alternativeText: 'x' }))
   })
 
+  it("streams an upload with the browser's Content-Length (Strapi refuses a form file without one)", async () => {
+    received.length = 0
+    const form = new FormData()
+    form.append('file', new Blob([new Uint8Array(1500 * 1024).fill(1)], { type: 'application/pdf' }), 'cv.pdf')
+    const encoded = new Response(form)
+    const bytes = new Uint8Array(await encoded.arrayBuffer())
+    const proxy = createStrapiProxy({ session: createStrapiSession({ upstream }) })
+    const response = await proxy(
+      browserRequest('forms/job-application/files', {
+        method: 'POST',
+        body: bytes,
+        headers: { 'content-type': encoded.headers.get('content-type')!, 'content-length': String(bytes.byteLength) },
+        cookies: { [ACCESS_COOKIE]: NEW },
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(received[0]!.headers['content-length']).toBe(String(bytes.byteLength))
+    expect(received[0]!.headers['transfer-encoding']).toBeUndefined()
+  })
+
   it('refreshes on a 401 but does not replay a streamed body', async () => {
     received.length = 0
     const refreshFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>

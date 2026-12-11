@@ -148,6 +148,9 @@ export function createStrapiProxy({ session, prefix = '/api/strapi/', readCache 
       if (isStreamedBody(request)) {
         body = request.body
         replayable = false
+        // The declared length goes along: Strapi refuses uploads without one (forms-body-limit), and fetch would send the stream chunked.
+        const length = request.headers.get('content-length')
+        if (length && /^\d+$/.test(length)) headers.set('content-length', length)
       } else {
         body = await request.arrayBuffer()
       }
