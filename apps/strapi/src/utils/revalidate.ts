@@ -7,6 +7,8 @@
  *   unpublish and delete; create and update too for types without
  *   draft & publish (global, category), whose writes are live at once.
  *   Saving a draft changes nothing public and purges nothing.
+ * - A shared section (shared-sections.ts) changes every page that places
+ *   it: the purge is the same (everything), and its reason lists them.
  * - The navigation plugin's menus and items: any write (it saves items with
  *   the query engine, so these are database lifecycles).
  *
@@ -75,9 +77,18 @@ export async function revalidateTargets(url: string, fanout: boolean, lookup: Lo
   });
 }
 
+/** A document, in one locale. */
+export interface DocumentReference {
+  uid: string;
+  documentId: string;
+  locale: string | null;
+}
+
 export interface PurgeReason {
   uid: string;
   action: string;
+  /** A shared section: the documents that place it (their pages change with it). */
+  referencedBy?: DocumentReference[];
 }
 
 export function createRevalidator({
@@ -172,17 +183,34 @@ async function afterCommit(strapi: any, run: () => Promise<void>) {
 const NAVIGATION_MODELS = ['plugin::navigation.navigation', 'plugin::navigation.navigation-item', 'plugin::navigation.navigations-items-related'];
 const LIFECYCLE_EVENTS = ['afterCreate', 'afterCreateMany', 'afterUpdate', 'afterUpdateMany', 'afterDelete', 'afterDeleteMany'];
 
+/**
+ * The documents whose pages change with document `documentId` of `uid` (a
+ * shared section's: the pages that place it), or undefined for none.
+ */
+export type ReferencedBy = (uid: string, documentId: string) => Promise<DocumentReference[] | undefined>;
+
 /** register(): the Document Service middleware. Returns the revalidator for bootstrap(). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function registerRevalidation(strapi: any, config: RevalidateConfig = revalidateConfigFromEnv()): Revalidator {
+export function registerRevalidation(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  strapi: any,
+  config: RevalidateConfig = revalidateConfigFromEnv(),
+  { referencedBy: referencesOf }: { referencedBy?: ReferencedBy } = {},
+): Revalidator {
   const revalidator = createRevalidator({ ...config, log: strapi.log });
   if (!revalidator.enabled) return revalidator;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   strapi.documents.use(async (context: any, next: () => Promise<unknown>) => {
-    const result = await next();
     const draftAndPublish = Boolean(context.contentType?.options?.draftAndPublish);
-    if (changesPublicContent(context.uid, context.action, draftAndPublish)) {
-      await afterCommit(strapi, () => revalidator.trigger({ uid: context.uid, action: context.action }));
+    const changes = changesPublicContent(context.uid, context.action, draftAndPublish);
+    // Found before the action (a delete takes the links with it), sent with the reason.
+    const referencedBy =
+      changes && referencesOf && context.params?.documentId
+        ? await referencesOf(context.uid, context.params.documentId).catch(() => undefined)
+        : undefined;
+    const result = await next();
+    if (changes) {
+      const reason: PurgeReason = { uid: context.uid, action: context.action, ...(referencedBy && { referencedBy: referencedBy.slice(0, 100) }) };
+      await afterCommit(strapi, () => revalidator.trigger(reason));
     }
     return result;
   });

@@ -223,4 +223,32 @@ describe('site search sync', { skip: meili ? false : 'no Meilisearch: set MEILIS
     const dead = { host: 'http://127.0.0.1:9', apiKey: undefined, index: INDEX };
     await assert.rejects(sync.indexedDocumentCount(dead), sync.MeilisearchError);
   });
+
+  it("indexes a shared section's text with the pages that place it, and re-indexes them when it is published", async () => {
+    const shared = app.strapi.documents('api::shared-section.shared-section');
+    const cta = await shared.create({
+      locale: 'en',
+      status: 'published',
+      data: { name: 'Editors only name', sections: [{ __component: 'sections.bottom-actions', title: 'Ready when your team is' }] },
+    });
+    const page = await app.strapi.documents('api::page.page').create({
+      locale: 'en',
+      status: 'published',
+      data: {
+        slug: 'with-cta',
+        metadata: { metaTitle: 'With a CTA', metaDescription: 'A page' },
+        contentSections: [
+          { __component: 'sections.hero', title: 'Hello' },
+          { __component: 'sections.shared-section', sharedSection: cta.documentId },
+        ],
+      },
+    });
+    const id = `page-${page.documentId}-en`;
+    assert.equal((await documentOf(id))?.body, 'Hello Ready when your team is');
+
+    await shared.update({ documentId: cta.documentId, locale: 'en', data: { sections: [{ __component: 'sections.bottom-actions', title: 'Start your trial today' }] } });
+    assert.equal((await documentOf(id))?.body, 'Hello Ready when your team is', 'a draft changes nothing');
+    await shared.publish({ documentId: cta.documentId, locale: 'en' });
+    assert.equal((await documentOf(id))?.body, 'Hello Start your trial today');
+  });
 });

@@ -192,6 +192,13 @@ function walkSection(value: unknown, parts: string[], depth: number) {
     return;
   }
   if (!isObject(value) || isMedia(value)) return;
+  // A shared section placed in the page: its sections are the page's text
+  // (not its name, which is for editors).
+  if (value.__component === 'sections.shared-section') {
+    const shared = value.sharedSection;
+    if (isObject(shared)) walkSection(shared.sections, parts, depth + 1);
+    return;
+  }
   for (const [key, field] of Object.entries(value)) {
     if (SECTION_SKIPPED_KEYS.has(key) || field === null || field === undefined) continue;
     if (SECTION_TEXT_KEYS.has(key) && (typeof field === 'string' || isObject(field))) {

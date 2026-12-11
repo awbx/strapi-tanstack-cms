@@ -22,6 +22,22 @@ const METADATA = { populate: { shareImage: MEDIA } };
 const CATEGORY = { fields: ['name', 'slug'] };
 const ALL = { populate: '*' };
 
+/** The sections a page or a shared section holds, with what carries their text. */
+const SECTIONS = {
+  'sections.hero': { populate: { picture: MEDIA } },
+  'sections.bottom-actions': ALL,
+  'sections.feature-columns-group': { populate: { features: true } },
+  'sections.feature-rows-group': { populate: { features: true } },
+  'sections.testimonials-group': { populate: { testimonials: true } },
+  'sections.large-video': ALL,
+  'sections.rich-text': ALL,
+  'sections.pricing': { populate: { plans: { populate: { features: true } } } },
+  'sections.lead-form': ALL,
+  'sections.articles-section': ALL,
+  'sections.events-section': ALL,
+  'sections.contact-form': ALL,
+};
+
 /** What each type's entries are read with: the text, the category and an image. */
 export const SEARCH_POPULATE: Record<SearchContentType, Record<string, unknown>> = {
   article: { coverImage: MEDIA, category: CATEGORY, metadata: METADATA },
@@ -30,18 +46,11 @@ export const SEARCH_POPULATE: Record<SearchContentType, Record<string, unknown>>
     metadata: METADATA,
     contentSections: {
       on: {
-        'sections.hero': { populate: { picture: MEDIA } },
-        'sections.bottom-actions': ALL,
-        'sections.feature-columns-group': { populate: { features: true } },
-        'sections.feature-rows-group': { populate: { features: true } },
-        'sections.testimonials-group': { populate: { testimonials: true } },
-        'sections.large-video': ALL,
-        'sections.rich-text': ALL,
-        'sections.pricing': { populate: { plans: { populate: { features: true } } } },
-        'sections.lead-form': ALL,
-        'sections.articles-section': ALL,
-        'sections.events-section': ALL,
-        'sections.contact-form': ALL,
+        ...SECTIONS,
+        // A shared section's text is the page's (sectionsToSearchText): indexed
+        // with it, in the page's locale. Re-indexed when it is published
+        // (utils/shared-sections.ts).
+        'sections.shared-section': { populate: { sharedSection: { populate: { sections: { on: SECTIONS } } } } },
       },
     },
   },

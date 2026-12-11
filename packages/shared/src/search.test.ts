@@ -101,6 +101,23 @@ describe('sectionsToSearchText', () => {
     );
   });
 
+  it("reads a shared section's sections as the page's own, not its name", () => {
+    const sections = [
+      { __component: 'sections.hero', title: 'Welcome' },
+      {
+        __component: 'sections.shared-section',
+        id: 3,
+        sharedSection: {
+          documentId: 'abc',
+          name: 'Editors only: CTA',
+          sections: [{ __component: 'sections.bottom-actions', title: 'Ready when your team is', buttons: [{ text: 'Start' }] }],
+        },
+      },
+      { __component: 'sections.shared-section', id: 4, sharedSection: null },
+    ];
+    assert.equal(sectionsToSearchText(sections), 'Welcome Ready when your team is');
+  });
+
   it('ignores garbage', () => {
     assert.equal(sectionsToSearchText(null), '');
     assert.equal(sectionsToSearchText('text'), '');

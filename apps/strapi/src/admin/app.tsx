@@ -10,6 +10,7 @@ import '@fontsource-variable/fraunces/opsz.css';
 import './extensions/acme.css';
 import mark from './extensions/acme-mark.svg';
 import { NewsletterExport } from './extensions/newsletter-export';
+import { SharedSectionUsagePanel } from './extensions/shared-section-usage';
 import { DroppedImagesNotice, wordPaste } from './extensions/word-paste';
 import { theme } from './theme';
 
@@ -64,6 +65,9 @@ export default {
       name: 'rich-text-dropped-images',
       Component: DroppedImagesNotice,
     });
+    // "Used on N pages" in a shared section's edit view.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (app.getPlugin('content-manager').apis as any).addEditViewSidePanel([SharedSectionUsagePanel]);
     // "Export CSV" on the newsletter subscribers' list.
     app.getPlugin('content-manager').injectComponent('listView', 'actions', {
       name: 'newsletter-export',
