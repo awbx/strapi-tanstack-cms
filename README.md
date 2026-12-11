@@ -815,7 +815,8 @@ the client's server, with the visitor's IP for rate limiting) to Strapi's
 cookie, the policy version, the choices, GPC, locale and time. No IP unless
 `CONSENT_LOG_IP=hash` (a keyed hash, `CONTACT_IP_SALT` or `APP_KEYS`).
 Records older than `CONSENT_LOG_RETENTION_DAYS` (395, about 13 months) are
-deleted as new ones arrive; 0 keeps them. 20 requests per 10 minutes per IP
+deleted as new ones arrive and by the daily retention cron (*Personal
+data*); 0 keeps them. 20 requests per 10 minutes per IP
 (`CONSENT_LOG_RATE_LIMIT_MAX`, `CONSENT_LOG_RATE_LIMIT_WINDOW`). Read them in
 the admin (Content Manager, Consent record). Off, the route answers 404.
 
@@ -921,6 +922,7 @@ Strapi (`apps/strapi/config/contact.ts`, all optional):
 | `CONTACT_MAX_LINKS` | `3` | |
 | `CONTACT_MAX_BODY_BYTES` | `16384` | |
 | `CONTACT_IP_SALT` | `APP_KEYS` | Key of the IP hash (HMAC-SHA256). Same on every replica; changing it resets the per-IP counts. |
+| `CONTACT_RETENTION_DAYS` | `365` | Days messages (and lead form submissions) are kept; a daily cron deletes older ones. `0` keeps them. See *Personal data*. |
 | `TURNSTILE_SECRET_KEY` | unset | Cloudflare Turnstile secret. |
 
 Client: `PUBLIC_TURNSTILE_SITE_KEY` (runtime, served in `/app-config`), with
@@ -1091,6 +1093,97 @@ No Content API route reads subscribers, and they are out of GraphQL. The
 Users widget of the admin homepage shows subscribed and pending counts.
 Existing databases: give editors Settings > Roles > Editor > Newsletter
 subscriber if they should see the list.
+
+## 🛡️ Personal data (GDPR)
+
+What the site stores about a person, how they get a copy (right of access)
+or have it erased (right to erasure), and how long it is kept. The code:
+`apps/strapi/src/api/privacy` (export, erasure and retention over every
+source), auth-extras' `privacy` service (the account) and workflow-example's
+(its requests).
+
+### Inventory
+
+| Where (content type) | Personal data | Found by | Export | Erasure |
+| --- | --- | --- | --- | --- |
+| User (`plugin::users-permissions.user`) | username, email, phone, profile (name, job, company, team size, language, interests, newsletter switch), role, dates; password hash and reset/confirmation tokens | the account | yes, without hash and tokens | deleted |
+| Auth identity (`plugin::auth-extras.auth-identity`) | provider, provider user id, email, phone, verified date | user | yes | deleted |
+| Sessions (`admin::session`, origin `users-permissions`) | device name, sign-in time, expiry; the ids tokens are built on | user id | device and times only | deleted (every refresh token) |
+| Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, requester IP | email, phone | no (short-lived, hashed) | deleted |
+| Newsletter subscriber | email, status, source, locale, consent text and version, dates, provider id; keyed IP hash | email or user | yes, without the IP hash and sync internals | deleted through its lifecycle, so the provider erases the contact too |
+| Contact message | name, email, company, subject, message, page, user agent; keyed IP hash, spam reason | email (any case) | yes, without the IP hash and spam reason | **deleted** |
+| Lead form submission | email, where it was sent from, status | email (any case) | yes | **deleted** |
+| Workflow request, comment (example workflow) | contact name, email, phone; submitter, watchers, comment author | submitter, contact email or phone; comment author | yes | **anonymized** |
+| Consent record | random id from the visitor's cookie, choices, optional keyed IP hash | nothing: not linked to a person | no | by retention only |
+
+Decisions: contact messages and lead submissions are deleted, not
+anonymized: a message without its sender is still the sender's words, and an
+anonymous lead is of no use. Workflow requests stay in the team's history
+(status, dates, items, staff notes) without the submitter and the contact's
+name, email and phone; comments lose their author but keep their text. IP
+hashes are never exported: they are keyed hashes, nobody can read an IP from
+them. A phone sign-up's placeholder address (`…@phone.invalid`) matches
+nothing.
+
+### "Your data" on the account page (auth on)
+
+- **Download my data**: `GET /api/auth/me/export` (signed in, rate limited
+  per IP) returns one JSON document (`format: cms-personal-data/1`) with a
+  section per source above, looked up by the account, its email, its
+  identities' emails and its phone numbers. The page saves it as
+  `my-data-<date>.json`.
+- **Delete my account**: a dialog (what is removed, "cannot be undone", a
+  tick box) after a re-authentication. `DELETE /api/auth/me` only runs for a
+  session confirmed within `AUTH_REAUTH_MAX_AGE` seconds (600): signed in
+  that recently (any method; the session's `loginAt`) or, for an account
+  with a password, the password typed again (`POST /api/auth/me/reauth`; 5
+  wrong tries per 15 minutes, then 429). Passwordless accounts sign in again
+  from the dialog: an email link or a provider that comes back to
+  `/account?confirm=delete`, or a phone code in place. Otherwise Strapi
+  answers 403 `REAUTH_REQUIRED`; `GET /api/auth/me/reauth` says which
+  applies. The deletion runs as a server function (the BFF proxy refuses
+  `DELETE /auth/me`): it erases every source above, Strapi drops every
+  session of the user, the site clears its session cookies and lands on
+  `/auth/account-deleted`.
+
+### Requests by email (super admins)
+
+When someone asks by email (no account, or cannot sign in):
+
+1. Check the request comes from the address (reply to it and wait for the
+   answer); note the request and its date (one month to answer, GDPR
+   art. 12).
+2. Get a token as a **Super Admin**:
+   `curl -s -X POST https://<cms>/admin/login -H 'content-type: application/json' -d '{"email":"…","password":"…"}' | jq -r .data.token`.
+3. Export, then send the file to the person:
+   `curl -H "Authorization: Bearer $TOKEN" "https://<cms>/admin/privacy/export?email=<address>" -o personal-data.json`.
+   An address that belongs to an account brings the account in.
+4. Erase (cannot be undone; `confirm` repeats the address):
+   `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>","confirm":"<address>"}' https://<cms>/admin/privacy/erase`.
+   The answer lists what each source deleted or anonymized. Other admin
+   roles get 403. Strapi logs which admin did it, not the address.
+
+The newsletter provider is erased with the subscriber. Copies outside the
+site (team mailboxes that got contact notifications, CSV exports, backups)
+are out of its reach: handle them by hand.
+
+### Retention
+
+| Data | Kept | Variable | How |
+| --- | --- | --- | --- |
+| Contact messages | 365 days | `CONTACT_RETENTION_DAYS` (`0`: forever) | daily cron, 03:47 |
+| Lead form submissions | 365 days | `CONTACT_RETENTION_DAYS` | daily cron, 03:47 |
+| Consent records | 395 days (about 13 months) | `CONSENT_LOG_RETENTION_DAYS` | daily cron, and as new ones come in |
+| Unconfirmed newsletter sign-ups | 30 days | `NEWSLETTER_PENDING_RETENTION_DAYS` | daily cron, 03:17 (`NEWSLETTER_CRON`) |
+| Unsubscribed and bounced subscribers | until deleted | | kept as proof of the opt-out |
+| Magic links and codes | 1 day after they expire | | removed on the next send |
+| Sessions (refresh tokens) | 30 days at most | users-permissions `sessions` | Strapi removes expired ones |
+| Accounts, identities | until the user or a super admin deletes them | | |
+| Workflow requests | until the team deletes them | | anonymized on erasure |
+
+Cron jobs only run where `CRON_ENABLED` is not `false` (Strapi's
+`server.cron.enabled`). The purges are idempotent, so every replica may run
+them.
 
 <!-- workflow-example:begin -->
 ## 🧾 Example workflow (request approval)
