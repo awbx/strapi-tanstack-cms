@@ -24,13 +24,13 @@ import {
   retryAfterSeconds,
   spamReason,
   validationErrors,
+  verifyTurnstile,
   type ContactConfig,
   type Limit,
   type StoredMessage,
 } from '../../../utils/contact';
 
 const UID = 'api::contact-message.contact-message';
-const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -71,19 +71,6 @@ async function windowWait(where: Record<string, unknown>, limit: Limit): Promise
   return retryAfterSeconds(rows.map((row) => new Date(row.createdAt)), limit);
 }
 
-async function verifyTurnstile(secret: string, token: string | undefined, ip: string | undefined): Promise<boolean> {
-  if (!token) return false;
-  try {
-    const body = new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) });
-    const response = await fetch(TURNSTILE_VERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(5000) });
-    const result = (await response.json()) as { success?: boolean };
-    return result.success === true;
-  } catch (error) {
-    strapi.log.warn(`[contact] Turnstile verification failed: ${(error as Error).message}`);
-    return false;
-  }
-}
-
 /** The team's email, then the optional acknowledgement. Errors are logged, never thrown. */
 async function sendEmails(message: StoredMessage, settings: ContactConfig) {
   const email = strapi.plugin('email').service('email');
@@ -118,7 +105,7 @@ export default {
     }
     const input: ContactRequest = parsed.data;
 
-    if (settings.turnstileSecret && !(await verifyTurnstile(settings.turnstileSecret, input.turnstileToken, ip))) {
+    if (settings.turnstileSecret && !(await verifyTurnstile(settings.turnstileSecret, input.turnstileToken, ip, (message) => strapi.log.warn(`[contact] ${message}`)))) {
       throw new errors.ValidationError('Please check the form', {
         errors: [{ path: ['turnstileToken'], message: 'We could not verify that you are not a robot. Please try again.', name: 'ValidationError' }],
       });

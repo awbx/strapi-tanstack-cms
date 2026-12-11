@@ -85,6 +85,15 @@ export const FEATURES = {
   search: {
     enabled: true,
   },
+  /**
+   * The form builder: forms defined in the admin (JSON Schema + UI schema,
+   * `@cms/forms`), their pages, section and embed on the site, submissions
+   * with files, notifications and webhooks (README "Forms"). On by default;
+   * `CMS_FEATURES_FORMS=0` turns it off (the Strapi plugin is not loaded).
+   */
+  forms: {
+    enabled: true,
+  },
 } as const;
 
 /**
@@ -219,6 +228,28 @@ export function searchFeaturesOverride(): boolean | undefined {
   if (value === '0' || value === 'false') return false;
   return undefined;
 }
+
+/**
+ * `CMS_FEATURES_FORMS=1|0`: the form builder on or off, like
+ * `CMS_FEATURES_SEARCH` (Strapi at boot and admin build, the client at build).
+ */
+export function formsFeaturesOverride(): boolean | undefined {
+  let value: string | undefined;
+  try {
+    // Keep this expression literal: the client build replaces it.
+    value = process.env.CMS_FEATURES_FORMS;
+  } catch {
+    return undefined;
+  }
+  if (value === '1' || value === 'true') return true;
+  if (value === '0' || value === 'false') return false;
+  return undefined;
+}
+
+/** The form builder, resolved against its override. */
+export const FORMS_FEATURES = {
+  enabled: formsFeaturesOverride() ?? FEATURES.forms.enabled,
+};
 
 /** Site search, resolved against its override. */
 export const SEARCH_FEATURES = {

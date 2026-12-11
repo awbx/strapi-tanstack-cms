@@ -103,6 +103,19 @@ describe('purge on publish', () => {
     assert.match(calls[0].body.uid ?? '', /^plugin::navigation\./);
   });
 
+  it('calls it when a form is published, and not for its draft or submissions', async () => {
+    const forms = app.strapi.plugin('forms').service('forms');
+    const { EXAMPLE_FORMS } = app.requireDist('src/plugins/forms/server/examples.js');
+    const form = await forms.create({ name: 'Cache form', slug: 'cache-form', definition: EXAMPLE_FORMS[2].definition() });
+    await forms.update(form, { name: 'Cache form (draft)' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(calls.length, 0, 'a draft form is not on the site');
+    await forms.publish(form);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].body, { uid: 'plugin::forms.form', action: 'publish' });
+  });
+
   it('does not call it for a contact message', async () => {
     await app.strapi.documents('api::contact-message.contact-message').create({
       data: { name: 'Visitor', email: 'visitor@example.com', message: 'Hello there, this is a message.', consent: true },

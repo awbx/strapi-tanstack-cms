@@ -2,7 +2,7 @@
   "name": "@cms/strapi-schemas",
   "version": "0.0.0",
   "private": true,
-  "description": "zod schemas for Strapi: generated content types and hand-written articles, auth, contact, newsletter and workflow-example routes",
+  "description": "zod schemas for Strapi: generated content types and hand-written articles, auth, contact, forms, newsletter and workflow-example routes",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -17,6 +17,9 @@
       ],
       "contact": [
         "./dist/esm/contact/index.d.ts"
+      ],
+      "forms": [
+        "./dist/esm/forms/index.d.ts"
       ],
       "generated": [
         "./dist/esm/generated/index.d.ts"
@@ -49,6 +52,11 @@
       "types": "./dist/esm/contact/index.d.ts",
       "import": "./dist/esm/contact/index.js",
       "require": "./dist/cjs/contact/index.js"
+    },
+    "./forms": {
+      "types": "./dist/esm/forms/index.d.ts",
+      "import": "./dist/esm/forms/index.js",
+      "require": "./dist/cjs/forms/index.js"
     },
     "./generated": {
       "types": "./dist/esm/generated/index.d.ts",

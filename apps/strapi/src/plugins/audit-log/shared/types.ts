@@ -11,8 +11,8 @@ export const AUDIT_LOG_UID = `plugin::${PLUGIN_ID}.log`;
 /** Settings > Administration panel > Roles > Plugins > Audit log > Read. Super Admin has it. */
 export const READ_ACTION = `plugin::${PLUGIN_ID}.read`;
 
-/** Document Service actions, plus the admin account events (login, logout). */
-export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'publish', 'unpublish', 'discardDraft', 'login', 'login-failed', 'logout'] as const;
+/** Document Service actions, the admin account events (login, logout), and reads, exports and downloads of private data (form submissions). */
+export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'publish', 'unpublish', 'discardDraft', 'login', 'login-failed', 'logout', 'read', 'export', 'download'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 /**

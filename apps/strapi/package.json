@@ -16,6 +16,8 @@
     "test": "node --test --test-concurrency=1 --test-timeout=300000 'src/**/*.test.ts' 'tests/**/*.test.ts'"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1023.0",
+    "@cms/forms": "workspace:*",
     "@cms/shared": "workspace:*",
     "@cms/strapi-schemas": "workspace:*",
     "@fontsource-variable/fraunces": "^5.3.1",
@@ -31,6 +33,7 @@
     "@strapi/provider-upload-aws-s3": "5.66.0",
     "@strapi/strapi": "5.66.0",
     "@strapi/utils": "5.66.0",
+    "jszip": "3.10.2",
     "lodash": "^4.18.1",
     "pg": "^8.23.1",
     "prom-client": "^15.1.3",

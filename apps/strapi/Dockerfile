@@ -45,6 +45,9 @@ ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
 # Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search at build
 # too (the Meilisearch plugin's admin page is bundled only when it is on).
 ARG CMS_FEATURES_SEARCH=
+# The form builder: `CMS_FEATURES_FORMS=0|1` overrides FEATURES.forms (its
+# plugin and admin pages are bundled only when it is on).
+ARG CMS_FEATURES_FORMS=
 
 # Loading config during the build requires these to be set. They are throwaway
 # values scoped to this RUN (not persisted as ENV); real secrets come from
@@ -55,6 +58,7 @@ RUN PUBLIC_URL="$PUBLIC_URL" \
     CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
     CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
     CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
+    CMS_FEATURES_FORMS="$CMS_FEATURES_FORMS" \
     NODE_OPTIONS="--max-old-space-size=4096" \
     APP_KEYS="build1,build2" \
     API_TOKEN_SALT="build" \
@@ -97,8 +101,9 @@ WORKDIR /app/apps/strapi
 COPY --from=builder --chown=strapi:nodejs /prod/strapi .
 
 # Pre-create uploads so a fresh named volume inherits strapi ownership
-RUN mkdir -p public/uploads \
-  && chown strapi:nodejs public/uploads
+RUN mkdir -p public/uploads form-files \
+  && chown strapi:nodejs public/uploads form-files \
+  && chmod 700 form-files
 
 # By number: Kubernetes can only check runAsNonRoot for a numeric user.
 USER 1001:1001

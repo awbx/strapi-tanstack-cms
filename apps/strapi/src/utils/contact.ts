@@ -129,6 +129,24 @@ export function spamReason(input: Pick<ContactRequest, 'website' | 'elapsedMs' |
   return null;
 }
 
+// ─── Turnstile ────────────────────────────────────────────────────────────────
+
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+/** Cloudflare Turnstile's verdict on a token (false on any failure; `warn` gets the reason). Contact form and form builder. */
+export async function verifyTurnstile(secret: string, token: string | undefined, ip: string | undefined, warn: (message: string) => void = () => undefined): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const body = new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) });
+    const response = await fetch(TURNSTILE_VERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(5000) });
+    const result = (await response.json()) as { success?: boolean };
+    return result.success === true;
+  } catch (error) {
+    warn(`Turnstile verification failed: ${(error as Error).message}`);
+    return false;
+  }
+}
+
 // ─── Rate limits ──────────────────────────────────────────────────────────────
 
 /**

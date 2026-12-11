@@ -48,6 +48,8 @@ const config = defineConfig(({ mode }) => {
       // Site search on or off (FEATURES.search), the same value as Strapi's.
       'process.env.CMS_FEATURES_SEARCH': JSON.stringify(env.CMS_FEATURES_SEARCH ?? ''),
       'process.env.CMS_FEATURES_NEWSLETTER': JSON.stringify(env.CMS_FEATURES_NEWSLETTER ?? ''),
+      // The form builder on or off (FEATURES.forms), the same value as Strapi's.
+      'process.env.CMS_FEATURES_FORMS': JSON.stringify(env.CMS_FEATURES_FORMS ?? ''),
     },
     plugins: <PluginOption[]>[
       devtools(),

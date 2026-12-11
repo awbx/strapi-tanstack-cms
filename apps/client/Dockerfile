@@ -58,6 +58,8 @@ ARG CMS_FEATURES_SEARCH=
 ARG CMS_FEATURES_CONSENT=
 # The newsletter's switch (on unless FEATURES says otherwise); `0` builds the UI without it.
 ARG CMS_FEATURES_NEWSLETTER=
+# The form builder (FEATURES.forms, on by default); `0` builds the site without forms.
+ARG CMS_FEATURES_FORMS=
 COPY --from=pruner /app/out/full/ .
 # Source maps are uploaded (and deleted) by the build; never served.
 RUN --mount=type=secret,id=sentry_auth_token \
@@ -68,6 +70,7 @@ RUN --mount=type=secret,id=sentry_auth_token \
      CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
      CMS_FEATURES_CONSENT="$CMS_FEATURES_CONSENT" \
      CMS_FEATURES_NEWSLETTER="$CMS_FEATURES_NEWSLETTER" \
+     CMS_FEATURES_FORMS="$CMS_FEATURES_FORMS" \
      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
      pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete

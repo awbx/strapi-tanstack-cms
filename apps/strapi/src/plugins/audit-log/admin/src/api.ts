@@ -10,6 +10,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   login: 'Signed in',
   'login-failed': 'Sign-in failed',
   logout: 'Signed out',
+  read: 'Viewed',
+  export: 'Exported',
+  download: 'Downloaded',
 };
 
 export const ACTION_VARIANTS: Record<AuditAction, 'neutral' | 'secondary' | 'alternative' | 'warning' | 'success' | 'danger'> = {
@@ -22,6 +25,9 @@ export const ACTION_VARIANTS: Record<AuditAction, 'neutral' | 'secondary' | 'alt
   login: 'alternative',
   'login-failed': 'danger',
   logout: 'alternative',
+  read: 'neutral',
+  export: 'warning',
+  download: 'warning',
 };
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });

@@ -93,6 +93,8 @@ export default {
         'api::lead-form-submission.lead-form-submission',
         'api::newsletter-subscriber.newsletter-subscriber',
         'api::consent-record.consent-record',
+        'plugin::forms.form-submission',
+        'plugin::forms.form-file',
       ],
       exclude: [],
     } satisfies AuditConfig,

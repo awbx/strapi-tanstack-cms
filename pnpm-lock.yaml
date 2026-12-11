@@ -473,6 +473,12 @@ importers:
 
   apps/strapi:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1023.0
+        version: 3.1023.0
+      '@cms/forms':
+        specifier: workspace:*
+        version: link:../../packages/forms
       '@cms/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -518,6 +524,9 @@ importers:
       '@strapi/utils':
         specifier: 5.66.0
         version: 5.66.0(ts-toolbelt@9.6.0)
+      jszip:
+        specifier: 3.10.2
+        version: 3.10.2
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -558,6 +567,22 @@ importers:
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
+
+  packages/forms:
+    dependencies:
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.2
+        version: 22.20.2
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
   packages/shared:
     devDependencies:
@@ -707,6 +732,7 @@ packages:
   '@apollo/server@5.5.4':
     resolution: {integrity: sha512-TeFZc4+uxcHA4h+xEl1TSJkY8VzJx9LARy3awoF1cjmNcUdfT6mCwssJ89uVbmulFdtnTxbCOz3L361P0ENaAQ==}
     engines: {node: '>=20'}
+    deprecated: Apollo Server v5 is deprecated and will be end-of-life on June 10, 2027. See https://www.apollographql.com/docs/apollo-server/previous-versions for details.
     peerDependencies:
       graphql: ^16.11.0
 
@@ -11081,7 +11107,7 @@ snapshots:
     dependencies:
       '@aws-crypto/supports-web-crypto': 5.2.0
       '@aws-crypto/util': 5.2.0
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.2
       '@aws-sdk/util-locate-window': 3.965.10
       '@smithy/util-utf8': 2.3.0
       tslib: 2.9.1
@@ -11091,7 +11117,7 @@ snapshots:
       '@aws-crypto/sha256-js': 5.2.0
       '@aws-crypto/supports-web-crypto': 5.2.0
       '@aws-crypto/util': 5.2.0
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.2
       '@aws-sdk/util-locate-window': 3.965.10
       '@smithy/util-utf8': 2.3.0
       tslib: 2.9.1
@@ -11099,7 +11125,7 @@ snapshots:
   '@aws-crypto/sha256-js@5.2.0':
     dependencies:
       '@aws-crypto/util': 5.2.0
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.2
       tslib: 2.9.1
 
   '@aws-crypto/supports-web-crypto@5.2.0':
@@ -11108,7 +11134,7 @@ snapshots:
 
   '@aws-crypto/util@5.2.0':
     dependencies:
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.2
       '@smithy/util-utf8': 2.3.0
       tslib: 2.9.1
 
@@ -11139,7 +11165,7 @@ snapshots:
       '@aws-sdk/middleware-user-agent': 3.972.91
       '@aws-sdk/region-config-resolver': 3.972.65
       '@aws-sdk/signature-v4-multi-region': 3.996.53
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.2
       '@aws-sdk/util-endpoints': 3.996.60
       '@aws-sdk/util-user-agent-browser': 3.972.62
       '@aws-sdk/util-user-agent-node': 3.973.77
