@@ -2504,14 +2504,17 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
 ### Deploying
 
 - **the platform** (`deploy/the platform/cms.yaml`): a `meilisearch`
-  service (port 7700, the same pinned image, non-root, 512Mi) and the search
-  variables on Strapi and the client. The project spec has no volumes, so the
-  index lives in the pod: after a restart it is rebuilt by Strapi's check
-  within 10 minutes (or `pnpm search:reindex`). Secrets, before deploying:
+  service (port 7700, the same pinned image, non-root uid 1000, 512Mi,
+  `Recreate`) and the search variables on Strapi and the client. Its data is
+  on the 5Gi `meilisearch-data` PersistentVolumeClaim (mounted at
+  `/meili_data`), so the index and the keys survive a restart. Its master key
+  is in the project's `search` secret, which the pod reads as `secret-search`
+  (`MEILI_MASTER_KEY: secret:secret-search/MEILISEARCH_MASTER_KEY`, and the
+  only Secret it gets). Secrets, before the first deploy:
 
   ```bash
   P=cms/production
-  the platform CLI secret set $P/meilisearch MEILISEARCH_MASTER_KEY=<master key>
+  the platform CLI secret set $P/search MEILISEARCH_MASTER_KEY=<master key>
   # Keys made from it (fixed uids, so they can be computed before Meilisearch runs):
   printf %s 2f6a1c3e-9b7d-4e21-8c55-0d3e7a9b1c01 | openssl dgst -sha256 -hmac '<master key>'  # admin
   printf %s 7c4e2a91-3f5b-4d8e-a6c2-5b1d9e0f2a02 | openssl dgst -sha256 -hmac '<master key>'  # search
@@ -2520,9 +2523,11 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
   ```
 
   The keys must also exist in Meilisearch: once it runs, create them with
-  `scripts/meilisearch-keys.sh` (e.g. from a port-forward to the service), and
-  again after each restart since its data is not kept.
-- **the platform**: give Strapi and the client the same variables (a Meilisearch
+  `scripts/meilisearch-keys.sh` (e.g. from a port-forward to the service).
+  They are kept on the volume; run it again only on a new (empty) volume. If
+  the index is lost or stale, Strapi's check rebuilds it within 10 minutes (or
+  `pnpm search:reindex`).
+- **Elsewhere**: give Strapi and the client the same variables (a Meilisearch
   service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
   client's build arg; without either, production Strapi stops at boot.
 
