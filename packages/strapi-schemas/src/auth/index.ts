@@ -357,6 +357,45 @@ export type AuthSessionEntry = z.infer<typeof authSessionEntrySchema>;
 export const authSessionsResponseSchema = z.object({ data: z.array(authSessionEntrySchema) });
 export type AuthSessionsResponse = z.infer<typeof authSessionsResponseSchema>;
 
+// ─── Your data (GDPR: export and erasure) ─────────────────────────────────────
+
+/**
+ * `GET /auth/me/export` (signed in): everything the site holds about the
+ * user, one entry per source (`account`, `newsletter`, `contactMessages`,
+ * ...). The sources' shapes are documented in the README ("Personal data");
+ * secrets (password hash, tokens, IP hashes) are never in it.
+ */
+export const accountExportSchema = z.object({
+  format: z.literal('cms-personal-data/1'),
+  exportedAt: z.string(),
+  /** The addresses and numbers the data was looked up by. */
+  subject: z.object({ emails: z.array(z.string()), phones: z.array(z.string()) }),
+  data: z.record(z.string(), z.unknown()),
+});
+export type AccountExport = z.infer<typeof accountExportSchema>;
+
+/**
+ * `GET /auth/me/reauth` (signed in): what `DELETE /auth/me` will ask for. An
+ * account with a password confirms with it; one without needs a sign-in
+ * (magic link, code, provider) less than `maxAgeSeconds` old.
+ */
+export const accountReauthSchema = z.object({
+  method: z.enum(['password', 'recentSignIn']),
+  /** The current session started within `maxAgeSeconds` (only `recentSignIn` reads it). */
+  recentSignIn: z.boolean(),
+  maxAgeSeconds: z.number(),
+});
+export type AccountReauth = z.infer<typeof accountReauthSchema>;
+
+/**
+ * `POST /auth/me/reauth` (accounts with a password): the password again
+ * marks the session as confirmed, for `DELETE /auth/me`.
+ */
+export const accountReauthRequestSchema = z.strictObject({
+  password: z.string().min(1, 'Enter your password').max(200),
+});
+export type AccountReauthRequest = z.infer<typeof accountReauthRequestSchema>;
+
 /** `details.code` of auth-extras errors, for the client to branch on. */
 export const AUTH_ERROR_CODES = {
   /** An account with this email exists; sign in to it, then link the provider. */
@@ -368,5 +407,8 @@ export const AUTH_ERROR_CODES = {
   signUpDisabled: 'SIGN_UP_DISABLED',
   alreadyLinked: 'ALREADY_LINKED',
   blocked: 'BLOCKED',
+  /** Deleting the account needs the password, or a sign-in within the last few minutes. */
+  reauthRequired: 'REAUTH_REQUIRED',
+  invalidPassword: 'INVALID_PASSWORD',
 } as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
