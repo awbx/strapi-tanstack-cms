@@ -221,6 +221,12 @@ export const fr: Catalog = {
     consent: 'Nous vous envoyons un e-mail de confirmation. Désabonnement à tout moment, en un clic.',
     success: 'Presque fini : ouvrez l’e-mail que nous venons d’envoyer et cliquez sur le lien pour confirmer votre inscription.',
     error: "Une erreur s'est produite et vous n'êtes pas inscrit. Réessayez dans un instant.",
+    confirm: {
+      title: 'Confirmez votre inscription',
+      text: 'Un clic et notre newsletter arrivera dans cette boîte de réception.',
+      button: 'Confirmer mon inscription',
+      working: 'Confirmation…',
+    },
     confirmed: {
       title: 'Vous êtes inscrit',
       text: 'Merci de votre confirmation. Notre prochaine newsletter arrivera dans votre boîte de réception.',

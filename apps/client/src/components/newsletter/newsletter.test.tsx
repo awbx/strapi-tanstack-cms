@@ -9,6 +9,7 @@ import { I18nProvider } from '@/lib/i18n/use-t'
 import type { SectionOf } from '@/lib/strapi/types'
 
 import { NewsletterForm, type NewsletterSubmit } from './newsletter-form'
+import { ConfirmSubscription } from './confirm-subscription'
 import { UnsubscribeConfirm } from './unsubscribe-confirm'
 
 const locale = vi.hoisted(() => ({ current: 'en' }))
@@ -153,5 +154,33 @@ describe('UnsubscribeConfirm', () => {
     wrap(<UnsubscribeConfirm unsubscribe={vi.fn()} onDone={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
     expect(screen.getByText('This page needs the link from one of our emails.')).toBeTruthy()
+  })
+})
+
+describe('ConfirmSubscription', () => {
+  it('opening the link confirms nothing; the button does', async () => {
+    const confirm = vi.fn(async () => ({}))
+    const onDone = vi.fn()
+    wrap(<ConfirmSubscription token="c.doc.1.signature-xyz" confirm={confirm} onDone={onDone} onFailed={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Confirm your subscription' })).toBeTruthy()
+    expect(confirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my subscription' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(confirm).toHaveBeenCalledWith('c.doc.1.signature-xyz')
+  })
+
+  it('a bad or expired link goes to the error page with its reason', async () => {
+    const confirm = vi.fn(async () => {
+      throw { data: null, error: { status: 400, name: 'ValidationError', message: 'This link has expired', details: { reason: 'expired' } } }
+    })
+    const onFailed = vi.fn()
+    wrap(<ConfirmSubscription token="c.doc.1.signature-xyz" confirm={confirm} onDone={vi.fn()} onFailed={onFailed} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my subscription' }))
+    await waitFor(() => expect(onFailed).toHaveBeenCalledWith('expired'))
+  })
+
+  it('without a token there is no button', () => {
+    wrap(<ConfirmSubscription confirm={vi.fn()} onDone={vi.fn()} onFailed={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Confirm my subscription' })).toBeNull()
   })
 })

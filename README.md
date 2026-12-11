@@ -1488,7 +1488,9 @@ copied to a newsletter provider that sends the newsletters. On by default:
    after the answer, so every case takes about the same time.
 3. The link, `${CLIENT_URL}[/fr]/newsletter/confirm?token=…`, is valid 48 h
    (`NEWSLETTER_CONFIRM_TTL_HOURS`) and only for the latest sign-up. The
-   site confirms it with `GET /api/newsletter/confirm` and redirects to
+   page only shows a **button**: opening the link (a mail scanner, a
+   preview) confirms nothing. The button posts the token
+   (`POST /api/newsletter/confirm`), then the site goes to
    `/newsletter/confirmed`, or `/newsletter/error?reason=expired|invalid`.
    The subscriber is **subscribed**, queued for the provider, and gets a
    welcome email if `NEWSLETTER_SEND_WELCOME=true`.

@@ -47,6 +47,9 @@ const signUp = (body: Record<string, unknown>, ip = nextIp()) =>
     body: JSON.stringify({ elapsedMs: 5000, website: '', source: 'footer', ...body }),
   });
 
+/** The confirm page's button: POST /api/newsletter/confirm { token }. */
+const confirmLink = (token: string) =>
+  fetch(`${app.url}/api/newsletter/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
 const json = async (res: Response) => ((await res.json()) as any); // eslint-disable-line @typescript-eslint/no-explicit-any
 const service = () => app.strapi.service(UID);
 const find = (email: string) => app.strapi.db.query(UID).findOne({ where: { email: email.toLowerCase() } });
@@ -74,7 +77,7 @@ const tokenIn = (mail: SentMail, page: 'confirm' | 'unsubscribe') => {
 async function subscribed(email = uniqueEmail()) {
   assert.equal((await signUp({ email })).status, 200);
   const mail = await waitFor(() => mailsTo(email)[0]);
-  const res = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(tokenIn(mail, 'confirm'))}`);
+  const res = await confirmLink(tokenIn(mail, 'confirm'));
   assert.equal(res.status, 200);
   return { email: email.toLowerCase(), unsubscribe: tokenIn(mail, 'unsubscribe'), record: await find(email) };
 }
@@ -203,18 +206,29 @@ describe('POST /api/newsletter/subscribe', () => {
   });
 });
 
-describe('GET /api/newsletter/confirm', () => {
+describe('POST /api/newsletter/confirm', () => {
+  it('opening the link (a GET, as mail scanners do) confirms nothing', async () => {
+    const email = uniqueEmail();
+    await signUp({ email });
+    const token = tokenIn(await waitFor(() => mailsTo(email)[0]), 'confirm');
+    const opened = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`);
+    assert.ok([404, 405].includes(opened.status), String(opened.status));
+    assert.equal((await find(email)).subscriptionStatus, 'pending');
+    assert.equal((await confirmLink(token)).status, 200);
+    assert.equal((await find(email)).subscriptionStatus, 'subscribed');
+  });
+
   it('a valid link subscribes (idempotent); a tampered one is refused', async () => {
     const email = uniqueEmail();
     await signUp({ email });
     const mail = await waitFor(() => mailsTo(email)[0]);
     const token = tokenIn(mail, 'confirm');
 
-    const tampered = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token.slice(0, -2) + 'xx')}`);
+    const tampered = await confirmLink(token.slice(0, -2) + 'xx');
     assert.equal(tampered.status, 400);
     assert.equal((await json(tampered)).error.details.reason, 'invalid');
 
-    const ok = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`);
+    const ok = await confirmLink(token);
     assert.equal(ok.status, 200);
     assert.deepEqual(await json(ok), { data: { status: 'subscribed' } });
     const record = await find(email);
@@ -223,7 +237,7 @@ describe('GET /api/newsletter/confirm', () => {
     // No provider: nothing queued.
     assert.equal(record.syncPending, false);
 
-    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`)).status, 200);
+    assert.equal((await confirmLink(token)).status, 200);
   });
 
   it('an expired link is refused with reason expired', async () => {
@@ -232,7 +246,7 @@ describe('GET /api/newsletter/confirm', () => {
     const record = await find(email);
     const { confirmToken } = app.requireDist('src/utils/newsletter/tokens.js');
     const token = confirmToken(SECRET, record.documentId, Date.now() - 60_000);
-    const res = await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`);
+    const res = await confirmLink(token);
     assert.equal(res.status, 400);
     assert.equal((await json(res)).error.details.reason, 'expired');
     assert.equal((await find(email)).subscriptionStatus, 'pending');
@@ -246,9 +260,9 @@ describe('GET /api/newsletter/confirm', () => {
     await app.strapi.db.query(UID).update({ where: { email: email.toLowerCase() }, data: { requestedAt: new Date(Date.now() - 3600_000) } });
     await signUp({ email });
     await waitFor(() => mailsTo(email).length === 2);
-    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(old)}`)).status, 400);
+    assert.equal((await confirmLink(old)).status, 400);
     const latest = tokenIn(mailsTo(email)[1], 'confirm');
-    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(latest)}`)).status, 200);
+    assert.equal((await confirmLink(latest)).status, 200);
   });
 
   it('sends the welcome email when NEWSLETTER_SEND_WELCOME is on', async () => {
@@ -316,9 +330,9 @@ describe('unsubscribe', () => {
     assert.equal(record.subscriptionStatus, 'unsubscribed', 'still opted out');
     assert.equal(new Date(record.unsubscribedAt).getTime(), new Date(optedOut.unsubscribedAt).getTime());
     // A confirmation link from before the unsubscribe stays retired.
-    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(tokenIn(firstLink, 'confirm'))}`)).status, 400);
+    assert.equal((await confirmLink(tokenIn(firstLink, 'confirm'))).status, 400);
     // The new one subscribes again.
-    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(tokenIn(mail, 'confirm'))}`)).status, 200);
+    assert.equal((await confirmLink(tokenIn(mail, 'confirm'))).status, 200);
     record = await find(email);
     assert.equal(record.subscriptionStatus, 'subscribed');
   });

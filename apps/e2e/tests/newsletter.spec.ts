@@ -11,7 +11,7 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 /*
  * The newsletter's double opt-in end to end: the footer form (Global footer,
  * seeded on), the confirmation email in Mailpit with its RFC 8058 headers,
- * the confirm link, then the unsubscribe link and its confirm button.
+ * the confirm link and its button, then the unsubscribe link and its button.
  */
 test('subscribe from the footer, confirm by email, unsubscribe with one click', async ({ page }) => {
   const email = uniqueEmail('newsletter')
@@ -36,6 +36,10 @@ test('subscribe from the footer, confirm by email, unsubscribe with one click', 
   const confirm = new RegExp(`${escape(CLIENT_URL)}/newsletter/confirm\\?token=[^\\s"<>]+`).exec(mail.Text)?.[0]
   expect(confirm).toBeTruthy()
   await page.goto(confirm!)
+  // Opening the link confirms nothing (mail scanners open links): the button does.
+  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your subscription' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm my subscription' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Confirm my subscription' }).click()
   await expect(page).toHaveURL(/\/newsletter\/confirmed$/)
   await expect(page.getByRole('heading', { level: 1, name: 'You are subscribed' })).toBeVisible()
   await expect(page.locator('meta[name="robots"][content="noindex"]').first()).toBeAttached()
@@ -57,6 +61,7 @@ test('subscribe from the footer, confirm by email, unsubscribe with one click', 
 
 test('a broken confirmation link lands on the error page', async ({ page }) => {
   await page.goto('/newsletter/confirm?token=c.nobody.1.forged-signature-here')
+  await page.getByRole('button', { name: 'Confirm my subscription' }).click()
   await expect(page).toHaveURL(/\/newsletter\/error\?reason=invalid$/)
   await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible()
 })

@@ -136,8 +136,9 @@ export default {
     ctx.body = { data: { ok: true, message: NEWSLETTER_SUBSCRIBE_MESSAGE } };
   },
 
+  /** POST `{ token }`: the confirm page's button, never the link itself. */
   async confirm(ctx: Ctx) {
-    const token = parseToken(ctx.query.token);
+    const token = parseToken((ctx.request.body ?? {}).token);
     await service().confirm(token).catch(tokenError);
     ctx.body = { data: { status: 'subscribed' } };
   },
