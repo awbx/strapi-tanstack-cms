@@ -301,13 +301,77 @@ describe('unsubscribe', () => {
     assert.equal((await find(email)).subscriptionStatus, 'unsubscribed');
   });
 
-  it('signing up again after unsubscribing needs a new confirmation', async () => {
+  it('signing up again after unsubscribing keeps the opt-out until the new link is confirmed', async () => {
     const { email, unsubscribe } = await subscribed();
+    const firstLink = await waitFor(() => mailsTo(email)[0]);
     await api.post('/api/newsletter/unsubscribe', { token: unsubscribe });
+    const optedOut = await find(email);
     sent = [];
-    await signUp({ email });
-    assert.equal((await find(email)).subscriptionStatus, 'pending');
-    assert.ok(await waitFor(() => mailsTo(email).length));
+    // Past the cooldown of the first sign-up.
+    await app.strapi.db.query(UID).update({ where: { id: optedOut.id }, data: { requestedAt: new Date(Date.now() - 3600_000) } });
+    assert.equal((await signUp({ email })).status, 200);
+    const mail = await waitFor(() => mailsTo(email)[0]);
+    assert.ok(mail, 'a confirmation is sent');
+    let record = await find(email);
+    assert.equal(record.subscriptionStatus, 'unsubscribed', 'still opted out');
+    assert.equal(new Date(record.unsubscribedAt).getTime(), new Date(optedOut.unsubscribedAt).getTime());
+    // A confirmation link from before the unsubscribe stays retired.
+    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(tokenIn(firstLink, 'confirm'))}`)).status, 400);
+    // The new one subscribes again.
+    assert.equal((await fetch(`${app.url}/api/newsletter/confirm?token=${encodeURIComponent(tokenIn(mail, 'confirm'))}`)).status, 200);
+    record = await find(email);
+    assert.equal(record.subscriptionStatus, 'subscribed');
+  });
+
+  it('a bounced address stays suppressed: no email, no change', async () => {
+    const email = uniqueEmail('bounced').toLowerCase();
+    await app.strapi.db.query(UID).create({ data: { email, subscriptionStatus: 'bounced', source: 'footer', unsubscribedAt: new Date() } });
+    assert.equal((await signUp({ email })).status, 200);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(mailsTo(email).length, 0);
+    assert.equal((await find(email)).subscriptionStatus, 'bounced');
+  });
+
+  it('answers before the confirmation email is sent', async () => {
+    const mailer = app.strapi.plugin('email').service('email');
+    const original = mailer.send;
+    mailer.send = async (mail: SentMail) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      sent.push(mail);
+    };
+    try {
+      const email = uniqueEmail();
+      const started = Date.now();
+      assert.equal((await signUp({ email })).status, 200);
+      assert.ok(Date.now() - started < 1000, `answered in ${Date.now() - started} ms`);
+      assert.ok(await waitFor(() => mailsTo(email).length, 4000));
+    } finally {
+      mailer.send = original;
+    }
+  });
+
+  it('logs a failed email with the document id, never the address', async () => {
+    const mailer = app.strapi.plugin('email').service('email');
+    const original = mailer.send;
+    const errors: string[] = [];
+    const logError = app.strapi.log.error;
+    const email = uniqueEmail('smtp').toLowerCase();
+    mailer.send = async () => {
+      throw new Error(`550 5.1.1 <${email}>: Recipient address rejected`);
+    };
+    app.strapi.log.error = (message: string) => {
+      errors.push(String(message));
+    };
+    try {
+      assert.equal((await signUp({ email })).status, 200);
+      await waitFor(() => errors.length);
+    } finally {
+      mailer.send = original;
+      app.strapi.log.error = logError;
+    }
+    const record = await find(email);
+    assert.ok(errors.some((line) => line.includes(record.documentId)), errors.join('\n'));
+    assert.ok(!errors.join('\n').includes(email.split('@')[0]), errors.join('\n'));
   });
 });
 
@@ -349,6 +413,22 @@ describe('signed-in users', () => {
     // Unsubscribing by link turns the profile switch off.
     await api.post('/api/newsletter/unsubscribe', { token: tokenIn(mail, 'unsubscribe') });
     assert.equal((await userById(user.id)).newsletter, false);
+  });
+
+  it('a sign-up by someone else does not turn the user field on', async () => {
+    const email = uniqueEmail('member').toLowerCase();
+    const user = await createUser({ email, confirmed: true, newsletter: false });
+    assert.equal((await signUp({ email })).status, 200);
+    assert.equal((await find(email)).subscriptionStatus, 'pending');
+    assert.equal((await userById(user.id)).newsletter, false);
+  });
+
+  it('the profile switch leaves a bounced address suppressed', async () => {
+    const email = uniqueEmail('member').toLowerCase();
+    const user = await createUser({ email, confirmed: true, newsletter: false });
+    await app.strapi.db.query(UID).create({ data: { email, subscriptionStatus: 'bounced', source: 'footer', unsubscribedAt: new Date() } });
+    assert.equal(await service().setUserPreference(user, true), false);
+    assert.equal((await find(email)).subscriptionStatus, 'bounced');
   });
 
   it('confirming by email turns the user field on', async () => {
@@ -434,6 +514,24 @@ describe('provider sync queue', () => {
     assert.equal(row.providerId, '8');
   });
 
+  it('keeps addresses out of syncError and the logs', async () => {
+    withBrevo();
+    const { email } = await subscribed();
+    const row0 = await waitFor(async () => (await find(email)).lastSyncedAt);
+    assert.ok(row0);
+    providerCalls = [];
+    providerAnswers = [{ status: 400, body: { message: `Contact ${email} is blacklisted` } }];
+    await app.strapi.db.query(UID).update({ where: { email }, data: { subscriptionStatus: 'unsubscribed', unsubscribedAt: new Date() } });
+    const row = await waitFor(async () => {
+      await service().processQueue(new Date(Date.now() + 3600_000));
+      const r = await find(email);
+      return r.syncError ? r : null;
+    });
+    assert.ok(row);
+    assert.ok(!row.syncError.includes(email.split('@')[0]), row.syncError);
+    assert.ok(!row.syncError.includes(encodeURIComponent(email)), row.syncError);
+  });
+
   it('a 4xx is not retried', async () => {
     withBrevo();
     providerAnswers = [{ status: 400, body: { message: 'Invalid email' } }];
@@ -514,10 +612,17 @@ describe('webhooks, purge, delete, export', () => {
     const longAgo = new Date(Date.now() - 31 * 24 * 3600_000);
     await app.strapi.db.query(UID).update({ where: { email: old.toLowerCase() }, data: { requestedAt: longAgo } });
     await app.strapi.db.query(UID).update({ where: { email: confirmed }, data: { requestedAt: longAgo } });
+    // A record reset to pending before this fix, with a past opt-out: kept.
+    const optedOut = uniqueEmail('optout').toLowerCase();
+    await app.strapi.db.query(UID).create({ data: { email: optedOut, subscriptionStatus: 'pending', source: 'footer', requestedAt: longAgo, unsubscribedAt: longAgo } });
+    const unsubscribed = uniqueEmail('unsub').toLowerCase();
+    await app.strapi.db.query(UID).create({ data: { email: unsubscribed, subscriptionStatus: 'unsubscribed', source: 'footer', requestedAt: longAgo, unsubscribedAt: longAgo } });
     assert.ok((await service().purgePending()) >= 1);
     assert.equal(await find(old), null);
     assert.ok(await find(recent));
     assert.ok(await find(confirmed));
+    assert.ok(await find(optedOut), 'a past opt-out is never purged');
+    assert.ok(await find(unsubscribed));
   });
 
   it('deleting a subscriber erases it at the provider (GDPR)', async () => {

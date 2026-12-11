@@ -8,8 +8,9 @@
  * 3. Cloudflare Turnstile, when TURNSTILE_SECRET_KEY is set;
  * 4. sign-ups per IP (database, every replica): 429 with Retry-After;
  * 5. honeypot and fill time: dropped (nothing stored, nobody emailed);
- * 6. the service creates or refreshes the pending record and sends the
- *    confirmation (at most one per address per cooldown).
+ * 6. the service creates or refreshes the record and sends the confirmation
+ *    after the answer (at most one per address per cooldown; none to a
+ *    bounced address; an opt-out holds until the new link is confirmed).
  * Steps 5 and 6 answer the same 200 and message whatever the address, so the
  * form cannot tell who is subscribed.
  */

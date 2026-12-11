@@ -29,6 +29,7 @@ import {
   type Limit,
   type StoredMessage,
 } from '../../../utils/contact';
+import { errorText } from '../../../utils/redact';
 
 const UID = 'api::contact-message.contact-message';
 
@@ -78,14 +79,14 @@ async function sendEmails(message: StoredMessage, settings: ContactConfig) {
     try {
       await email.send({ to: settings.toEmail.join(', '), replyTo: message.email, ...notificationEmail(message, settings.publicUrl) });
     } catch (error) {
-      strapi.log.error(`[contact] notification email for message ${message.documentId} failed: ${(error as Error).message}`);
+      strapi.log.error(`[contact] notification email for message ${message.documentId} failed: ${errorText(error)}`);
     }
   }
   if (settings.sendAck) {
     try {
       await email.send({ to: message.email, ...acknowledgementEmail() });
     } catch (error) {
-      strapi.log.error(`[contact] acknowledgement email for message ${message.documentId} failed: ${(error as Error).message}`);
+      strapi.log.error(`[contact] acknowledgement email for message ${message.documentId} failed: ${errorText(error)}`);
     }
   }
 }

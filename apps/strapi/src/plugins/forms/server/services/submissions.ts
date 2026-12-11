@@ -26,6 +26,7 @@ import { resolveForm, searchText, submissionError, validateSubmission, type Fiel
 
 import { FORM_UID, SUBMISSION_UID } from '../../shared/constants';
 import { hashIp, retryAfterSeconds, spamReason, verifyTurnstile } from '../../../../utils/contact';
+import { errorText } from '../../../../utils/redact';
 import { availability, submitterEmail, successAction, type FormRow } from '../rules';
 import { columnOf, contactSettings, getService, purgeSite, refuse, settings, type Strapi } from '../utils';
 
@@ -177,7 +178,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
         setImmediate(() => {
           void getService('notifications')
             .afterSubmit(form, resolved, { ...created, answers: data, sourcePage: input.sourcePage ?? null, files: fileRows })
-            .catch((error: Error) => strapi.log.error(`[forms] after-submit of ${created.documentId} failed: ${error.message}`));
+            .catch((error: Error) => strapi.log.error(`[forms] after-submit of ${created.documentId} failed: ${errorText(error)}`));
         });
       }
       return { id: created.documentId, success: service.successFor(form, resolved, data) };

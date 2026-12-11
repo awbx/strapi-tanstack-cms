@@ -1482,8 +1482,10 @@ copied to a newsletter provider that sends the newsletters. On by default:
    subscriber and emails a confirmation link (English or French, by the
    page's locale). It answers the **same** 200 and message for a new, pending
    or already subscribed address, so the form cannot reveal who is
-   subscribed. An address already subscribed gets nothing; a pending one at
-   most one email per `NEWSLETTER_EMAIL_COOLDOWN_SECONDS` (5 min).
+   subscribed. An address already subscribed gets nothing, nor does a
+   bounced one; a pending one at most one email per
+   `NEWSLETTER_EMAIL_COOLDOWN_SECONDS` (5 min). The confirmation is sent
+   after the answer, so every case takes about the same time.
 3. The link, `${CLIENT_URL}[/fr]/newsletter/confirm?token=…`, is valid 48 h
    (`NEWSLETTER_CONFIRM_TTL_HOURS`) and only for the latest sign-up. The
    site confirms it with `GET /api/newsletter/confirm` and redirects to
@@ -1504,8 +1506,11 @@ copied to a newsletter provider that sends the newsletters. On by default:
      is sent there too.
    - The unsubscribe token never expires; it dies with the subscriber.
 
-Signing up again after unsubscribing (or a bounce) goes through a new
-confirmation. Tokens are HMAC-SHA256 signatures of the subscriber's document
+Signing up again after unsubscribing sends a new confirmation, but the
+subscriber stays **unsubscribed** (with its `unsubscribedAt`) until that link
+is confirmed: someone typing another person's address cannot undo their
+opt-out. A **bounced** address stays suppressed (no email). Neither is ever
+purged. Tokens are HMAC-SHA256 signatures of the subscriber's document
 id (`NEWSLETTER_TOKEN_SECRET`, else a key derived from `APP_KEYS`): nothing
 is stored, and changing the key breaks every link already sent. The
 newsletter pages are `noindex`, send no referrer, and are the same for every
@@ -1517,9 +1522,10 @@ and subscriber writes never purge it.
 the same service: on, an address the user already confirmed (sign-up
 confirmation, magic link, trusted OAuth) is subscribed at once, other
 addresses get the confirmation email; off, unsubscribed. The user's
-`newsletter` field follows the subscriber both ways: true while pending or
-subscribed, false once unsubscribed, bounced, deleted or purged (also when an
-editor changes the status). Phone-only accounts (no real address) keep the
+`newsletter` field follows what the person did: true once they confirm,
+false once they (or an editor) unsubscribe or the subscriber is deleted. A
+pending sign-up (anyone may type an address) and a bounce leave it as it
+is. Phone-only accounts (no real address) keep the
 switch on their profile only. At boot, users with `newsletter: true` and no
 subscriber yet are migrated once: confirmed addresses become subscribed
 (consent version `migrated`), others pending without an email.
@@ -1583,7 +1589,8 @@ unsubscribedAt, a keyed hash of the IP of the last sign-up (never the IP),
 the linked user if any, and the provider's id with the sync state.
 
 - **Unconfirmed sign-ups** are deleted after 30 days
-  (`NEWSLETTER_PENDING_RETENTION_DAYS`, daily cron at 03:17).
+  (`NEWSLETTER_PENDING_RETENTION_DAYS`, daily cron at 03:17), never one
+  with a past opt-out.
 - **Unsubscribed and bounced** subscribers are kept as the record of the
   opt-out (so they are not mailed again by mistake) until an editor deletes
   them.
