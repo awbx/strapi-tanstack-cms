@@ -238,6 +238,60 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
   `.output`; Strapi ships a `pnpm deploy` copy with just its own dependencies
   (no workspace-root `node_modules`, turbo or other packages' tooling)
 
+### Security headers and uploads
+
+**The site** (`apps/client/src/lib/security/headers.ts`, set by
+`src/server.ts` on every response, in compose and on the platform alike):
+
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+  strict-origin-when-cross-origin`, `Permissions-Policy: camera=(),
+  microphone=(), geolocation=(self), payment=(), usb=()` (geolocation for a
+  form's map field; image capture is a file input and needs no camera
+  permission).
+- On HTML pages a **Content-Security-Policy** with a fresh nonce per render:
+  `script-src 'self' 'nonce-…'` plus Turnstile and the analytics provider's
+  origins (from `ANALYTICS_PROVIDER`/`ANALYTICS_SCRIPT_URL`); images and
+  media from the site, Strapi's public URL and `IMAGE_SOURCES`, OpenStreetMap
+  tiles; frames: Turnstile and youtube-nocookie.com; `object-src 'none'`,
+  `base-uri 'self'`; `frame-ancestors` as in "Preview" (any site for a form's
+  embed). The router puts the nonce on every script it renders (hydration,
+  the theme script) and in a `csp-nonce` meta. A cached page keeps the policy
+  it was rendered with. `CONTENT_SECURITY_POLICY=report-only` sends it as
+  `Content-Security-Policy-Report-Only` (to try a new third-party script),
+  `off` drops it. `vite dev` sends none.
+- In production a route error reaches the browser without its message
+  (`lib/security/dehydrated-error.ts`); the server still reports it in full.
+  Source maps are only built when CI uploads them to GlitchTip.
+
+**Uploads.** Media are served from the site's own origin (compose:
+`/strapi/uploads/`, the platform: the bucket behind `<site>/uploads`), so a file a
+browser would run as a page (SVG, HTML) would run script with the site's
+cookies. Two layers:
+
+- The Media Library accepts raster images, video, audio, PDF and office
+  documents only, checked on the content, extension and declared type
+  (`plugin.upload.security`, `apps/strapi/src/utils/upload.ts`). SVG, HTML,
+  XML and scripts are refused. `UPLOAD_ALLOW_SVG=true` (Strapi) allows SVG
+  again: only where uploads come from a separate host or carry the sandbox
+  CSP below. The seed's illustrations are SVG and stay (the seed calls the
+  upload service directly).
+- `deploy/nginx` serves `/strapi/uploads/` with `X-Content-Type-Options:
+  nosniff` and `Content-Security-Policy: default-src 'none'; img-src 'self'
+  data:; media-src 'self'; style-src 'unsafe-inline'; sandbox`: whatever got
+  in is an inert document without script or cookies.
+- On the platform the `/uploads` bucket route cannot set response headers (the
+  spec has no per-route headers). Keep the allow list on, and for files
+  editors must upload as SVG or HTML, serve uploads from a separate,
+  cookieless host (a second route host, e.g. `example.com`,
+  with `UPLOADS_PUBLIC_URL` pointing at it) instead of the site's host.
+
+**Containers.** The images' code belongs to root and the runtime user can
+only write its data directories (`public/uploads`, `form-files`, `.tmp`) and
+`/tmp`. Compose runs both apps with `read_only: true` and tmpfs; the the platform
+spec sets `readOnlyRootFilesystem` with emptyDirs. Strapi's CLI commands
+(above) still work: the compiled `dist/` is up to date, so their recompile
+writes nothing.
+
 ### Deploying behind a host TLS-terminating nginx
 
 Keep the proxy bound to `127.0.0.1` and point the host nginx at it:
@@ -260,8 +314,10 @@ server {
 ```
 
 Then set `STRAPI_URL=https://example.com/strapi` in `.env` and rebuild. The
-container proxy passes `X-Forwarded-Proto` through, so Strapi sees `https` and
-issues `Secure` cookies; the real client IP is recovered from
+container proxy passes `X-Forwarded-Proto` through from a proxy on a private
+address (the host nginx reaches it through Docker's gateway), so Strapi sees
+`https` and issues `Secure` cookies; anyone else's `X-Forwarded-Proto` is
+replaced by the connection's scheme. The real client IP is recovered from
 `X-Forwarded-For`. Add HSTS at the TLS-terminating proxy only.
 
 ## ☸️ Running on the platform
@@ -578,6 +634,13 @@ and `robots[.]txt.ts`).
   not indexed either. Set it on the production deployment only
   (`deploy/the platform/cms.yaml` does). `NODE_ENV` does not decide
   it: every image runs with `NODE_ENV=production`.
+- **`SITE_URL` is required in production**: the client stops at start
+  without an absolute `SITE_URL` (`[config] SITE_URL is required in
+  production…`, `src/nitro/check-env.ts`). Absolute URLs (canonical,
+  hreflang, sitemap, feeds, JSON-LD) come from it, never from the request's
+  `X-Forwarded-Host`/`-Proto`, which a client can set and which would end up
+  in cached pages. Compose defaults it to `CLIENT_URL`, else
+  `http://localhost`.
 
 ## 📡 RSS feeds
 
@@ -739,7 +802,9 @@ shown, cropped around the point the editor chose.
 - **What to upload.** Photos as JPEG (or PNG, WebP), at least 1600 px wide
   for covers and the hero (2000 px is plenty; larger files are not served
   larger). There is no need to resize or compress first: the site makes the
-  smaller files. Logos and icons as SVG. Always fill in the alternative text.
+  smaller files. Logos and icons as PNG or WebP: the Media Library refuses
+  SVG unless `UPLOAD_ALLOW_SVG=true` (see "Security headers and uploads").
+  Always fill in the alternative text.
 - **Replacing a file** in the Media Library (same URL) is fine: the site's
   copies change with it.
 
@@ -1158,9 +1223,14 @@ client reads its settings at runtime (served by `/app-config`):
   `analytics_storage` from Analytics and the ad signals from Marketing;
   gtag.js is only fetched after analytics consent. Withdrawing denies again,
   sets `ga-disable-<id>`, removes the script and deletes `_ga` cookies.
+- Pageviews carry the path and the `utm_*` parameters only: no other query
+  string (search terms), no fragment, and nothing of the query on `/auth/*`
+  and `/newsletter/*` pages (`lib/analytics/page-url.ts`). The reset-password,
+  magic-link and unsubscribe pages also take their token out of the address
+  bar once read (`lib/security/scrub-url.ts`).
 - Another provider: implement `AnalyticsProvider` (`lib/analytics/types.ts`)
-  and add it to `createProvider`. The page's Content Security Policy, if you
-  add one, must allow the provider's script and endpoint.
+  and add it to `createProvider`, and its origins to the Content Security
+  Policy (`lib/security/headers.ts`, `analyticsOrigins`).
 
 ### Proof of consent (optional)
 
