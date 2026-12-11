@@ -11,9 +11,12 @@ import { nitro } from 'nitro/vite'
  * image build passes the upload variables; anywhere else the build goes on
  * without it. The maps are deleted once uploaded, never served.
  */
+const uploadsSourcemaps = (env: Record<string, string>) =>
+  !!(env.SENTRY_URL && env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT)
+
 function sourcemapUpload(env: Record<string, string>): PluginOption {
   const { SENTRY_URL, SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT, APP_VERSION } = env
-  if (!SENTRY_URL || !SENTRY_AUTH_TOKEN || !SENTRY_ORG || !SENTRY_PROJECT) return null
+  if (!uploadsSourcemaps(env)) return null
   return sentryVitePlugin({
     url: SENTRY_URL,
     authToken: SENTRY_AUTH_TOKEN,
@@ -29,7 +32,10 @@ const config = defineConfig(({ mode }) => {
   // The shell's variables over apps/client/.env's (no prefix: all of them).
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env } as Record<string, string>
   return {
-    build: { sourcemap: 'hidden' },
+    // Source maps only when they are uploaded (and deleted) above: a build
+    // without the upload settings (local `pnpm build`, any non-CI deploy)
+    // must not leave them in .output/public, where they would be served.
+    build: { sourcemap: uploadsSourcemaps(env) ? 'hidden' : false },
     // `pnpm dev:serve`'s gateway (nginx.dev.conf) sends Host: dev.test; Vite
     // only answers localhost by default.
     server: { allowedHosts: ['dev.test'] },
@@ -53,7 +59,8 @@ const config = defineConfig(({ mode }) => {
     },
     plugins: <PluginOption[]>[
       devtools(),
-      nitro(),
+      // src/nitro/check-env.ts: required settings checked when the server starts.
+      nitro({ plugins: ['./src/nitro/check-env.ts'] }),
       tailwindcss(),
       tanstackStart(),
       viteReact(),

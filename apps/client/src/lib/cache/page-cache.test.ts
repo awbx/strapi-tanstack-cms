@@ -67,6 +67,10 @@ describe('pagePolicy', () => {
     expect(pagePolicy(visit('/fr/newsletter/unsubscribe?token=u.x.y'))).toEqual({ cache: false, private: true })
     expect(pagePolicy(visit('/newsletter/confirm?token=c.x.1.y'))).toEqual({ cache: false, private: true })
     expect(pagePolicy(visit('/newsletter/confirmed')).cache).toBe(true)
+    // Any locale code, not only two letters (security audit, Info).
+    expect(pagePolicy(visit('/pt-BR/newsletter/unsubscribe?token=u.x.y'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/zh-Hans/newsletter/confirm?token=c.x.1.y'))).toEqual({ cache: false, private: true })
+    expect(pagePolicy(visit('/fil/newsletter/confirm/'))).toEqual({ cache: false, private: true })
   })
 
   it("never caches an unlisted form's secret link; caches a public form's page and embed", () => {
