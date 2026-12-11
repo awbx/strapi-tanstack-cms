@@ -104,6 +104,8 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState<Sent | null>(null)
   const [restored, setRestored] = useState(false)
+  /** Hydrated, draft and prefill applied (tests wait for it: what is typed earlier is replaced). */
+  const [ready, setReady] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState<string>()
   const turnstile = useRef<TurnstileHandle>(null)
   const siteKey = useTurnstileSiteKey()
@@ -130,6 +132,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
       setRestored(true)
     }
     loaded.current = true
+    setReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, site.version])
 
@@ -313,6 +316,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
           lang={form.locale}
           data-form-root={idPrefix}
           data-form-slug={slug}
+          data-ready={ready || undefined}
           className={cn('relative flex flex-col gap-8', className)}
           onFocusCapture={markStarted}
           onSubmit={(event) => {
