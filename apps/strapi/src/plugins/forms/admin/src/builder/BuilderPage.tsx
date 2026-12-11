@@ -1,505 +1,554 @@
 /**
- * One form: the visual builder (palette, canvas, property panel, live
- * preview), the JSON tab, the settings and the Share panel. The draft
- * definition is saved automatically (PUT with `expectedUpdatedAt`: a 409
- * means someone else saved in between, and the editor chooses whose
- * version stays); "Publish" makes it the live version.
+ * One form: the visual builder (palette, canvas, property panel), the Logic
+ * and JSON tabs, the settings and the Share panel, under the shared form
+ * header (FormHeader: status, tabs, Save / Publish).
+ *
+ * State lives in a small store (./store) so an edit re-renders only what
+ * shows it. The draft is saved automatically once editing pauses (PUT with
+ * `expectedUpdatedAt`): network and server errors retry with backoff, a
+ * refused definition is marked on its fields, a 409 opens the conflict
+ * dialog. A copy of unsaved changes stays in sessionStorage and comes back
+ * after a crash or a reload; leaving with unsaved changes asks first.
+ * Heavy parts (Logic, JSON, Settings, Share, preview) are lazy chunks.
  */
 import * as React from 'react';
 
-import { Alert, Link as DSLink, Badge, Box, Button, Field, Flex, IconButton, Modal, SingleSelect, SingleSelectOption, Tabs, TextInput, Typography } from '@strapi/design-system';
-import { ArrowClockwise, ArrowLeft, ArrowsCounterClockwise, Monitor, Phone } from '@strapi/icons';
-import { Layouts, Page, useFetchClient, useNotification, useRBAC } from '@strapi/strapi/admin';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Box, Button, Dialog, Flex, Grid, IconButton, Menu, Typography } from '@strapi/design-system';
+import { ArrowClockwise, ArrowsCounterClockwise, Clock, Eye, More, WarningCircle } from '@strapi/icons';
+import { ConfirmDialog, Page, useFetchClient, useNotification, useRBAC } from '@strapi/strapi/admin';
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { BuilderError, isLocaleCode, missingTranslations, setLocales, translate, validateDefinition, type FormDefinition } from '@cms/forms';
+import { findReferences, validateDefinition, type FormDefinition } from '@cms/forms';
 
 import { ACTIONS, PLUGIN_ID } from '../../../shared/constants';
-import { API, errorCode, errorLines, formatDate, type FormAdmin, type SiteConfig } from '../api';
-import { canRedo, canUndo, initialState, isDirty, reducer, type Change, type Selection } from '../lib/history';
-import { isTextPointer, pointerTarget } from '../lib/json';
-import type { PaletteType } from '../lib/palette';
-import { addFromPalette, defaultTarget, duplicateField, moveBy, moveRow, removeSelection, type Row, type Target } from '../lib/tree';
-import { Preview } from '../preview/Preview';
-import { SettingsPanel } from '../settings/SettingsPanel';
-import { SharePanel } from '../share/SharePanel';
+import { API, errorCode, errorLines, formatDate, type FormAdmin, type Schedule, type ScheduleAction, type SiteConfig } from '../api';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { FormHeader, type FormTab } from '../components/FormHeader';
+import { backupDiffers, clearBackup, readBackup, writeBackup } from '../lib/backup';
+import { canRedo, canUndo, initialState, isDirty, type Selection } from '../lib/history';
+import { serverErrorPointers } from '../lib/marks';
+import { AUTOSAVE_MS, classifySaveFailure, retryDelay } from '../lib/save';
+import { headerSchedule } from '../lib/schedule';
+import { removeSelection } from '../lib/tree';
 import { useT } from '../utils/i18n';
-import { BuilderDnd, Palette, rowLabel, type RowInfo } from './Canvas';
-import { JsonTab } from './JsonTab';
-import { ElementProperties, FieldProperties } from './Properties';
+import { BuilderDnd, Canvas, Palette } from './Canvas';
+import { LocalePicker } from './LocalePicker';
+import { PANEL_TITLE_ID, PropertiesPanel } from './Panel';
 import { PublishDialog } from './PublishDialog';
+import { ScheduleDialog, ScheduleIndicator, useScheduleApi } from './Schedule';
+import { BuilderStoreProvider, CheckProvider, createBuilderStore, EditorProvider, useBuilder, useBuilderStore, useCheck } from './store';
 
-const AUTOSAVE_MS = 1200;
+const LogicTab = React.lazy(() => import('./LogicTab'));
+const JsonTab = React.lazy(() => import('./JsonTab'));
+const PreviewModal = React.lazy(() => import('../preview/PreviewModal'));
+const SettingsPanel = React.lazy(() => import('../settings/SettingsPanel').then((module) => ({ default: module.SettingsPanel })));
+const SharePanel = React.lazy(() => import('../share/SharePanel').then((module) => ({ default: module.SharePanel })));
+
 const HOME = `/plugins/${PLUGIN_ID}`;
-type SaveState = 'saved' | 'dirty' | 'saving' | 'invalid' | 'conflict' | 'error';
+const BACKUP_MS = 300;
+const BUILDER_TABS = ['build', 'logic', 'json', 'settings', 'share'] as const;
+type BuilderTab = (typeof BUILDER_TABS)[number];
+type SaveState = 'saved' | 'dirty' | 'saving' | 'retrying' | 'invalid' | 'conflict' | 'error';
+
+const EMPTY: FormDefinition = { version: 1, defaultLocale: 'en', locales: ['en'], schema: { type: 'object', properties: {} }, uischema: { type: 'VerticalLayout', elements: [] } };
 
 export function BuilderPage() {
   const { id } = useParams();
+  const { get } = useFetchClient();
+  const [store] = React.useState(() => createBuilderStore(initialState(EMPTY)));
+  const [form, setForm] = React.useState<FormAdmin | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const [restored, setRestored] = React.useState<{ baseUpdatedAt: string | null } | null>(null);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    get<{ data: FormAdmin }>(`${API}/forms/${id}`, { signal: controller.signal })
+      .then(({ data }) => {
+        const loaded = data?.data;
+        if (!loaded?.definition) throw new Error('No form');
+        store.dispatch({ type: 'load', definition: loaded.definition });
+        // Unsaved changes of this tab from before a crash or a reload.
+        const backup = readBackup(loaded.id);
+        if (backup && backupDiffers(backup, loaded.definition)) {
+          store.dispatch({ type: 'replace', definition: backup.definition });
+          setRestored({ baseUpdatedAt: backup.baseUpdatedAt });
+        } else if (backup) clearBackup(loaded.id);
+        setForm(loaded);
+      })
+      .catch(() => !controller.signal.aborted && setFailed(true));
+    return () => controller.abort();
+  }, [get, id, store]);
+
+  if (failed) return <Page.Error />;
+  if (!form) return <Page.Loading />;
+  return (
+    <BuilderStoreProvider value={store}>
+      <Builder form={form} setForm={setForm} restored={restored} />
+    </BuilderStoreProvider>
+  );
+}
+
+interface BuilderProps {
+  form: FormAdmin;
+  setForm: React.Dispatch<React.SetStateAction<FormAdmin | null>>;
+  restored: { baseUpdatedAt: string | null } | null;
+}
+
+function Builder({ form, setForm, restored }: BuilderProps) {
   const navigate = useNavigate();
   const { t } = useT();
+  const store = useBuilderStore();
   const { get, put, post, del } = useFetchClient();
   const { toggleNotification } = useNotification();
   const { allowedActions } = useRBAC({ manage: [{ action: ACTIONS.manage, subject: null }], read: [{ action: ACTIONS.read, subject: null }] });
   const canManage = allowedActions.canManage;
   const [search, setSearch] = useSearchParams();
-  const tab = search.get('tab') ?? 'build';
+  const requested = search.get('tab');
+  const tab: BuilderTab = (BUILDER_TABS as readonly string[]).includes(requested ?? '') ? (requested as BuilderTab) : 'build';
 
-  const [form, setForm] = React.useState<FormAdmin | null>(null);
   const [config, setConfig] = React.useState<SiteConfig | null>(null);
-  const [failed, setFailed] = React.useState(false);
-  const [state, dispatch] = React.useReducer(reducer, undefined, () => initialState({ version: 1, defaultLocale: 'en', locales: ['en'], schema: { type: 'object', properties: {} }, uischema: { type: 'VerticalLayout', elements: [] } }));
-  const [loaded, setLoaded] = React.useState(false);
-  const [locale, setLocale] = React.useState('en');
-  const [pane, setPane] = React.useState<'properties' | 'preview'>('properties');
-  const [device, setDevice] = React.useState<'desktop' | 'mobile'>('desktop');
-  const [saveState, setSaveState] = React.useState<SaveState>('saved');
+  const [locale, setLocale] = React.useState(() => store.getState().definition.defaultLocale);
+  const [saveState, setSaveState] = React.useState<SaveState>(() => (isDirty(store.getState()) ? 'dirty' : 'saved'));
   const [conflictAt, setConflictAt] = React.useState<string | null>(null);
+  const [serverPointers, setServerPointers] = React.useState<string[]>([]);
   const [publishing, setPublishing] = React.useState(false);
-  const [localesOpen, setLocalesOpen] = React.useState(false);
-  const updatedAt = React.useRef<string | null>(null);
-  const saving = React.useRef(false);
-
-  const load = React.useCallback(
-    (data: FormAdmin) => {
-      setForm(data);
-      updatedAt.current = data.updatedAt;
-      dispatch({ type: 'load', definition: data.definition });
-      setLocale((current) => (data.definition.locales.includes(current) ? current : data.definition.defaultLocale));
-      setLoaded(true);
-      setSaveState('saved');
-      setConflictAt(null);
-    },
-    [],
-  );
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [scheduling, setScheduling] = React.useState<ScheduleAction | null>(null);
+  const [pendingRemove, setPendingRemove] = React.useState<Selection>(null);
+  const updatedAt = React.useRef<string | null>(restored ? restored.baseUpdatedAt ?? form.updatedAt : form.updatedAt);
+  const saving = React.useRef<Promise<boolean> | null>(null);
+  const timer = React.useRef<ReturnType<typeof setTimeout>>();
+  const attempt = React.useRef(0);
+  const stateRef = React.useRef(saveState);
+  stateRef.current = saveState;
+  const scheduleApi = useScheduleApi(form.id);
 
   React.useEffect(() => {
-    get<{ data: FormAdmin }>(`${API}/forms/${id}`)
-      .then(({ data }) => load(data.data))
-      .catch(() => setFailed(true));
-    get<{ data: SiteConfig }>(`${API}/config`)
-      .then(({ data }) => setConfig(data.data))
-      .catch(() => setConfig({ siteUrl: null, auth: true, turnstile: false }));
-  }, [get, id, load]);
+    const controller = new AbortController();
+    get<{ data: SiteConfig }>(`${API}/config`, { signal: controller.signal })
+      .then(({ data }) => setConfig(data?.data ?? { siteUrl: null, auth: true, turnstile: false }))
+      .catch(() => !controller.signal.aborted && setConfig({ siteUrl: null, auth: true, turnstile: false }));
+    return () => controller.abort();
+  }, [get]);
 
-  const { definition } = state;
-  const report = React.useMemo(() => validateDefinition(definition), [definition]);
-
-  /** Saves the draft definition now; `force` overwrites a newer version (after a conflict). */
-  const save = React.useCallback(
-    async (force = false) => {
-      if (!form || saving.current) return false;
-      if (!report.ok) {
-        setSaveState('invalid');
-        return false;
-      }
-      saving.current = true;
-      setSaveState('saving');
-      const revision = state.revision;
-      try {
-        const { data } = await put<{ data: FormAdmin }>(`${API}/forms/${form.id}`, { definition, ...(force || !updatedAt.current ? {} : { expectedUpdatedAt: updatedAt.current }) });
-        updatedAt.current = data.data.updatedAt;
-        setForm((current) => (current ? { ...current, ...data.data, definition: current.definition } : data.data));
-        dispatch({ type: 'saved', revision });
-        setSaveState('saved');
-        setConflictAt(null);
-        return true;
-      } catch (failure) {
-        const { status, code, details } = errorCode(failure);
-        if (status === 409 && code === 'CONFLICT') {
-          setSaveState('conflict');
-          setConflictAt(String(details?.updatedAt ?? ''));
-        } else {
-          setSaveState('error');
-          toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
-        }
-        return false;
-      } finally {
-        saving.current = false;
-      }
-    },
-    [definition, form, put, report.ok, state.revision, toggleNotification],
-  );
-
-  // Autosave once editing pauses.
   React.useEffect(() => {
-    if (!loaded || !canManage || !isDirty(state) || saveState === 'conflict') return;
-    setSaveState(report.ok ? 'dirty' : 'invalid');
-    if (!report.ok) return;
-    const timer = setTimeout(() => void save(), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
+    if (restored) toggleNotification({ type: 'info', message: t('backup.restored', 'Unsaved changes from this tab were restored.') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.revision, loaded, report.ok]);
+  }, []);
 
-  // Leaving with unsaved changes.
+  /** Saves the draft now; `force` overwrites a newer version (after a conflict). Never runs twice at once. */
+  const save = React.useCallback(
+    async (force = false): Promise<boolean> => {
+      if (!canManage) return false;
+      if (saving.current) {
+        await saving.current;
+        if (!isDirty(store.getState())) return true;
+      }
+      const run = async () => {
+        clearTimeout(timer.current);
+        const { definition, revision } = store.getState();
+        if (!validateDefinition(definition).ok) {
+          setSaveState('invalid');
+          return false;
+        }
+        setSaveState('saving');
+        try {
+          const { data } = await put<{ data: FormAdmin }>(`${API}/forms/${form.id}`, { definition, ...(force || !updatedAt.current ? {} : { expectedUpdatedAt: updatedAt.current }) });
+          const saved = data?.data;
+          if (saved?.updatedAt) updatedAt.current = saved.updatedAt;
+          setForm((current) => (current ? { ...current, ...(saved ?? {}), definition: current.definition } : current));
+          store.dispatch({ type: 'saved', revision });
+          attempt.current = 0;
+          setServerPointers((current) => (current.length ? [] : current));
+          setConflictAt(null);
+          if (isDirty(store.getState())) {
+            setSaveState('dirty');
+            timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
+          } else {
+            setSaveState('saved');
+            clearBackup(form.id);
+          }
+          return true;
+        } catch (failure) {
+          const { status, code, details } = errorCode(failure);
+          const kind = classifySaveFailure(status, code);
+          if (kind === 'conflict') {
+            setSaveState('conflict');
+            setConflictAt(String(details?.updatedAt ?? ''));
+          } else if (kind === 'invalid') {
+            setSaveState('invalid');
+            setServerPointers(serverErrorPointers(details));
+            toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+          } else if (kind === 'forbidden') {
+            setSaveState('error');
+            toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+          } else {
+            attempt.current += 1;
+            setSaveState('retrying');
+            timer.current = setTimeout(() => void save(), retryDelay(attempt.current));
+          }
+          return false;
+        }
+      };
+      const promise = run();
+      saving.current = promise;
+      try {
+        return await promise;
+      } finally {
+        saving.current = null;
+      }
+    },
+    [canManage, form.id, put, setForm, store, toggleNotification],
+  );
+
+  // Autosave once editing pauses, and keep a copy of unsaved changes in the tab.
+  React.useEffect(() => {
+    let backupTimer: ReturnType<typeof setTimeout> | undefined;
+    let last = store.getState().definition;
+    const onChange = () => {
+      const state = store.getState();
+      if (state.definition === last) return;
+      last = state.definition;
+      if (!isDirty(state)) return;
+      clearTimeout(backupTimer);
+      backupTimer = setTimeout(() => writeBackup(form.id, { definition: store.getState().definition, baseUpdatedAt: updatedAt.current }), BACKUP_MS);
+      if (!canManage || stateRef.current === 'conflict') return;
+      setSaveState('dirty');
+      attempt.current = 0;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
+    };
+    const unsubscribe = store.subscribe(onChange);
+    // A restored backup is unsaved: save it (or meet the conflict) right away.
+    if (restored && canManage) timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
+    return () => {
+      unsubscribe();
+      clearTimeout(backupTimer);
+      clearTimeout(timer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, save, canManage, form.id]);
+
+  // Leaving the page with unsaved changes: the browser asks (reload, close); in-app links ask with a dialog.
   React.useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (isDirty(state)) event.preventDefault();
+      if (isDirty(store.getState())) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [state]);
-
-  const apply = React.useCallback(
-    (change: Change, coalesce?: string) => {
-      try {
-        // Run once here to report a refused edit; the reducer runs the same pure change.
-        change(state.definition);
-        dispatch({ type: 'apply', change, coalesce });
-      } catch (failure) {
-        toggleNotification({ type: 'warning', message: failure instanceof BuilderError ? failure.message : (failure as Error).message });
-      }
-    },
-    [state.definition, toggleNotification],
-  );
+  }, [store]);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && isDirty(store.getState()));
 
   // Undo / redo from the keyboard (outside text inputs, which have their own).
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (target.closest('input, textarea, [contenteditable="true"], .cm-editor')) return;
-      if (!(event.metaKey || event.ctrlKey) || tab !== 'build') return;
-      if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (target.closest('input, textarea, [contenteditable="true"], .cm-editor, [role="dialog"]')) return;
+      if (!(event.metaKey || event.ctrlKey) || (tab !== 'build' && tab !== 'logic')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
-        dispatch({ type: 'undo' });
-      } else if ((event.key.toLowerCase() === 'z' && event.shiftKey) || event.key.toLowerCase() === 'y') {
+        store.dispatch({ type: 'undo' });
+      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
         event.preventDefault();
-        dispatch({ type: 'redo' });
+        store.dispatch({ type: 'redo' });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tab]);
+  }, [store, tab]);
 
-  // Errors and missing translations per field / element (canvas marks).
-  const marks = React.useMemo(() => {
-    const errors = new Map<string, number>();
-    const untranslated = new Map<string, number>();
-    const keyOf = (selection: Selection) => (selection ? (selection.kind === 'field' ? `f:${selection.path}` : `e:${selection.path.join('/')}`) : '');
-    for (const issue of report.errors) {
-      const key = keyOf(pointerTarget(definition, issue.pointer));
-      if (key) errors.set(key, (errors.get(key) ?? 0) + 1);
-    }
-    for (const missing of missingTranslations(definition)) {
-      if (!missing.locales.includes(locale)) continue;
-      const pointer = `/${missing.path.join('/')}`;
-      if (!isTextPointer(definition, pointer)) continue;
-      const key = keyOf(pointerTarget(definition, pointer));
-      if (key) untranslated.set(key, (untranslated.get(key) ?? 0) + 1);
-    }
-    return { errors, untranslated, keyOf };
-  }, [definition, report, locale]);
-
-  const missingByLocale = React.useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const missing of missingTranslations(definition)) for (const code of missing.locales) counts[code] = (counts[code] ?? 0) + 1;
-    return counts;
-  }, [definition]);
-
-  const rowInfo = (row: Row): RowInfo => {
-    const key = row.fieldPath ? `f:${row.fieldPath}` : `e:${row.path.join('/')}`;
-    const badges: string[] = [];
-    const element = row.element;
-    if (row.fieldPath) {
-      const required = (() => {
-        const parts = row.fieldPath.split('.');
-        const name = parts.pop()!;
-        let container = definition.schema;
-        for (const part of parts) container = container.properties?.[part]?.items ?? container;
-        return (container.required ?? []).includes(name);
-      })();
-      if (required) badges.push(t('badge.required', 'required'));
-    }
-    if (element?.rule) badges.push(element.rule.effect === 'SHOW' || element.rule.effect === 'HIDE' ? t('badge.conditional', 'conditional') : t('badge.locked', 'read-only rule'));
-    if (element?.['x-cms']?.requiredWhen) badges.push(t('badge.requiredWhen', 'required when…'));
-    if (element?.['x-cms']?.next?.length) badges.push(t('badge.skip', 'skip logic'));
-    if (marks.untranslated.get(key)) badges.push(t('badge.untranslated', 'not translated ({locale})', { locale: locale.toUpperCase() }));
-    return { label: rowLabel(definition, row, locale), badges, errors: marks.errors.get(key) ?? 0 };
-  };
-
-  if (failed) return <Page.Error />;
-  if (!form || !loaded) return <Page.Loading />;
-
-  const disabled = !canManage;
-  const onAdd = (type: PaletteType, target?: Target) => apply((d) => addFromPalette(d, type, target ?? defaultTarget(d, state.selection)));
-
-  const publish = async () => {
-    if (isDirty(state) && !(await save())) return;
-    setPublishing(true);
+  const reloadTheirs = async () => {
     try {
-      const { data } = await post<{ data: FormAdmin & { newVersion: boolean } }>(`${API}/forms/${form.id}/publish`);
-      setForm((current) => ({ ...(current as FormAdmin), ...data.data, definition: (current as FormAdmin).definition }));
-      updatedAt.current = data.data.updatedAt;
-      toggleNotification({ type: 'success', message: data.data.newVersion ? t('builder.published', 'Published as version {n}', { n: data.data.version }) : t('builder.reopened', 'Published (no change since the last version)') });
+      const { data } = await get<{ data: FormAdmin }>(`${API}/forms/${form.id}`);
+      const loaded = data.data;
+      updatedAt.current = loaded.updatedAt;
+      store.dispatch({ type: 'load', definition: loaded.definition });
+      clearBackup(form.id);
+      setForm(loaded);
+      setConflictAt(null);
+      setServerPointers([]);
+      setSaveState('saved');
     } catch (failure) {
       toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
-      throw failure;
-    } finally {
-      setPublishing(false);
     }
   };
+
+  const publish = async () => {
+    if (isDirty(store.getState()) && !(await save())) throw new Error('not saved');
+    try {
+      const { data } = await post<{ data: FormAdmin & { newVersion: boolean } }>(`${API}/forms/${form.id}/publish`);
+      setForm((current) => (current ? { ...current, ...data.data, definition: current.definition } : current));
+      if (data.data.updatedAt) updatedAt.current = data.data.updatedAt;
+      toggleNotification({ type: 'success', message: data.data.newVersion ? t('builder.published', 'Published as version {n}', { n: data.data.version }) : t('builder.reopened', 'Published (no change since the last version)') });
+    } catch (failure) {
+      setServerPointers(serverErrorPointers(errorCode(failure).details));
+      toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+      throw failure;
+    }
+  };
+
+  const onSchedules = (schedules: Schedule[]) => setForm((current) => (current ? { ...current, schedules } : current));
+  const schedulePublish = async (at: Date) => {
+    if (isDirty(store.getState()) && !(await save())) return false;
+    const schedules = await scheduleApi.create('publish', at);
+    if (!schedules) return false;
+    onSchedules(schedules);
+    toggleNotification({ type: 'success', message: t('schedule.done', 'Scheduled.') });
+    return true;
+  };
+
+  /** Removing asks first for a step, or a field other logic tests (CTB-like). */
+  const requestRemove = React.useCallback(
+    (selection: Selection) => {
+      if (!selection) return;
+      const { definition } = store.getState();
+      const isStep = selection.kind === 'element' && selection.path.length === 1 && definition.uischema.type === 'Categorization';
+      let referenced = false;
+      try {
+        referenced = selection.kind === 'field' && findReferences(definition, selection.path).length > 0;
+      } catch {
+        referenced = false;
+      }
+      if (isStep || referenced) setPendingRemove(selection);
+      else store.dispatch({ type: 'apply', change: (d) => removeSelection(d, selection) });
+    },
+    [store],
+  );
+  const edit = React.useCallback(
+    (selection: Selection) => {
+      store.dispatch({ type: 'select', selection });
+      requestAnimationFrame(() => document.getElementById(PANEL_TITLE_ID)?.focus());
+    },
+    [store],
+  );
+  const goTo = React.useCallback(
+    (selection: Selection) => {
+      store.dispatch({ type: 'select', selection });
+      setSearch((params) => {
+        params.delete('tab');
+        return params;
+      });
+    },
+    [setSearch, store],
+  );
 
   const statusText: Record<SaveState, string> = {
     saved: t('save.saved', 'All changes saved'),
     dirty: t('save.dirty', 'Unsaved changes…'),
     saving: t('save.saving', 'Saving…'),
-    invalid: t('save.invalid', 'Not saved: {n} error(s)', { n: report.errors.length }),
+    retrying: t('save.retrying', 'Not saved yet: trying again…'),
+    invalid: t('save.invalidShort', 'Not saved: fix the errors marked on the fields'),
     conflict: t('save.conflict', 'Not saved: changed elsewhere'),
     error: t('save.error', 'Not saved'),
   };
-
-  const title = translate(form.title ?? '', locale, definition.defaultLocale) || form.name;
-  const selection = state.selection;
+  const schedule = headerSchedule(form);
+  const reloadPage = React.useMemo(() => ({ label: t('boundary.reload', 'Reload the page (unsaved changes are kept)'), onClick: () => window.location.reload() }), [t]);
+  const editor = React.useMemo(() => ({ locale, disabled: !canManage }), [locale, canManage]);
 
   return (
-    <Page.Main>
-      <Page.Title>{form.name}</Page.Title>
-      <Layouts.Header
-        title={form.name}
-        subtitle={
-          <Flex gap={2} wrap="wrap">
-            <Badge variant={form.formStatus === 'published' ? 'success' : form.formStatus === 'closed' ? 'secondary' : 'neutral'}>{t(`status.${form.formStatus}`, form.formStatus)}</Badge>
-            {form.version > 0 && <Badge>{t('builder.live', 'live: v{n}', { n: form.version })}</Badge>}
-            {form.hasChanges && form.version > 0 && <Badge variant="warning">{t('builder.draftDiffers', 'draft differs from the live version')}</Badge>}
-            <Typography variant="pi" textColor="neutral600" aria-live="polite" data-testid="save-state">{statusText[saveState]}</Typography>
-          </Flex>
-        }
-        navigationAction={<DSLink tag={Link} to={HOME} startIcon={<ArrowLeft />}>{t('builder.allForms', 'All forms')}</DSLink>}
-        primaryAction={
-          <Flex gap={2}>
-            <Button variant="tertiary" tag={Link} to="submissions">{t('builder.submissions', 'Submissions ({n})', { n: form.submissionCount ?? 0 })}</Button>
-            {canManage && (
-              <Button onClick={() => setPublishing(true)} loading={false} disabled={!report.ok} data-testid="publish">
-                {t('builder.publish', 'Publish')}
-              </Button>
-            )}
-          </Flex>
-        }
-      />
-      <Layouts.Content>
-        {saveState === 'conflict' && (
-          <Box paddingBottom={4}>
-            <Alert variant="danger" title={t('conflict.title', 'Someone else saved this form')} closeLabel={t('common.close', 'Close')} onClose={() => undefined}>
-              <Flex direction="column" alignItems="flex-start" gap={2}>
-                <Typography>{t('conflict.body', 'It was saved at {at} after you opened it. Your changes are not saved yet.', { at: formatDate(conflictAt) })}</Typography>
-                <Flex gap={2}>
-                  <Button variant="secondary" onClick={() => get<{ data: FormAdmin }>(`${API}/forms/${form.id}`).then(({ data }) => load(data.data))}>{t('conflict.theirs', 'Load their version (drop mine)')}</Button>
-                  <Button variant="danger" onClick={() => void save(true)}>{t('conflict.mine', 'Keep mine (overwrite theirs)')}</Button>
-                </Flex>
+    <EditorProvider value={editor}>
+      <CheckProvider locale={locale} serverPointers={serverPointers}>
+        <Page.Main>
+          <FormHeader
+            form={form}
+            active={tab as FormTab}
+            subtitle={
+              <Flex gap={2} wrap="wrap" paddingTop={1}>
+                <Typography variant="pi" textColor={saveState === 'saved' ? 'neutral600' : saveState === 'invalid' || saveState === 'error' || saveState === 'conflict' ? 'danger600' : 'neutral800'} aria-live="polite" data-testid="save-state">
+                  {statusText[saveState]}
+                </Typography>
+                {form.version > 0 && <Typography variant="pi" textColor="neutral600">· {t('builder.live', 'live: v{n}', { n: form.version })}</Typography>}
+                {form.hasChanges && form.version > 0 && <Typography variant="pi" textColor="neutral600">· {t('builder.draftDiffers', 'draft differs from the live version')}</Typography>}
               </Flex>
-            </Alert>
-          </Box>
-        )}
-        <Tabs.Root value={tab} onValueChange={(value: string) => setSearch((params) => { params.set('tab', value); return params; }, { replace: true })}>
-          <Tabs.List aria-label={t('builder.sections', 'Form sections')}>
-            <Tabs.Trigger value="build">{t('tabs.build', 'Build')}</Tabs.Trigger>
-            <Tabs.Trigger value="json">{t('tabs.json', 'JSON')}{report.errors.length ? ` (${report.errors.length})` : ''}</Tabs.Trigger>
-            <Tabs.Trigger value="settings">{t('tabs.settings', 'Settings')}</Tabs.Trigger>
-            <Tabs.Trigger value="share">{t('tabs.share', 'Share')}</Tabs.Trigger>
-          </Tabs.List>
-          <Box paddingTop={4}>
-            <Tabs.Content value="build">
-              <Flex gap={2} paddingBottom={3} wrap="wrap" justifyContent="space-between">
-                <Flex gap={2} role="toolbar" aria-label={t('builder.toolbar', 'Builder')}>
-                  <IconButton label={t('builder.undo', 'Undo (Ctrl+Z)')} disabled={!canUndo(state)} onClick={() => dispatch({ type: 'undo' })}><ArrowsCounterClockwise /></IconButton>
-                  <IconButton label={t('builder.redo', 'Redo (Ctrl+Shift+Z)')} disabled={!canRedo(state)} onClick={() => dispatch({ type: 'redo' })}><ArrowClockwise /></IconButton>
-                  <Flex gap={1} role="tablist" aria-label={t('builder.language', 'Editing language')}>
-                    {definition.locales.map((code) => (
-                      <Button key={code} size="S" role="tab" aria-selected={code === locale} variant={code === locale ? 'default' : 'tertiary'} onClick={() => setLocale(code)} data-testid={`locale-${code}`}>
-                        {code.toUpperCase()}
-                        {missingByLocale[code] ? <Badge variant="warning" marginLeft={1} title={t('builder.missing', '{n} text(s) not translated', { n: missingByLocale[code] })}>{missingByLocale[code]}</Badge> : null}
-                      </Button>
-                    ))}
-                    {canManage && <Button size="S" variant="ghost" onClick={() => setLocalesOpen(true)}>{t('builder.languages', 'Languages…')}</Button>}
+            }
+            actions={
+              <Flex gap={2} wrap="wrap">
+                <ScheduleIndicator form={form} onSchedules={onSchedules} />
+                {canManage && (
+                  <Menu.Root>
+                    <Menu.Trigger tag={IconButton} icon={<More />} variant="tertiary" label={t('builder.moreActions', 'More actions')} data-testid="header-more" />
+                    <Menu.Content popoverPlacement="bottom-end">
+                      <Menu.Item startIcon={<Clock />} disabled={schedule.scheduled.has('close')} onSelect={() => setScheduling('close')}>{t('schedule.closeAction', 'Schedule closing…')}</Menu.Item>
+                      <Menu.Item startIcon={<Clock />} disabled={schedule.scheduled.has('open')} onSelect={() => setScheduling('open')}>{t('schedule.openAction', 'Schedule reopening…')}</Menu.Item>
+                    </Menu.Content>
+                  </Menu.Root>
+                )}
+                <Button variant="tertiary" startIcon={<Eye />} onClick={() => setPreviewOpen(true)} data-testid="show-preview">
+                  {t('builder.preview', 'Preview')}
+                </Button>
+                {canManage && (
+                  <>
+                    <Button variant="secondary" loading={saveState === 'saving'} disabled={saveState === 'saved' || saveState === 'conflict'} onClick={() => void save()} data-testid="save">
+                      {t('builder.save', 'Save')}
+                    </Button>
+                    <PublishButton onClick={() => setPublishing(true)} />
+                  </>
+                )}
+              </Flex>
+            }
+          >
+            <ErrorBoundary label={t('boundary.tab', 'This tab stopped working')} action={reloadPage} resetKey={tab}>
+              <React.Suspense fallback={<Page.Loading />}>
+                {tab === 'build' && <BuildTab onRemove={requestRemove} onEdit={edit} onLocale={setLocale} reloadPage={reloadPage} />}
+                {tab === 'logic' && (
+                  <Flex direction="column" alignItems="stretch" gap={4}>
+                    <Toolbar onLocale={setLocale} />
+                    <LogicTab />
                   </Flex>
-                </Flex>
-                <Flex gap={1}>
-                  <Button size="S" variant={pane === 'properties' ? 'secondary' : 'tertiary'} onClick={() => setPane('properties')}>{t('builder.properties', 'Properties')}</Button>
-                  <Button size="S" variant={pane === 'preview' ? 'secondary' : 'tertiary'} onClick={() => setPane('preview')} data-testid="show-preview">{t('builder.preview', 'Preview')}</Button>
-                  {pane === 'preview' && (
-                    <>
-                      <IconButton label={t('builder.desktop', 'Desktop')} variant={device === 'desktop' ? 'secondary' : 'ghost'} onClick={() => setDevice('desktop')}><Monitor /></IconButton>
-                      <IconButton label={t('builder.mobile', 'Mobile')} variant={device === 'mobile' ? 'secondary' : 'ghost'} onClick={() => setDevice('mobile')}><Phone /></IconButton>
-                    </>
-                  )}
-                </Flex>
-              </Flex>
-              <Flex alignItems="flex-start" gap={4}>
-                <Box flex="1" style={{ minWidth: 0 }}>
-                  <BuilderDnd
-                    definition={definition}
-                    locale={locale}
-                    selection={selection}
-                    disabled={disabled}
-                    rowInfo={rowInfo}
-                    onSelect={(next) => dispatch({ type: 'select', selection: next })}
-                    onAdd={onAdd}
-                    onMoveRow={(row, target) => apply((d) => moveRow(d, row, target))}
-                    onMoveBy={(row, delta) => apply((d) => moveBy(d, row.path, delta) ?? d)}
-                    onRemove={(target) => {
-                      if (target?.kind === 'element' && target.path.length === 1 && definition.uischema.type === 'Categorization') {
-                        if (!window.confirm(t('builder.confirmStep', 'Remove this step? Its fields move to the previous step.'))) return;
-                      }
-                      apply((d) => removeSelection(d, target));
+                )}
+                {tab === 'json' && <JsonTab onGoTo={goTo} />}
+                {tab === 'settings' && (
+                  <SettingsPanel
+                    form={form}
+                    definition={store.getState().definition}
+                    config={config}
+                    canManage={canManage}
+                    onSaved={(data: FormAdmin) => {
+                      if (data.updatedAt) updatedAt.current = data.updatedAt;
+                      setForm((current) => (current ? { ...current, ...data, definition: current.definition } : current));
                     }}
-                    onDuplicate={(path) => apply((d) => duplicateField(d, path))}
-                    palette={<Palette onAdd={(type) => onAdd(type)} disabled={disabled} />}
-                  >
-                    {definition.uischema.type !== 'Categorization' && (definition.uischema as { elements?: unknown[] }).elements?.length === 0 && (
-                      <Box padding={6}><Typography textColor="neutral600">{t('builder.empty', 'Add fields from the left: click one, or drag it here.')}</Typography></Box>
-                    )}
-                  </BuilderDnd>
-                </Box>
-                <Box width={pane === 'preview' && device === 'desktop' ? '46%' : '420px'} style={{ flexShrink: 0, position: 'sticky', top: 16, maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }} background="neutral0" padding={4} hasRadius shadow="tableShadow">
-                  {pane === 'preview' ? (
-                    <Flex direction="column" alignItems="stretch" gap={2}>
-                      <Typography variant="pi" textColor="neutral600">{t('builder.previewHint', 'Preview in {locale}: conditions, steps, calculations and checks work as on the site. Nothing is sent.', { locale: locale.toUpperCase() })}</Typography>
-                      <Preview definition={definition} locale={locale} device={device} title={title} />
-                    </Flex>
-                  ) : selection?.kind === 'field' ? (
-                    <FieldProperties key={selection.path} definition={definition} locale={locale} apply={apply} disabled={disabled} fieldPath={selection.path} onRenamed={(path) => dispatch({ type: 'select', selection: { kind: 'field', path } })} />
-                  ) : selection?.kind === 'element' && selection.path.length ? (
-                    <ElementProperties key={selection.path.join('/')} definition={definition} locale={locale} apply={apply} disabled={disabled} path={selection.path} />
-                  ) : (
-                    <FormProperties definition={definition} locale={locale} apply={apply} disabled={disabled} />
-                  )}
-                </Box>
-              </Flex>
-            </Tabs.Content>
-            <Tabs.Content value="json">
-              <JsonTab
-                definition={definition}
-                disabled={disabled}
-                onReplace={(next) => dispatch({ type: 'replace', definition: next, coalesce: 'json' })}
-                onGoTo={(target) => {
-                  dispatch({ type: 'select', selection: target });
-                  setPane('properties');
-                  setSearch((params) => { params.set('tab', 'build'); return params; }, { replace: true });
-                }}
-              />
-            </Tabs.Content>
-            <Tabs.Content value="settings">
-              <SettingsPanel
-                form={form}
-                definition={definition}
-                config={config}
-                canManage={canManage}
-                onSaved={(data) => {
-                  updatedAt.current = data.updatedAt;
-                  setForm((current) => ({ ...(current as FormAdmin), ...data, definition: (current as FormAdmin).definition }));
-                }}
-                onDeleted={() => navigate(HOME)}
-                onDuplicated={(copy) => navigate(`${HOME}/forms/${copy}`)}
-                onDelete={() => del(`${API}/forms/${form.id}`)}
-              />
-            </Tabs.Content>
-            <Tabs.Content value="share">
-              <SharePanel form={form} definition={definition} config={config} />
-            </Tabs.Content>
-          </Box>
-        </Tabs.Root>
-        <PublishDialog formId={form.id} version={form.version} definition={definition} open={publishing} onOpenChange={setPublishing} onPublish={publish} blocked={!report.ok} />
-        <LocalesDialog open={localesOpen} onOpenChange={setLocalesOpen} definition={definition} onApply={(locales, defaultLocale) => apply((d) => setLocales(d, locales, defaultLocale))} />
-      </Layouts.Content>
-    </Page.Main>
+                    onDeleted={() => {
+                      clearBackup(form.id);
+                      navigate(HOME);
+                    }}
+                    onDuplicated={(copy: number) => navigate(`${HOME}/forms/${copy}`)}
+                    onDelete={() => del(`${API}/forms/${form.id}`)}
+                  />
+                )}
+                {tab === 'share' && <SharePanel form={form} definition={store.getState().definition} config={config} />}
+              </React.Suspense>
+            </ErrorBoundary>
+          </FormHeader>
+
+          {publishing && (
+            <PublishDialog
+              formId={form.id}
+              version={form.version}
+              definition={store.getState().definition}
+              open
+              onOpenChange={setPublishing}
+              onPublish={publish}
+              onSchedule={schedulePublish}
+              blocked={!validateDefinition(store.getState().definition).ok}
+            />
+          )}
+          {scheduling && <ScheduleDialog form={form} action={scheduling} open onOpenChange={(open) => !open && setScheduling(null)} onScheduled={onSchedules} />}
+          {previewOpen && (
+            <React.Suspense fallback={null}>
+              <PreviewModal open onOpenChange={setPreviewOpen} title={form.title} />
+            </React.Suspense>
+          )}
+
+          <Dialog.Root open={saveState === 'conflict'}>
+            <Dialog.Content>
+              <Dialog.Header>{t('conflict.title', 'Someone else saved this form')}</Dialog.Header>
+              <Dialog.Body icon={<WarningCircle fill="danger600" />}>
+                <Typography textAlign="center">{t('conflict.body', 'It was saved at {at} after you opened it. Your changes are not saved yet.', { at: formatDate(conflictAt) })}</Typography>
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button fullWidth variant="tertiary" onClick={() => void reloadTheirs()} data-testid="conflict-theirs">{t('conflict.theirs', 'Load their version (drop mine)')}</Button>
+                <Button fullWidth variant="danger-light" onClick={() => void save(true)} data-testid="conflict-mine">{t('conflict.mine', 'Keep mine (overwrite theirs)')}</Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Root>
+
+          <Dialog.Root open={pendingRemove !== null} onOpenChange={(open: boolean) => !open && setPendingRemove(null)}>
+            <ConfirmDialog
+              onConfirm={() => {
+                const selection = pendingRemove;
+                setPendingRemove(null);
+                if (selection) store.dispatch({ type: 'apply', change: (d) => removeSelection(d, selection) });
+              }}
+            >
+              {pendingRemove?.kind === 'element' ? t('builder.confirmStep', 'Remove this step? Its fields move to the previous step.') : t('builder.confirmReferenced', 'Other fields’ conditions or formulas use this field. Remove it and the logic that tests it?')}
+            </ConfirmDialog>
+          </Dialog.Root>
+
+          {blocker.state === 'blocked' && (
+            <Dialog.Root open onOpenChange={(open: boolean) => !open && blocker.reset?.()}>
+              <ConfirmDialog onConfirm={() => blocker.proceed?.()} onCancel={() => blocker.reset?.()}>
+                {t('builder.leave', 'Some changes are not saved yet. Leave anyway? (They stay in this tab and come back when you return.)')}
+              </ConfirmDialog>
+            </Dialog.Root>
+          )}
+        </Page.Main>
+      </CheckProvider>
+    </EditorProvider>
   );
 }
 
-/** Form-wide texts shown when nothing is selected: buttons and progress. */
-function FormProperties({ definition, locale, apply, disabled }: { definition: FormDefinition; locale: string; apply: (change: Change, coalesce?: string) => void; disabled: boolean }) {
+/** Publish, disabled while the (debounced) check finds errors. */
+function PublishButton({ onClick }: { onClick: () => void }) {
   const { t } = useT();
-  const settings = definition.settings ?? {};
-  const setLabel = (key: 'submitLabel' | 'nextLabel' | 'previousLabel', value: string) =>
-    apply((d) => {
-      const current = d.settings?.[key];
-      const map = typeof current === 'string' ? { [d.defaultLocale]: current } : { ...(current ?? {}) };
-      if (value) map[locale] = value;
-      else delete map[locale];
-      const next = { ...(d.settings ?? {}), [key]: map };
-      if (!Object.keys(map).length) delete next[key];
-      return { ...d, settings: next };
-    }, `${key}:${locale}`);
-  const text = (key: 'submitLabel' | 'nextLabel' | 'previousLabel') => {
-    const value = settings[key];
-    return typeof value === 'string' ? (locale === definition.defaultLocale ? value : '') : (value?.[locale] ?? '');
-  };
+  const { report } = useCheck();
   return (
-    <Flex direction="column" alignItems="stretch" gap={3} data-testid="form-properties">
-      <Typography variant="delta">{t('formProps.title', 'The whole form')}</Typography>
-      <Typography variant="pi" textColor="neutral600">{t('formProps.hint', 'Select a field or an element on the left to edit it.')}</Typography>
-      {(['submitLabel', 'nextLabel', 'previousLabel'] as const).map((key) => (
-        <Field.Root key={key} name={key}>
-          <Field.Label>{{ submitLabel: t('formProps.submit', 'Submit button'), nextLabel: t('formProps.next', '“Next” button (steps)'), previousLabel: t('formProps.previous', '“Back” button (steps)') }[key]}</Field.Label>
-          <TextInput disabled={disabled} value={text(key)} placeholder={{ submitLabel: 'Submit / Envoyer', nextLabel: 'Next / Suivant', previousLabel: 'Back / Retour' }[key]} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setLabel(key, event.target.value)} />
-        </Field.Root>
-      ))}
-      <Field.Root name="progress">
-        <Field.Label>{t('formProps.progress', 'Progress (multi-step forms)')}</Field.Label>
-        <SingleSelect disabled={disabled} value={settings.progress ?? 'steps'} onChange={(progress: string | number) => apply((d) => ({ ...d, settings: { ...(d.settings ?? {}), progress: progress as 'steps' | 'bar' | 'none' } }))}>
-          <SingleSelectOption value="steps">{t('formProps.progressSteps', 'Step markers')}</SingleSelectOption>
-          <SingleSelectOption value="bar">{t('formProps.progressBar', 'Progress bar')}</SingleSelectOption>
-          <SingleSelectOption value="none">{t('formProps.progressNone', 'None')}</SingleSelectOption>
-        </SingleSelect>
-      </Field.Root>
-      <Field.Root name="resume" hint={t('formProps.resumeHint', 'Answers are kept in the visitor’s browser until they submit.')}>
-        <Field.Label>{t('formProps.resume', 'Resume after a reload')}</Field.Label>
-        <SingleSelect disabled={disabled} value={settings.resume === false ? 'no' : 'yes'} onChange={(value: string | number) => apply((d) => ({ ...d, settings: { ...(d.settings ?? {}), resume: value === 'yes' } }))}>
-          <SingleSelectOption value="yes">{t('inputs.on', 'Yes')}</SingleSelectOption>
-          <SingleSelectOption value="no">{t('inputs.off', 'No')}</SingleSelectOption>
-        </SingleSelect>
-        <Field.Hint />
-      </Field.Root>
+    <Button onClick={onClick} disabled={!report.ok} data-testid="publish">
+      {t('builder.publish', 'Publish')}
+    </Button>
+  );
+}
+
+/** Undo / redo and the editing language. */
+function Toolbar({ onLocale }: { onLocale: (locale: string) => void }) {
+  const { t } = useT();
+  const store = useBuilderStore();
+  const undo = useBuilder(canUndo);
+  const redo = useBuilder(canRedo);
+  return (
+    <Flex justifyContent="space-between" gap={2} wrap="wrap" role="toolbar" aria-label={t('builder.toolbar', 'Builder')}>
+      <Flex gap={1}>
+        <IconButton label={t('builder.undo', 'Undo (Ctrl+Z)')} variant="tertiary" disabled={!undo} onClick={() => store.dispatch({ type: 'undo' })} data-testid="undo">
+          <ArrowsCounterClockwise />
+        </IconButton>
+        <IconButton label={t('builder.redo', 'Redo (Ctrl+Shift+Z)')} variant="tertiary" disabled={!redo} onClick={() => store.dispatch({ type: 'redo' })} data-testid="redo">
+          <ArrowClockwise />
+        </IconButton>
+      </Flex>
+      <LocalePicker onChange={onLocale} />
     </Flex>
   );
 }
 
-function LocalesDialog({ open, onOpenChange, definition, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; definition: FormDefinition; onApply: (locales: string[], defaultLocale: string) => void }) {
+const Sticky = ({ children }: { children: React.ReactNode }) => (
+  <Box style={{ position: 'sticky', top: 16, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto' }} width="100%">
+    {children}
+  </Box>
+);
+
+/** Palette | canvas | panel, in one drag-and-drop context. */
+function BuildTab({ onRemove, onEdit, onLocale, reloadPage }: { onRemove: (selection: Selection) => void; onEdit: (selection: Selection) => void; onLocale: (locale: string) => void; reloadPage: { label: string; onClick: () => void } }) {
   const { t } = useT();
-  const [locales, setLocalesState] = React.useState(definition.locales);
-  const [defaultLocale, setDefault] = React.useState(definition.defaultLocale);
-  const [code, setCode] = React.useState('');
-  React.useEffect(() => {
-    if (open) {
-      setLocalesState(definition.locales);
-      setDefault(definition.defaultLocale);
-    }
-  }, [open, definition.locales, definition.defaultLocale]);
   return (
-    <Modal.Root open={open} onOpenChange={onOpenChange}>
-      <Modal.Content>
-        <Modal.Header>
-          <Modal.Title>{t('locales.title', 'Languages of the form')}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Flex direction="column" alignItems="stretch" gap={3}>
-            {locales.map((locale) => (
-              <Flex key={locale} gap={2}>
-                <Box flex="1"><Typography fontWeight="semiBold">{locale.toUpperCase()}</Typography></Box>
-                {locale === defaultLocale ? (
-                  <Badge>{t('locales.default', 'default')}</Badge>
-                ) : (
-                  <>
-                    <Button size="S" variant="tertiary" onClick={() => setDefault(locale)}>{t('locales.makeDefault', 'Make default')}</Button>
-                    <Button size="S" variant="danger-light" onClick={() => setLocalesState(locales.filter((item) => item !== locale))}>{t('locales.remove', 'Remove')}</Button>
-                  </>
-                )}
-              </Flex>
-            ))}
-            <Flex gap={2} alignItems="flex-end">
-              <Field.Root name="new-locale" hint={t('locales.hint', 'A language code: de, es, pt-BR… Texts in a removed language are kept, unused.')}>
-                <Field.Label>{t('locales.add', 'Add a language')}</Field.Label>
-                <TextInput value={code} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setCode(event.target.value.trim())} />
-                <Field.Hint />
-              </Field.Root>
-              <Button variant="secondary" disabled={!isLocaleCode(code) || locales.includes(code)} onClick={() => { setLocalesState([...locales, code]); setCode(''); }}>{t('locales.addButton', 'Add')}</Button>
-            </Flex>
-          </Flex>
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Close><Button variant="tertiary">{t('common.cancel', 'Cancel')}</Button></Modal.Close>
-          <Button onClick={() => { onApply(locales, defaultLocale); onOpenChange(false); }}>{t('common.apply', 'Apply')}</Button>
-        </Modal.Footer>
-      </Modal.Content>
-    </Modal.Root>
+    <Flex direction="column" alignItems="stretch" gap={4}>
+      <Toolbar onLocale={onLocale} />
+      <BuilderDnd>
+        <Grid.Root gap={4}>
+          <Grid.Item col={3} m={3} xs={12} direction="column" alignItems="stretch">
+            <Sticky>
+              <Box background="neutral0" hasRadius shadow="tableShadow" padding={4}>
+                <ErrorBoundary label={t('boundary.palette', 'The field types stopped working')} action={reloadPage}>
+                  <Palette />
+                </ErrorBoundary>
+              </Box>
+            </Sticky>
+          </Grid.Item>
+          <Grid.Item col={5} m={5} xs={12} direction="column" alignItems="stretch">
+            <ErrorBoundary label={t('boundary.canvas', 'The form outline stopped working')} action={reloadPage} >
+              <Canvas onRemove={onRemove} onEdit={onEdit} />
+            </ErrorBoundary>
+          </Grid.Item>
+          <Grid.Item col={4} m={4} xs={12} direction="column" alignItems="stretch">
+            <Sticky>
+              <ErrorBoundary label={t('boundary.panel', 'The settings panel stopped working')} action={reloadPage}>
+                <PropertiesPanel />
+              </ErrorBoundary>
+            </Sticky>
+          </Grid.Item>
+        </Grid.Root>
+      </BuilderDnd>
+    </Flex>
   );
 }
 

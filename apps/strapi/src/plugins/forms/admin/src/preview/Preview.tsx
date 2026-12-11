@@ -250,7 +250,10 @@ export function Preview({ definition, locale, device, title }: PreviewProps) {
       padding={device === 'mobile' ? 4 : 6}
       hasRadius
       shadow="tableShadow"
-      style={{ width, maxWidth: '100%', margin: '0 auto', border: device === 'mobile' ? '8px solid #32324d' : undefined, borderRadius: device === 'mobile' ? 24 : undefined }}
+      borderColor={device === 'mobile' ? 'neutral800' : undefined}
+      borderStyle={device === 'mobile' ? 'solid' : undefined}
+      borderWidth={device === 'mobile' ? '8px' : undefined}
+      style={{ width, maxWidth: '100%', margin: '0 auto', borderRadius: device === 'mobile' ? 24 : undefined }}
       lang={form.locale}
       data-testid="form-preview"
     >

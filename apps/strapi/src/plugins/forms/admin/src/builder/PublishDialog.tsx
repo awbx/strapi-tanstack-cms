@@ -1,17 +1,21 @@
 /**
  * Publishing: what changes against the published version (fields added,
- * removed, relabelled…; `diffDefinitions`), then POST …/publish. Old
- * submissions keep the version they were sent against.
+ * removed, relabelled…; `diffDefinitions`), then "Publish now" (POST
+ * …/publish) or "Schedule" (POST …/schedule: the reviewed draft goes live
+ * at the chosen time). Old submissions keep the version they were sent
+ * against.
  */
 import * as React from 'react';
 
-import { Badge, Box, Button, Flex, Modal, Typography } from '@strapi/design-system';
+import { Badge, Box, Button, Field, Flex, Modal, Radio, Typography } from '@strapi/design-system';
 import { useFetchClient } from '@strapi/strapi/admin';
 
 import type { FormDefinition } from '@cms/forms';
 
 import { API } from '../api';
 import { diffDefinitions, type ChangeKind, type DefinitionDiff } from '../lib/diff';
+import { scheduleProblem } from '../lib/schedule';
+import { ScheduleTimeField } from './Schedule';
 import { useT, type Translate } from '../utils/i18n';
 
 const kindLabel = (t: Translate, kind: ChangeKind) =>
@@ -38,14 +42,25 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Saves pending changes, then publishes. */
   onPublish: () => Promise<void>;
+  /** Saves pending changes, then schedules the publication; false when refused. */
+  onSchedule?: (at: Date) => Promise<boolean>;
   blocked: boolean;
 }
 
-export function PublishDialog({ formId, version, definition, open, onOpenChange, onPublish, blocked }: Props) {
+export function PublishDialog({ formId, version, definition, open, onOpenChange, onPublish, onSchedule, blocked }: Props) {
   const { t } = useT();
   const { get } = useFetchClient();
   const [diff, setDiff] = React.useState<DefinitionDiff | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [mode, setMode] = React.useState<'now' | 'schedule'>('now');
+  const [at, setAt] = React.useState<Date | null>(null);
+  const [tried, setTried] = React.useState(false);
+  React.useEffect(() => {
+    if (!open) return;
+    setMode('now');
+    setAt(null);
+    setTried(false);
+  }, [open]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -96,6 +111,22 @@ export function PublishDialog({ formId, version, definition, open, onOpenChange,
               )}
             </Flex>
           )}
+          {onSchedule && (
+            <Box paddingTop={5}>
+              <Field.Root name="publish-when">
+                <Field.Label>{t('publish.when', 'When')}</Field.Label>
+                <Radio.Group value={mode} onValueChange={(value: string) => setMode(value as 'now' | 'schedule')} aria-label={t('publish.when', 'When')}>
+                  <Radio.Item value="now">{t('publish.now', 'Publish now')}</Radio.Item>
+                  <Radio.Item value="schedule">{t('publish.schedule', 'Schedule')}</Radio.Item>
+                </Radio.Group>
+              </Field.Root>
+              {mode === 'schedule' && (
+                <Box paddingTop={3}>
+                  <ScheduleTimeField value={at} onChange={setAt} showError={tried} />
+                </Box>
+              )}
+            </Box>
+          )}
           {blocked && (
             <Box paddingTop={3}>
               <Typography textColor="danger600">{t('publish.blocked', 'The definition has errors: fix them (JSON tab) before publishing.')}</Typography>
@@ -109,17 +140,28 @@ export function PublishDialog({ formId, version, definition, open, onOpenChange,
           <Button
             loading={busy}
             disabled={blocked || !diff}
+            data-testid="publish-confirm"
             onClick={async () => {
+              if (mode === 'schedule') {
+                setTried(true);
+                if (!at || scheduleProblem(at) || !onSchedule) return;
+              }
               setBusy(true);
               try {
-                await onPublish();
-                onOpenChange(false);
+                if (mode === 'schedule') {
+                  if (await onSchedule!(at!)) onOpenChange(false);
+                } else {
+                  await onPublish();
+                  onOpenChange(false);
+                }
+              } catch {
+                // Reported by the caller; the dialog stays open.
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {t('publish.confirm', 'Publish')}
+            {mode === 'schedule' ? t('publish.scheduleConfirm', 'Schedule') : t('publish.confirm', 'Publish')}
           </Button>
         </Modal.Footer>
       </Modal.Content>
