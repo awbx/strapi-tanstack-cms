@@ -11,6 +11,7 @@
     "start": "strapi start",
     "strapi": "strapi",
     "search:reindex": "node scripts/search-reindex.mjs",
+    "redirects:import": "node scripts/redirects-import.mjs",
     "clean": "git clean -xdf node_modules dist .turbo",
     "test": "node --test --test-concurrency=1 --test-timeout=300000 'src/**/*.test.ts' 'tests/**/*.test.ts'"
   },

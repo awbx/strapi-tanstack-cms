@@ -5,7 +5,7 @@ import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
-import { registerRedirects } from './utils/redirects';
+import { describeRedirectFields, registerRedirects } from './utils/redirects';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
 
 let revalidator: Revalidator | undefined;
@@ -33,6 +33,7 @@ export default {
     registerE2ERoutes(strapi);
     registerNewsletterAdminRoutes(strapi);
     await describeRelatedArticlesField(strapi);
+    await describeRedirectFields(strapi);
     await bootstrap();
     if (revalidator) await startRevalidation(strapi, revalidator);
     // Site search (FEATURES.search): after the seed, so a fresh site is indexed once.

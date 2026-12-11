@@ -109,6 +109,15 @@ describe('saving a redirect', () => {
   });
 });
 
+describe('the admin', () => {
+  it('describes the fields in the Content Manager', async () => {
+    const contentTypes = app.strapi.plugin('content-manager').service('content-types');
+    const configuration = await contentTypes.findConfiguration(contentTypes.findContentType(REDIRECT));
+    assert.match(configuration.metadatas.from.edit.description, /old path/);
+    assert.match(configuration.metadatas.type.edit.description, /gone_410/);
+  });
+});
+
 describe('GET /api/redirects/table', () => {
   it('lists the enabled rules without notes, to anyone', async () => {
     await add({ from: '/a', to: '/b', note: 'internal' });

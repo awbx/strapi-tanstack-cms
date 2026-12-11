@@ -192,6 +192,30 @@ async function defaultLocaleOf(strapi: Strapi): Promise<string> {
   }
 }
 
+const FIELD_HINTS: Record<string, string> = {
+  from: 'The old path, e.g. /blog or /fr/blog (no host, no query string; the visitor’s query string is passed on).',
+  to: 'Where it goes: a path such as /articles, or a full URL. Leave empty for gone_410.',
+  type: 'permanent_301: moved for good. temporary_302: moved for now. gone_410: removed, the site shows a "gone" page.',
+  enabled: 'Off: the rule is kept but not applied.',
+};
+
+/** bootstrap(): the hints under the fields in the Content Manager, where an admin has not written their own. */
+export async function describeRedirectFields(strapi: Strapi): Promise<void> {
+  const contentTypes = strapi.plugin('content-manager')?.service('content-types');
+  const contentType = contentTypes?.findContentType(REDIRECT_UID);
+  if (!contentType) return;
+  const configuration = await contentTypes.findConfiguration(contentType);
+  const metadatas = { ...configuration?.metadatas };
+  let changed = false;
+  for (const [field, hint] of Object.entries(FIELD_HINTS)) {
+    const edit = metadatas[field]?.edit;
+    if (!edit || edit.description) continue;
+    metadatas[field] = { ...metadatas[field], edit: { ...edit, description: hint } };
+    changed = true;
+  }
+  if (changed) await contentTypes.updateConfiguration(contentType, { metadatas });
+}
+
 /** register(): both middlewares. */
 export function registerRedirects(strapi: Strapi) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
