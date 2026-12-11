@@ -134,7 +134,13 @@ export interface OidcProviderOptions {
    * Default `${clientURL}/api/oauth/<provider>/callback`.
    */
   redirectURL?: string;
-  /** Extra authorization request parameters (e.g. `{ prompt: 'select_account' }`, Google's `hd`). */
+  /**
+   * Google: only accounts of this Google Workspace domain. Checked on the ID
+   * token (`hd` claim), not only asked for in the request (where anyone can
+   * edit it out).
+   */
+  hostedDomain?: string;
+  /** Extra authorization request parameters (e.g. `{ prompt: 'select_account' }`). */
   authorizationParams?: Record<string, string>;
 }
 
@@ -178,9 +184,11 @@ export interface StrapiAuthOptions {
   clientURL?: string;
   /**
    * Limits on the send endpoints, per identifier and per IP, over `window`
-   * seconds; `oauthStartsPerIp`: OpenID Connect sign-ins started per IP.
+   * seconds; `oauthStartsPerIp`: OpenID Connect sign-ins started per IP;
+   * `maxOtpFailuresPerDay`: wrong text codes per number over 24 hours, across
+   * new codes (default 20; the guessing budget of a number).
    */
-  rateLimit?: { window?: number; maxPerIdentifier?: number; maxPerIp?: number; oauthStartsPerIp?: number };
+  rateLimit?: { window?: number; maxPerIdentifier?: number; maxPerIp?: number; oauthStartsPerIp?: number; maxOtpFailuresPerDay?: number };
   /** HMAC key for stored token hashes. Defaults to users-permissions' JWT secret. */
   secret?: string;
   /**
@@ -200,7 +208,7 @@ export interface AuthExtrasConfig {
   phoneNumber?: PhoneNumberOptions & { expiresIn: number; signUpOnVerify: boolean; allowedAttempts: number };
   accessControl?: AccessControlOptions;
   clientURL?: string;
-  rateLimit: { window: number; maxPerIdentifier: number; maxPerIp: number; oauthStartsPerIp: number };
+  rateLimit: { window: number; maxPerIdentifier: number; maxPerIp: number; oauthStartsPerIp: number; maxOtpFailuresPerDay: number };
   secret?: string;
   account: { reauthMaxAge: number };
 }
@@ -253,6 +261,7 @@ export function strapiAuth(options: StrapiAuthOptions = {}): AuthExtrasConfig {
       maxPerIdentifier: options.rateLimit?.maxPerIdentifier ?? 5,
       maxPerIp: options.rateLimit?.maxPerIp ?? 30,
       oauthStartsPerIp: options.rateLimit?.oauthStartsPerIp ?? 30,
+      maxOtpFailuresPerDay: options.rateLimit?.maxOtpFailuresPerDay ?? 20,
     },
     ...(options.secret && { secret: options.secret }),
     account: { reauthMaxAge: options.account?.reauthMaxAge ?? 10 * 60 },

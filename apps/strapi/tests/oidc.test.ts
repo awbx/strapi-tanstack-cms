@@ -169,6 +169,46 @@ describe('sign-in and sign-up', () => {
     assert.equal((await api.post('/api/auth/local', { identifier: account.email, password: 'correct horse battery' })).status, 400);
   });
 
+  it('pre-account takeover: the unconfirmed sign-up also loses its reset token', async () => {
+    const account = await passwordAccount(email(), false);
+    await app.strapi.db.query(USER).update({ where: { id: account.id }, data: { resetPasswordToken: 'attacker-reset' } });
+    const { res } = await signIn('google', googleUser({ email: account.email }));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const stored = await app.strapi.db.query(USER).findOne({ where: { id: account.id } });
+    assert.equal(stored.resetPasswordToken, null);
+    assert.equal(stored.confirmationToken, null);
+  });
+
+  it('without email confirmation, a provider never links by email (the address was never proven)', async () => {
+    const config = app.strapi.config.get('plugin::auth-extras');
+    config.emailAndPassword.requireEmailVerification = false;
+    try {
+      const account = await passwordAccount();
+      const { res } = await signIn('google', googleUser({ email: account.email }));
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.equal(code(res), 'ACCOUNT_EXISTS');
+    } finally {
+      config.emailAndPassword.requireEmailVerification = true;
+    }
+  });
+
+  it('GOOGLE_HOSTED_DOMAIN: only ID tokens of that Workspace domain (hd claim) sign in', async () => {
+    const google = app.strapi.config.get('plugin::auth-extras').oidcProviders.google;
+    google.hostedDomain = 'acme.example';
+    try {
+      for (const claims of [googleUser(), googleUser({ hd: 'other.example' })]) {
+        const { res } = await signIn('google', claims);
+        assert.equal(res.status, 400, JSON.stringify(res.body));
+        assert.equal(code(res), 'OAUTH_FAILED');
+        assert.equal(reason(res), 'wrong_domain');
+      }
+      const { res } = await signIn('google', googleUser({ hd: 'ACME.example' }));
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    } finally {
+      delete google.hostedDomain;
+    }
+  });
+
   it('an untrusted provider does not link by email: sign in first, then link', async () => {
     const account = await passwordAccount();
     const { res } = await signIn('oidc', { sub: unique('o'), email: account.email, email_verified: true });

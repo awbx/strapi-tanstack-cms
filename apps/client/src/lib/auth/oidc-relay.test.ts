@@ -81,7 +81,7 @@ describe('OpenID Connect start', () => {
   it('GET signs in: Strapi authorizes, the sealed transaction goes into an httpOnly cookie for the callback only', async () => {
     const { relay, calls } = fakeStrapi(authorizeOk)
     const response = await relay.start(
-      browser('/auth/social/google?nextUrl=/articles', { headers: { 'x-forwarded-for': '203.0.113.9' }, cookies: { [ACCESS_COOKIE]: jwt('1') } }),
+      browser('/auth/social/google?nextUrl=/articles', { headers: { 'x-forwarded-for': '198.51.100.7, 203.0.113.9' }, cookies: { [ACCESS_COOKIE]: jwt('1') } }),
       'google',
     )
     expect(response.status).toBe(302)

@@ -6,6 +6,19 @@
  * - OAuth links to an existing user only for a verified email from a trusted
  *   provider; otherwise "account exists, sign in to link".
  * - A signed-in user can add a verified phone or email to the account.
+ *
+ * Pre-account takeover: anyone can sign up with a password and someone
+ * else's address. When the owner of the address later proves it (magic link,
+ * a trusted provider), they get that account, but not what its creator left
+ * in it: the password, pending confirmation and reset tokens are cleared and
+ * every session of the account is revoked (`takeOver`).
+ *
+ * Email confirmation off (`emailAndPassword.requireEmailVerification: false`)
+ * makes every password account `confirmed` without anyone proving its
+ * address, so an existing account's email says nothing about its owner:
+ * providers never link by email then (ACCOUNT_EXISTS: sign in, then link),
+ * and a magic link takes over a password account whose address no sign-in
+ * method has proven yet.
  */
 import crypto from 'crypto';
 
@@ -120,12 +133,59 @@ export default ({ strapi }: { strapi: any }) => {
   }
 
   const findByEmail = (email: string): Promise<User | null> => users().findOne({ where: { email: normalizeEmail(email) } });
+
+  /** Password accounts are confirmed without proof of their address (see the top of this file). */
+  const unprovenSignUps = () => {
+    const { enabled, requireEmailVerification } = getConfig().emailAndPassword;
+    return enabled && !requireEmailVerification;
+  };
+
+  /** Whether `user`'s address was ever proven: confirmed by email, or by a verified sign-in method for it. */
+  async function emailProven(user: User): Promise<boolean> {
+    if (!user.confirmed) return false;
+    if (!unprovenSignUps() || !user.password) return true;
+    const verified = await identities().count({ where: { user: user.id, email: normalizeEmail(user.email), verifiedAt: { $notNull: true } } });
+    return verified > 0;
+  }
+
+  /**
+   * The owner of the address takes the account over: confirmed, without the
+   * password and tokens whoever created it chose, and with every session
+   * that creator may hold revoked.
+   */
+  async function takeOver(user: User): Promise<User> {
+    const updated = await users().update({
+      where: { id: user.id },
+      data: { confirmed: true, password: null, confirmationToken: null, resetPasswordToken: null },
+    });
+    await strapi.sessionManager('users-permissions').invalidateRefreshToken(String(user.id));
+    strapi.log.info(`[auth-extras] account ${user.id}: address proven by its owner, password and sessions of its creator removed`);
+    return updated;
+  }
+
+  /** Email linking (a provider's verified email to an existing account), unless unsafe. */
+  const assertEmailLinkable = (provider: string, verified = true) => {
+    const { enabled, trustedProviders } = getConfig().accountLinking;
+    if (!enabled || !verified || !trustedProviders.includes(provider) || unprovenSignUps()) {
+      throw authError(
+        'application',
+        AUTH_ERROR_CODES.accountExists,
+        'An account with this email already exists. Sign in to it, then link this provider.',
+      );
+    }
+  };
   const findByPhone = (phoneNumber: string): Promise<User | null> => users().findOne({ where: { phoneNumber } });
 
   return {
     findByEmail,
     findByPhone,
     ensureIdentity,
+
+    /** Whether the account has a real (not a phone placeholder) address, confirmed. */
+    async hasVerifiedEmail(user: User): Promise<boolean> {
+      const stored = await users().findOne({ where: { id: user.id }, select: ['id', 'email', 'confirmed'] });
+      return !!stored?.confirmed && !!stored.email && !String(stored.email).toLowerCase().endsWith('.invalid');
+    },
 
     /** Whether a send should go out for this identifier (no enumeration: the route answers 204 either way). */
     async canReceive(kind: 'email' | 'phone', identifier: string, signUpOnVerify: boolean, currentUser?: User | null) {
@@ -140,9 +200,9 @@ export default ({ strapi }: { strapi: any }) => {
       if (!user) {
         if (!signUpOnVerify) throw authError('application', AUTH_ERROR_CODES.signUpDisabled, 'Sign-up is disabled');
         user = await createUser({ email: normalizeEmail(email), username: email.split('@')[0] });
-      } else if (!user.confirmed) {
-        // The link proves the address: it confirms a pending password sign-up too.
-        user = await users().update({ where: { id: user.id }, data: { confirmed: true } });
+      } else if (!(await emailProven(user))) {
+        // The link proves the address: it confirms a pending password sign-up too, for its owner.
+        user = await takeOver(user);
       }
       await ensureIdentity(user, 'magic_link', normalizeEmail(email), { email: normalizeEmail(email) });
       return user;
@@ -215,16 +275,10 @@ export default ({ strapi }: { strapi: any }) => {
 
       const existing = await findByEmail(email);
       if (existing) {
-        const { enabled, trustedProviders } = getConfig().accountLinking;
-        if (!enabled || !verified || !trustedProviders.includes(provider)) {
-          throw authError(
-            'application',
-            AUTH_ERROR_CODES.accountExists,
-            'An account with this email already exists. Sign in to it, then link this provider.',
-          );
-        }
-        await ensureIdentity(existing, provider, providerUserId, { email, verified });
-        return existing;
+        assertEmailLinkable(provider, verified);
+        const user = existing.confirmed ? existing : await takeOver(existing);
+        await ensureIdentity(user, provider, providerUserId, { email, verified });
+        return user;
       }
 
       const settings = await advancedSettings();
@@ -245,9 +299,10 @@ export default ({ strapi }: { strapi: any }) => {
      * 3. no email the provider vouches for (`emailVerified`, ../oidc/registry):
      *    EMAIL_NOT_VERIFIED, nothing is created or linked;
      * 4. an account with that email: linked when account linking trusts the
-     *    provider (else ACCOUNT_EXISTS: sign in, then link). An unconfirmed
-     *    password sign-up loses its password first: whoever chose it never
-     *    proved the address (pre-account takeover);
+     *    provider and email confirmation is on (else ACCOUNT_EXISTS: sign in,
+     *    then link). An unconfirmed password sign-up is taken over first:
+     *    whoever chose its password never proved the address (pre-account
+     *    takeover);
      * 5. else a new account, when sign-up is open (`created`: the client goes
      *    on to complete the profile).
      */
@@ -281,18 +336,8 @@ export default ({ strapi }: { strapi: any }) => {
 
       const existing = await findByEmail(email);
       if (existing) {
-        const { enabled, trustedProviders } = getConfig().accountLinking;
-        if (!enabled || !trustedProviders.includes(provider)) {
-          throw authError(
-            'application',
-            AUTH_ERROR_CODES.accountExists,
-            'An account with this email already exists. Sign in to it, then link this provider.',
-          );
-        }
-        let user = existing;
-        if (!existing.confirmed) {
-          user = await users().update({ where: { id: existing.id }, data: { confirmed: true, password: null, confirmationToken: null } });
-        }
+        assertEmailLinkable(provider);
+        const user = existing.confirmed ? existing : await takeOver(existing);
         await ensureIdentity(user, provider, profile.id, { email, verified: true });
         return { user, created: false };
       }

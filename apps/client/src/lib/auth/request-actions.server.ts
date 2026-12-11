@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 
 import { AUTH_FEATURES, isOidcProvider } from '@cms/shared'
-import { getCookie, getRequestHeader, getRequestUrl, setCookie } from '@tanstack/react-start/server'
+import { getCookie, getRequestHeader, getRequestIP, getRequestUrl, setCookie } from '@tanstack/react-start/server'
 
 import {
   cookieOptions,
@@ -22,6 +22,7 @@ import {
 } from '@/lib/session/session.server'
 
 import { createAuthActions } from './actions.server'
+import { visitorHeaders } from './forwarded.server'
 import { createOAuthRelay, type OAuthRelay } from './oauth-relay.server'
 import { PROFILE_SKIP_COOKIE } from './profile'
 import { createProfileActions, skipCookieOptions } from './profile.server'
@@ -63,10 +64,7 @@ export function requestAuthActions() {
     establishSession,
     clearSession,
     forwardedHeaders() {
-      const userAgent = getRequestHeader('user-agent')
-      const headers: Record<string, string> = {}
-      if (userAgent) headers['user-agent'] = userAgent
-      return headers
+      return visitorHeaders((name) => getRequestHeader(name), getRequestIP())
     },
     oauthSessionCookie() {
       return grantCookieHeader((name) => getCookie(name) || undefined)

@@ -60,3 +60,18 @@ export async function expectAccountPage(page: Page, shows: string) {
   await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible()
   await expect(page.getByText(shows).first()).toBeVisible()
 }
+
+/**
+ * Opens a magic link and confirms it: the landing page signs in (or adds the
+ * address) only on a click, never on its own (login CSRF).
+ */
+export async function openMagicLink(page: Page, link: string, button = 'Sign in') {
+  await page.goto(link)
+  const confirm = page.getByRole('main').getByRole('button', { name: button, exact: true })
+  await expect(confirm).toBeVisible()
+  // Server-rendered: until the page hydrates the button does nothing, so retry.
+  await expect(async () => {
+    await confirm.click()
+    await expect(page).not.toHaveURL(/\/auth\/magic-link/, { timeout: 1_000 })
+  }).toPass()
+}

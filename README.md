@@ -1969,9 +1969,23 @@ completes it for that user. `nextUrl` is a local path, checked at each step.
   account is created or linked (`EMAIL_NOT_VERIFIED`).
 - A verified email that matches an account links to it (for providers in
   `accountLinking.trustedProviders`; others answer "sign in, then link"). If
-  that account was a password sign-up never confirmed, its password is
-  removed first: whoever chose it never proved the address (pre-account
-  takeover).
+  that account was a password sign-up never confirmed, it is taken over
+  cleanly: its password, confirmation and reset tokens are removed and every
+  session of the account is revoked, since whoever created it never proved
+  the address (pre-account takeover). A magic link does the same.
+- With email confirmation off (`FEATURES.auth.emailConfirmation: false`),
+  password sign-ups are confirmed without anyone proving their address, so
+  an existing account's email proves nothing: providers never link by email
+  then (`ACCOUNT_EXISTS`: sign in, then link), and a magic link takes over a
+  password account whose address no sign-in method has proven yet. Keep
+  confirmation on wherever password sign-up is open.
+- Adding an email from the account page sends a link bound to that account
+  (`purpose: 'link'`): `/auth/magic-link/link` takes only a link the same
+  user asked for, `/verify` never signs in with one, and replacing an already
+  verified address needs a recent sign-in (`REAUTH_REQUIRED`). The landing
+  page (`/auth/magic-link`) acts only on a click ("Sign in", "Add <email> to
+  your account?"), so a link opened in someone else's browser does nothing
+  (login CSRF).
 - A new verified email creates the account (default role, as any sign-up;
   first and last name prefilled) and goes through "Complete your profile".
 - Signed in, the account page links more providers (any email) and removes
@@ -1992,7 +2006,9 @@ linked by email with Microsoft.
 
 Google Cloud console → APIs & Services → Credentials → OAuth client ID,
 type **Web application**, authorized redirect URI as above; OAuth consent
-screen with the `openid`, `email` and `profile` scopes.
+screen with the `openid`, `email` and `profile` scopes. `GOOGLE_HOSTED_DOMAIN`
+limits sign-in to one Workspace domain: the ID token's `hd` claim must match
+(the `hd` request parameter alone only preselects the account).
 
 ## 🔐 Admin SSO (OIDC)
 
@@ -2038,7 +2054,16 @@ always `${STRAPI_URL}/oidc-sso/callback`:
 
 - `OIDC_AUTO_CREATE` — auto-provision unknown users (default `false`)
 - `OIDC_DEFAULT_ROLES` — roles for provisioned users, e.g. `strapi-editor`
-- `OIDC_ALLOWED_DOMAINS` — restrict sign-in to email domains, e.g. `example.com`
+- `OIDC_ALLOWED_DOMAINS` — restrict sign-in to email domains, e.g. `example.com`.
+  Set it for any multi-tenant or public provider; a single-tenant Entra issuer
+  already limits who can sign in.
+
+Admins are matched by email, so only an email the provider vouches for is
+taken (`apps/strapi/src/utils/admin-sso.ts`): `email_verified: true`, or for
+Microsoft Entra ID `xms_edov: true`; never `preferred_username`. Otherwise the
+sign-in is refused. With Entra, add the optional ID-token claims `email` and
+`xms_edov` to the app registration (Token configuration), or nobody can sign
+in to the admin with SSO.
 - `OIDC_SCOPES` — defaults to `openid,profile,email`
 - `OIDC_USE_USERINFO` — also merge claims from the userinfo endpoint
 - Button branding — `OIDC_BUTTON_LABEL`, `OIDC_BUTTON_ICON`,

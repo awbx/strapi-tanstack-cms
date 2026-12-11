@@ -1,3 +1,5 @@
+import { errors } from '@strapi/utils';
+
 import type { AuthExtrasConfig } from '../builder';
 import { configProblems as oidcConfigProblems } from './oidc/registry';
 import { OWNERSHIP_STATE, type OwnershipState } from './policies/can';
@@ -150,6 +152,32 @@ export const routeActions = (config: AuthExtrasConfig) => {
   };
 };
 
+/**
+ * Why `/auth/local/register` refuses a body, or null. Addresses under the
+ * reserved `.invalid` TLD are this plugin's phone placeholders
+ * (`<digits>@phone.invalid`): taking one would block that number's sign-up.
+ * A username with `@` would shadow an email at sign-in (users-permissions
+ * matches the identifier against both).
+ */
+export function registerProblem(body: unknown): string | null {
+  const { email, username } = (body ?? {}) as { email?: unknown; username?: unknown };
+  if (typeof email === 'string' && /\.invalid\.?$/i.test(email.trim())) return 'This email address cannot be used';
+  if (typeof username === 'string' && username.includes('@')) return 'A username cannot contain @';
+  return null;
+}
+
+/** Wraps users-permissions' `auth.register` with `registerProblem`. */
+function guardRegister(strapi: Strapi) {
+  const controller = strapi.plugin('users-permissions').controller('auth');
+  const original = controller.register;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  controller.register = async function guardedRegister(ctx: any, next: unknown) {
+    const problem = registerProblem(ctx.request.body);
+    if (problem) throw new errors.ValidationError(problem);
+    return original.call(this, ctx, next);
+  };
+}
+
 export default ({ strapi }: { strapi: Strapi }) => {
   const config = getConfig();
   assertConfig(config, strapi);
@@ -183,6 +211,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
   // accounts before the session is issued.
   getService('oauth').overrideRedirectUri();
   getService('oauth').overrideCallback();
+  guardRegister(strapi);
 
   // Ownership for `:own` grants of the `can` policy: list queries only see the
   // user's documents; `assignOwner` sets the owner on create.

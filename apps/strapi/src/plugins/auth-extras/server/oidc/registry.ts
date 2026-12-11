@@ -6,7 +6,8 @@
  * its issuer, or a preset here for one with quirks.
  *
  * Email verification (what account linking by email trusts):
- * - Google: `email_verified: true`.
+ * - Google: `email_verified: true`. With `hostedDomain`, only accounts of
+ *   that Workspace domain (the ID token's `hd` claim) sign in at all.
  * - Microsoft Entra ID: the `email` claim is whatever the account's mail
  *   attribute says, which a tenant admin can set to any address (the
  *   "nOAuth" takeover). It counts as verified only with `xms_edov: true`
@@ -124,17 +125,23 @@ function microsoft(options: OidcProviderOptions): OidcPreset {
 
 function google(options: OidcProviderOptions): OidcPreset {
   const issuer = trimSlash(options.issuer ?? 'https://accounts.google.com');
+  const hostedDomain = options.hostedDomain?.trim().toLowerCase() || undefined;
   return {
     type: 'google',
     discoveryURL: `${issuer}/.well-known/openid-configuration`,
     scope: options.scope ?? ['openid', 'email', 'profile'],
-    authorizationParams: { prompt: 'select_account', ...options.authorizationParams },
+    // `hd` in the request only preselects the domain at Google: the ID token's `hd` claim is what counts (checkClaims).
+    authorizationParams: { prompt: 'select_account', ...(hostedDomain && { hd: hostedDomain }), ...options.authorizationParams },
     checkDiscovery(discovery) {
       if (trimSlash(discovery.issuer) !== issuer) throw new OidcError('bad_discovery', `Discovery issuer ${discovery.issuer} is not ${issuer}`);
     },
     // Google's tokens may say `accounts.google.com` without the scheme.
     issuer: (discovery) => (issuer === 'https://accounts.google.com' ? [discovery.issuer, 'accounts.google.com'] : discovery.issuer),
-    checkClaims() {},
+    checkClaims(claims) {
+      if (hostedDomain && (typeof claims.hd !== 'string' || claims.hd.toLowerCase() !== hostedDomain)) {
+        throw new OidcError('wrong_domain', `Google account is not in the ${hostedDomain} Workspace domain`);
+      }
+    },
     profile(claims) {
       const email = str(claims.email)?.toLowerCase() ?? null;
       return { id: String(claims.sub), email, emailVerified: !!email && isTrue(claims.email_verified), ...names(claims) };

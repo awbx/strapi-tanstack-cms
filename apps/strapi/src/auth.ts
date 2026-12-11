@@ -51,8 +51,8 @@ export const authConfig = (env: Env) => {
           clientId: optional('GOOGLE_CLIENT_ID'),
           clientSecret: optional('GOOGLE_CLIENT_SECRET'),
           issuer: optional('GOOGLE_ISSUER'),
-          // Only accounts of one Google Workspace domain (Google's `hd`), when set.
-          ...(optional('GOOGLE_HOSTED_DOMAIN') && { authorizationParams: { hd: optional('GOOGLE_HOSTED_DOMAIN')! } }),
+          // Only accounts of one Google Workspace domain, when set: the ID token's `hd` must match.
+          hostedDomain: optional('GOOGLE_HOSTED_DOMAIN'),
         },
       }),
       // Any OpenID Connect provider (Keycloak, Authentik, Okta, ...), by its issuer.

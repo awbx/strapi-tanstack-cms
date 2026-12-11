@@ -20,6 +20,7 @@ import {
 import { nextUrlSchema } from '@/lib/session/next-url'
 import type { StrapiSession } from '@/lib/session/strapi-session.server'
 
+import { visitorHeaders } from './forwarded.server'
 import { oauthErrorFor, type OAuthErrorKey } from './oauth-errors'
 
 /*
@@ -139,8 +140,7 @@ export function createOAuthRelay({
     if (cookie) headers.set('cookie', cookie)
     // Strapi marks its session cookie Secure in production: tell it (IS_PROXIED) the site is https.
     if (isSecureRequest(request.url)) headers.set('x-forwarded-proto', 'https')
-    const userAgent = request.headers.get('user-agent')
-    if (userAgent) headers.set('user-agent', userAgent)
+    for (const [name, value] of Object.entries(visitorHeaders((name) => request.headers.get(name), undefined))) headers.set(name, value)
     return fetcher(`${base}${path}`, { method: 'GET', headers, redirect: 'manual' })
   }
 
@@ -181,10 +181,7 @@ export function createOAuthRelay({
   /** POSTs JSON to Strapi, as the browser's user when it has a session (and `asUser`). */
   async function strapiPost(request: Request, path: string, body: unknown, asUser: boolean) {
     const headers = new Headers({ 'content-type': 'application/json', accept: 'application/json' })
-    for (const name of ['user-agent', 'x-forwarded-for', 'x-real-ip']) {
-      const value = request.headers.get(name)
-      if (value) headers.set(name, value)
-    }
+    for (const [name, value] of Object.entries(visitorHeaders((name) => request.headers.get(name), undefined))) headers.set(name, value)
     const init: RequestInit = { method: 'POST', headers, body: JSON.stringify(body), redirect: 'manual' }
     const tokens = tokensOf(request)
     if (asUser && session && (tokens.jwt || tokens.refreshToken)) {

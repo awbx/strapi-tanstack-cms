@@ -74,7 +74,8 @@ export function MagicLinkForm({ callbackURL }: { callbackURL?: string }) {
   const [sentTo, setSentTo] = useState<string>()
   const t = useT()
   const form = useTypedForm<MagicLinkSend>({
-    defaultValues: { email: '', callbackURL },
+    // From the account page: a link that adds the address to this account only.
+    defaultValues: { email: '', callbackURL, ...(callbackURL === LINK_EMAIL_CALLBACK && { purpose: 'link' as const }) },
     resolver: useSchemaResolver(magicLinkSendSchema),
   })
   if (sentTo) {

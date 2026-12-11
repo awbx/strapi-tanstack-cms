@@ -30,8 +30,16 @@ function setup(handler: Handler) {
   return { proxy, fetchMock, calls }
 }
 
-function browserRequest(path: string, { cookies = {}, site = SITE, ...init }: RequestInit & { cookies?: Record<string, string>; site?: string } = {}) {
+/*
+ * A request from the site's own pages: browsers send `Sec-Fetch-Site:
+ * same-origin` (`fetchSite: null` leaves it out, like an older browser).
+ */
+function browserRequest(
+  path: string,
+  { cookies = {}, site = SITE, fetchSite = 'same-origin', ...init }: RequestInit & { cookies?: Record<string, string>; site?: string; fetchSite?: string | null } = {},
+) {
   const headers = new Headers(init.headers)
+  if (fetchSite !== null && !headers.has('sec-fetch-site')) headers.set('sec-fetch-site', fetchSite)
   const cookie = Object.entries(cookies)
     .map(([name, value]) => `${name}=${value}`)
     .join('; ')
@@ -274,6 +282,101 @@ describe('BFF proxy: what it refuses', () => {
     const { proxy, fetchMock } = setup(strapi())
     const response = await proxy(browserRequest('articles', { method: 'POST', body: '{}', headers: { 'sec-fetch-site': 'cross-site' } }))
     expect(response.status).toBe(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses same-site writes from a sibling subdomain (CSRF: SameSite=Lax cookies ride along)', async () => {
+    const { proxy, fetchMock } = setup(strapi())
+    const cookies = { [ACCESS_COOKIE]: NEW, [REFRESH_COOKIE]: 'r1' }
+    for (const path of ['auth/phone/link', 'auth/magic-link/link', 'auth/magic-link/send', 'requests']) {
+      const response = await proxy(
+        browserRequest(path, {
+          method: 'POST',
+          body: '{}',
+          cookies,
+          headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-site', origin: 'https://evil.site.example' },
+        }),
+      )
+      expect(response.status, path).toBe(403)
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('without Sec-Fetch-Site, a write needs an Origin of this host', async () => {
+    const { proxy, fetchMock } = setup(strapi())
+    const write = (headers: Record<string, string>) =>
+      proxy(browserRequest('requests', { method: 'POST', body: '{}', fetchSite: null, headers: { 'content-type': 'application/json', ...headers } }))
+    expect((await write({ origin: 'https://evil.site.example' })).status).toBe(403)
+    expect((await write({ origin: 'null' })).status).toBe(403)
+    expect((await write({})).status).toBe(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+    // Behind the TLS ingress the server sees http://, the page says https: the host decides.
+    expect((await write({ origin: SITE })).status).toBe(200)
+    const ingress = await proxy(
+      new Request('http://site.example/api/strapi/requests', {
+        method: 'POST',
+        body: '{}',
+        headers: { 'content-type': 'application/json', origin: SITE },
+      }),
+    )
+    expect(ingress.status).toBe(200)
+  })
+
+  it('a user-initiated request (Sec-Fetch-Site: none) and reads from anywhere pass', async () => {
+    const { proxy } = setup(strapi())
+    expect((await proxy(browserRequest('requests', { method: 'POST', body: '{}', fetchSite: 'none', headers: { 'content-type': 'application/json' } }))).status).toBe(200)
+    expect((await proxy(browserRequest('articles', { fetchSite: 'cross-site' }))).status).toBe(200)
+  })
+
+  it('refuses writes whose body is not JSON (form posts need no preflight)', async () => {
+    const { proxy, fetchMock } = setup(strapi())
+    const cookies = { [ACCESS_COOKIE]: NEW }
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain; application/json']) {
+      const response = await proxy(browserRequest('requests', { method: 'POST', body: 'a=b', cookies, headers: { 'content-type': type } }))
+      expect(response.status, type).toBe(415)
+    }
+    const untyped = await proxy(browserRequest('requests', { method: 'POST', body: new Blob(['{}']), cookies, headers: { 'content-length': '2' } }))
+    expect(untyped.status).toBe(415)
+    expect(fetchMock).not.toHaveBeenCalled()
+    for (const type of ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json']) {
+      const response = await proxy(browserRequest('requests', { method: 'POST', body: '{}', cookies, headers: { 'content-type': type } }))
+      expect(response.status, type).toBe(200)
+    }
+    // Multipart only to the upload routes: Strapi's upload and a form's file field.
+    const multipart = { 'content-type': 'multipart/form-data; boundary=x' }
+    expect((await proxy(browserRequest('forms/quote/submissions', { method: 'POST', body: 'x', cookies, headers: multipart }))).status).toBe(415)
+    expect((await proxy(browserRequest('forms/quote/files', { method: 'POST', body: 'x', cookies, headers: multipart }))).status).toBe(200)
+    // Cross-site or same-site, a multipart form post to them is still refused.
+    for (const site of ['cross-site', 'same-site']) {
+      expect((await proxy(browserRequest('forms/quote/files', { method: 'POST', body: 'x', fetchSite: site, cookies, headers: multipart }))).status).toBe(403)
+    }
+    // No body at all (DELETE, a bare POST) is fine.
+    expect((await proxy(browserRequest('auth/sessions/abc', { method: 'DELETE', cookies }))).status).toBe(200)
+  })
+
+  it('keeps server-only routes server-side whatever the case, trailing or doubled slashes', async () => {
+    const { proxy, fetchMock } = setup(strapi())
+    const cookies = { [ACCESS_COOKIE]: NEW, [REFRESH_COOKIE]: 'r1' }
+    const post = { method: 'POST', body: '{}', cookies, headers: { 'content-type': 'application/json' } }
+    for (const path of [
+      'auth/LOCAL',
+      'auth/local/',
+      'Auth/Local/Register',
+      'auth//local',
+      'auth/refresh//',
+      '%61uth/local',
+      'auth/Magic-Link/Verify/',
+      'auth/phone/verify%2F',
+      'Connect/google',
+      'auth/OIDC/google/callback',
+      'auth/Google/Callback/',
+    ]) {
+      const response = await proxy(browserRequest(path, post))
+      expect([400, 404], path).toContain(response.status)
+    }
+    for (const path of ['auth/me/', 'AUTH/ME', 'auth//me']) {
+      expect([400, 404], path).toContain((await proxy(browserRequest(path, { method: 'DELETE', cookies }))).status)
+    }
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
