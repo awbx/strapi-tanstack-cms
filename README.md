@@ -1285,7 +1285,8 @@ description, success message, consent label, privacy link and button label,
 all optional) to any page; the seed puts one on `/contact` and adds a
 `/privacy` page its consent checkbox links to. Visitors' messages are stored
 in Strapi as **Contact message** entries (Content Manager > Contact message),
-with a status editors move along: `new`, `read`, `answered`, `spam`. Each
+with a status editors move along (`inboxStatus`: `new`, `read`, `answered`,
+`spam`; lead form submissions have one too: `seen`, `contacted`, `ignored`). Each
 entry also keeps the page path and locale it came from, the browser's user
 agent (300 characters) and a keyed hash of the visitor's IP (never the IP);
 these are private fields, shown in the admin only.
@@ -1550,9 +1551,9 @@ source), auth-extras' `privacy` service (the account) and workflow-example's
 | Auth identity (`plugin::auth-extras.auth-identity`) | provider, provider user id, email, phone, verified date | user | yes | deleted |
 | Sessions (`admin::session`, origin `users-permissions`) | device name, sign-in time, expiry; the ids tokens are built on | user id | device and times only | deleted (every refresh token) |
 | Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, requester IP | email, phone | no (short-lived, hashed) | deleted |
-| Newsletter subscriber | email, status, source, locale, consent text and version, dates, provider id; keyed IP hash | email or user | yes, without the IP hash and sync internals | deleted through its lifecycle, so the provider erases the contact too |
+| Newsletter subscriber | email, status (`subscriptionStatus`), source, locale (`preferredLocale`), consent text and version, dates, provider id; keyed IP hash | email or user | yes, without the IP hash and sync internals | deleted through its lifecycle, so the provider erases the contact too |
 | Contact message | name, email, company, subject, message, page, user agent; keyed IP hash, spam reason | email (any case) | yes, without the IP hash and spam reason | **deleted** |
-| Lead form submission | email, where it was sent from, status | email (any case) | yes | **deleted** |
+| Lead form submission | email, where it was sent from, status (`inboxStatus`) | email (any case) | yes | **deleted** |
 | Workflow request, comment (example workflow) | contact name, email, phone; submitter, watchers, comment author | submitter, contact email or phone; comment author | yes | **anonymized** |
 | Form submission, form file (`plugin::forms.*`) | answers (as typed; passwords hashed), files, language, page, submitter email and account, user agent; keyed IP hash, staff notes | submitter email (any case) or user | yes: answers, file names and types, form, dates; without IP hash and notes | **deleted**, with the files' bytes and webhook deliveries |
 | Consent record | random id from the visitor's cookie, choices, optional keyed IP hash | nothing: not linked to a person | no | by retention only |
@@ -1928,6 +1929,19 @@ for per-provider setup.
    pnpm cms-sync scaffold recipe --dry-run
    ```
 3. `pnpm --filter client dev` regenerates the route tree; adjust the generated cards and pages
+
+Strapi 5 reserves some attribute names: never name an attribute `status`,
+`locale`, `localizations`, `meta`, `entryId`, `document`, `then`, `strapi`, or
+anything starting with `strapi` / `_strapi` / `__strapi` (nor `id`, `documentId`,
+`createdAt`, `updatedAt`, `publishedAt`, `createdBy`, `updatedBy`). A `status`
+attribute cannot be saved from the admin ("Invalid status"): use a qualified
+name such as `subscriptionStatus` or `inboxStatus`. `apps/strapi/tests/reserved-attributes.test.ts`
+fails on any of them, in `src/api` and the local plugins.
+
+Renaming an attribute renames its column on the next boot only by dropping
+the old one: keep the data with a migration in `apps/strapi/database/migrations`
+(plain `.js`, run once per database before the schema sync, see
+`2026.12.11T00.00.00.rename-reserved-attributes.js`).
 
 ### Modifying Existing Components
 
