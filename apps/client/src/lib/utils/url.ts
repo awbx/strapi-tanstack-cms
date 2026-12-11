@@ -1,4 +1,9 @@
-import type { Media as StrapiMedia } from '@/lib/strapi/types'
+/** The media fields the URL helpers read (any populate of an upload file has them). */
+type StrapiMedia = {
+  url: string
+  width?: number | null
+  formats?: Partial<Record<string, { url: string; width: number }>> | null
+}
 
 /**
  * Determines if a URL is external (absolute) or internal (relative)

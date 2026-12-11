@@ -32,6 +32,8 @@ export const Logos = React.forwardRef<HTMLDivElement, LogosProps>(
             media={logoItem}
             alt={title || altTextOf(logoItem)}
             objectFit="contain"
+            sizes="9rem"
+            maxWidth={320}
             className="h-7 w-auto max-w-36 opacity-60 grayscale transition-opacity hover:opacity-90 sm:h-8 dark:invert"
           />
         ))}

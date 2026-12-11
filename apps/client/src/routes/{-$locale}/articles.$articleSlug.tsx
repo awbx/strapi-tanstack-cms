@@ -134,7 +134,7 @@ function ArticleDetailPage() {
 
       {article.coverImage && (
         <div className="mx-auto mt-12 max-w-6xl px-4 sm:mt-16 sm:px-6 lg:px-8">
-          <CoverImage image={article.coverImage} title={article.title} eager className="max-h-[38rem]" />
+          <CoverImage image={article.coverImage} title={article.title} eager sizes="(min-width: 72rem) 72rem, 100vw" className="max-h-[38rem]" />
         </div>
       )}
 

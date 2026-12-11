@@ -5,7 +5,9 @@ const UID = 'api::article.article';
 /** What a card shows (the articles list's fields), cover and category included. */
 export const CARD_FIELDS = ['title', 'slug', 'excerpt', 'author', 'readingTime', 'publishedAt', 'locale'];
 export const CARD_POPULATE = {
-  coverImage: { fields: ['url', 'alternativeText', 'width', 'height'] },
+  // What the site's <Image> reads: the size (no layout shift), the type and
+  // version (AVIF/WebP variants), the copies and the editor's focal point.
+  coverImage: { fields: ['url', 'alternativeText', 'width', 'height', 'mime', 'formats', 'focalPoint', 'updatedAt'] },
   category: { fields: ['name', 'slug'] },
 };
 const NEWEST_FIRST = ['publishedAt:desc', 'id:desc'];

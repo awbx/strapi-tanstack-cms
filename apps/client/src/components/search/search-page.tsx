@@ -12,13 +12,13 @@ import { useEffect, useState } from 'react'
 import type * as React from 'react'
 
 import { CategoryBadge } from '@/components/content/category-badge'
+import { Image } from '@/components/generic/image'
 import { ListEmpty } from '@/components/content/list-layout'
 import { ListPagination } from '@/components/lists/list-controls'
 import { Button } from '@/components/ui/button'
 import { TYPE_LABELS, SEARCH_QUERY_MAX_LENGTH, type SearchHit, type SearchResult } from '@/lib/site-search/schema'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
 
 import { Highlight } from './highlight'
 
@@ -156,11 +156,13 @@ export function SearchHitRow({ hit }: { hit: SearchHit }) {
         <p className="mt-3 truncate font-mono text-xs text-muted-foreground">{hit.url}</p>
       </div>
       {hit.image && (
-        <img
-          src={normalizeStrapiUrl(hit.image.url)}
+        <Image
+          media={hit.image}
           alt=""
-          loading="lazy"
-          className="hidden aspect-[4/3] w-36 shrink-0 self-center rounded-xl bg-muted object-cover sm:block"
+          sizes="9rem"
+          maxWidth={320}
+          objectFit="cover"
+          className="hidden aspect-[4/3] w-36 shrink-0 self-center rounded-xl bg-muted sm:block"
         />
       )}
     </article>

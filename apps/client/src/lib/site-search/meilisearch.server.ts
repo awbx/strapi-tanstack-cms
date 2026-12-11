@@ -15,6 +15,8 @@ import '@tanstack/react-start/server-only'
 
 import { DEFAULT_SEARCH_INDEX, isSearchContentType } from '@cms/shared/search'
 
+import { parseFocalPoint } from '@/lib/images/focal-point'
+
 import {
   emptyFacets,
   SEARCH_UNAVAILABLE_MESSAGE,
@@ -96,7 +98,7 @@ interface MeiliHit {
   excerpt?: unknown
   categoryName?: unknown
   publishedAt?: unknown
-  image?: { url?: unknown; alt?: unknown } | null
+  image?: { url?: unknown; alt?: unknown; focalPoint?: unknown } | null
   _formatted?: { title?: unknown; excerpt?: unknown; body?: unknown }
 }
 
@@ -110,6 +112,11 @@ interface MeiliResult {
 }
 
 const string = (value: unknown) => (typeof value === 'string' ? value : null)
+
+function withFocalPoint<T extends object>(image: T, value: unknown): T & { focalPoint?: { x: number; y: number } } {
+  const focalPoint = parseFocalPoint(value)
+  return focalPoint ? { ...image, focalPoint } : image
+}
 
 /** A hit as the page renders it; null when Meilisearch returned something unusable. */
 export function toHit(hit: MeiliHit): SearchHit | null {
@@ -132,7 +139,7 @@ export function toHit(hit: MeiliHit): SearchHit | null {
     snippet: snippet.length ? snippet : excerpt,
     categoryName: string(hit.categoryName),
     publishedAt: string(hit.publishedAt),
-    image: imageUrl ? { url: imageUrl, alt: string(hit.image?.alt) } : null,
+    image: imageUrl ? withFocalPoint({ url: imageUrl, alt: string(hit.image?.alt) }, hit.image?.focalPoint) : null,
   }
 }
 
