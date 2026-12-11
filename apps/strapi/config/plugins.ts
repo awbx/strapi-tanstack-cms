@@ -47,7 +47,8 @@ export default ({ env }: { env: any }) => {
   const upload = uploadConfig(process.env);
   const email = emailConfig(process.env);
   return {
-    ...(upload && { upload }),
+    // Always: the type allow list (src/utils/upload.ts); the bucket on the platform.
+    upload,
     ...(email && { email }),
     // GraphQL is public (the Public role's find permissions apply to it).
     // The plugin's defaults have no depth limit and no page-size cap: one

@@ -205,12 +205,14 @@ describe('private inboxes', () => {
 describe('media and admin accounts', () => {
   it('records an upload, an update of the file info and a delete', async () => {
     const form = new FormData();
-    form.append('files', new Blob([Buffer.from('hello')], { type: 'text/plain' }), 'notes.txt');
+    // A 1×1 PNG: the Media Library takes images and documents only (src/utils/upload.ts).
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    form.append('files', new Blob([png], { type: 'image/png' }), 'notes.png');
     const upload = await fetch(`${app.url}/upload`, { method: 'POST', headers: { authorization: `Bearer ${superToken}` }, body: form });
     assert.equal(upload.status, 201, await upload.clone().text());
     const [file] = await upload.json();
     const info = new FormData();
-    info.append('fileInfo', JSON.stringify({ name: 'notes.txt', alternativeText: 'Meeting notes', caption: null }));
+    info.append('fileInfo', JSON.stringify({ name: 'notes.png', alternativeText: 'Meeting notes', caption: null }));
     const update = await fetch(`${app.url}/upload?id=${file.id}`, { method: 'POST', headers: { authorization: `Bearer ${superToken}` }, body: info });
     assert.equal(update.status, 200, await update.clone().text());
     const del = await api.request('DELETE', `/upload/files/${file.id}`, { token: superToken });
@@ -219,7 +221,7 @@ describe('media and admin accounts', () => {
     const rows = await logged({ contentType: 'plugin::upload.file', entryRef: String(file.id) });
     assert.deepEqual(rows.map((r: { action: string }) => r.action), ['create', 'update', 'delete']);
     assert.deepEqual(rows[1].changedFields, ['alternativeText']);
-    assert.equal(rows[0].label, 'notes.txt');
+    assert.equal(rows[0].label, 'notes.png');
     assert.equal(rows[0].actorLabel, 'Ada Admin (admin@example.com)');
   });
 
