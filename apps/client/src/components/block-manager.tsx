@@ -13,6 +13,7 @@ import { ContactForm } from './sections/contact-form'
 import { EventsSection } from './sections/events-section'
 import { FeatureColumnsGroup } from './sections/feature-columns-group'
 import { FeatureRowsGroup } from './sections/feature-rows-group'
+import { FormSection } from './sections/form-section'
 import { Hero } from './sections/hero'
 import { LargeVideo } from './sections/large-video'
 import { LeadForm } from './sections/lead-form'
@@ -52,6 +53,8 @@ export function renderSection(section: Section, key: string) {
       return <SharedSection key={key} {...section} />
     case 'sections.testimonials-group':
       return <TestimonialsGroup key={key} {...section} />
+    case 'sections.form':
+      return <FormSection key={key} {...section} />
     default:
       return unknownSection(section)
   }
