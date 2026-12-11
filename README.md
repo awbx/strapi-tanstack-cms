@@ -393,6 +393,7 @@ Headers:
 | Signed-in, preview, sign-in and account pages; anything setting a cookie | `private, no-store` |
 | `/assets/*` (hashed build files) | `public, max-age=31536000, immutable` (Nitro) |
 | Uploads (`/strapi/uploads/`, compose nginx) | `public, max-age=86400` |
+| `/api/image` (AVIF/WebP variants, README "Images") | `public, max-age=31536000, immutable` (one day without `v`) |
 
 `X-Cache: HIT | MISS | SKIP | BYPASS` says what the page cache did.
 
@@ -638,6 +639,88 @@ server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
   [Rich Results Test](https://search.google.com/test/rich-results) or the
   [Schema Markup Validator](https://validator.schema.org/). The unit tests
   run the same required-property checks offline.
+
+## 🖼️ Images
+
+Uploaded images reach the browser as AVIF or WebP at about the size they are
+shown, cropped around the point the editor chose.
+
+**For editors**
+
+- **Focal point.** In the Media Library, open an image, click the crop icon
+  (Edit) and drag the focal point onto what must stay in view (a face, the
+  product). The site keeps that point visible wherever it crops the image:
+  article and event covers (cards, the featured article, the detail header),
+  search result thumbnails and testimonial portraits. Images shown whole (the
+  hero picture, feature rows, logos, icons) are never cropped. Without a focal
+  point the crop is centred.
+- **What to upload.** Photos as JPEG (or PNG, WebP), at least 1600 px wide
+  for covers and the hero (2000 px is plenty; larger files are not served
+  larger). There is no need to resize or compress first: the site makes the
+  smaller files. Logos and icons as SVG. Always fill in the alternative text.
+- **Replacing a file** in the Media Library (same URL) is fine: the site's
+  copies change with it.
+
+**How it works**
+
+- `<Image>` (`apps/client/src/components/generic/image.tsx`) renders a
+  `<picture>`: an AVIF and a WebP `<source>`, each a `srcset` of widths
+  (320, 480, 640, 768, 1024, 1280, 1600, 1920, never above the original), then
+  the `<img>` with Strapi's own file and its small, medium and large copies,
+  which every browser can show. Each slot passes its `sizes`, so a card on a
+  phone downloads a 480 px file, not the original. `width` and `height` come
+  from the upload (no layout shift). Images are `loading="lazy"`, except the
+  page's main image (the hero picture, the detail page's cover, the featured
+  article): `loading="eager"` and `fetchpriority="high"`. SVG and GIF are
+  served as they are.
+- The AVIF and WebP files come from the client's own route,
+  **`GET /api/image?src=<upload URL>&w=<width>&f=avif|webp&v=<version>`**
+  (`apps/client/src/lib/images/transform.server.ts`, sharp): it reads the
+  original upload, resizes it (never up, EXIF orientation applied) and
+  encodes it (AVIF quality 50, WebP 75). Only our uploads: Strapi's
+  `/uploads/…` (read from Strapi on the internal network), the site's own
+  `SITE_URL/uploads/` (the bucket on the platform), or a prefix listed in
+  `IMAGE_SOURCES`; any other source, width or format is a 400, so it is not
+  an open proxy and the number of variants per file is bounded. When the
+  original cannot be read or converted it answers a 302 to the original, so a
+  page never shows a broken image. `v` is the file's `updatedAt`: with it the
+  response is `public, max-age=31536000, immutable`, without it one day.
+- Variants are cached on disk (`IMAGE_CACHE_DIR`, the OS temp dir by default,
+  `IMAGE_CACHE_MAX_MB` 512, least recently used dropped first), or in memory
+  when the directory is read-only. A first conversion takes about 0.1 to 0.3 s
+  for a 1600 px photo; at most `IMAGE_CONCURRENCY` (2) run at a time. The
+  cache does not survive a new container: after a deploy the first visitor of
+  each image pays for its conversion once.
+- Existing uploads need nothing: variants are made from the original on
+  first request, whether or not Strapi made copies of it.
+
+| Client variable | Default | Meaning |
+| --- | --- | --- |
+| `IMAGE_SOURCES` | none | More URL prefixes the endpoint may read, comma-separated (a CDN or another bucket), e.g. `https://cdn.example.com/media/` |
+| `IMAGE_CACHE_DIR` | `<tmp>/cms-image-variants` | Where variants are kept |
+| `IMAGE_CACHE_MAX_MB` | `512` | Disk cache size |
+| `IMAGE_CONCURRENCY` | `2` | Conversions at a time |
+
+**Why an endpoint in the client.** Three ways were compared:
+
+1. *Strapi makes the formats on upload.* Strapi 5.66 cannot: its
+   `responsiveDimensions` copies (the `breakpoints` of the upload config) and
+   `sizeOptimization` keep the original format (checked in
+   `@strapi/upload` 5.66, `services/image-manipulation`), and there is no
+   `formats` option. It would take an override of Strapi's image service or
+   an upload provider wrapper, and a backfill job for every existing file.
+2. *An endpoint in the client* (chosen). No new service: it runs in the
+   client container on the platform and in compose, reads the same uploads the
+   browser does, works for existing files on first request, and only the
+   widths the site asks for are made.
+3. *imgproxy as a service.* The most capable (smart crop, more formats), but
+   one more image to pin, deploy and secure (URL signing) on the platform and in
+   compose, for what sharp already does here.
+
+On the home page of the seeded site (production build, cache disabled,
+Chromium, everything scrolled into view), images went from 390 KB to 97 KB at
+1440×900 and from 480 KB to 169 KB on a 390×844 phone at 3x; the articles list
+from 1031 KB to 88 KB (desktop).
 
 ## 📰 Related articles
 
