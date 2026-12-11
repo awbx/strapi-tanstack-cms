@@ -71,6 +71,9 @@ export default {
 
     const storage = (strapi.config.get(`plugin::${PLUGIN_ID}`) as FormsConfig).storage;
     strapi.log.info(`[forms] files are stored ${storage.kind === 's3' ? `in the bucket ${storage.bucket}` : `in ${storage.dir}`}`);
+    if (storage.kind === 'local' && process.env.NODE_ENV === 'production' && !process.env.FORMS_FILES_DIR) {
+      strapi.log.warn('[forms] uploads are on the container\'s own disk: set S3_BUCKET_FORM_FILES (a private bucket) or FORMS_FILES_DIR (a volume) to keep them');
+    }
 
     if (!['1', 'true'].includes(process.env.SKIP_SEED ?? '')) {
       try {

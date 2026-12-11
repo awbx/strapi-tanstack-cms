@@ -9,6 +9,7 @@ A fully type-safe, component-driven CMS built with **Strapi 5.53** and **TanStac
 - **Type-Safe BlockManager**: Exhaustiveness checking ensures all components are handled
 - **Deep Population Configs**: Auto-generated Strapi API population configurations
 - **SSR with TanStack Start**: Full server-side rendering support
+- **Form builder**: forms as JSON Schema + UI schema, versions, private uploads, notifications, signed webhooks, exports (see Forms)
 - **Developer-Friendly**: Generated components are safe to customize
 
 ## 📁 Project Structure
@@ -1175,6 +1176,108 @@ the admin (Content Manager, Consent record). Off, the route answers 404.
 - Outside the EU (California CPRA and others), honouring Global Privacy
   Control is expected for "sale or sharing"; the site treats it as a refusal.
 
+## 📝 Forms
+
+A form builder (on by default: `FEATURES.forms`, `CMS_FEATURES_FORMS=0`
+turns it off and the Strapi plugin is not loaded). Forms are portable
+definitions, JSON Schema 2020-12 for the answers plus a JSON Forms UI schema
+for the layout, extended under `x-cms` (field widgets, conditions, steps,
+piping, formulas), with every text translated (`{ en, fr }`). Any frontend
+can render one from the public API. The contract is
+[packages/forms/SPEC.md](packages/forms/SPEC.md); `@cms/forms` (framework
+free) is the shared code: types, locale resolution, Ajv validation,
+conditions, formulas, piping and the builder's editing helpers, the same on
+the server, in the admin and on the site.
+
+- **Plugin** `apps/strapi/src/plugins/forms`: content types `form` (settings
+  and draft definition), `form-version` (immutable published definitions),
+  `form-submission` (answers as JSON, the version they were validated
+  against, language, page, submitter, `submissionStatus` new / read /
+  archived / spam / pending_payment, notes, assignee), `form-file` (private
+  uploads), `webhook-delivery` (queue and log), `form-start` (started fills
+  per day). None is in the Content API, GraphQL or the Content Manager: the
+  plugin's routes are the only way in.
+- **Publishing**: editing a form changes its draft; publishing a changed
+  definition creates version n + 1 and the site serves it (old submissions
+  keep theirs). A published form purges the client's page cache.
+- **Admin** (left menu, Forms): the forms list, a JSON editor of a form's
+  settings and definition with the server's validation errors, publish,
+  close, duplicate, and the submissions with their detail, files and CSV /
+  XLSX exports. The visual builder, the full submissions table and the site's
+  renderer and pages come next (phase 2) on the same routes.
+- **Examples** (seeded in en and fr, idempotent, unless `SKIP_SEED`):
+  event registration (attendees repeater, 50 places), job application (CV
+  upload, consent, one per email), satisfaction survey (rating, NPS, matrix,
+  ranking), quote request (four steps, conditions, skip logic, calculated
+  estimate, piping).
+
+### Public API
+
+`GET /api/forms/:slug?locale=` (the published form resolved for the
+locale), `GET /api/forms/:slug/options/:field` (options of a dropdown fed by
+events, articles, categories or pages), `POST /api/forms/:slug/files`
+(multipart upload, answers a reference), `POST /api/forms/:slug/start`
+(completion rate), `POST /api/forms/:slug/submissions`. Typed for the site
+by `pnpm cms-types` (`@cms/strapi-schemas/forms`). Details and error codes:
+SPEC.md §11.
+
+Access per form: `public`, `signed-in` (a site session; auth on), `unlisted`
+(a secret link `?token=`, noindex, never in the sitemap); opening and closing
+dates, a maximum number of submissions (an atomic reservation: never one too
+many across replicas), a closed message. Spam defences are the contact
+form's (honeypot, minimum fill time, Turnstile when `TURNSTILE_SECRET_KEY` is
+set) plus a per-IP limit per form; spam is stored as `spam`, never notified.
+Optional duplicate control: one submission per account or per email.
+
+### Files
+
+Uploads never go to the Media Library. Each file is checked against its
+field (types, size) by its content (MIME sniffing: executables, scripts,
+SVG and HTML are refused), stored privately, and read back only by staff
+through `GET /forms/files/:ref` (admin, permission and form access checked,
+downloaded as an attachment, audited). The submitter cannot read a file back.
+Uploads no submission used are deleted after 24 hours.
+
+| Where | Storage |
+| --- | --- |
+| `pnpm dev` | `apps/strapi/.tmp/form-files` (`FORMS_FILES_DIR`) |
+| docker compose | the `form-files` named volume |
+| the platform | the private `form-files` bucket (`buckets` in deploy/the platform, no route), `S3_BUCKET_FORM_FILES` from the platform's s3 Secret |
+
+Without a bucket in production Strapi still boots, logs a warning and keeps
+files on the container's disk.
+
+### After a submission
+
+All after the answer, never failing it: staff emails (fixed addresses or an
+email field, each route with an optional condition, the answers and an admin
+link), the submitter's confirmation in the language they used (piping
+allowed), and webhooks: a signed POST per webhook
+(`x-cms-signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`),
+retried with backoff for about 4 hours by a cron job, every attempt in the
+delivery log (admin, retry button). Format: SPEC.md §14.
+
+### Permissions
+
+Settings > Administration panel > Roles > Plugins > Forms: Manage forms,
+Read submissions (and download files), Update submissions (status, notes,
+assignee), Export submissions, Delete submissions. A form can further be
+restricted to some admin roles (`allowedRoles`): other roles do not see it,
+its submissions or its files (super admins see everything), and only people
+who see it can be assigned. Reads of a submission, exports and downloads are
+in the [audit log](#️-audit-log).
+
+### Configuration
+
+All optional (apps/strapi/.env.example): `S3_BUCKET_FORM_FILES`,
+`FORMS_FILES_DIR`, `FORMS_MAX_FILE_MB` (10), `FORMS_MAX_SUBMISSION_FILES_MB`
+(25), `FORMS_MAX_BODY_KB` (256), `FORMS_RETENTION_DAYS` (365; per form
+`retentionDays`), `FORMS_RATE_LIMIT_IP_MAX` (10) and
+`FORMS_RATE_LIMIT_IP_WINDOW` (600 s), `FORMS_RATE_LIMIT_ATTEMPTS_MAX` (60),
+`FORMS_WEBHOOK_TIMEOUT_MS` (10000). Submissions are personal data: they are a
+source of the [GDPR export and erasure](#️-personal-data-gdpr), and the daily
+retention purge runs with the other cron jobs (`CRON_ENABLED`).
+
 ## ✉️ Contact form
 
 Editors add a **Contact form** section (`sections.contact-form`: title,
@@ -1451,6 +1554,7 @@ source), auth-extras' `privacy` service (the account) and workflow-example's
 | Contact message | name, email, company, subject, message, page, user agent; keyed IP hash, spam reason | email (any case) | yes, without the IP hash and spam reason | **deleted** |
 | Lead form submission | email, where it was sent from, status | email (any case) | yes | **deleted** |
 | Workflow request, comment (example workflow) | contact name, email, phone; submitter, watchers, comment author | submitter, contact email or phone; comment author | yes | **anonymized** |
+| Form submission, form file (`plugin::forms.*`) | answers (as typed; passwords hashed), files, language, page, submitter email and account, user agent; keyed IP hash, staff notes | submitter email (any case) or user | yes: answers, file names and types, form, dates; without IP hash and notes | **deleted**, with the files' bytes and webhook deliveries |
 | Consent record | random id from the visitor's cookie, choices, optional keyed IP hash | nothing: not linked to a person | no | by retention only |
 
 Decisions: contact messages and lead submissions are deleted, not
@@ -1510,6 +1614,8 @@ are out of its reach: handle them by hand.
 | --- | --- | --- | --- |
 | Contact messages | 365 days | `CONTACT_RETENTION_DAYS` (`0`: forever) | daily cron, 03:47 |
 | Lead form submissions | 365 days | `CONTACT_RETENTION_DAYS` | daily cron, 03:47 |
+| Form submissions (with their files) | 365 days, or the form's own setting | `FORMS_RETENTION_DAYS`; per form `retentionDays` (`0`: forever) | daily cron, 03:50 |
+| Form uploads no submission used | 24 hours | | daily cron, 03:50 |
 | Consent records | 395 days (about 13 months) | `CONSENT_LOG_RETENTION_DAYS` | daily cron, and as new ones come in |
 | Unconfirmed newsletter sign-ups | 30 days | `NEWSLETTER_PENDING_RETENTION_DAYS` | daily cron, 03:17 (`NEWSLETTER_CRON`) |
 | Unsubscribed and bounced subscribers | until deleted | | kept as proof of the opt-out |

@@ -101,8 +101,9 @@ WORKDIR /app/apps/strapi
 COPY --from=builder --chown=strapi:nodejs /prod/strapi .
 
 # Pre-create uploads so a fresh named volume inherits strapi ownership
-RUN mkdir -p public/uploads \
-  && chown strapi:nodejs public/uploads
+RUN mkdir -p public/uploads form-files \
+  && chown strapi:nodejs public/uploads form-files \
+  && chmod 700 form-files
 
 # By number: Kubernetes can only check runAsNonRoot for a numeric user.
 USER 1001:1001

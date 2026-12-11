@@ -55,6 +55,8 @@ services:
         OIDC_ENABLED: ${OIDC_ENABLED:-false}
         # Site search on or off (FEATURES.search); unset: FEATURES decides (on).
         CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
+        # Form builder on or off (FEATURES.forms); unset: on.
+        CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
     image: cms-strapi
     init: true
     env_file:
@@ -95,8 +97,13 @@ services:
       MEILISEARCH_HOST: http://meilisearch:7700
       MEILISEARCH_ADMIN_KEY: ${MEILISEARCH_ADMIN_KEY:-}
       MEILISEARCH_INDEX: ${MEILISEARCH_INDEX:-content}
+      # Form builder (README "Forms"): uploaded files on a private volume
+      # (never under public/), unless S3_BUCKET_FORM_FILES names a bucket.
+      FORMS_FILES_DIR: /app/apps/strapi/form-files
+      S3_BUCKET_FORM_FILES: ${S3_BUCKET_FORM_FILES:-}
     volumes:
       - uploads:/app/apps/strapi/public/uploads
+      - form-files:/app/apps/strapi/form-files
     networks:
       - frontend
       - backend
@@ -124,6 +131,7 @@ services:
         VITE_STRAPI_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
         # Inlined into the bundle: the same value as Strapi's.
         CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
+        CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
     image: cms-client
     init: true
     # No env_file: the client must not receive database or Strapi secrets.
@@ -279,6 +287,7 @@ services:
 volumes:
   data:
   uploads:
+  form-files:
   meilisearch:
 
 networks:
