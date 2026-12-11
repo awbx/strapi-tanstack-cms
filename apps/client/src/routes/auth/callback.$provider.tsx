@@ -87,17 +87,12 @@ function OAuthCallbackPage() {
         description={message ? undefined : status === 'linked' ? t('auth.oauth.linking', { provider: name }) : t('auth.oauth.text', { provider: name })}
       />
       <ExchangeStatus error={message} pendingText={t('auth.oauth.pending')} />
-      {message && (
+      {/* The error box already links back to sign-in; a signed-in visitor (linking a provider) goes back to the account page. */}
+      {message && session && (
         <p className="text-sm">
-          {session ? (
-            <Link to="/account" className={authLinkClass}>
-              {t('auth.oauth.backToAccount')}
-            </Link>
-          ) : (
-            <Link to="/auth/sign-in" className={authLinkClass}>
-              {t('auth.oauth.backToSignIn')}
-            </Link>
-          )}
+          <Link to="/account" className={authLinkClass}>
+            {t('auth.oauth.backToAccount')}
+          </Link>
         </p>
       )}
     </div>

@@ -43,15 +43,16 @@ test('new account with Google: complete the profile, then signed in where it sta
   await consent(page, 'google', { sub: unique('g'), email, givenName: 'Grace', familyName: 'Hopper' })
 
   // A new account: the complete-profile flow first, prefilled from the provider.
+  // The provider gave the name, so the flow opens on the first step not answered yet (Work).
   await expect(page).toHaveURL(/\/account\/complete-profile/)
-  await expect(page.getByRole('textbox', { name: 'First name' })).toHaveValue('Grace')
-  await expect(page.getByRole('textbox', { name: 'Last name' })).toHaveValue('Hopper')
-  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Work', level: 2 })).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Preferences', level: 2 })).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Review', level: 2 })).toBeVisible()
+  // The name from the provider, saved on the account.
+  await expect(page.getByRole('main').getByText('Grace', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('main').getByText('Hopper', { exact: false }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Finish' }).click()
 
   await expect(page).toHaveURL(/\/account$/)
