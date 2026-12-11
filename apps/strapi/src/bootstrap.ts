@@ -11,6 +11,7 @@ import eventsFr from '../data/events.fr.json';
 import cookieConsent from '../data/cookie-consent.json';
 import sharedSections from '../data/shared-sections.json';
 import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
+import { hideLegacyAuthorField, migrateArticleAuthors } from './utils/authors';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -105,12 +106,39 @@ interface ArticleSeed extends SeedData {
   category?: string;
   /** File in data/uploads. */
   cover?: string;
-  author?: string;
+  /** Author slugs (data/en.json `authors`), the byline's order. */
+  authors?: string[];
+  /** Tag slugs in the default locale (data/en.json `tags`). */
+  tags?: string[];
   readingTime?: number;
   locale?: string;
   metadata?: MetadataSeed;
   /** Slugs of the articles an editor picked as related (at most 3). */
   related?: string[];
+}
+
+interface AuthorSeed extends SeedData {
+  name: string;
+  slug: string;
+  role?: string;
+  /** Markdown, stored as Tiptap JSON. */
+  bio?: string;
+  /** File in data/uploads. */
+  avatar?: string;
+  socialLinks?: Array<{ text: string; url: string; newTab?: boolean }>;
+}
+
+/** An author's other language: matched by slug (the same in every locale). */
+interface AuthorTranslationSeed extends SeedData {
+  slug: string;
+  role?: string;
+  bio?: string;
+}
+
+interface TagSeed extends SeedData {
+  name: string;
+  slug: string;
+  description?: string;
 }
 
 /** A translation of an article or event: `source` is its slug in the default locale. */
@@ -154,14 +182,22 @@ export async function bootstrap() {
   // `pnpm cms-types` (openapi generate) and the integration tests boot Strapi without seeding.
   if (['1', 'true'].includes(process.env.SKIP_SEED ?? '')) {
     console.log('[seed] Skipped (SKIP_SEED).');
-    return;
+  } else {
+    try {
+      console.log('[seed] Running seed...');
+      await seed();
+      console.log('[seed] Done.');
+    } catch (error) {
+      console.error('[seed] Failed:', error);
+    }
   }
+
+  // The old free-text `author` -> Author entries (after the seed, so its authors are reused by name).
   try {
-    console.log('[seed] Running seed...');
-    await seed();
-    console.log('[seed] Done.');
+    await hideLegacyAuthorField(strapi);
+    await migrateArticleAuthors(strapi, (message) => console.log(`[authors] ${message}`));
   } catch (error) {
-    console.error('[seed] Failed:', error);
+    console.error('[authors] Moving the old author field failed:', error);
   }
 }
 
@@ -176,6 +212,8 @@ async function seed() {
   await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])], shared);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
+  await seedAuthors();
+  await seedTags();
   await seedArticles();
   await seedEvents();
   await seedTranslations('article', articlesFr as TranslationSeed[], 'fr');
@@ -235,6 +273,9 @@ export async function ensureContentPermissions(): Promise<void> {
     article:                 ['find', 'findOne', 'related'],
     event:                   ['find', 'findOne'],
     category:                ['find', 'findOne'],
+    // The tag and author pages (/tags/<slug>, /authors/<slug>) and the bylines.
+    tag:                     ['find', 'findOne'],
+    author:                  ['find', 'findOne'],
   };
   const actions = [
     ...Object.entries(content).flatMap(([controller, names]) =>
@@ -504,6 +545,51 @@ async function seedCategories(): Promise<void> {
   }
 }
 
+// ─── Authors and tags ─────────────────────────────────────────────────────────
+
+/*
+ * Authors and tags (data/en.json, data/fr.json `authors` and `tags`). An
+ * author's name, slug, avatar and links are the same in every language
+ * (copied to the French version so saving it does not blank them); the role
+ * and bio are translated. A tag is translated whole, slug included (French
+ * tags are matched by `source`, the English slug).
+ */
+async function seedAuthors(): Promise<void> {
+  const translations = new Map((fr.authors as AuthorTranslationSeed[]).map((author) => [author.slug, author]));
+  for (const { avatar, ...author } of en.authors as AuthorSeed[]) {
+    const docId = await createIfNotExists('author', { slug: author.slug }, { ...author, locale: 'en' }, avatar ? { avatar: fileData(avatar) } : undefined);
+    const translation = translations.get(author.slug);
+    if (!docId || !translation) continue;
+    const original = (await strapi.documents('api::author.author').findOne({ documentId: docId, locale: 'en', populate: ['avatar', 'socialLinks'] })) as
+      | (DbEntity & { avatar?: { id: number } | null; socialLinks?: Array<Record<string, unknown>> })
+      | null;
+    await addLocaleIfNotExists('author', docId, 'fr', {
+      name: author.name,
+      slug: author.slug,
+      avatar: original?.avatar?.id ?? null,
+      socialLinks: (original?.socialLinks ?? []).map(({ id: _id, ...link }) => link),
+      ...translation,
+    });
+  }
+}
+
+async function seedTags(): Promise<void> {
+  const translations = new Map((fr.tags as Array<TagSeed & { source: string }>).map(({ source, ...tag }) => [source, tag]));
+  for (const tag of en.tags as TagSeed[]) {
+    const docId = await createIfNotExists('tag', { slug: tag.slug, locale: 'en' }, { ...tag, locale: 'en' });
+    const translation = translations.get(tag.slug);
+    if (docId && translation) await addLocaleIfNotExists('tag', docId, 'fr', translation);
+  }
+}
+
+/** documentIds of the default locale's entries of `uid` by slug, in the order given. */
+async function documentIdsBySlug(uid: 'api::author.author' | 'api::tag.tag', slugs: string[] | undefined): Promise<string[]> {
+  if (!slugs?.length) return [];
+  const found = (await strapi.db.query(uid).findMany({ where: { slug: { $in: slugs }, locale: 'en' }, select: ['slug', 'documentId'] })) as Array<DbEntity & { slug: string }>;
+  const bySlug = new Map(found.map((entry) => [entry.slug, entry.documentId]));
+  return slugs.map((slug) => bySlug.get(slug)).filter((id): id is string => Boolean(id));
+}
+
 // ─── Articles ─────────────────────────────────────────────────────────────────
 
 /*
@@ -519,8 +605,10 @@ async function categoryId(slug?: string): Promise<string | undefined> {
 }
 
 async function seedWithCover(model: 'article' | 'event', { category, cover, ...entry }: ArticleSeed | EventSeed): Promise<void> {
-  const { related, ...fields } = entry as ArticleSeed;
+  const { related, authors, tags, ...fields } = entry as ArticleSeed;
   const data: SeedData = { ...fields, locale: 'en', category: await categoryId(category) };
+  if (authors?.length) data.authors = await documentIdsBySlug('api::author.author', authors);
+  if (tags?.length) data.tags = await documentIdsBySlug('api::tag.tag', tags);
   // The editor's picks, by slug, set when the article is created: an existing
   // database keeps its own (or gets the automatic suggestions). Picks must be
   // older articles (later in data/articles.json) to exist by then.
@@ -565,16 +653,26 @@ async function seedTranslations(model: 'article' | 'event', translations: Transl
   const i18nTypes = strapi.plugin('i18n').service('content-types');
   for (const { source, ...translation } of translations) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: 'en', populate: ['coverImage', 'category'] } as any)) as
-      | (DbEntity & { coverImage?: { id: number } | null; category?: { documentId: string } | null })
+    const populate = model === 'article' ? ['coverImage', 'category', 'authors', 'tags'] : ['coverImage', 'category'];
+    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: 'en', populate } as any)) as
+      | (DbEntity & {
+          coverImage?: { id: number } | null;
+          category?: { documentId: string } | null;
+          authors?: Array<{ documentId: string }>;
+          tags?: Array<{ documentId: string }>;
+        })
       | null;
     if (!original) continue;
     const shared = i18nTypes.copyNonLocalizedAttributes(contentType, original) as SeedData;
     await addLocaleIfNotExists(model, original.documentId, locale, {
       ...shared,
       coverImage: original.coverImage?.id ?? null,
-      // The category's version in the same locale (seeded before).
+      // The category's version in the same locale (seeded before), and the authors' and tags'.
       category: original.category?.documentId,
+      ...(model === 'article' && {
+        authors: (original.authors ?? []).map((author) => author.documentId),
+        tags: (original.tags ?? []).map((tag) => tag.documentId),
+      }),
       ...translation,
       metadata: { metaTitle: translation.title, metaDescription: translation.excerpt, twitterCardType: 'summary_large_image' },
     });

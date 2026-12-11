@@ -2,11 +2,14 @@ import { factories } from '@strapi/strapi';
 
 const UID = 'api::article.article';
 
-/** What a card shows (the articles list's fields), cover and category included. */
-export const CARD_FIELDS = ['title', 'slug', 'excerpt', 'author', 'readingTime', 'publishedAt', 'locale'];
+/** What a card shows (the articles list's fields): cover, category, the byline and the tags included. */
+export const CARD_FIELDS = ['title', 'slug', 'excerpt', 'readingTime', 'publishedAt', 'locale'];
+const IMAGE = { fields: ['url', 'alternativeText', 'width', 'height'] };
 export const CARD_POPULATE = {
-  coverImage: { fields: ['url', 'alternativeText', 'width', 'height'] },
+  coverImage: IMAGE,
   category: { fields: ['name', 'slug'] },
+  authors: { fields: ['name', 'slug'], populate: { avatar: IMAGE } },
+  tags: { fields: ['name', 'slug'] },
 };
 const NEWEST_FIRST = ['publishedAt:desc', 'id:desc'];
 
@@ -23,10 +26,11 @@ export default factories.createCoreService(UID, ({ strapi }) => ({
    * duplicates, filled in this order:
    *
    * 1. the editor's picks (`relatedArticles`), in their order;
-   * 2. the same category's, newest first;
-   * 3. the newest articles.
+   * 2. the articles that share a tag with it, newest first;
+   * 3. the same category's, newest first;
+   * 4. the newest articles.
    *
-   * At most three queries, each limited to the places still free: the article
+   * At most four queries, each limited to the places still free: the article
    * with its picks, then one per automatic step that is still needed.
    */
   async related(slug: string, { locale, limit }: { locale: string; limit: number }): Promise<Card[] | null> {
@@ -39,11 +43,12 @@ export default factories.createCoreService(UID, ({ strapi }) => ({
       fields: ['slug'],
       populate: {
         category: { fields: ['slug'] },
+        tags: { fields: ['slug'] },
         // A published version links to published articles only; the filter
         // keeps it that way whatever the relation's history.
         relatedArticles: { fields: CARD_FIELDS, populate: CARD_POPULATE, filters: { publishedAt: { $notNull: true } } },
       },
-    })) as (Card & { category?: Card | null; relatedArticles?: Card[] }) | null;
+    })) as (Card & { category?: Card | null; tags?: Card[]; relatedArticles?: Card[] }) | null;
     if (!article) return null;
 
     const picked: Card[] = [];
@@ -68,6 +73,10 @@ export default factories.createCoreService(UID, ({ strapi }) => ({
       });
 
     take(article.relatedArticles ?? []);
+    const tags = (article.tags ?? []).map((tag) => tag.documentId);
+    if (picked.length < limit && tags.length) {
+      take(await newest({ tags: { documentId: { $in: tags } } }));
+    }
     if (picked.length < limit && article.category) {
       take(await newest({ category: { documentId: { $eq: article.category.documentId } } }));
     }

@@ -71,19 +71,36 @@ const cardCategorySchema = z.object({
   slug: z.string().nullable(),
 });
 
-/** An article as the cards show it: the list's fields, cover and category. */
+/** The byline: name, page slug and avatar. */
+const cardAuthorSchema = z.object({
+  id: z.number(),
+  documentId: z.string(),
+  name: z.string(),
+  slug: z.string().nullable(),
+  avatar: coverImageSchema.nullable(),
+});
+
+const cardTagSchema = z.object({
+  id: z.number(),
+  documentId: z.string(),
+  name: z.string(),
+  slug: z.string().nullable(),
+});
+
+/** An article as the cards show it: the list's fields, cover, category, authors and tags. */
 export const articleCardSchema = z.object({
   id: z.number(),
   documentId: z.string(),
   title: z.string(),
   slug: z.string().nullable(),
   excerpt: z.string().nullable(),
-  author: z.string().nullable(),
   readingTime: z.number().int().nullable(),
   publishedAt: z.string().nullable(),
   locale: z.string().nullable(),
   coverImage: coverImageSchema.nullable(),
   category: cardCategorySchema.nullable(),
+  authors: z.array(cardAuthorSchema),
+  tags: z.array(cardTagSchema),
 });
 export type ArticleCard = z.infer<typeof articleCardSchema>;
 
