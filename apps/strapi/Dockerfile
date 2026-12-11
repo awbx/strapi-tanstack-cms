@@ -23,10 +23,15 @@ RUN pnpm dlx turbo@2.10.12 prune strapi --docker
 # Install deps and build the admin panel
 FROM base AS builder
 WORKDIR /app
+# The pnpm store cache's scope (supply-chain audit 1): a CI building
+# production images passes its own (e.g. PNPM_CACHE_SCOPE=production), so
+# a pull request's build on a shared BuildKit cannot plant packages in the
+# store a production build reads.
+ARG PNPM_CACHE_SCOPE=local
 
 # Install dependencies (layer cached on the lockfile, pnpm store cached across builds)
 COPY --from=pruner /app/out/json/ .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
     pnpm install --frozen-lockfile
 
 # The admin bundle bakes the public URL (backend URL and /strapi/admin base path),
@@ -74,7 +79,7 @@ RUN PUBLIC_URL="$PUBLIC_URL" \
 # (admin:create-user, console, export, ...) recompile the TS project first and
 # need strapi's devDependencies (@types/node) plus src/ and types/.
 # `pnpm deploy` skips .gitignore'd files, so the build output (dist/) is added.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
     pnpm --filter=strapi deploy /prod/strapi \
   && cp -R apps/strapi/dist /prod/strapi/dist \
   && rm -rf /prod/strapi/.env.example /prod/strapi/README.md
@@ -98,11 +103,18 @@ RUN addgroup --system --gid 1001 nodejs \
 
 # Same path as before so the uploads volume mount stays /app/apps/strapi/public/uploads
 WORKDIR /app/apps/strapi
-COPY --from=builder --chown=strapi:nodejs /prod/strapi .
+# The code belongs to root, read-only for the runtime user: a compromised
+# process cannot rewrite dist/, config/ or node_modules (supply-chain audit
+# 4). Only the directories Strapi writes are its own: public/uploads (the
+# local provider; a volume in compose), form-files (the form builder's
+# private files without a bucket) and .tmp (temporary files). Everything
+# else it writes goes to /tmp (a tmpfs / emptyDir under a read-only root).
+COPY --from=builder /prod/strapi .
 
-# Pre-create uploads so a fresh named volume inherits strapi ownership
-RUN mkdir -p public/uploads form-files \
-  && chown strapi:nodejs public/uploads form-files \
+# Pre-create the writable directories so a fresh named volume inherits
+# strapi ownership.
+RUN mkdir -p public/uploads form-files .tmp \
+  && chown strapi:nodejs public/uploads form-files .tmp \
   && chmod 700 form-files
 
 # By number: Kubernetes can only check runAsNonRoot for a numeric user.

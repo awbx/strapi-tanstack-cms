@@ -104,6 +104,12 @@ services:
     volumes:
       - uploads:/app/apps/strapi/public/uploads
       - form-files:/app/apps/strapi/form-files
+    # The image's code belongs to root; Strapi writes only to the volumes
+    # above and to these (request bodies and image resizing in /tmp).
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/strapi/.tmp:uid=1001,gid=1001,mode=0700
     networks:
       - frontend
       - backend
@@ -150,8 +156,10 @@ services:
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       # Contact form: Cloudflare Turnstile site key (optional, with Strapi's secret).
       PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
-      # Search engines (robots.txt, sitemap, noindex): on only with both set.
-      SITE_URL: ${SITE_URL:-}
+      # The site's public origin: required (the client stops at start without
+      # it; absolute URLs must not come from request headers). Search engines
+      # (robots.txt, sitemap, noindex): on only with SITE_INDEXING=true too.
+      SITE_URL: ${SITE_URL:-${CLIENT_URL:-http://localhost}}
       SITE_INDEXING: ${SITE_INDEXING:-false}
       # Site search: queried with the search-only key, from this server only.
       MEILISEARCH_HOST: http://meilisearch:7700

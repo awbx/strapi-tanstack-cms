@@ -111,6 +111,11 @@ services:
     # directory belongs to root, and Strapi runs as 1001.
     tmpfs:
       - /app/apps/strapi/.tmp:uid=1001,gid=1001,mode=0700
+      - /app/apps/strapi/public/uploads:uid=1001,gid=1001,mode=0755
+      - /app/apps/strapi/form-files:uid=1001,gid=1001,mode=0700
+      - /tmp
+    # As in production compose: the code is read-only, writes go to tmpfs.
+    read_only: true
     logging: *logging
     environment:
       # Not production: allows the console SMS adapter and AUTH_DEV_OTP.
