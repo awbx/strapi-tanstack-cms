@@ -4,8 +4,10 @@
 // routes. A plain object (not schema.json) so tsc compiles it with the plugin.
 
 /**
- * One action by one actor on one entry. `documentId` and `locale` are
- * reserved attribute names in Strapi 5, hence `entryId` and `entryLocale`.
+ * One action by one actor on one entry. `documentId`, `entryId` and
+ * `locale` are reserved attribute names in Strapi 5, hence `entryRef` (a
+ * document id, or the numeric id of a media file, admin user or role) and
+ * `entryLocale`. The admin routes still answer `entryId`.
  * No values are stored: only field names, so the log holds no personal data
  * beyond who the admin was.
  */
@@ -37,7 +39,7 @@ const log = {
       actorLabel: { type: 'string' },
       /** Content type uid, or `admin::user` / `admin::role` for account events. */
       contentType: { type: 'string' },
-      entryId: { type: 'string' },
+      entryRef: { type: 'string' },
       /** `*`: every locale. Null for a content type without i18n. */
       entryLocale: { type: 'string' },
       /** The entry's title when it was logged (Content Manager main field). */

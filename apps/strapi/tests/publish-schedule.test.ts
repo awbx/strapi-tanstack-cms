@@ -176,7 +176,7 @@ describe('scheduling from the admin', () => {
     const id = await article();
     const first = await schedule({ contentType: ARTICLE, documentId: id, locale: 'en', action: 'publish', at: later(30 * MINUTE).toISOString() });
     const second = await schedule({ contentType: ARTICLE, documentId: id, locale: 'en', action: 'publish', at: later(60 * MINUTE).toISOString() });
-    assert.equal((await rows().findOne({ where: { id: first.body.data.id } })).status, 'cancelled');
+    assert.equal((await rows().findOne({ where: { id: first.body.data.id } })).runStatus, 'cancelled');
 
     const cancel = await api.request('DELETE', `/publish-schedule/schedules/${second.body.data.id}`, { token: superToken });
     assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
@@ -205,7 +205,7 @@ describe('scheduling from the admin', () => {
     const id = await article();
     const res = await schedule({ contentType: ARTICLE, documentId: id, locale: 'fr', action: 'publish', at: later(MINUTE).toISOString() });
     await docs().delete({ documentId: id, locale: '*' });
-    assert.equal((await rows().findOne({ where: { id: res.body.data.id } })).status, 'cancelled');
+    assert.equal((await rows().findOne({ where: { id: res.body.data.id } })).runStatus, 'cancelled');
   });
 });
 
@@ -214,7 +214,7 @@ describe('the runner', () => {
     const id = await article();
     // Due an hour ago (publish) and half an hour ago (unpublish), never run.
     for (const [action, minutesAgo] of [['publish', 60], ['unpublish', 30]] as const) {
-      await rows().create({ data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action, at: later(-minutesAgo * MINUTE), status: 'pending', attempts: 0 } });
+      await rows().create({ data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action, at: later(-minutesAgo * MINUTE), runStatus: 'pending', attempts: 0 } });
     }
     const results = await scheduler().tick();
     assert.deepEqual(results.map((r: { status: string }) => r.status), ['done', 'done']);
@@ -226,7 +226,7 @@ describe('the runner', () => {
   it('runs a job once when two replicas tick at the same time', async () => {
     const ids = await Promise.all([1, 2, 3, 4, 5].map(() => article()));
     for (const id of ids) {
-      await rows().create({ data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action: 'publish', at: later(-MINUTE), status: 'pending', attempts: 0 } });
+      await rows().create({ data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action: 'publish', at: later(-MINUTE), runStatus: 'pending', attempts: 0 } });
     }
     const now = new Date();
     const [a, b] = await Promise.all([scheduler().runDue(now, 'replica-a'), scheduler().runDue(now, 'replica-b')]);
@@ -234,7 +234,7 @@ describe('the runner', () => {
     assert.equal(ran.length, 5, `each job ran once (a: ${a.length}, b: ${b.length})`);
     assert.equal(new Set(ran).size, 5);
     const done = await rows().findMany({ where: { entryDocumentId: { $in: ids } } });
-    assert.ok(done.every((r: { status: string; attempts: number }) => r.status === 'done' && r.attempts === 1));
+    assert.ok(done.every((r: { runStatus: string; attempts: number }) => r.runStatus === 'done' && r.attempts === 1));
     for (const id of ids) {
       assert.equal(middlewareCalls.filter((c) => c.documentId === id && c.action === 'publish').length, 1, 'published once');
     }
@@ -247,18 +247,18 @@ describe('the runner', () => {
     const id = await article();
     const stale = later(-60 * MINUTE);
     const row = await rows().create({
-      data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action: 'publish', at: stale, status: 'running', claimedAt: stale, claimedBy: 'dead', attempts: 1 },
+      data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'en', action: 'publish', at: stale, runStatus: 'running', claimedAt: stale, claimedBy: 'dead', attempts: 1 },
     });
     const [run] = await scheduler().tick();
     assert.deepEqual(run, { id: row.id, status: 'done' });
     assert.equal((await rows().findOne({ where: { id: row.id } })).attempts, 2);
 
     const twice = await rows().create({
-      data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'fr', action: 'publish', at: stale, status: 'running', claimedAt: stale, claimedBy: 'dead', attempts: 2 },
+      data: { contentType: ARTICLE, entryDocumentId: id, entryLocale: 'fr', action: 'publish', at: stale, runStatus: 'running', claimedAt: stale, claimedBy: 'dead', attempts: 2 },
     });
     assert.deepEqual(await scheduler().tick(), []);
     const failed = await rows().findOne({ where: { id: twice.id } });
-    assert.equal(failed.status, 'failed');
+    assert.equal(failed.runStatus, 'failed');
     assert.match(failed.error, /Stopped while running/);
     assert.equal(await isPublished(id, 'fr'), false);
   });
@@ -278,7 +278,7 @@ describe('failures', () => {
 
     assert.deepEqual(await scheduler().tick({ now: later(10 * MINUTE) }), [], 'not retried');
     const row = await rows().findOne({ where: { id: res.body.data.id } });
-    assert.deepEqual([row.status, row.attempts], ['failed', 1]);
+    assert.deepEqual([row.runStatus, row.attempts], ['failed', 1]);
 
     const entry = await api.get(`/publish-schedule/entry?contentType=${ARTICLE}&documentId=${draft.documentId}&locale=en`, { token: superToken });
     assert.equal(entry.body.data.history[0].status, 'failed');
@@ -289,7 +289,7 @@ describe('failures', () => {
 
   it('fails with the message of a document middleware that refuses the publish', async () => {
     blockedId = await article();
-    await rows().create({ data: { contentType: ARTICLE, entryDocumentId: blockedId, entryLocale: 'en', action: 'publish', at: later(-MINUTE), status: 'pending', attempts: 0 } });
+    await rows().create({ data: { contentType: ARTICLE, entryDocumentId: blockedId, entryLocale: 'en', action: 'publish', at: later(-MINUTE), runStatus: 'pending', attempts: 0 } });
     const [run] = await scheduler().tick();
     assert.equal(run.status, 'failed');
     assert.match(run.error, /Blocked by a test middleware/);

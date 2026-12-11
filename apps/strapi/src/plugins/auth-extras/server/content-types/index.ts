@@ -33,8 +33,8 @@ const authVerification = {
       consumedAt: { type: 'datetime' },
       /** Requester IP, for the per-IP send limit. */
       ip: { type: 'string', private: true },
-      /** Extra data carried through the link (callbackURL). */
-      meta: { type: 'json', private: true },
+      /** Extra data carried through the link (callbackURL). Not `meta`: reserved in Strapi 5. */
+      linkData: { type: 'json', private: true },
     },
   },
 };

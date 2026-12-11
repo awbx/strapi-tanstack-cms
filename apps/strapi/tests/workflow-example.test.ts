@@ -501,7 +501,7 @@ describe('server-sent events', () => {
       // Written straight to the database, as another replica would: no in-process notify.
       await app.strapi.db.query(REQUEST).updateMany({
         where: { documentId: request.documentId },
-        data: { status: 'in_review', updatedAt: new Date(Date.now() + 1000) },
+        data: { requestStatus: 'in_review', updatedAt: new Date(Date.now() + 1000) },
       });
       assert.equal((await stream.next('status', 3000)).status, 'in_review');
     } finally {

@@ -31,7 +31,8 @@ const schedule = {
       action: { type: 'enumeration', enum: ['publish', 'unpublish'], required: true },
       /** When to run (UTC). */
       at: { type: 'datetime', required: true },
-      status: { type: 'enumeration', enum: ['pending', 'running', 'done', 'failed', 'cancelled'], default: 'pending', required: true },
+      /** Not `status`: reserved in Strapi 5 (draft/published). The admin routes answer it as `status`. */
+      runStatus: { type: 'enumeration', enum: ['pending', 'running', 'done', 'failed', 'cancelled'], default: 'pending', required: true },
       /** Why it failed (validation errors included). */
       error: { type: 'text' },
       /** Runs started: a process that died mid-job leaves `running`, picked up again once. */

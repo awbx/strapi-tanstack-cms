@@ -20,7 +20,7 @@ const staffOf = (ctx: Ctx): Viewer => ({ kind: 'staff', adminId: ctx.state.user.
 const forStaff = (row: Row, viewer: Viewer) => ({
   ...serialize(row, viewer),
   submitter: row.submitter ? { username: row.submitter.username, email: row.submitter.email } : null,
-  transitions: allowedTransitions(row.status, 'staff'),
+  transitions: allowedTransitions(row.requestStatus, 'staff'),
 });
 
 const isStatus = (value: unknown): value is RequestStatus => (REQUEST_STATUSES as readonly unknown[]).includes(value);
@@ -43,7 +43,7 @@ export default () => {
           documentId: row.documentId,
           kind: row.kind,
           title: row.title ?? '',
-          status: row.status,
+          status: row.requestStatus,
           neededOn: row.neededOn ?? null,
           location: row.location?.name ?? null,
           submitter: row.submitter?.username ?? null,

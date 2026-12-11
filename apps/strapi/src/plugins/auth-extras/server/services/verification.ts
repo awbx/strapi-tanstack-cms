@@ -16,7 +16,7 @@ interface VerificationRow {
   expiresAt: string | Date;
   attempts: number;
   consumedAt: string | Date | null;
-  meta?: Record<string, unknown> | null;
+  linkData?: Record<string, unknown> | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,7 +59,7 @@ export default ({ strapi }: { strapi: any }) => {
         attempts: 0,
         consumedAt: null,
         ip: ip ?? null,
-        meta: meta ?? null,
+        linkData: meta ?? null,
       },
     });
   }
@@ -88,7 +88,7 @@ export default ({ strapi }: { strapi: any }) => {
       if (!row || row.consumedAt || isExpired(row) || !(await consume(row))) {
         throw authError('validation', AUTH_ERROR_CODES.invalidToken, 'Invalid or expired link');
       }
-      return { email: row.identifier, meta: row.meta ?? null };
+      return { email: row.identifier, meta: row.linkData ?? null };
     },
 
     /** New 6-digit code for a phone number. Returns the clear code to send. */

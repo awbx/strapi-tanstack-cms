@@ -78,7 +78,7 @@ describe('content actions', () => {
     const res = await api.post(`${CM}/${ARTICLE}?locale=en`, { title: 'Audit one', slug: 'audit-one', excerpt: 'First' }, { token: editorToken });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     documentId = res.body.data.documentId;
-    const [row] = await logged({ entryId: documentId, action: 'create' });
+    const [row] = await logged({ entryRef: documentId, action: 'create' });
     assert.ok(row, 'create recorded');
     assert.equal(row.actorType, 'admin');
     assert.equal(row.actorId, String(editorId));
@@ -97,7 +97,7 @@ describe('content actions', () => {
     const { title: _t, excerpt: _e, ...rest } = current.body.data;
     const res = await api.request('PUT', `${CM}/${ARTICLE}/${documentId}?locale=en`, { body: { ...rest, title: 'Audit one, edited', excerpt: 'Changed' }, token: superToken });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    const [row] = await logged({ entryId: documentId, action: 'update' });
+    const [row] = await logged({ entryRef: documentId, action: 'update' });
     assert.ok(row, 'update recorded');
     assert.deepEqual([...row.changedFields].sort(), ['excerpt', 'title']);
     assert.equal(row.actorLabel, 'Ada Admin (admin@example.com)');
@@ -109,19 +109,19 @@ describe('content actions', () => {
   it('detects changes in components and relations by name', async () => {
     const category = await strapi.documents('api::category.category').create({ data: { name: 'Audit category', slug: 'audit-category' } });
     await strapi.documents(ARTICLE).update({ documentId, locale: 'en', data: { category: category.documentId, metadata: { metaTitle: 'Meta', metaDescription: 'Desc' } } });
-    let [row] = (await logged({ entryId: documentId, action: 'update' })).slice(-1);
+    let [row] = (await logged({ entryRef: documentId, action: 'update' })).slice(-1);
     assert.deepEqual([...row.changedFields].sort(), ['category', 'metadata']);
     // Same values again: nothing changed (component rows may be recreated, ids differ), nothing recorded.
-    const count = (await logged({ entryId: documentId, action: 'update' })).length;
+    const count = (await logged({ entryRef: documentId, action: 'update' })).length;
     await strapi.documents(ARTICLE).update({ documentId, locale: 'en', data: { category: category.documentId, metadata: { metaTitle: 'Meta', metaDescription: 'Desc' }, title: 'Audit one, edited' } });
-    assert.equal((await logged({ entryId: documentId, action: 'update' })).length, count);
+    assert.equal((await logged({ entryRef: documentId, action: 'update' })).length, count);
     await strapi.documents(ARTICLE).update({ documentId, locale: 'en', data: { metadata: { metaTitle: 'Meta 2', metaDescription: 'Desc' } } });
-    [row] = (await logged({ entryId: documentId, action: 'update' })).slice(-1);
+    [row] = (await logged({ entryRef: documentId, action: 'update' })).slice(-1);
     assert.deepEqual(row.changedFields, ['metadata']);
   });
 
   it('records actions without a request as "system"', async () => {
-    const rows = (await logged({ entryId: documentId, action: 'update' })).slice(-1);
+    const rows = (await logged({ entryRef: documentId, action: 'update' })).slice(-1);
     assert.equal(rows[0].actorType, 'system');
     assert.equal(rows[0].actorLabel, 'system');
     assert.equal(rows[0].ip, null);
@@ -137,7 +137,7 @@ describe('content actions', () => {
     const del = await api.request('DELETE', `${CM}/${ARTICLE}/${documentId}?locale=fr`, { token: editorToken });
     assert.equal(del.status, 200, JSON.stringify(del.body));
 
-    const rows = await logged({ entryId: documentId, actorId: String(editorId) });
+    const rows = await logged({ entryRef: documentId, actorId: String(editorId) });
     const actions = rows.map((r: { action: string; entryLocale: string }) => `${r.action}:${r.entryLocale}`);
     assert.deepEqual(actions, ['create:en', 'publish:en', 'create:fr', 'unpublish:en', 'delete:fr']);
     const deleted = rows.at(-1);
@@ -151,8 +151,8 @@ describe('content actions', () => {
     }
     const res = await api.post(`${CM}/${ARTICLE}/actions/bulkPublish?locale=en`, { documentIds: ids }, { token: editorToken });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    const rows = await logged({ action: 'publish', entryId: { $in: ids } });
-    assert.deepEqual(rows.map((r: { entryId: string }) => r.entryId).sort(), [...ids].sort());
+    const rows = await logged({ action: 'publish', entryRef: { $in: ids } });
+    assert.deepEqual(rows.map((r: { entryRef: string }) => r.entryRef).sort(), [...ids].sort());
     assert.ok(rows.every((r: { actorId: string; label: string }) => r.actorId === String(editorId) && r.label.startsWith('Bulk')));
   });
 
@@ -183,7 +183,7 @@ describe('content actions', () => {
       repo.createMany = original;
     }
     assert.ok(await strapi.documents(ARTICLE).findOne({ documentId: entry.documentId, locale: 'en' }));
-    assert.equal((await logged({ entryId: entry.documentId })).length, 0);
+    assert.equal((await logged({ entryRef: entry.documentId })).length, 0);
   });
 });
 
@@ -216,7 +216,7 @@ describe('media and admin accounts', () => {
     const del = await api.request('DELETE', `/upload/files/${file.id}`, { token: superToken });
     assert.equal(del.status, 200, JSON.stringify(del.body));
 
-    const rows = await logged({ contentType: 'plugin::upload.file', entryId: String(file.id) });
+    const rows = await logged({ contentType: 'plugin::upload.file', entryRef: String(file.id) });
     assert.deepEqual(rows.map((r: { action: string }) => r.action), ['create', 'update', 'delete']);
     assert.deepEqual(rows[1].changedFields, ['alternativeText']);
     assert.equal(rows[0].label, 'notes.txt');
@@ -231,7 +231,7 @@ describe('media and admin accounts', () => {
     const unknown = await api.post('/admin/login', { email: 'nobody@example.com', password: 'wrong-password-1' });
     assert.equal(unknown.status, 400);
 
-    const rows = await logged({ contentType: 'admin::user', entryId: String(editorId) });
+    const rows = await logged({ contentType: 'admin::user', entryRef: String(editorId) });
     const actions = rows.map((r: { action: string }) => r.action);
     assert.ok(actions.includes('login'), actions.join());
     const failed = rows.find((r: { action: string }) => r.action === 'login-failed');
@@ -246,7 +246,7 @@ describe('media and admin accounts', () => {
     const editorRole = await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-editor' } });
     const changed = await api.request('PUT', `/admin/users/${newId}`, { body: { roles: [editorRole.id] }, token: superToken });
     assert.equal(changed.status, 200, JSON.stringify(changed.body));
-    const account = await logged({ contentType: 'admin::user', entryId: newId });
+    const account = await logged({ contentType: 'admin::user', entryRef: newId });
     assert.deepEqual(account.map((r: { action: string }) => r.action), ['create', 'update']);
     assert.deepEqual(account[1].changedFields, ['roles']);
     assert.equal(account[1].label, 'new@example.com');

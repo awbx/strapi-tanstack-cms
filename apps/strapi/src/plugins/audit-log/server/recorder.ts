@@ -48,7 +48,7 @@ export interface AuditRow {
   actorId: string | null;
   actorLabel: string;
   contentType: string | null;
-  entryId: string | null;
+  entryRef: string | null;
   entryLocale: string | null;
   label: string | null;
   changedFields: string[] | null;
@@ -172,7 +172,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
           actorId: entry.actor.id,
           actorLabel: clip(entry.actor.label) ?? entry.actor.type,
           contentType: entry.contentType ?? null,
-          entryId: clip(entry.entryId),
+          entryRef: clip(entry.entryId),
           entryLocale: entry.locale ?? null,
           label: clip(entry.label),
           changedFields: entry.changedFields ?? null,

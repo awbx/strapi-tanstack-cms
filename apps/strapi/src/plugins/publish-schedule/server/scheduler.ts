@@ -4,7 +4,7 @@
  * Strapi was down.
  *
  * Once only across replicas: a replica claims a job with one conditional
- * UPDATE (`... SET status = 'running' WHERE id = ? AND status = 'pending'`).
+ * UPDATE (`... SET run_status = 'running' WHERE id = ? AND run_status = 'pending'`).
  * The database applies it to the row once, so only the replica whose update
  * changed a row runs the job. No lock table and no Redis; the same on SQLite
  * and Postgres.
@@ -28,7 +28,7 @@ export interface ScheduleRow {
   entryLocale: string | null;
   action: ScheduleAction;
   at: string | Date;
-  status: string;
+  runStatus: string;
   attempts: number | null;
   error?: string | null;
 }
@@ -74,20 +74,20 @@ export default ({ strapi }: { strapi: Strapi }) => {
     const cutoff = new Date(now.getTime() - config().staleAfterMs);
     const { maxAttempts } = config();
     await rows().updateMany({
-      where: { status: 'running', claimedAt: { $lt: cutoff }, attempts: { $gte: maxAttempts } },
-      data: { status: 'failed', finishedAt: now, error: `Stopped while running (${maxAttempts} attempts): the Strapi process running it ended. Schedule it again or publish by hand.` },
+      where: { runStatus: 'running', claimedAt: { $lt: cutoff }, attempts: { $gte: maxAttempts } },
+      data: { runStatus: 'failed', finishedAt: now, error: `Stopped while running (${maxAttempts} attempts): the Strapi process running it ended. Schedule it again or publish by hand.` },
     });
     await rows().updateMany({
-      where: { status: 'running', claimedAt: { $lt: cutoff }, attempts: { $lt: maxAttempts } },
-      data: { status: 'pending', claimedAt: null, claimedBy: null },
+      where: { runStatus: 'running', claimedAt: { $lt: cutoff }, attempts: { $lt: maxAttempts } },
+      data: { runStatus: 'pending', claimedAt: null, claimedBy: null },
     });
   }
 
   /** The atomic claim: true when this runner took the job. */
   async function claim(row: Pick<ScheduleRow, 'id' | 'attempts'>, now: Date, runner: string): Promise<boolean> {
     const { count } = await rows().updateMany({
-      where: { id: row.id, status: 'pending' },
-      data: { status: 'running', claimedAt: now, claimedBy: runner, attempts: (row.attempts ?? 0) + 1 },
+      where: { id: row.id, runStatus: 'pending' },
+      data: { runStatus: 'running', claimedAt: now, claimedBy: runner, attempts: (row.attempts ?? 0) + 1 },
     });
     return count === 1;
   }
@@ -110,12 +110,12 @@ export default ({ strapi }: { strapi: Strapi }) => {
         // Nothing published (already unpublished by hand): nothing to do.
         await documents.unpublish(params);
       }
-      await rows().update({ where: { id: row.id }, data: { status: 'done', finishedAt: new Date(), error: null } });
+      await rows().update({ where: { id: row.id }, data: { runStatus: 'done', finishedAt: new Date(), error: null } });
       strapi.log.info(`[publish-schedule] ${row.action} ${uid} ${row.entryDocumentId}${locale ? ` (${locale})` : ''}: done`);
       return { id: row.id, status: 'done' };
     } catch (error) {
       const message = describeError(error);
-      await rows().update({ where: { id: row.id }, data: { status: 'failed', finishedAt: new Date(), error: message } });
+      await rows().update({ where: { id: row.id }, data: { runStatus: 'failed', finishedAt: new Date(), error: message } });
       strapi.log.warn(`[publish-schedule] ${row.action} ${uid} ${row.entryDocumentId}${row.entryLocale ? ` (${row.entryLocale})` : ''} failed: ${message}`);
       return { id: row.id, status: 'failed', error: message };
     }
@@ -125,7 +125,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     await recoverStale(now);
     // Oldest first: a publish and an unpublish both missed run in their order.
     const due: ScheduleRow[] = await rows().findMany({
-      where: { status: 'pending', at: { $lte: now } },
+      where: { runStatus: 'pending', at: { $lte: now } },
       orderBy: [{ at: 'asc' }, { id: 'asc' }],
       limit: config().batchSize,
     });
