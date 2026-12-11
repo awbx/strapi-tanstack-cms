@@ -24,6 +24,7 @@ import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125SlugRouteImport } from './routes/{-$locale}/$slug'
+import { Route as Char123LocaleChar125RssDotxmlRouteImport } from './routes/{-$locale}/rss[.]xml'
 import { Route as Char123LocaleChar125SearchRouteImport } from './routes/{-$locale}/search'
 import { Route as ProtectedAccountIndexRouteImport } from './routes/_protected/account/index'
 import { Route as ProtectedAccountCompleteProfileRouteImport } from './routes/_protected/account/complete-profile'
@@ -123,6 +124,12 @@ const Char123LocaleChar125SlugRoute =
   Char123LocaleChar125SlugRouteImport.update({
     id: '/$slug',
     path: '/$slug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125RssDotxmlRoute =
+  Char123LocaleChar125RssDotxmlRouteImport.update({
+    id: '/rss.xml',
+    path: '/rss.xml',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const Char123LocaleChar125SearchRoute =
@@ -271,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
@@ -309,6 +317,7 @@ export interface FileRoutesByTo {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
@@ -350,6 +359,7 @@ export interface FileRoutesById {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
+  '/{-$locale}/rss.xml': typeof Char123LocaleChar125RssDotxmlRoute
   '/{-$locale}/search': typeof Char123LocaleChar125SearchRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/_protected/account/complete-profile': typeof ProtectedAccountCompleteProfileRoute
@@ -392,6 +402,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/{-$locale}/$slug'
+    | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
     | '/{-$locale}/'
     | '/account/complete-profile'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/{-$locale}/$slug'
+    | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
     | '/{-$locale}'
     | '/account/complete-profile'
@@ -470,6 +482,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/{-$locale}/$slug'
+    | '/{-$locale}/rss.xml'
     | '/{-$locale}/search'
     | '/{-$locale}/'
     | '/_protected/account/complete-profile'
@@ -616,6 +629,13 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/{-$locale}/$slug'
       preLoaderRoute: typeof Char123LocaleChar125SlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/rss.xml': {
+      id: '/{-$locale}/rss.xml'
+      path: '/rss.xml'
+      fullPath: '/{-$locale}/rss.xml'
+      preLoaderRoute: typeof Char123LocaleChar125RssDotxmlRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/search': {
@@ -808,6 +828,7 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 
 interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125SlugRoute: typeof Char123LocaleChar125SlugRoute
+  Char123LocaleChar125RssDotxmlRoute: typeof Char123LocaleChar125RssDotxmlRoute
   Char123LocaleChar125SearchRoute: typeof Char123LocaleChar125SearchRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125ArticlesArticleSlugRoute: typeof Char123LocaleChar125ArticlesArticleSlugRoute
@@ -824,6 +845,7 @@ interface Char123LocaleChar125RouteRouteChildren {
 const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChildren =
   {
     Char123LocaleChar125SlugRoute: Char123LocaleChar125SlugRoute,
+    Char123LocaleChar125RssDotxmlRoute: Char123LocaleChar125RssDotxmlRoute,
     Char123LocaleChar125SearchRoute: Char123LocaleChar125SearchRoute,
     Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
     Char123LocaleChar125ArticlesArticleSlugRoute:

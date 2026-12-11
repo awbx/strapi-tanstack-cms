@@ -14,6 +14,7 @@ Playwright end-to-end tests of the site with end-user auth switched on:
 | `contact.spec.ts` | The contact form on `/contact`: browser-side validation, a message sent, the success message focused, and the team's email (with Reply-To the sender) in Mailpit |
 | `consent.spec.ts` | Cookie banner on a first visit (server-rendered, no analytics script), Reject all persists across a reload, Customize → Analytics loads the provider at once (Playwright answers its script) and withdrawing removes it, the footer's Cookie settings reopens the dialog, a YouTube embed waits for marketing consent, `Sec-GPC: 1` shows no banner, French texts. The other specs start with a stored answer (`playwright.config.ts`) |
 | `newsletter.spec.ts` | The footer newsletter form, the confirmation email in Mailpit (with `List-Unsubscribe` and `List-Unsubscribe-Post`), the confirm link to `/newsletter/confirmed`, then the unsubscribe link's confirm button to `/newsletter/unsubscribed`; a forged link lands on the error page |
+| `rss.spec.ts` | `/rss.xml` and `/fr/rss.xml` parse as RSS 2.0 (self link, language, channel link) and list the seeded article of their language with link, guid, date, excerpt, author and cover; `/en/rss.xml` redirects, `/xx/rss.xml` is a 404; the head's feed link and the articles list's "RSS feed" link |
 
 OAuth is not covered here; the Strapi integration tests cover it with a mocked provider.
 

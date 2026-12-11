@@ -499,6 +499,42 @@ and `robots[.]txt.ts`).
   (`deploy/the platform/cms.yaml` does). `NODE_ENV` does not decide
   it: every image runs with `NODE_ENV=production`.
 
+## 📡 RSS feeds
+
+The client serves an RSS 2.0 feed of the articles per language
+(`apps/client/src/lib/seo/feed.ts`, route `{-$locale}/rss[.]xml.ts`):
+`/rss.xml` in the default locale, `/fr/rss.xml` (and so on) in every other
+Strapi locale. `/en/rss.xml` redirects to `/rss.xml`; an unknown prefix is a 404.
+
+- **Channel**: the site name (Global's title suffix) as title, Global's meta
+  description, `link` to that language's `/articles`, `language`,
+  `atom:link rel="self"`, and `lastBuildDate` (the newest change of a listed
+  article, so it does not move between requests). Global falls back to the
+  default locale's when the language has none.
+- **Items**: the 30 newest published articles of that language (drafts never,
+  entries whose SEO metadata says `noindex` left out, like the sitemap):
+  title, `link` and `guid isPermaLink="true"` (the article's canonical URL on
+  `SITE_URL`, else the request's origin), `pubDate` (`publishedAt`), the
+  excerpt as `description`, the category, the author as `dc:creator` (RSS's
+  `<author>` wants an email address), and the cover as an `enclosure`. Text is
+  escaped, characters XML 1.0 forbids are dropped.
+- **Discovery**: every page's `<head>` has `<link rel="alternate"
+  type="application/rss+xml">` for its language's feed, and the articles list
+  shows an "RSS feed" link. In a browser, `public/rss.xsl` renders the feed as
+  a readable list; feed readers ignore it.
+- **Caching and purge**: Strapi is read as a visitor through the Strapi read
+  cache, so the content is kept for `PAGE_CACHE_TTL` and dropped by the purge
+  on publish (`POST /api/revalidate`), like the pages; the response carries
+  `Cache-Control: public, max-age=300` (readers may keep it 5 minutes). If
+  Strapi cannot answer: 503, `Retry-After: 60`.
+- **Indexing**: feeds are served whatever `SITE_INDEXING` says (people
+  subscribe to staging feeds too, and readers are not crawlers); with indexing
+  off they carry `X-Robots-Tag: noindex`, and `robots.txt` already disallows
+  everything there.
+
+No events feed: add one the same way (`rssXml` with the event paths) if a
+site needs it.
+
 ## 🔎 Structured data and share tags
 
 Every public page renders schema.org JSON-LD and OpenGraph/Twitter tags on the
