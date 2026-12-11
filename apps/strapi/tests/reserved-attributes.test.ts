@@ -119,8 +119,13 @@ describe('reserved names', () => {
     assert.deepEqual(found, [], `reserved names in use: ${found.join(', ')}`);
   });
 
-  it('checks the app types and components', () => {
-    assert.ok(Object.keys(app.strapi.contentTypes).filter(own).length > 10);
+  it('checks the app types and components, every local plugin included', () => {
+    const checked = Object.keys(app.strapi.contentTypes).filter(own);
+    assert.ok(checked.length > 10);
     assert.ok(Object.keys(app.strapi.components).length > 5);
+    for (const name of ['forms', 'publish-schedule', 'audit-log', 'auth-extras', 'workflow-example']) {
+      assert.ok(localPlugins.includes(name), `src/plugins/${name}`);
+      assert.ok(checked.some((uid) => uid.startsWith(`plugin::${name}.`)), `plugin::${name} types are checked`);
+    }
   });
 });
