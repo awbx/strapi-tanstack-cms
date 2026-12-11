@@ -8,9 +8,11 @@ import { SectionContainer } from '@/components/generic/section-container'
 import { SectionHeader } from '@/components/generic/section-header'
 import { normalizeStrapiUrl } from '@/lib/utils/url'
 import type { SectionOf } from '@/lib/strapi/types'
+import { useT } from '@/lib/i18n/use-t'
 
 export function LargeVideo(props: SectionOf<'sections.large-video'>) {
   const { description, poster, title, video } = props
+  const t = useT()
 
   if (!video) return null
 
@@ -31,7 +33,7 @@ export function LargeVideo(props: SectionOf<'sections.large-video'>) {
           preload="metadata"
         >
           <source src={videoUrl} type={video.mime} />
-          Your browser does not support the video tag.
+          {t('content.videoUnsupported')}
         </video>
       </div>
     </SectionContainer>

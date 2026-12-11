@@ -22,6 +22,8 @@ import { seoHead } from '@/lib/utils/meta'
 import { categoryQueries } from '../-queries'
 import { homeCrumb, loadSeoSite } from '../-seo'
 import { eventQueries, eventsSearch } from '../events/-queries'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 const serialize = createSerializer(eventsSearch)
 // Wrapped in an arrow below: passed directly, the generic call leaves the
@@ -43,15 +45,16 @@ export const Route = createFileRoute('/{-$locale}/events/')({
     ])
     return { site, ...sharedPage('/events', context) }
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: 'Events' }] }
+  head: ({ loaderData, match }) => {
+    const t = translatorOf(match.context)
+    if (!loaderData) return { meta: [{ title: t('events.title') }] }
     const { site, links } = loaderData
     return seoHead({
-      title: 'Events',
-      description: 'Browse all upcoming events.',
+      title: t('events.title'),
+      description: t('events.metaDescription'),
       languages: { links },
       site,
-      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site), { name: 'Events', path: url }], site.origin))],
+      jsonLd: (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site, t), { name: t('events.title'), path: url }], site.origin))],
     })
   },
   component: EventsPage,
@@ -61,6 +64,7 @@ function EventsPage() {
   const [{ page, category }, setSearch] = useQueryStates(eventsSearch, { history: 'push' })
   const { locale } = useLocale()
   const localize = useLocalizeHref()
+  const t = useT()
   // Query with deferred params: React keeps the current list on screen while
   // the next one loads, instead of suspending to the route's fallback.
   const deferredPage = useDeferredValue(page)
@@ -77,7 +81,7 @@ function EventsPage() {
 
   return (
     <ContentContainer className="py-16 sm:py-24">
-      <ListHeader title="Events" description="Talks, meetups and workshops: meet the Acme team in person and online." />
+      <ListHeader title={t('events.title')} description={t('events.description')} />
       <div className="mt-10 mb-12 border-b pb-6 sm:mt-14">
         <CategoryFilter
           categories={categories}
@@ -90,8 +94,8 @@ function EventsPage() {
       <div aria-busy={stale} className={cn('motion-safe:transition-opacity', stale && 'opacity-60')}>
         {events.length === 0 ? (
           <ListEmpty
-            title={categoryName ? `No ${categoryName} events yet` : 'No events here yet'}
-            description="New events are announced here first. In the meantime, see everything on the calendar."
+            title={categoryName ? t('events.emptyIn', { category: categoryName }) : t('events.empty')}
+            description={t('events.emptyText')}
           >
             <Button asChild size="lg">
               <a
@@ -101,14 +105,14 @@ function EventsPage() {
                   void setSearch({ category: null, page: null })
                 }}
               >
-                Show all events
+                {t('events.showAll')}
               </a>
             </Button>
           </ListEmpty>
         ) : (
           <div className="space-y-16">
-            {upcoming.length > 0 && <EventGroup title="Coming up" events={upcoming} hideTitle={past.length === 0} />}
-            {past.length > 0 && <EventGroup title="Past events" events={past} hideTitle={upcoming.length === 0} />}
+            {upcoming.length > 0 && <EventGroup title={t('events.upcoming')} events={upcoming} hideTitle={past.length === 0} />}
+            {past.length > 0 && <EventGroup title={t('events.past')} events={past} hideTitle={upcoming.length === 0} />}
           </div>
         )}
 

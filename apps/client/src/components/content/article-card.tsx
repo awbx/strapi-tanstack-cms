@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 
 import { cn } from '@/lib/utils'
-import { formatDate } from '@/lib/utils/date'
 
 import { CategoryBadge } from './category-badge'
 import { CoverImage, type CoverMedia } from './cover-image'
+import { useT } from '@/lib/i18n/use-t'
 
 /** The fields a card needs, as the list query returns them. */
 export interface ArticleSummary {
@@ -19,11 +19,12 @@ export interface ArticleSummary {
 }
 
 export function ArticleMeta({ article, className }: { article: ArticleSummary; className?: string }) {
+  const t = useT()
   if (!article.publishedAt && !article.readingTime) return null
   return (
     <p className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground', className)}>
-      {article.publishedAt && <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>}
-      {article.readingTime ? <span>{article.readingTime} min read</span> : null}
+      {article.publishedAt && <time dateTime={article.publishedAt}>{t.date(article.publishedAt)}</time>}
+      {article.readingTime ? <span>{t('content.readTime', { count: article.readingTime })}</span> : null}
     </p>
   )
 }

@@ -16,6 +16,8 @@ import { seoHead } from '@/lib/utils/meta'
 import { pageQueries } from './-queries'
 import { homeCrumb, loadSeoSite } from './-seo'
 import { NotFoundPage } from '@/components/status/error-page'
+import { useT } from '@/lib/i18n/use-t'
+import type { Translator } from '@/lib/i18n/translate'
 
 /** A page's unprefixed path from its slug ('' is the home page). */
 export const pagePath = (slug: string) => (slug ? `/${slug}` : '/')
@@ -34,10 +36,10 @@ export function langOf(context: LangContext) {
   return { locale: context.locale, defaultLocale: context.localeConfig.defaultLocale }
 }
 
-export function pageHead(loaderData: Awaited<ReturnType<typeof loadPage>> | undefined) {
-  if (!loaderData) return { meta: [{ title: 'Page Not Found' }] }
+export function pageHead(loaderData: Awaited<ReturnType<typeof loadPage>> | undefined, t: Translator) {
+  if (!loaderData) return { meta: [{ title: t('content.pageNotFound') }] }
   const { metadata, shortName, slug, site, links, alternates } = loaderData
-  const title = shortName ?? 'Page'
+  const title = shortName ?? t('content.page')
   return seoHead({
     metadata,
     title,
@@ -45,7 +47,7 @@ export function pageHead(loaderData: Awaited<ReturnType<typeof loadPage>> | unde
     site,
     // The home page is the trail's root: no breadcrumbs.
     jsonLd: slug
-      ? (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site), { name: title, path: alternates?.[site.locale] ?? url }], site.origin))]
+      ? (url) => [jsonLd(breadcrumbJsonLd([homeCrumb(site, t), { name: title, path: alternates?.[site.locale] ?? url }], site.origin))]
       : undefined,
   })
 }
@@ -54,6 +56,7 @@ export function PageContent({ slug }: { slug: string }) {
   const { locale, config } = useLocale()
   const page = useSuspenseQuery(pageQueries.bySlug(slug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
   const lang = useContentLang(page)
+  const t = useT()
   if (!page) return null
 
   const notice = <FallbackNotice document={page} kind="page" />
@@ -64,7 +67,7 @@ export function PageContent({ slug }: { slug: string }) {
         {notice}
         <div lang={lang} className="container mx-auto py-16 text-center">
           <h1 className="text-4xl font-bold mb-4">{page.shortName}</h1>
-          <p className="text-gray-500">This page has no content yet.</p>
+          <p className="text-gray-500">{t('content.pageEmpty')}</p>
         </div>
       </>
     )

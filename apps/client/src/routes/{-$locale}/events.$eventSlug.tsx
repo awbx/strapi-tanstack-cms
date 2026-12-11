@@ -16,7 +16,6 @@ import { EventStatus, isPastEvent } from '@/components/content/event-card'
 import { Prose } from '@/components/content/prose'
 import { ContentContainer } from '@/components/layout/content-container'
 import { Button } from '@/components/ui/button'
-import { formatDate, formatDateTime } from '@/lib/utils/date'
 import { breadcrumbJsonLd, eventJsonLd, jsonLd } from '@/lib/utils/json-ld'
 import { seoHead } from '@/lib/utils/meta'
 
@@ -29,6 +28,8 @@ import { langOf } from '../-page'
 import { homeCrumb, loadSeoSite } from '../-seo'
 import { eventPath, eventQueries } from '../events/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
   loader: async ({ context, params }) => {
@@ -43,8 +44,9 @@ export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
       ...localizedDocument(event, eventPath, context),
     }
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: 'Event Not Found' }] }
+  head: ({ loaderData, match }) => {
+    const t = translatorOf(match.context)
+    if (!loaderData) return { meta: [{ title: t('events.notFound') }] }
     const { event, site, links, alternates, listPath } = loaderData
     return seoHead({
       metadata: event.metadata,
@@ -66,7 +68,7 @@ export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
         ),
         jsonLd(
           breadcrumbJsonLd(
-            [homeCrumb(site), { name: 'Events', path: listPath }, { name: event.title, path: alternates?.[site.locale] ?? url }],
+            [homeCrumb(site, t), { name: t('events.title'), path: listPath }, { name: event.title, path: alternates?.[site.locale] ?? url }],
             site.origin,
           ),
         ),
@@ -74,16 +76,20 @@ export const Route = createFileRoute('/{-$locale}/events/$eventSlug')({
     })
   },
   component: EventDetailPage,
-  notFoundComponent: () => (
-    <NotFoundPage title="Event not found" description="This event does not exist or was removed." back={{ to: '/{-$locale}/events', label: 'All events' }} />
-  ),
+  notFoundComponent: EventNotFound,
 })
+
+function EventNotFound() {
+  const t = useT()
+  return <NotFoundPage title={t('events.notFound')} description={t('events.notFoundText')} back={{ to: '/{-$locale}/events', label: t('events.all') }} />
+}
 
 function EventDetailPage() {
   const { eventSlug } = Route.useParams()
   const { locale, config } = useLocale()
   const event = useSuspenseQuery(eventQueries.bySlug(eventSlug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
   const lang = useContentLang(event)
+  const t = useT()
   if (!event) return null
   const past = isPastEvent(event)
 
@@ -92,7 +98,7 @@ function EventDetailPage() {
     <FallbackNotice document={event} kind="event" />
     <article lang={lang} className="pb-24">
       <ContentContainer className="pt-12 sm:pt-16 lg:pt-24">
-        <BackLink to="/{-$locale}/events">All events</BackLink>
+        <BackLink to="/{-$locale}/events">{t('events.all')}</BackLink>
         <header className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
           <DateTile date={event.startDate} size="lg" muted={past} />
           <div className="min-w-0 max-w-4xl">
@@ -114,18 +120,18 @@ function EventDetailPage() {
         <div className="mt-12 grid gap-12 sm:mt-16 lg:grid-cols-12 lg:gap-16">
           <aside className="lg:order-last lg:col-span-4">
             <div className="rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
-              <h2 className="sr-only">Details</h2>
+              <h2 className="sr-only">{t('events.details')}</h2>
               <dl className="grid gap-5 text-sm">
-                <Detail icon={CalendarDays} label="When">
+                <Detail icon={CalendarDays} label={t('events.when')}>
                   <EventWhen start={event.startDate} end={event.endDate} />
                 </Detail>
                 {event.location && (
-                  <Detail icon={MapPin} label="Where">
+                  <Detail icon={MapPin} label={t('events.where')}>
                     {event.location}
                   </Detail>
                 )}
                 {event.organizer && (
-                  <Detail icon={Users} label="Organised by">
+                  <Detail icon={Users} label={t('events.organisedBy')}>
                     {event.organizer}
                   </Detail>
                 )}
@@ -133,9 +139,9 @@ function EventDetailPage() {
               {event.registrationUrl && !past && (
                 <Button asChild size="lg" className="mt-6 w-full">
                   <a href={event.registrationUrl} target="_blank" rel="noopener noreferrer">
-                    Register
+                    {t('events.register')}
                     <ArrowUpRight aria-hidden />
-                    <span className="sr-only">(opens in a new tab)</span>
+                    <span className="sr-only">{t('content.newTab')}</span>
                   </a>
                 </Button>
               )}
@@ -145,7 +151,7 @@ function EventDetailPage() {
             {event.description ? (
               <Prose source={event.description} />
             ) : (
-              <p className="max-w-prose text-lg text-muted-foreground">The full programme will be announced here.</p>
+              <p className="max-w-prose text-lg text-muted-foreground">{t('events.programme')}</p>
             )}
           </div>
         </div>
@@ -178,20 +184,21 @@ function Detail({
 
 /** One day: the date, then the hours. Several days: start and end, each with its time. */
 function EventWhen({ start, end }: { start: string; end?: string | null }) {
+  const t = useT()
   if (end && !sameDay(start, end)) {
     return (
       <>
-        <span className="block">From {formatDateTime(start)}</span>
-        <span className="block">to {formatDateTime(end)}</span>
+        <span className="block">{t('events.from', { date: t.dateTime(start) })}</span>
+        <span className="block">{t('events.to', { date: t.dateTime(end) })}</span>
       </>
     )
   }
-  const startTime = formatTime(start)
+  const startTime = formatTime(start, t.locale)
   return (
     <>
-      <span className="block">{formatDate(start, 'long')}</span>
+      <span className="block">{t.date(start, 'long')}</span>
       <span className="block text-muted-foreground">
-        {end ? `${startTime.replace(/ UTC$/, '')} to ${formatTime(end)}` : startTime}
+        {end ? t('events.timeRange', { start: startTime.replace(/ UTC$/, ''), end: formatTime(end, t.locale) }) : startTime}
       </span>
     </>
   )

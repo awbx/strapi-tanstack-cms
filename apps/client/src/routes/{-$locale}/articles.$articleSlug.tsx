@@ -13,7 +13,6 @@ import { CoverImage } from '@/components/content/cover-image'
 import { Prose } from '@/components/content/prose'
 import { RelatedArticles } from '@/components/content/related-articles'
 import { cn } from '@/lib/utils'
-import { formatDate } from '@/lib/utils/date'
 import { articleJsonLd, breadcrumbJsonLd, jsonLd } from '@/lib/utils/json-ld'
 import { seoHead } from '@/lib/utils/meta'
 
@@ -26,6 +25,8 @@ import { langOf } from '../-page'
 import { homeCrumb, loadSeoSite } from '../-seo'
 import { articlePath, articleQueries } from '../articles/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
   loader: async ({ context, params }) => {
@@ -47,8 +48,9 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
       ...localizedDocument(article, articlePath, context),
     }
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: 'Article Not Found' }] }
+  head: ({ loaderData, match }) => {
+    const t = translatorOf(match.context)
+    if (!loaderData) return { meta: [{ title: t('articles.notFound') }] }
     const { article, site, links, alternates, listPath } = loaderData
     return seoHead({
       metadata: article.metadata,
@@ -76,7 +78,7 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
         ),
         jsonLd(
           breadcrumbJsonLd(
-            [homeCrumb(site), { name: 'Articles', path: listPath }, { name: article.title, path: alternates?.[site.locale] ?? url }],
+            [homeCrumb(site, t), { name: t('articles.title'), path: listPath }, { name: article.title, path: alternates?.[site.locale] ?? url }],
             site.origin,
           ),
         ),
@@ -84,10 +86,13 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
     })
   },
   component: ArticleDetailPage,
-  notFoundComponent: () => (
-    <NotFoundPage title="Article not found" description="This article does not exist or was removed." back={{ to: '/{-$locale}/articles', label: 'All articles' }} />
-  ),
+  notFoundComponent: ArticleNotFound,
 })
+
+function ArticleNotFound() {
+  const t = useT()
+  return <NotFoundPage title={t('articles.notFound')} description={t('articles.notFoundText')} back={{ to: '/{-$locale}/articles', label: t('articles.all') }} />
+}
 
 function ArticleDetailPage() {
   const { articleSlug } = Route.useParams()
@@ -95,6 +100,7 @@ function ArticleDetailPage() {
   const article = useSuspenseQuery(articleQueries.bySlug(articleSlug, { locale, defaultLocale: config.defaultLocale }, usePreview())).data.data[0]
   const lang = useContentLang(article)
   const localize = useLocalizeHref()
+  const t = useT()
   if (!article) return null
 
   return (
@@ -103,7 +109,7 @@ function ArticleDetailPage() {
     <article lang={lang} className="pb-24">
       <header className="mx-auto max-w-4xl px-4 pt-12 sm:px-6 sm:pt-16 lg:pt-24">
         <div>
-          <BackLink to="/{-$locale}/articles">All articles</BackLink>
+          <BackLink to="/{-$locale}/articles">{t('articles.all')}</BackLink>
         </div>
         {article.category && (
           <a
@@ -122,13 +128,13 @@ function ArticleDetailPage() {
           </p>
         )}
         <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4 border-t pt-6 text-sm">
-          {article.author && <MetaItem label="Written by">{article.author}</MetaItem>}
+          {article.author && <MetaItem label={t('content.writtenBy')}>{article.author}</MetaItem>}
           {article.publishedAt && (
-            <MetaItem label="Published">
-              <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, 'long')}</time>
+            <MetaItem label={t('content.published')}>
+              <time dateTime={article.publishedAt}>{t.date(article.publishedAt, 'long')}</time>
             </MetaItem>
           )}
-          {article.readingTime ? <MetaItem label="Reading time">{article.readingTime} minutes</MetaItem> : null}
+          {article.readingTime ? <MetaItem label={t('content.readingTime')}>{t('content.readMinutes', { count: article.readingTime })}</MetaItem> : null}
         </dl>
       </header>
 
@@ -142,16 +148,16 @@ function ArticleDetailPage() {
         {article.content ? (
           <Prose source={article.content} />
         ) : (
-          <p className="max-w-prose text-lg text-muted-foreground">The full text of this article is not available yet.</p>
+          <p className="max-w-prose text-lg text-muted-foreground">{t('content.noText')}</p>
         )}
         <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
-          <BackLink to="/{-$locale}/articles">Back to all articles</BackLink>
+          <BackLink to="/{-$locale}/articles">{t('articles.back')}</BackLink>
           {article.category && (
             <a
               href={localize(`/articles?category=${encodeURIComponent(article.category.slug ?? '')}`)}
               className="text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline"
             >
-              More in {article.category.name}
+              {t('content.moreIn', { category: article.category.name })}
             </a>
           )}
         </footer>

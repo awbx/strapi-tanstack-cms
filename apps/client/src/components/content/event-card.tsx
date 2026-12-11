@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 
 import { CategoryBadge } from './category-badge'
 import { DateTile, formatDay, formatTime } from './date-tile'
+import { useT } from '@/lib/i18n/use-t'
 
 /** The fields a card needs, as the list query returns them. */
 export interface EventSummary {
@@ -23,15 +24,13 @@ export function isPastEvent(event: Pick<EventSummary, 'eventStatus'>) {
   return event.eventStatus === 'past' || event.eventStatus === 'cancelled'
 }
 
-const statusLabels: Record<string, string> = {
-  ongoing: 'Happening now',
-  past: 'Past event',
-  cancelled: 'Cancelled',
-}
+const STATUSES = ['ongoing', 'past', 'cancelled'] as const
 
 /** A pill for the states worth pointing out (upcoming is the default, unlabelled). */
 export function EventStatus({ event, className }: { event: Pick<EventSummary, 'eventStatus' | 'isFeatured'>; className?: string }) {
-  const label = event.eventStatus ? statusLabels[event.eventStatus] : undefined
+  const t = useT()
+  const status = STATUSES.find((s) => s === event.eventStatus)
+  const label = status ? t(`events.status.${status}`) : undefined
   if (!label && !event.isFeatured) return null
   return (
     <span className={cn('flex flex-wrap gap-2', className)}>
@@ -49,7 +48,7 @@ export function EventStatus({ event, className }: { event: Pick<EventSummary, 'e
       )}
       {event.isFeatured && (
         <span className="inline-flex items-center rounded-full border border-primary/30 px-3 py-1 text-xs font-semibold text-primary">
-          Featured
+          {t('events.featured')}
         </span>
       )}
     </span>
@@ -63,6 +62,7 @@ export function EventStatus({ event, className }: { event: Pick<EventSummary, 'e
 export function EventCard({ event, headingLevel = 'h2' }: { event: EventSummary; headingLevel?: 'h2' | 'h3' }) {
   const Heading = headingLevel
   const past = isPastEvent(event)
+  const t = useT()
   return (
     <article
       className={cn(
@@ -91,15 +91,15 @@ export function EventCard({ event, headingLevel = 'h2' }: { event: EventSummary;
         </div>
         <dl className="grid shrink-0 gap-1.5 text-sm text-muted-foreground md:w-48 md:pt-1">
           <div className="flex items-center gap-2">
-            <dt className="sr-only">When</dt>
+            <dt className="sr-only">{t('events.when')}</dt>
             <Clock aria-hidden className="size-4 shrink-0 text-primary/80" />
             <dd>
-              {formatDay(event.startDate)}, {formatTime(event.startDate)}
+              {t('events.dayTime', { day: formatDay(event.startDate, t.locale), time: formatTime(event.startDate, t.locale) })}
             </dd>
           </div>
           {event.location && (
             <div className="flex items-center gap-2">
-              <dt className="sr-only">Where</dt>
+              <dt className="sr-only">{t('events.where')}</dt>
               <MapPin aria-hidden className="size-4 shrink-0 text-primary/80" />
               <dd className="truncate">{event.location}</dd>
             </div>

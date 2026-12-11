@@ -14,6 +14,7 @@ import * as React from 'react'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
 import type { Entity } from '@cms/strapi-client'
+import { useT } from '@/lib/i18n/use-t'
 
 type ElementsFooterSection = Entity<'elements.footer-section', { populate: { links: true } }>
 
@@ -23,13 +24,14 @@ export interface FooterSectionProps extends ElementsFooterSection {
 
 export const FooterSection = React.forwardRef<HTMLDivElement, FooterSectionProps>(
   ({ links, title, className }, ref) => {
+    const t = useT()
     return (
       <div ref={ref} className={cn('flex flex-col gap-5', className)}>
         {/* Inherits the band's colour: reads on the dark footer and on paper alike. */}
         {title && <p className="text-xs font-semibold uppercase tracking-[0.14em] opacity-60">{title}</p>}
 
         {links && links.length > 0 && (
-          <nav className="flex flex-col items-start gap-3" aria-label={title ?? 'Footer section'}>
+          <nav className="flex flex-col items-start gap-3" aria-label={title ?? t('content.footerSection')}>
             {links.map((link, idx) => (
               <Link key={idx} {...link} variant="none" className="text-sm opacity-75 hover:text-current hover:opacity-100" />
             ))}
