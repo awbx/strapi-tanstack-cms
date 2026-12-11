@@ -85,6 +85,7 @@ describe('embed.js (SPEC.md §16)', () => {
     window.addEventListener('cms-form:submitted', (event) => onWindow((event as CustomEvent).detail))
     send(frameOf(script), { type: 'cms-form:submitted', slug: 'quote-request', id: 'sub-1' })
     expect(onScript).toHaveBeenCalledWith({ slug: 'quote-request', id: 'sub-1' })
+    expect(onWindow).toHaveBeenCalledTimes(1)
     expect(onWindow).toHaveBeenCalledWith({ slug: 'quote-request', id: 'sub-1' })
   })
 

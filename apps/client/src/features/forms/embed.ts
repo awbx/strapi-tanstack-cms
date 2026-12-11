@@ -14,7 +14,7 @@
  * title }`, `{ type: 'cms-form:step', slug, step }` and
  * `{ type: 'cms-form:submitted', slug, id }`. The host page gets a
  * `cms-form:submitted` CustomEvent (`detail: { slug, id }`) on the script
- * element (it bubbles) and on `window`.
+ * element and on `window` (once each).
  */
 
 export type EmbedMessage =
@@ -120,7 +120,8 @@ export function embedScript(): string {
           if (top < 0 || top > window.innerHeight) frame.scrollIntoView({ block: 'start', behavior: 'smooth' });
         } else if (data.type === 'cms-form:submitted') {
           var detail = { slug: frame.getAttribute('data-cms-form'), id: typeof data.id === 'string' ? data.id : undefined };
-          entry.script.dispatchEvent(new CustomEvent('cms-form:submitted', { bubbles: true, detail: detail }));
+          // Not bubbling: window gets its own (a bubbling one would reach window listeners twice).
+          entry.script.dispatchEvent(new CustomEvent('cms-form:submitted', { detail: detail }));
           window.dispatchEvent(new CustomEvent('cms-form:submitted', { detail: detail }));
         }
       }

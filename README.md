@@ -1271,20 +1271,23 @@ Optional duplicate control: one submission per account or per email.
 - **In a page**: the *Form* block (`sections.form`: the form's slug, an
   optional title and intro) in a page's or a shared section's sections. The
   seeded About page embeds the event registration.
-- **In another site**: either snippet (the admin's Share panel shows them)
+- **In another site**: the Share panel's snippets (SPEC.md §16)
 
   ```html
-  <script src="https://<site>/forms/embed.js" data-form="quote-request"></script>
-  <iframe src="https://<site>/forms/quote-request/embed" title="Request a quote" style="width:100%;border:0" height="900"></iframe>
+  <script src="https://<site>/forms/embed.js" data-form="quote-request" async></script>
+  <iframe src="https://<site>/forms/quote-request/embed" title="Request a quote" width="100%" height="800" style="border:0;max-width:100%" loading="lazy"></iframe>
   ```
 
-  `/forms/<slug>/embed` is the form alone (no header, footer or banners),
-  framable by any site (`frame-ancestors *`, the rest of the site keeps its
-  own policy). It posts `{ source: "cms-form", type: "resize", height }` and
-  `{ type: "submitted" }` to its parent; `embed.js` injects the iframe after
-  the script (`data-locale`, `data-token`, `data-title`, `data-height`),
-  sizes it from those messages (accepted from the site's origin and its own
-  iframe only) and fires a bubbling `cms-form:submitted` DOM event.
+  `/forms/<slug>/embed` is the form alone (no header, footer or banners, a
+  transparent background), framable by any site (`frame-ancestors *`; the
+  rest of the site keeps its own policy). It posts `cms-form:height`,
+  `cms-form:step` and `cms-form:submitted` messages (no answers) to its
+  parent; `embed.js` injects the iframe after the script or into
+  `data-target` (`data-locale`, `data-token` for unlisted forms), keeps it at
+  the form's height (messages accepted from the site's origin and its own
+  iframe only), scrolls a new step into view, and fires `cms-form:submitted`
+  (`detail: { slug, id }`) on the script element and on `window`. The
+  embedding page's URL is the submission's source page.
 
 ### Files
 
