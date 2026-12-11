@@ -48,6 +48,18 @@ export default ({ env }: { env: any }) => {
   return {
     ...(upload && { upload }),
     ...(email && { email }),
+    // GraphQL is public (the Public role's find permissions apply to it).
+    // The plugin's defaults have no depth limit and no page-size cap: one
+    // small nested query with `limit: -1` ties up the server. The site uses
+    // REST only.
+    graphql: {
+      config: {
+        depthLimit: env.int('GRAPHQL_DEPTH_LIMIT', 7),
+        defaultLimit: 25,
+        maxLimit: 100,
+        landingPage: false,
+      },
+    },
     // Declared before auth-extras, which builds on it (load and bootstrap order).
     'users-permissions': {
       config: {

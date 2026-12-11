@@ -110,7 +110,11 @@ const TOKEN_STRATEGIES = new Set(['content-api-token', 'api-token']);
 export function guardDrafts(strapi: any) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   strapi.documents.use(async (context: any, next: () => Promise<unknown>) => {
-    if (context.params?.status !== 'draft' || !READ_ACTIONS.has(context.action)) return next();
+    // Allow-list, not deny-list: Strapi normalizes `DRAFT`, `status[0]=draft`
+    // and similar further down, so anything but "absent" or exactly
+    // "published" is treated as asking for drafts.
+    const status = context.params?.status;
+    if (status === undefined || status === 'published' || !READ_ACTIONS.has(context.action)) return next();
     const ctx = strapi.requestContext.get();
     if (ctx?.state?.route?.info?.type !== 'content-api') return next();
     if (TOKEN_STRATEGIES.has(ctx.state.auth?.strategy?.name)) return next();

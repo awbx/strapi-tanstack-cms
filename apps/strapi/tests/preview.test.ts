@@ -151,6 +151,30 @@ describe('drafts on the Content API', () => {
     assert.equal((await api.get('/api/articles', { token: userJwt })).status, 200);
   });
 
+  it('refuses every spelling of status that is not exactly "published" (DRAFT, arrays, NUL)', async () => {
+    const article = await app.strapi.db.query('api::article.article').findOne({ where: { slug: 'secret-draft' } });
+    for (const query of ['status=DRAFT', 'status=dRaFt', 'status[0]=draft', 'status=draft%00', 'status=%20draft', 'status=anything']) {
+      const list = await api.get(`/api/articles?${query}`);
+      assert.equal(list.status, 403, `${query}: ${JSON.stringify(list.body)}`);
+      assert.ok(!JSON.stringify(list.body).includes('Secret draft'), query);
+      const one = await api.get(`/api/articles/${article.documentId}?${query}`);
+      assert.equal(one.status, 403, `${query} (findOne): ${JSON.stringify(one.body)}`);
+    }
+    for (const type of ['pages', 'shared-sections', 'events']) {
+      assert.equal((await api.get(`/api/${type}?status=DRAFT`)).status, 403, type);
+    }
+  });
+
+  it('caps GraphQL page size and refuses deep nesting', async () => {
+    const all = await api.post('/graphql', { query: '{ articles(pagination: { limit: -1 }) { title } }' });
+    assert.ok((all.body.data?.articles?.length ?? 0) <= 100, JSON.stringify(all.body).slice(0, 300));
+    let nested = 'title';
+    for (let i = 0; i < 10; i++) nested = `authors { articles { ${nested} } }`;
+    const deep = await api.post('/graphql', { query: `{ articles { ${nested} } }` });
+    assert.ok(deep.body.errors?.length, 'a query 20 levels deep is refused');
+    assert.match(JSON.stringify(deep.body.errors), /depth/i);
+  });
+
   it('refuses drafts over GraphQL', async () => {
     const res = await api.post('/graphql', { query: '{ articles(status: DRAFT) { title } }' });
     assert.ok(!JSON.stringify(res.body).includes('Secret draft'), JSON.stringify(res.body));
