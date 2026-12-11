@@ -177,7 +177,9 @@ function RootComponent() {
   const localize = useMemo(() => localizerFor(locale, config), [locale, config]);
 
   return (
-    <html lang={locale}>
+    // suppressHydrationWarning: the head's theme script (lib/theme) sets
+    // `class` and `style` on <html> before hydration; React leaves them be.
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <SiteHeadContent siteName={siteNameOf(global?.metaTitleSuffix)} />
       </head>
@@ -198,6 +200,7 @@ function RootComponent() {
           <Navbar
             items={mainNav}
             logo={global?.navbar?.logo ?? null}
+            logoDark={global?.navbar?.logoDark ?? null}
             button={global?.navbar?.button ?? null}
           />
 
@@ -208,6 +211,7 @@ function RootComponent() {
           <Footer
             items={footerNav}
             logo={global?.footer?.logo ?? null}
+            logoDark={global?.footer?.logoDark ?? null}
             smallText={global?.footer?.smallText ?? null}
             newsletter={global?.footer ? { enabled: global.footer.newsletterEnabled, title: global.footer.newsletterTitle, text: global.footer.newsletterText } : null}
           />

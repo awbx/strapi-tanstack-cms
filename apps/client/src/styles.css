@@ -175,6 +175,18 @@ code {
   --progress: oklch(0.83 0.15 85);
 }
 
+/*
+ * Native controls and scrollbars follow the theme. The head script (lib/theme)
+ * also sets it inline before the first paint; without JavaScript the site
+ * stays light.
+ */
+:root {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
