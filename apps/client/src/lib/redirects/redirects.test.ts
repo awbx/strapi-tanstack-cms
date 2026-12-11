@@ -67,6 +67,16 @@ describe('responses', () => {
     expect(await response.text()).toBe('<html>gone</html>')
   })
 
+  it('keeps a signed-in visitor\'s 410 out of shared caches (security audit L4)', () => {
+    const page = () => new Response('<html>gone</html>', { status: 404, headers: { 'content-type': 'text/html' } })
+    const signedIn = get('/old-event', { headers: { cookie: 'theme=dark; cms_session=abc' } })
+    expect(goneResponse(page(), signedIn).headers.get('cache-control')).toBe('private, no-store')
+    const refreshed = new Response('<html>gone</html>', { status: 404, headers: { 'content-type': 'text/html', 'set-cookie': 'cms_session=new; HttpOnly' } })
+    expect(goneResponse(refreshed, get('/old-event')).headers.get('cache-control')).toBe('private, no-store')
+    // Other cookies (analytics) do not make it personal.
+    expect(goneResponse(page(), get('/old-event', { headers: { cookie: '_ga=1' } })).headers.get('cache-control')).toBe('no-cache')
+  })
+
   it("sets the gone marker, and never keeps the visitor's own", () => {
     expect(withGoneHeader(get('/old-event'), true).headers.get(GONE_HEADER)).toBe('1')
     const plain = get('/about')
