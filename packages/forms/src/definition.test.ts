@@ -34,6 +34,11 @@ describe('validateDefinition', () => {
     assert.match(messages(mutate((d) => d.schema.required!.push('zzz')))[0], /"zzz" is required but is not a field/);
     assert.match(messages(mutate((d) => (d.schema.properties!.a.pattern = '(')))[0], /invalid pattern/);
     assert.match(messages(mutate((d) => (d.schema.properties!.a.pattern = 'a'.repeat(600))))[0], /pattern longer/);
+    // ReDoS: nested repetition and backreferences run in exponential time on a crafted answer.
+    assert.match(messages(mutate((d) => (d.schema.properties!.a.pattern = '^(a+)+$')))[0], /unsafe pattern/);
+    assert.match(messages(mutate((d) => (d.schema.properties!.a.pattern = '^(\\w+\\s?)*$')))[0], /unsafe pattern/);
+    assert.match(messages(mutate((d) => (d.schema.properties!.a.pattern = '^(.)\\1$')))[0], /unsafe pattern/);
+    assert.deepEqual(messages(mutate((d) => (d.schema.properties!.a.pattern = '^[a-z]+(-[a-z]+)*$'))), []);
     assert.match(messages(addField(base(), 'select', { name: 'c', options: [{ value: 'x', label: 'X' }, { value: 'x', label: 'Y' }] }).definition)[0], /unique/);
     assert.match(messages(addField(base(), 'file', { name: 'f', accept: ['image/svg+xml'] }).definition)[0], /cannot be accepted/);
     assert.match(messages(addField(base(), 'file', { name: 'f', accept: ['application/x-msdownload'] }).definition)[0], /cannot be accepted/);

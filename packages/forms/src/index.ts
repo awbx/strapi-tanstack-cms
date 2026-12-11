@@ -27,6 +27,7 @@ export { JSON_SCHEMA_DIALECT, resolveForm } from './resolve.ts';
 export { computeCalculations, fileFields, settle, SUBMISSION_LIMITS, submissionError, validateSubmission, type CollectionUse, type FileUse, type ValidateOptions, type ValidationResult } from './validate.ts';
 export { DEFINITION_LIMITS, REFUSED_MIME, validateDefinition, type DefinitionIssue, type DefinitionReport } from './definition.ts';
 export { pipe, pipedReferences } from './piping.ts';
+export { unsafePatternReason } from './regex-safety.ts';
 export { countryName, formatAnswer, languageName, searchText, summarizeAnswers, type AnswerRow } from './format.ts';
 export { builtInMessage, defaultText, formatBytes } from './messages.ts';
 export { childrenOf, elementAt, listFields, pathToScope, schemaAt, scopeToPath, stepsOf, walkUi } from './walk.ts';
