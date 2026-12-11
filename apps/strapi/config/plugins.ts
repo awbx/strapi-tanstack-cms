@@ -59,6 +59,9 @@ export default ({ env }: { env: any }) => {
         defaultLimit: 25,
         maxLimit: 100,
         landingPage: false,
+        // No stack traces in error answers, whatever NODE_ENV (Apollo adds
+        // them outside production).
+        apolloServer: { includeStacktraceInErrorResponses: false },
       },
     },
     // Declared before auth-extras, which builds on it (load and bootstrap order).

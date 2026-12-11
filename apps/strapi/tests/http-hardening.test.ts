@@ -88,3 +88,18 @@ describe('request logs', () => {
     assert.ok(lines.some((line) => line.includes('page=2')), 'other parameters are kept');
   });
 });
+
+describe('GraphQL errors', () => {
+  it('carry no stack trace, whatever NODE_ENV', async () => {
+    const res = await fetch(`${app.url}/graphql`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query: '{ nope }' }),
+    });
+    const body = (await res.json()) as { errors?: Array<{ extensions?: Record<string, unknown> }> };
+    assert.ok(body.errors?.length);
+    for (const error of body.errors!) assert.equal(error.extensions?.stacktrace, undefined);
+    // Apollo adds them outside production and test unless told not to.
+    assert.equal(app.strapi.plugin('graphql').config('apolloServer')?.includeStacktraceInErrorResponses, false);
+  });
+});
