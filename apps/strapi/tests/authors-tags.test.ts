@@ -67,6 +67,12 @@ describe('tags and authors on articles', () => {
     const article = await api.get('/api/articles?filters[slug][$eq]=legacy-api');
     assert.equal(article.status, 200);
     assert.equal('author' in article.body.data[0], false);
+    // The sitemap's query: only tags with a published article (a draft-only one is left out).
+    const draftOnly = await docs(TAG).create({ locale: 'en', data: { name: 'Draft only', slug: 'draft-only' } });
+    await docs(ARTICLE).create({ locale: 'en', data: { title: 'Draft', slug: 'draft-tagged', tags: [draftOnly.documentId] } });
+    const listed = await api.get('/api/tags?locale=en&fields[0]=slug&filters[articles][publishedAt][$notNull]=true');
+    assert.equal(listed.status, 200);
+    assert.deepEqual(listed.body.data.map((t: { slug: string }) => t.slug), ['planning']);
     // Not writable through the API either: create is not granted, and the field is private.
     const write = await api.post('/api/tags', { data: { name: 'Spam', slug: 'spam' } });
     assert.equal(write.status, 403);
