@@ -83,7 +83,7 @@ async function rulesPointingAt(strapi: Strapi, path: string): Promise<Row[]> {
 
 export interface PreparedRedirect {
   data: { from: string; to: string | null; type: string; enabled: boolean };
-  /** After the write: the rules that pointed at `from` now point where it goes. */
+  /** Before the write: the rules that pointed at `from` now point where it goes. */
   collapseIncoming: (documentId: string | undefined) => Promise<void>;
 }
 
@@ -216,40 +216,43 @@ export async function describeRedirectFields(strapi: Strapi): Promise<void> {
   if (changed) await contentTypes.updateConfiguration(contentType, { metadatas });
 }
 
-/** register(): both middlewares. */
+/**
+ * register(): both middlewares. No transaction around them: the purge of the
+ * client (utils/revalidate.ts) would then wait for its commit and no longer
+ * be done when the action returns. Instead, the rules pointing at a new
+ * redirect are moved before it is written (they then go straight to its
+ * target, which is right either way), and the slug redirects are written
+ * after the page, article or event, each a document action of its own that
+ * purges the client again.
+ */
 export function registerRedirects(strapi: Strapi) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   strapi.documents.use(async (context: any, next: () => Promise<any>) => {
     if (context.uid !== REDIRECT_UID || !['create', 'update'].includes(context.action)) return next();
-    return strapi.db.transaction(async () => {
-      const documentId = context.action === 'update' ? context.params?.documentId : undefined;
-      const prepared = await prepareRedirect(strapi, context.params?.data ?? {}, documentId);
-      context.params = { ...context.params, data: { ...(context.params?.data ?? {}), ...prepared.data } };
-      const result = await next();
-      await prepared.collapseIncoming(result?.documentId ?? documentId);
-      return result;
-    });
+    const documentId = context.action === 'update' ? context.params?.documentId : undefined;
+    const prepared = await prepareRedirect(strapi, context.params?.data ?? {}, documentId);
+    context.params = { ...context.params, data: { ...(context.params?.data ?? {}), ...prepared.data } };
+    await prepared.collapseIncoming(documentId);
+    return next();
   });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   strapi.documents.use(async (context: any, next: () => Promise<any>) => {
     if (!SLUG_TYPES[context.uid] || !['create', 'update', 'publish'].includes(context.action)) return next();
-    return strapi.db.transaction(async () => {
-      const defaultLocale = await defaultLocaleOf(strapi);
-      const knownId: string | undefined = context.params?.documentId;
-      const before = knownId ? await publishedPaths(strapi, context.uid, knownId, defaultLocale) : new Map<string, string>();
-      const result = await next();
-      const documentId: string | undefined = knownId ?? result?.documentId ?? result?.entries?.[0]?.documentId;
-      if (!documentId) return result;
-      const after = await publishedPaths(strapi, context.uid, documentId, defaultLocale);
-      try {
-        await syncSlugRedirects(strapi, before, after, `${SLUG_TYPES[context.uid]} ${documentId}`);
-      } catch (error) {
-        // A path that cannot be a redirect (a page slug like "api"): publishing still succeeds.
-        if (!(error instanceof errors.ValidationError)) throw error;
-        strapi.log.warn(`[redirects] no redirect for ${context.uid} ${documentId}: ${error.message}`);
-      }
-      return result;
-    });
+    const defaultLocale = await defaultLocaleOf(strapi);
+    const knownId: string | undefined = context.params?.documentId;
+    const before = knownId ? await publishedPaths(strapi, context.uid, knownId, defaultLocale) : new Map<string, string>();
+    const result = await next();
+    const documentId: string | undefined = knownId ?? result?.documentId ?? result?.entries?.[0]?.documentId;
+    if (!documentId) return result;
+    const after = await publishedPaths(strapi, context.uid, documentId, defaultLocale);
+    try {
+      await syncSlugRedirects(strapi, before, after, `${SLUG_TYPES[context.uid]} ${documentId}`);
+    } catch (error) {
+      // A path that cannot be a redirect (a page slug like "api"): publishing still succeeds.
+      if (!(error instanceof errors.ValidationError)) throw error;
+      strapi.log.warn(`[redirects] no redirect for ${context.uid} ${documentId}: ${error.message}`);
+    }
+    return result;
   });
 }
