@@ -6,6 +6,8 @@
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import * as formatsModule from 'ajv-formats';
 
+import { interpretSchema } from './interpret.ts';
+
 type AddFormats = (ajv: Ajv2020, formats: string[]) => Ajv2020;
 // ajv-formats is CommonJS: its function is `default` of the namespace in
 // Node's ESM, in tsc's CommonJS output (the module has __esModule) and in bundlers.
@@ -37,12 +39,40 @@ export function getAjv(): Ajv2020 {
 const compiled = new Map<string, ValidateFunction>();
 const MAX_CACHED = 200;
 
-/** Compiles (cached by the schema's JSON). Throws on an invalid schema. */
+let codegen: boolean | undefined;
+
+/**
+ * Whether this page may generate code (`new Function`): not under a
+ * Content-Security-Policy without 'unsafe-eval', such as the Strapi admin's.
+ * There `compile` interprets schemas instead (interpret.ts).
+ */
+export function canGenerateCode(): boolean {
+  if (codegen === undefined) {
+    try {
+      codegen = new Function('return true')() === true;
+    } catch {
+      codegen = false;
+    }
+  }
+  return codegen;
+}
+
+/** For tests: force the interpreter (false), Ajv (true) or detection (undefined). */
+export function setCodegen(value: boolean | undefined) {
+  codegen = value;
+  compiled.clear();
+}
+
+/**
+ * Compiles (cached by the schema's JSON) with Ajv, or with the interpreter
+ * where code generation is forbidden. Throws on an invalid schema (Ajv only:
+ * the interpreter does not check schemas; the server does).
+ */
 export function compile(schema: unknown): ValidateFunction {
   const key = JSON.stringify(schema);
   let validate = compiled.get(key);
   if (!validate) {
-    validate = getAjv().compile(schema as object);
+    validate = canGenerateCode() ? getAjv().compile(schema as object) : (interpretSchema(schema) as unknown as ValidateFunction);
     if (compiled.size >= MAX_CACHED) compiled.delete(compiled.keys().next().value as string);
     compiled.set(key, validate);
   }

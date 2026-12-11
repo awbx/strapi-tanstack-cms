@@ -3,7 +3,7 @@
  * saved and published. Errors block publishing; warnings (missing
  * translations, unknown piped names…) are shown to the editor.
  */
-import { getAjv } from './ajv.ts';
+import { compile } from './ajv.ts';
 import { formulaReferences, FormulaError, parseFormula } from './expression.ts';
 import { builtinDefsUsed, BUILTIN_DEFS, choiceList, FILE_TYPES, fieldTypeOf, isStructureType, isValidFieldName } from './fields.ts';
 import { isLocaleCode, isTranslatable, missingTranslations, walkTexts } from './i18n.ts';
@@ -186,7 +186,7 @@ export function validateDefinition(input: unknown): DefinitionReport {
       if (!isObject(conditionSchema)) fail([...at, 'schema'], `${label}: the condition needs a schema`);
       else {
         try {
-          getAjv().compile(conditionSchema);
+          compile(conditionSchema);
         } catch (problem) {
           fail([...at, 'schema'], `${label}: ${(problem as Error).message}`);
         }
@@ -261,7 +261,7 @@ export function validateDefinition(input: unknown): DefinitionReport {
   // The resolved schema must compile.
   if (errors.length === 0) {
     try {
-      getAjv().compile(resolveForm(definition).schema);
+      compile(resolveForm(definition).schema);
     } catch (problem) {
       fail(['schema'], `The schema does not compile: ${(problem as Error).message}`);
     }
