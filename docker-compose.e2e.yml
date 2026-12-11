@@ -47,15 +47,20 @@ services:
       timeout: 5s
       retries: 20
 
+  # The script is built into the image, not bind-mounted: on the platform CI the
+  # Docker daemon is shared and has no checkout to mount from.
   meilisearch-keys:
-    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+    build:
+      context: scripts
+      dockerfile_inline: |
+        FROM getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+        COPY meilisearch-keys.sh /meilisearch-keys.sh
+    image: cms-e2e-meilisearch-keys:${E2E_TAG:-local}
     logging: *logging
     entrypoint: ["sh", "/meilisearch-keys.sh"]
     environment:
       MEILISEARCH_HOST: http://meilisearch:7700
       MEILISEARCH_MASTER_KEY: e2e-meilisearch-master-key-0123456789
-    volumes:
-      - ./scripts/meilisearch-keys.sh:/meilisearch-keys.sh:ro
     depends_on:
       meilisearch:
         condition: service_healthy

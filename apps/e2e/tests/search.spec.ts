@@ -30,7 +30,7 @@ test('⌘K finds an article as you type and opens it', async ({ page }) => {
   await expect(input).toBeFocused()
 
   await input.fill('remote-first planing')
-  const option = dialog.getByRole('option', { name: new RegExp(ARTICLE.en.title) })
+  const option = dialog.getByRole('option', { name: new RegExp(ARTICLE.en.title) }).first() // an event may mention it too
   await expect(option).toBeVisible()
   await expect(dialog.getByRole('option', { name: /See all results/ })).toBeVisible()
 
@@ -62,7 +62,7 @@ test('/search?q= shows results in the page’s language only', async ({ page }) 
   for (const href of await main.locator('article a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))) {
     expect(href?.startsWith('/fr')).toBe(false)
   }
-  await expect(main.getByRole('navigation', { name: 'Result types' }).getByRole('link', { name: /^Articles\d+$/ })).toBeVisible()
+  await expect(main.getByRole('navigation', { name: 'Result types' }).getByRole('link', { name: /^Articles\s*\d+$/ })).toBeVisible()
 
   await searchUntilFound(page, '/fr/search?q=planifions', ARTICLE.fr.title)
   await expect(main.getByRole('link', { name: ARTICLE.en.title })).toHaveCount(0)

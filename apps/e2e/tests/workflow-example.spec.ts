@@ -43,7 +43,7 @@ test('file a request, follow staff decisions live, resubmit after changes', asyn
   await page.reload()
   await expect(page.getByText('Who to contact')).toBeVisible()
   await page.getByLabel('Name').fill('Ada Lovelace')
-  await page.getByLabel('Email').fill(uniqueEmail('wf'))
+  await page.getByRole('main').getByLabel('Email').fill(uniqueEmail('wf'))
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Review, then submit.
