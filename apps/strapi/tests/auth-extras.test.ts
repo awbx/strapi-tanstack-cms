@@ -629,7 +629,16 @@ describe('boot checks', () => {
     const { strapiAuth, magicLink, phoneNumber, consoleSms } = builder();
     const paths = (config: unknown) => enabledRoutes(config).map((r: { path: string }) => r.path);
 
-    assert.deepEqual(paths(strapiAuth({})), ['/auth/me', '/auth/identities', '/auth/profile']);
+    assert.deepEqual(paths(strapiAuth({})), [
+      '/auth/me',
+      '/auth/identities',
+      '/auth/profile',
+      // Your data: export, re-authentication, deletion (README "Personal data").
+      '/auth/me/export',
+      '/auth/me/reauth',
+      '/auth/me/reauth',
+      '/auth/me',
+    ]);
     assert.ok(paths(strapiAuth({ plugins: [magicLink({ url: 'http://x' })] })).includes('/auth/magic-link/verify'));
     const withPhone = strapiAuth({ plugins: [phoneNumber({ sendOTP: consoleSms() })] });
     assert.ok(paths(withPhone).includes('/auth/phone/dev/last-otp'));
