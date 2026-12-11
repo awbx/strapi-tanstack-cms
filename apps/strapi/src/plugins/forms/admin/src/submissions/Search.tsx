@@ -1,7 +1,7 @@
 /**
  * The answers search, as the Content Manager's (a magnifier that opens a
  * search bar), but searching as you type: the query changes 300 ms after
- * the last key, and the previous request is aborted (useRequest).
+ * the last key (one request, not one per key).
  */
 import * as React from 'react';
 
@@ -9,7 +9,16 @@ import { IconButton, SearchForm, Searchbar } from '@strapi/design-system';
 import { Search } from '@strapi/icons';
 
 import { useT } from '../utils/i18n';
-import { useDebounced } from './useRequest';
+
+/** The value after it stopped changing for `delay` ms. */
+function useDebounced<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = React.useState(value);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
 
 export function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useT();

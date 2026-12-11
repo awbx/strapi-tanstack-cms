@@ -12,17 +12,18 @@ import * as React from 'react';
 
 import { Box, Button, Combobox, ComboboxOption, Dialog, Divider, Field, Flex, Grid, IconButton, Loader, Menu, SingleSelect, SingleSelectOption, Textarea, Typography } from '@strapi/design-system';
 import { ChevronLeft, ChevronRight, More, Trash } from '@strapi/icons';
-import { BackButton, ConfirmDialog, Layouts, Page, useFetchClient, useNotification } from '@strapi/strapi/admin';
+import { BackButton, ConfirmDialog, Layouts, Page, useNotification } from '@strapi/strapi/admin';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { SUBMISSION_STATUSES } from '../../../shared/constants';
-import { API, errorLines, formatDate, type FormAdmin, type SubmissionDetail, type SubmissionList } from '../api';
+import { formatDate, type FormAdmin, type SubmissionDetail } from '../api';
+import { apiErrorLines } from '../lib/formsApi';
 import { groupAnswers, neighbours } from '../lib/submission';
 import { parseSearch, toSearch } from '../lib/table';
 import { useT, type Translate } from '../utils/i18n';
 import { Answer } from './Answers';
-import { detailApi, listApi, listPath, StatusBadge, useCan, useForm, type Can } from './shared';
-import { forget, invalidate, prime, useRequest } from './useRequest';
+import { listPath, StatusBadge, useCan, useForm, type Can } from './shared';
+import { useFormsPluginDeleteSubmissionMutation, useFormsPluginSubmissionQuery, useFormsPluginSubmissionsQuery, useFormsPluginUpdateSubmissionMutation, useFormsPluginVersionDefinitionQuery, useLazyFormsPluginSubmissionsQuery } from './submissionsApi';
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -173,8 +174,8 @@ function Notes({ detail, can, onUpdate }: { detail: SubmissionDetail; can: Can; 
 function Answers({ detail, formId, fallback }: { detail: SubmissionDetail; formId: string; fallback: FormAdmin['definition'] }) {
   const { t, locale } = useT();
   // The definition of the version that took the answers (steps and sections), cached for good: versions never change.
-  const version = useRequest<{ data: { definition: FormAdmin['definition'] } }>(`${API}/forms/${formId}/versions/${detail.version}`, { fresh: Infinity });
-  const definition = version.data?.data.definition ?? (version.error ? fallback : null);
+  const version = useFormsPluginVersionDefinitionQuery({ formId, version: detail.version });
+  const definition = version.data ?? (version.error ? fallback : null);
   const groups = React.useMemo(() => (definition || version.error ? groupAnswers(detail.summary, definition, detail.language ?? locale) : null), [definition, version.error, detail.summary, detail.language, locale]);
   if (detail.summary.length === 0)
     return (
@@ -239,30 +240,19 @@ export default function Detail() {
   const navigate = useNavigate();
   const { t } = useT();
   const can = useCan();
-  const { get, put, del } = useFetchClient();
   const { toggleNotification } = useNotification();
   const { form, assignees } = useForm(id);
-  const { data, error, loading } = useRequest<{ data: SubmissionDetail }>(detailApi(submissionId), { fresh: 5_000 });
-  const detail = data?.data;
+  // `currentData`: never the previous submission's answers under this one's URL while it loads.
+  const { currentData: detail, error, isFetching } = useFormsPluginSubmissionQuery(submissionId);
+  const [update] = useFormsPluginUpdateSubmissionMutation();
+  const [destroy] = useFormsPluginDeleteSubmissionMutation();
+  const [fetchPage] = useLazyFormsPluginSubmissionsQuery();
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   // The table this submission was opened from: its query is the page's (previous / next walk it).
   const query = React.useMemo(() => parseSearch(search), [search]);
-  const listUrl = `${listApi(id)}${toSearch(query)}`;
-  const list = useRequest<SubmissionList>(listUrl, { fresh: 60_000 });
+  const list = useFormsPluginSubmissionsQuery({ formId: id, search: toSearch(query) });
   const back = `${listPath(id)}${search}`;
-
-  // Opening a new submission marks it read on the server: the cached tables showing it as new are stale.
-  const opened = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (!detail || opened.current === detail.id || !list.data) return;
-    opened.current = detail.id;
-    const row = list.data.data.find((item) => item.id === detail.id);
-    if (!row || row.submissionStatus !== detail.submissionStatus) {
-      invalidate(listApi(id));
-      invalidate(`${API}/forms/${id}/stats`);
-    }
-  }, [detail, list.data, id]);
 
   const ids = React.useMemo(() => list.data?.data.map((row) => row.id) ?? [], [list.data]);
   const page = list.data?.meta.pagination.page ?? 1;
@@ -275,19 +265,17 @@ export default function Detail() {
       const nextQuery = { ...query, page: String(target.page) };
       if (target.page !== page) {
         try {
-          const url = `${listApi(id)}${toSearch(nextQuery)}`;
-          const { data: other } = await get<SubmissionList>(url);
-          prime(url, other);
+          const other = await fetchPage({ formId: id, search: toSearch(nextQuery) }, true).unwrap();
           rows = other.data.map((row) => row.id);
         } catch (failure) {
-          toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+          toggleNotification({ type: 'danger', message: apiErrorLines(failure).join(' · ') });
           return;
         }
       }
       const next = rows[target.index < 0 ? rows.length - 1 : target.index];
       if (next) navigate(`${listPath(id)}/${next}?${toSearch(nextQuery)}`, { replace: true });
     },
-    [ids, query, page, id, get, navigate, toggleNotification],
+    [ids, query, page, id, fetchPage, navigate, toggleNotification],
   );
 
   // Keyboard: J / Alt+→ next, K / Alt+← previous, Escape back to the table.
@@ -309,31 +297,25 @@ export default function Detail() {
   const onUpdate = React.useCallback(
     async (body: Record<string, unknown>) => {
       try {
-        const { data: updated } = await put<{ data: SubmissionDetail }>(detailApi(submissionId), body);
-        prime(detailApi(submissionId), updated);
-        invalidate(listApi(id));
-        invalidate(`${API}/forms/${id}/stats`);
+        await update({ id: submissionId, formId: id, body }).unwrap();
         return true;
       } catch (failure) {
-        toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+        toggleNotification({ type: 'danger', message: apiErrorLines(failure).join(' · ') });
         return false;
       }
     },
-    [put, submissionId, id, toggleNotification],
+    [update, submissionId, id, toggleNotification],
   );
 
   async function remove() {
     try {
-      await del(detailApi(submissionId));
+      await destroy({ id: submissionId, formId: id }).unwrap();
       toggleNotification({ type: 'success', message: t('detail.deleted', 'Submission deleted') });
-      forget(detailApi(submissionId));
-      invalidate(listApi(id));
-      invalidate(`${API}/forms/${id}/stats`);
       if (around.next) await go(around.next);
       else if (around.previous) await go(around.previous);
       else navigate(back, { replace: true });
     } catch (failure) {
-      toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+      toggleNotification({ type: 'danger', message: apiErrorLines(failure).join(' · ') });
     }
   }
 
@@ -367,7 +349,7 @@ export default function Detail() {
   const subtitle = [form.name, position >= 0 && pagination ? t('detail.position', '{n} of {total}', { n: (pagination.page - 1) * pagination.pageSize + position + 1, total: pagination.total }) : ''].filter(Boolean).join(' · ');
 
   return (
-    <Page.Main aria-busy={loading}>
+    <Page.Main aria-busy={isFetching}>
       <Page.Title>{`${t('detail.title', 'Submission')} · ${form.name}`}</Page.Title>
       <Layouts.Header
         title={formatDate(detail.createdAt)}

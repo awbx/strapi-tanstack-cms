@@ -16,15 +16,16 @@ import { EmptyDocuments } from '@strapi/icons/symbols';
 import { BackButton, ConfirmDialog, Layouts, Page, Pagination, Table, useAuth, useFetchClient, useNotification, useTable } from '@strapi/strapi/admin';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { API, errorLines, saveBlob, type SubmissionItem, type SubmissionList } from '../api';
+import { API, errorLines, saveBlob, type SubmissionItem } from '../api';
+import { apiErrorLines } from '../lib/formsApi';
 import { activeFilters, arrange, columnsOf, nextSort, parseSearch, prefsKey, readPrefs, toSearch, writePrefs, type Column, type ColumnPrefs, type TableField, type TableQuery } from '../lib/table';
 import { useT } from '../utils/i18n';
 import { SubmissionRow } from './Cells';
 import { FiltersTrigger, FilterTags } from './Filters';
 import { SearchBox } from './Search';
-import { HOME, listApi, listPath, useCan, useForm, useStableT, type Can } from './shared';
+import { HOME, listPath, useCan, useForm, useStableT, type Can } from './shared';
 import { columnLabel, ViewSettings } from './TableTools';
-import { invalidate, useRequest } from './useRequest';
+import { useFormsPluginBulkSubmissionsMutation, useFormsPluginSubmissionsQuery } from './submissionsApi';
 
 type StatsComponent = (typeof import('./Stats'))['default'];
 
@@ -104,8 +105,8 @@ function SelectionReset({ rows, search }: { rows: SubmissionItem[]; search: stri
 /** The bulk actions of the selected rows, above the table. */
 function BulkActions({ formId, can }: { formId: string; can: Can }) {
   const { t } = useT();
-  const { post } = useFetchClient();
   const { toggleNotification } = useNotification();
+  const [bulk] = useFormsPluginBulkSubmissionsMutation();
   const selected = useTable('BulkActions', (state) => state.selectedRows);
   const selectRow = useTable('BulkActions', (state) => state.selectRow);
   const [busy, setBusy] = React.useState(false);
@@ -115,14 +116,11 @@ function BulkActions({ formId, can }: { formId: string; can: Can }) {
   async function run(body: { action: 'status' | 'delete'; submissionStatus?: string }) {
     setBusy(true);
     try {
-      const { data } = await post<{ data: { count: number } }>(`${API}/forms/${formId}/submissions/bulk`, { ids: selected.map((row) => row.id), ...body });
+      const data = await bulk({ formId, ids: selected.map((row) => String(row.id)), ...body }).unwrap();
       toggleNotification({ type: 'success', message: body.action === 'delete' ? t('bulk.deleted', '{n} submission(s) deleted', { n: data.data.count }) : t('bulk.done', '{n} submission(s) updated', { n: data.data.count }) });
       selectRow([]);
-      invalidate(listApi(formId));
-      invalidate(`${API}/forms/${formId}/stats`);
-      invalidate(`${API}/submissions/`);
     } catch (failure) {
-      toggleNotification({ type: 'danger', message: errorLines(failure).join(' · ') });
+      toggleNotification({ type: 'danger', message: apiErrorLines(failure).join(' · ') });
     } finally {
       setBusy(false);
       setConfirm(false);
@@ -208,7 +206,8 @@ export default function ListView() {
   const setQuery = React.useCallback((next: TableQuery) => setParams(new URLSearchParams(toSearch(next)), { replace: true }), [setParams]);
 
   const { form, failed, assignees } = useForm(id);
-  const list = useRequest<SubmissionList>(`${listApi(id)}${search}`, { keep: true });
+  // `data` stays the previous page's while the next loads: the rows do not blink.
+  const list = useFormsPluginSubmissionsQuery({ formId: id, search });
 
   const [statsOpen, setStatsOpen] = React.useState(() => {
     try {
@@ -310,7 +309,7 @@ export default function ListView() {
             <Table.Root rows={rows} headers={headers} isLoading={firstLoad}>
               <SelectionReset rows={rows} search={search} />
               <BulkActions formId={id} can={can} />
-              <Box aria-busy={list.loading} data-testid="submissions-table">
+              <Box aria-busy={list.isFetching} data-testid="submissions-table">
                 <Table.Content>
                   <Table.Head>
                     <Table.HeaderCheckboxCell />

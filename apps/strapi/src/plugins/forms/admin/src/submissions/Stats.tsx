@@ -10,11 +10,11 @@ import * as React from 'react';
 import { Box, Flex, Grid, Loader, SingleSelect, SingleSelectOption, Typography } from '@strapi/design-system';
 import { useTheme } from 'styled-components';
 
-import { API, type Stats as StatsData } from '../api';
+import type { Stats as StatsData } from '../api';
 import { bars } from '../lib/table';
 import { useT } from '../utils/i18n';
 import { StatusBadge } from './shared';
-import { useRequest } from './useRequest';
+import { useFormsPluginSubmissionStatsQuery } from './submissionsApi';
 
 const HEIGHT = 64;
 
@@ -101,8 +101,7 @@ function Chart({ stats }: { stats: StatsData }) {
 export default function Stats({ formId }: { formId: string }) {
   const { t } = useT();
   const [days, setDays] = React.useState(30);
-  const { data, error } = useRequest<{ data: StatsData }>(`${API}/forms/${formId}/stats?days=${days}`, { keep: true, fresh: 60_000 });
-  const stats = data?.data;
+  const { data: stats, error } = useFormsPluginSubmissionStatsQuery({ formId, days });
   if (error && !stats) return <Typography textColor="danger600">{t('stats.failed', 'Statistics could not be loaded.')}</Typography>;
   if (!stats)
     return (

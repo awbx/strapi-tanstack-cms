@@ -1,6 +1,6 @@
 /**
  * What the submissions table and the submission page share: the form and
- * its assignees (cached between the two), the user's permissions, the
+ * its assignees (the admin's data layer, cached), the user's permissions, the
  * status badge and the URLs.
  */
 import * as React from 'react';
@@ -9,15 +9,12 @@ import { Status, Typography } from '@strapi/design-system';
 import { useAuth } from '@strapi/strapi/admin';
 
 import { ACTIONS, PLUGIN_ID } from '../../../shared/constants';
-import { API, type Assignee, type FormAdmin } from '../api';
+import type { Assignee } from '../api';
+import { useFormsPluginFormQuery, useFormsPluginReadersQuery } from '../lib/formsApi';
 import { translator, useT, type Translate } from '../utils/i18n';
-import { useRequest } from './useRequest';
 
 export const HOME = `/plugins/${PLUGIN_ID}`;
 export const listPath = (formId: string) => `${HOME}/forms/${formId}/submissions`;
-/** The list route's URL prefix: every cached list of a form (invalidated together). */
-export const listApi = (formId: string) => `${API}/forms/${formId}/submissions?`;
-export const detailApi = (submissionId: string) => `${API}/submissions/${submissionId}`;
 
 /** `t` that keeps its identity between renders (memoized lists and headers). */
 export function useStableT(): Translate {
@@ -49,11 +46,11 @@ export function useCan(): Can {
   }, [permissions]);
 }
 
-/** The form (title, slug, locales, definition) and who submissions may be assigned to. */
+/** The form (title, slug, locales, definition) and who submissions may be assigned to, shared with the other forms screens' cache. */
 export function useForm(formId: string) {
-  const form = useRequest<{ data: FormAdmin }>(`${API}/forms/${formId}`, { fresh: 60_000 });
-  const assignees = useRequest<{ data: Assignee[] }>(`${API}/forms/${formId}/assignees`, { fresh: 300_000 });
-  return { form: form.data?.data, failed: Boolean(form.error), assignees: assignees.data?.data ?? EMPTY };
+  const form = useFormsPluginFormQuery(Number(formId));
+  const readers = useFormsPluginReadersQuery(Number(formId));
+  return { form: form.data, failed: Boolean(form.error), assignees: readers.data ?? EMPTY };
 }
 
 const EMPTY: Assignee[] = [];
