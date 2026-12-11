@@ -1200,11 +1200,31 @@ the server, in the admin and on the site.
 - **Publishing**: editing a form changes its draft; publishing a changed
   definition creates version n + 1 and the site serves it (old submissions
   keep theirs). A published form purges the client's page cache.
-- **Admin** (left menu, Forms): the forms list, a JSON editor of a form's
-  settings and definition with the server's validation errors, publish,
-  close, duplicate, and the submissions with their detail, files and CSV /
-  XLSX exports. The visual builder, the full submissions table and the site's
-  renderer and pages come next (phase 2) on the same routes.
+- **Admin** (left menu, Forms; English and French):
+  - the forms list (search, status and access filters, open / close dates,
+    submissions and the last one; edit, share, duplicate, delete);
+  - the visual builder: a palette of every field type, drag and drop (or
+    Space + arrow keys) into steps, sections and repeatable groups, a
+    property panel per field (texts per language with missing-translation
+    badges, limits, options with translated labels and "Other…", file
+    limits, defaults, prefill, formulas checked as you type), conditions
+    (show / hide / require / skip to a step), undo / redo, autosave of the
+    draft with conflict detection, a JSON tab kept in sync with the server's
+    check mapped back to fields, a live preview (desktop / mobile, per
+    language) and publishing with a summary of what changed;
+  - settings (access and secret link, dates, capacity, closed message,
+    after-submit action, staff notifications with conditional routing,
+    confirmation per language, webhooks with their delivery log and retry,
+    duplicates, admin roles, retention) and a Share panel (links per
+    language, QR code, iframe and script embeds, SPEC.md §16);
+  - the submissions table (columns per field, shown and ordered per user,
+    "(removed)" fields, sort, per-answer filters, search, bulk read /
+    archive / delete, CSV / XLSX, statistics) and a detail drawer at
+    `/admin/plugins/forms/forms/:id/submissions/:documentId` (the staff
+    emails' link) with files, notes, assignee, status and a print view.
+  The admin's Content-Security-Policy forbids generated code, so `@cms/forms`
+  validates there with its own schema interpreter (same errors as Ajv; the
+  server keeps Ajv and has the last word).
 - **Examples** (seeded in en and fr, idempotent, unless `SKIP_SEED`):
   event registration (attendees repeater, 50 places), job application (CV
   upload, consent, one per email), satisfaction survey (rating, NPS, matrix,
