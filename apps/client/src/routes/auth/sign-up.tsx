@@ -7,6 +7,8 @@ import { OAuthButtons } from '@/components/auth/sign-in-forms'
 import { DEFAULT_SIGNED_IN_PATH, requireFeature } from '@/lib/auth/features'
 import { useAfterSignIn } from '@/lib/auth/use-after-sign-in'
 import { signInSearchSchema } from '@/lib/session/next-url'
+import { useT } from '@/lib/i18n/use-t'
+import { translatorOf } from '@/lib/i18n/translate'
 
 /* Password sign-up. Magic link, phone and OAuth sign users up on first sign-in. */
 export const Route = createFileRoute('/auth/sign-up')({
@@ -16,31 +18,32 @@ export const Route = createFileRoute('/auth/sign-up')({
     // Already signed in: straight on, like sign-in.
     if (session) throw redirect({ href: search.nextUrl ?? DEFAULT_SIGNED_IN_PATH })
   },
-  head: () => ({ meta: [{ title: 'Sign up' }] }),
+  head: ({ match }) => ({ meta: [{ title: translatorOf(match.context)('auth.signUpPage.meta') }] }),
   component: SignUpPage,
 })
 
 function SignUpPage() {
   const { nextUrl } = Route.useSearch()
   const onSignedIn = useAfterSignIn(nextUrl)
+  const t = useT()
   return (
     <div className="space-y-8">
       <AuthHeader
-        eyebrow="Join Acme"
-        title="Create an account"
-        description="It takes a minute. Pick a username, add your email and choose a password."
+        eyebrow={t('auth.signUpPage.eyebrow')}
+        title={t('auth.signUpPage.title')}
+        description={t('auth.signUpPage.description')}
       />
       <SignUpForm onSignedIn={onSignedIn} />
       {AUTH_FEATURES.oauth.length > 0 && (
         <div className="space-y-4">
-          <OrDivider label="or sign up with" />
+          <OrDivider label={t('auth.signUpPage.orSignUp')} />
           <OAuthButtons providers={AUTH_FEATURES.oauth} callbackURL={nextUrl} />
         </div>
       )}
       <AuthFooter>
-        Already have an account?{' '}
+        {t('auth.signUpPage.haveAccount')}{' '}
         <Link to="/auth/sign-in" search={{ nextUrl }} className={authLinkClass}>
-          Sign in
+          {t('auth.signIn')}
         </Link>
       </AuthFooter>
     </div>

@@ -20,9 +20,12 @@ import { authClient } from '@/lib/auth/client'
 import { setAuthError } from './form-errors'
 import { SentNotice } from './auth-page'
 import { useSchemaResolver } from '@/components/forms/resolver'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
 
 export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<void> }) {
   const [confirmTo, setConfirmTo] = useState<string>()
+  const t = useT()
   const form = useTypedForm<SignUpEmail>({
     defaultValues: { username: '', email: '', password: '' },
     resolver: useSchemaResolver(signUpEmailSchema),
@@ -30,8 +33,7 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<vo
   if (confirmTo) {
     return (
       <SentNotice icon={<MailCheck />}>
-        Almost there: we sent a confirmation link to <strong className="text-foreground font-semibold">{confirmTo}</strong>. Open
-        it, then sign in.
+        <Trans k="auth.signUp.confirm" values={{ email: <strong className="text-foreground font-semibold">{confirmTo}</strong> }} />
       </SentNotice>
     )
   }
@@ -41,38 +43,38 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: () => void | Promise<vo
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { data, error } = await authClient.signUp.email(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         if (data.session) await onSignedIn()
         else setConfirmTo(values.email)
       }}
     >
-      <TextField control={form.control} name="username" label="Username" autoComplete="username" required />
-      <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
+      <TextField control={form.control} name="username" label={t('auth.username')} autoComplete="username" required />
+      <TextField control={form.control} name="email" label={t('auth.email')} type="email" autoComplete="email" required />
       <TextField
         control={form.control}
         name="password"
-        label="Password"
+        label={t('auth.password')}
         type="password"
         autoComplete="new-password"
-        description="At least 8 characters"
+        description={t('auth.signUp.passwordHelp')}
         required
       />
-      <SubmitButton size="lg" className="w-full" label="Create account" loadingText="Creating…" />
+      <SubmitButton size="lg" className="w-full" label={t('auth.signUp.submit')} loadingText={t('auth.signUp.creating')} />
     </SuperForm>
   )
 }
 
 export function ForgotPasswordForm() {
   const [sentTo, setSentTo] = useState<string>()
+  const t = useT()
   const form = useTypedForm<ForgotPassword>({
     defaultValues: { email: '' },
     resolver: useSchemaResolver(forgotPasswordSchema),
   })
   if (sentTo) {
     return (
-      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel="Use another address">
-        If an account uses <strong className="text-foreground font-semibold">{sentTo}</strong>, we sent it a link to choose a new
-        password.
+      <SentNotice icon={<MailCheck />} onReset={() => setSentTo(undefined)} resetLabel={t('auth.useAnotherAddress')}>
+        <Trans k="auth.forgotPage.sent" values={{ email: <strong className="text-foreground font-semibold">{sentTo}</strong> }} />
       </SentNotice>
     )
   }
@@ -82,17 +84,18 @@ export function ForgotPasswordForm() {
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { error } = await authClient.forgetPassword(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         setSentTo(values.email)
       }}
     >
-      <TextField control={form.control} name="email" label="Email" type="email" autoComplete="email" required />
-      <SubmitButton size="lg" className="w-full" label="Send reset link" loadingText="Sending…" />
+      <TextField control={form.control} name="email" label={t('auth.email')} type="email" autoComplete="email" required />
+      <SubmitButton size="lg" className="w-full" label={t('auth.forgotPage.submit')} loadingText={t('common.sending')} />
     </SuperForm>
   )
 }
 
 export function ResetPasswordForm({ code, onSignedIn }: { code: string; onSignedIn: () => void | Promise<void> }) {
+  const t = useT()
   const form = useTypedForm<ResetPassword>({
     defaultValues: { code, password: '', passwordConfirmation: '' },
     resolver: useSchemaResolver(resetPasswordSchema),
@@ -103,26 +106,27 @@ export function ResetPasswordForm({ code, onSignedIn }: { code: string; onSigned
       formProps={{ className: 'space-y-4' }}
       onSubmit={async (values) => {
         const { error } = await authClient.resetPassword(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         await onSignedIn()
       }}
     >
-      <TextField control={form.control} name="password" label="New password" type="password" autoComplete="new-password" required />
+      <TextField control={form.control} name="password" label={t('auth.resetPage.newPassword')} type="password" autoComplete="new-password" required />
       <TextField
         control={form.control}
         name="passwordConfirmation"
-        label="Repeat the new password"
+        label={t('auth.resetPage.repeat')}
         type="password"
         autoComplete="new-password"
         required
       />
-      <SubmitButton size="lg" className="w-full" label="Set password" loadingText="Saving…" />
+      <SubmitButton size="lg" className="w-full" label={t('auth.resetPage.submit')} loadingText={t('common.saving')} />
     </SuperForm>
   )
 }
 
 export function ChangePasswordForm() {
   const [done, setDone] = useState(false)
+  const t = useT()
   const form = useTypedForm<ChangePassword>({
     defaultValues: { currentPassword: '', password: '', passwordConfirmation: '' },
     resolver: useSchemaResolver(changePasswordSchema),
@@ -134,7 +138,7 @@ export function ChangePasswordForm() {
       onSubmit={async (values) => {
         setDone(false)
         const { error } = await authClient.changePassword(values)
-        if (error) return setAuthError(form, error)
+        if (error) return setAuthError(form, error, t)
         form.reset()
         setDone(true)
       }}
@@ -142,16 +146,16 @@ export function ChangePasswordForm() {
       <TextField
         control={form.control}
         name="currentPassword"
-        label="Current password"
+        label={t('auth.changePassword.current')}
         type="password"
         autoComplete="current-password"
         required
       />
-      <TextField control={form.control} name="password" label="New password" type="password" autoComplete="new-password" required />
+      <TextField control={form.control} name="password" label={t('auth.resetPage.newPassword')} type="password" autoComplete="new-password" required />
       <TextField
         control={form.control}
         name="passwordConfirmation"
-        label="Repeat the new password"
+        label={t('auth.resetPage.repeat')}
         type="password"
         autoComplete="new-password"
         required
@@ -159,11 +163,11 @@ export function ChangePasswordForm() {
       {done && (
         <p role="status" className="text-foreground flex items-center gap-2 text-sm">
           <CircleCheck aria-hidden className="text-primary size-4 shrink-0" />
-          Password changed. Your other devices are signed out.
+          {t('auth.changePassword.done')}
         </p>
       )}
       <div className="flex justify-end pt-2">
-        <SubmitButton className="w-full sm:w-auto" label="Change password" loadingText="Saving…" />
+        <SubmitButton className="w-full sm:w-auto" label={t('auth.changePassword.submit')} loadingText={t('common.saving')} />
       </div>
     </SuperForm>
   )

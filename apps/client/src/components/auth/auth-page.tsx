@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n/use-t'
 
 /** The top of every auth page: a small vermilion eyebrow, the page's h1, one helpful sentence. */
 export function AuthHeader({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: ReactNode }) {
@@ -20,7 +21,9 @@ export function AuthHeader({ eyebrow, title, description }: { eyebrow?: string; 
 }
 
 /** A thin rule with a word in the middle, between the main form and the other ways in. */
-export function OrDivider({ label = 'or', className }: { label?: string; className?: string }) {
+export function OrDivider({ label, className }: { label?: string; className?: string }) {
+  const t = useT()
+  label ??= t('auth.or')
   return (
     <div role="separator" aria-label={label} className={cn('flex items-center gap-4', className)}>
       <span className="bg-border h-px flex-1" />

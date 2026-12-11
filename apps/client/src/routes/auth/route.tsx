@@ -2,6 +2,8 @@ import { AUTH_FEATURES } from '@cms/shared'
 import { createFileRoute, Outlet } from '@tanstack/react-router'
 
 import { requireFeature } from '@/lib/auth/features'
+import { useT } from '@/lib/i18n/use-t'
+import { Trans } from '@/lib/i18n/use-t'
 
 /* Every /auth page: not found while end-user auth is off (FEATURES.auth.enabled). */
 export const Route = createFileRoute('/auth')({
@@ -26,6 +28,7 @@ function AuthLayout() {
 }
 
 function BrandPanel() {
+  const t = useT()
   return (
     <aside
       aria-hidden
@@ -40,15 +43,16 @@ function BrandPanel() {
 
       <p className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] uppercase">
         <span className="bg-primary size-2.5 rounded-full" />
+        {/* i18n-ignore: the placeholder brand name */}
         Acme
       </p>
 
       <div className="max-w-md space-y-6">
         <p className="font-display text-5xl leading-[1.02] font-medium tracking-tight text-balance xl:text-6xl">
-          Good work starts with a <span className="text-primary">warm welcome.</span>
+          <Trans k="auth.brandTagline" values={{ highlight: <span className="text-primary">{t('auth.brandHighlight')}</span> }} />
         </p>
         <p className="text-secondary-foreground/75 max-w-sm text-pretty">
-          One account for everything you do with Acme. Sign in once and pick up right where you left off.
+          {t('auth.brandText')}
         </p>
       </div>
     </aside>
