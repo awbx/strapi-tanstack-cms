@@ -1699,7 +1699,7 @@ export interface PluginAuthExtrasAuthVerification
     tokenHash: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Private;
-    type: Schema.Attribute.Enumeration<['magic_link', 'phone_otp']> &
+    type: Schema.Attribute.Enumeration<['magic_link', 'phone_otp', 'oauth_state']> &
       Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
