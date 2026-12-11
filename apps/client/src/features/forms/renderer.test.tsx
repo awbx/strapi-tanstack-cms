@@ -265,7 +265,7 @@ describe('sending', () => {
     expect(slug).toBe('small')
     expect(input).toMatchObject({ answers: { first: 'Ada', campaign: 'spring' }, locale: 'en', version: 1, website: '', sourcePage: '/forms/small' })
     expect(input.elapsedMs).toBeGreaterThanOrEqual(0)
-    expect(onSubmitted).toHaveBeenCalledWith({ type: 'message', message: 'Thanks Ada' })
+    expect(onSubmitted).toHaveBeenCalledWith({ type: 'message', message: 'Thanks Ada' }, 's1')
   })
 
   it('leaves out the answers of hidden fields', async () => {

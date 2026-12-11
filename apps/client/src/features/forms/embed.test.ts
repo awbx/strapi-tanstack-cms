@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { embedScript, EMBED_MESSAGE_SOURCE, framePolicyFor, isFormEmbedPath, postToParent } from './embed'
+import { embedScript, embedSourcePage, framePolicyFor, isFormEmbedPath, postToParent } from './embed'
 
 const SITE = 'https://site.example'
 
 /** Runs embed.js as if loaded by `<script src="https://site.example/forms/embed.js" data-form=…>`. */
-function runEmbed(attributes: Record<string, string>) {
+function runEmbed(attributes: Record<string, string>, { async = false } = {}) {
   const script = document.createElement('script')
   script.setAttribute('src', `${SITE}/forms/embed.js`)
   for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value)
   document.body.appendChild(script)
-  Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
+  Object.defineProperty(document, 'currentScript', { value: async ? null : script, configurable: true })
   new Function(embedScript())()
   Object.defineProperty(document, 'currentScript', { value: null, configurable: true })
   return script
 }
+
+const frameOf = (script: HTMLScriptElement) => script.nextElementSibling as HTMLIFrameElement
 
 function send(frame: HTMLIFrameElement | null, data: unknown, origin = SITE) {
   window.dispatchEvent(new MessageEvent('message', { data, origin, source: (frame?.contentWindow ?? null) as Window | null }))
@@ -26,43 +28,64 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('embed.js', () => {
-  it('puts an iframe of the form after the script, in its language, with its title', () => {
-    const script = runEmbed({ 'data-form': 'quote-request', 'data-locale': 'fr', 'data-title': 'Devis' })
-    const frame = script.nextElementSibling as HTMLIFrameElement
+describe('embed.js (SPEC.md §16)', () => {
+  it('puts an iframe of the form after the script, in its language, with the embedding page as source', () => {
+    const frame = frameOf(runEmbed({ 'data-form': 'quote-request', 'data-locale': 'fr' }))
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.src).toBe(`${SITE}/fr/forms/quote-request/embed`)
-    expect(frame.title).toBe('Devis')
-    expect(frame.height).toBe('720')
+    const src = new URL(frame.src)
+    expect(src.origin + src.pathname).toBe(`${SITE}/fr/forms/quote-request/embed`)
+    expect(src.searchParams.get('source')).toBe(`${location.origin}${location.pathname}`)
+    expect(frame.title).toBe('Form')
+    expect(frame.height).toBe('600')
+    expect(frame.width).toBe('100%')
+    expect(frame.getAttribute('loading')).toBe('lazy')
   })
 
   it("passes an unlisted form's token, and ignores a script whose slug is not a slug", () => {
-    const script = runEmbed({ 'data-form': 'survey', 'data-token': 'a b&c' })
-    expect((script.nextElementSibling as HTMLIFrameElement).src).toBe(`${SITE}/forms/survey/embed?token=a%20b%26c`)
-    const bad = runEmbed({ 'data-form': '../admin' })
-    expect(bad.nextElementSibling).toBeNull()
+    const frame = frameOf(runEmbed({ 'data-form': 'survey', 'data-token': 'a b&c' }))
+    expect(new URL(frame.src).searchParams.get('token')).toBe('a b&c')
+    expect(runEmbed({ 'data-form': '../admin' }).nextElementSibling).toBeNull()
   })
 
-  it('resizes its own iframe on a message from the site, and nothing else', () => {
-    const script = runEmbed({ 'data-form': 'quote-request' })
-    const frame = script.nextElementSibling as HTMLIFrameElement
-    send(frame, { source: EMBED_MESSAGE_SOURCE, type: 'resize', slug: 'quote-request', height: 1234.2 })
+  it('goes into data-target when given, and finds its script when loaded async', () => {
+    const box = document.createElement('div')
+    box.id = 'here'
+    document.body.appendChild(box)
+    runEmbed({ 'data-form': 'survey', 'data-target': '#here' }, { async: true })
+    expect(box.querySelector('iframe[data-cms-form="survey"]')).toBeTruthy()
+  })
+
+  it('resizes its own iframe and takes the form title, from the site only', () => {
+    const frame = frameOf(runEmbed({ 'data-form': 'quote-request' }))
+    send(frame, { type: 'cms-form:height', slug: 'quote-request', height: 1234.2, title: 'Request a quote' })
     expect(frame.height).toBe('1235')
-    // Another origin, another window, another kind of message: ignored.
-    send(frame, { source: EMBED_MESSAGE_SOURCE, type: 'resize', height: 10 }, 'https://evil.example')
-    send(null, { source: EMBED_MESSAGE_SOURCE, type: 'resize', height: 10 })
-    send(frame, { source: 'other', type: 'resize', height: 10 })
-    send(frame, { source: EMBED_MESSAGE_SOURCE, type: 'resize', height: -5 })
+    expect(frame.title).toBe('Request a quote')
+    // Another origin, another window, another kind of message, a silly height: ignored.
+    send(frame, { type: 'cms-form:height', height: 10 }, 'https://evil.example')
+    send(null, { type: 'cms-form:height', height: 10 })
+    send(frame, { type: 'resize', height: 10 })
+    send(frame, { type: 'cms-form:height', height: -5 })
     expect(frame.height).toBe('1235')
   })
 
-  it('tells the page when the form was sent', () => {
+  it('scrolls a new step into view when the frame is off screen', () => {
+    const frame = frameOf(runEmbed({ 'data-form': 'quote-request' }))
+    const scroll = vi.fn()
+    frame.scrollIntoView = scroll
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ top: -400 } as DOMRect)
+    send(frame, { type: 'cms-form:step', slug: 'quote-request', step: 1 })
+    expect(scroll).toHaveBeenCalled()
+  })
+
+  it('tells the page when the form was sent, on the script and on window', () => {
     const script = runEmbed({ 'data-form': 'quote-request' })
-    const frame = script.nextElementSibling as HTMLIFrameElement
-    const submitted = vi.fn()
-    document.addEventListener('cms-form:submitted', (event) => submitted((event as CustomEvent).detail))
-    send(frame, { source: EMBED_MESSAGE_SOURCE, type: 'submitted', slug: 'quote-request' })
-    expect(submitted).toHaveBeenCalledWith({ slug: 'quote-request' })
+    const onScript = vi.fn()
+    const onWindow = vi.fn()
+    script.addEventListener('cms-form:submitted', (event) => onScript((event as CustomEvent).detail))
+    window.addEventListener('cms-form:submitted', (event) => onWindow((event as CustomEvent).detail))
+    send(frameOf(script), { type: 'cms-form:submitted', slug: 'quote-request', id: 'sub-1' })
+    expect(onScript).toHaveBeenCalledWith({ slug: 'quote-request', id: 'sub-1' })
+    expect(onWindow).toHaveBeenCalledWith({ slug: 'quote-request', id: 'sub-1' })
   })
 
   it('mounts each script once, even when loaded twice', () => {
@@ -81,12 +104,18 @@ describe('the embed page', () => {
     expect(framePolicyFor('/about', "frame-ancestors 'self'")).toBe("frame-ancestors 'self'")
   })
 
+  it('names the embedding page as the source: ?source=, else the referrer, else itself (no query)', () => {
+    expect(embedSourcePage('?source=https%3A%2F%2Fpartner.example%2Fjobs%3Fx%3D1', '', '/forms/a/embed')).toBe('https://partner.example/jobs')
+    expect(embedSourcePage('', 'https://partner.example/contact?utm=1', '/forms/a/embed')).toBe('https://partner.example/contact')
+    expect(embedSourcePage('?source=javascript%3Aalert(1)', '', '/forms/a/embed')).toBe('/forms/a/embed')
+  })
+
   it('posts to its parent only inside a frame', () => {
     const post = vi.fn()
-    postToParent({ type: 'resize', slug: 's', height: 10 })
+    postToParent({ type: 'cms-form:height', slug: 's', height: 10 })
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: post } as unknown as Window)
-    postToParent({ type: 'submitted', slug: 's' })
-    expect(post).toHaveBeenCalledWith({ source: EMBED_MESSAGE_SOURCE, type: 'submitted', slug: 's' }, '*')
+    postToParent({ type: 'cms-form:submitted', slug: 's', id: 'x' })
+    expect(post).toHaveBeenCalledWith({ type: 'cms-form:submitted', slug: 's', id: 'x' }, '*')
     parent.mockRestore()
   })
 })

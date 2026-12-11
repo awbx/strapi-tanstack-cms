@@ -8,10 +8,10 @@
  */
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, isRedirect } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { formQueries } from '@/features/forms/api'
-import { postToParent } from '@/features/forms/embed'
+import { embedSourcePage, postToParent } from '@/features/forms/embed'
 import { formPath, formSearch, loadForm } from '@/features/forms/page'
 import { FormRenderer } from '@/features/forms/renderer'
 import { localizeHref } from '@/lib/i18n/locales'
@@ -81,7 +81,7 @@ function SignInFirst() {
   const t = useT()
   const { formSlug } = Route.useParams()
   const { config, locale } = useLocale()
-  useEffect(() => postToParent({ type: 'resize', slug: formSlug, height: document.documentElement.scrollHeight }), [formSlug])
+  useEffect(() => postToParent({ type: 'cms-form:height', slug: formSlug, height: document.documentElement.scrollHeight }), [formSlug])
   return (
     <div className="flex flex-col items-start gap-3 p-6" data-form-state="sign-in">
       <h1 className="text-xl font-semibold">{t('formBuilder.signInTitle')}</h1>
@@ -105,6 +105,14 @@ function EmbeddedFormBody() {
   const { locale, config } = useLocale()
   const { data: site } = useSuspenseQuery(formQueries.bySlug(formSlug, locale, token))
   const root = useRef<HTMLDivElement>(null)
+  // The embedding page (`?source=` from embed.js, else the referrer): the submission's sourcePage.
+  const [sourcePage, setSourcePage] = useState<string>()
+  useEffect(() => {
+    setSourcePage(embedSourcePage(window.location.search, document.referrer, window.location.pathname))
+    // On the embedding page's own background (SPEC.md §16).
+    document.documentElement.style.background = 'transparent'
+    document.body.style.background = 'transparent'
+  }, [])
 
   // The height, whenever it changes (steps, conditions, errors, the success message).
   useEffect(() => {
@@ -115,19 +123,19 @@ function EmbeddedFormBody() {
       const height = Math.ceil(element.getBoundingClientRect().height)
       if (height === last) return
       last = height
-      postToParent({ type: 'resize', slug: formSlug, height })
+      postToParent({ type: 'cms-form:height', slug: formSlug, height, title: site.title })
     }
     report()
     const observer = new ResizeObserver(report)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [formSlug])
+  }, [formSlug, site.title])
 
   return (
     <div
       ref={root}
       lang={site.form.locale}
-      className="flow-root bg-background"
+      className="flow-root"
       data-form-embed={formSlug}
       // Links (the privacy policy, the form's own page) leave the frame.
       onClickCapture={(event) => {
@@ -144,7 +152,9 @@ function EmbeddedFormBody() {
         <FormRenderer
           site={site}
           token={token}
-          onSubmitted={() => postToParent({ type: 'submitted', slug: formSlug })}
+          sourcePage={sourcePage}
+          onSubmitted={(_success, id) => postToParent({ type: 'cms-form:submitted', slug: formSlug, id })}
+          onStepChange={(step) => postToParent({ type: 'cms-form:step', slug: formSlug, step })}
           onRedirect={openInTop}
         />
         {site.access === 'public' && (

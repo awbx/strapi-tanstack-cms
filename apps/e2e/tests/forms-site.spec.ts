@@ -406,15 +406,16 @@ test.describe('embedding', () => {
       route.fulfill({
         contentType: 'text/html',
         body: `<!doctype html><html lang="en"><head><title>Partner</title></head><body><h1>Partner site</h1>
-          <script src="${CLIENT_URL}/forms/embed.js" data-form="satisfaction-survey" data-title="Satisfaction survey"></script>
-          <script>window.sent = []; document.addEventListener('cms-form:submitted', (e) => window.sent.push(e.detail.slug))</script></body></html>`,
+          <script>window.sent = []; window.addEventListener('cms-form:submitted', (e) => window.sent.push(e.detail.slug + ':' + typeof e.detail.id))</script>
+          <script src="${CLIENT_URL}/forms/embed.js" data-form="satisfaction-survey" async></script></body></html>`,
       }),
     )
     await page.goto(`${host}/partner.html`)
     const frame = page.locator('iframe[data-cms-form="satisfaction-survey"]')
-    await expect(frame).toHaveAttribute('title', 'Satisfaction survey')
-    // Sized to its content (not the 720 it starts with).
-    await expect.poll(async () => Number(await frame.getAttribute('height'))).not.toBe(720)
+    // Titled and sized by the form once it is loaded (not the 600 it starts with).
+    await expect(frame).toHaveAttribute('title', 'How did we do?')
+    await expect.poll(async () => Number(await frame.getAttribute('height'))).not.toBe(600)
+    expect(new URL((await frame.getAttribute('src'))!).searchParams.get('source')).toBe(`${host}/partner.html`)
     const before = Number(await frame.getAttribute('height'))
     const inner = page.frameLocator('iframe[data-cms-form="satisfaction-survey"]')
     await pick(inner.getByRole('radio', { name: '2 stars' }))
@@ -423,7 +424,7 @@ test.describe('embedding', () => {
     await pick(inner.getByRole('group', { name: /^How likely/ }).getByRole('radio', { name: /^6/ }))
     await inner.getByRole('button', { name: 'Submit' }).click()
     await expect(inner.locator('[data-form-state="sent"]')).toBeVisible()
-    await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual(['satisfaction-survey'])
+    await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual(['satisfaction-survey:string'])
     await browser.close()
   })
 })

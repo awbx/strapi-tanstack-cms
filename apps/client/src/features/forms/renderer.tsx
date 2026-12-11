@@ -50,7 +50,9 @@ export interface FormRendererProps {
   /** Heading level of the step titles and the success message (the page's h1 is the form's title). */
   headingLevel?: 2 | 3
   /** After a successful submission (the embed tells its parent page). */
-  onSubmitted?: (success: SuccessAction) => void
+  onSubmitted?: (success: SuccessAction, id: string) => void
+  /** A step was shown (Next, Back, or a jump to the first step with an error). */
+  onStepChange?: (step: number) => void
   /** Follows a `redirect` success action (default: this window; the embed: the top page). */
   onRedirect?: (url: string) => void
   className?: string
@@ -83,7 +85,7 @@ export function ClosedNotice({ site, availability, headingLevel = 2 }: { site: S
 
 type Sent = { success: SuccessAction }
 
-function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmitted, onRedirect, onClosed, className }: FormRendererProps & { onClosed: (availability: Availability) => void }) {
+function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmitted, onStepChange, onRedirect, onClosed, className }: FormRendererProps & { onClosed: (availability: Availability) => void }) {
   const t = useT()
   const { form, slug } = site
   const idPrefix = `f${useId().replace(/[^A-Za-z0-9]/g, '')}`
@@ -187,7 +189,10 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
       const targets = Object.keys(map).filter(Boolean)
       const stepsWithErrors = targets.map((target) => stepOf(form, live.state, target)).filter((index): index is number => index !== undefined)
       const first = live.state.steps.find((index) => stepsWithErrors.includes(index))
-      if (first !== undefined && first !== step) setStep(first)
+      if (first !== undefined && first !== step) {
+        setStep(first)
+        onStepChange?.(first)
+      }
     }
     focusFirstError()
   }
@@ -198,6 +203,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
 
   const goTo = (index: number) => {
     setStep(index)
+    onStepChange?.(index)
     setErrors({})
     attempted.current = null
     requestAnimationFrame(() => stepHeading.current?.focus())
@@ -251,7 +257,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
       attempted.current = null
       setErrors({})
       setSent({ success: response.success })
-      onSubmitted?.(response.success)
+      onSubmitted?.(response.success, response.id)
       if (response.success.type === 'redirect') {
         const url = response.success.url
         if (/^(https?:\/\/|\/(?!\/))/.test(url)) (onRedirect ?? ((target: string) => window.location.assign(target)))(url)
