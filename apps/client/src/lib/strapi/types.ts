@@ -9,10 +9,14 @@ import type { globalPopulate } from '@cms/strapi-client/presets'
 
 import type { pageDocumentPopulate } from './documents'
 
-/** An upload file as any populate returns it (the fields `<Image>` reads). */
+/**
+ * An upload file as any populate returns it (the fields `<Image>` reads).
+ * `focalPoint` is `{ x, y }` in percent or null (lib/images/focal-point.ts);
+ * `updatedAt` versions the AVIF/WebP variants (lib/images/sources.ts).
+ */
 export type Media = Pick<
   Entity<'plugin::upload.file'>,
-  'url' | 'alternativeText' | 'caption' | 'width' | 'height' | 'formats' | 'mime'
+  'url' | 'alternativeText' | 'caption' | 'width' | 'height' | 'formats' | 'mime' | 'focalPoint' | 'updatedAt'
 >
 
 /** A page with the `pagePopulate` preset and its language versions (the `/` and `/$slug` queries). */

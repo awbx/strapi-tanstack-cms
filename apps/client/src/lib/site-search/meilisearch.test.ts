@@ -92,6 +92,18 @@ describe('toHit', () => {
     ])
   })
 
+  it("keeps the image's focal point when it has one", () => {
+    expect(toHit({ ...meiliHit, image: { url: '/uploads/solar.jpg', alt: null, focalPoint: { x: 30, y: 60 } } })?.image).toEqual({
+      url: '/uploads/solar.jpg',
+      alt: null,
+      focalPoint: { x: 30, y: 60 },
+    })
+    expect(toHit({ ...meiliHit, image: { url: '/uploads/solar.jpg', alt: null, focalPoint: 'x' } })?.image).toEqual({
+      url: '/uploads/solar.jpg',
+      alt: null,
+    })
+  })
+
   it('drops hits that are not site paths or of an unknown type', () => {
     expect(toHit({ ...meiliHit, url: 'https://evil.example' })).toBeNull()
     expect(toHit({ ...meiliHit, url: '//evil.example' })).toBeNull()

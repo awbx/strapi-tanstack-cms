@@ -16,6 +16,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as ProtectedRequestsRouteRouteImport } from './routes/_protected/requests/route'
+import { Route as ApiImageRouteImport } from './routes/api/image'
 import { Route as ApiRevalidateRouteImport } from './routes/api/revalidate'
 import { Route as AuthAccountDeletedRouteImport } from './routes/auth/account-deleted'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
@@ -84,6 +85,11 @@ const ProtectedRequestsRouteRoute = ProtectedRequestsRouteRouteImport.update({
   id: '/requests',
   path: '/requests',
   getParentRoute: () => ProtectedRoute,
+} as any)
+const ApiImageRoute = ApiImageRouteImport.update({
+  id: '/api/image',
+  path: '/api/image',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRevalidateRoute = ApiRevalidateRouteImport.update({
   id: '/api/revalidate',
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/requests': typeof ProtectedRequestsRouteRouteWithChildren
+  '/api/image': typeof ApiImageRoute
   '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -317,6 +324,7 @@ export interface FileRoutesByTo {
   '/app-config': typeof AppConfigRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/image': typeof ApiImageRoute
   '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -360,6 +368,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_protected/requests': typeof ProtectedRequestsRouteRouteWithChildren
+  '/api/image': typeof ApiImageRoute
   '/api/revalidate': typeof ApiRevalidateRoute
   '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -404,6 +413,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/requests'
+    | '/api/image'
     | '/api/revalidate'
     | '/auth/account-deleted'
     | '/auth/forgot-password'
@@ -444,6 +454,7 @@ export interface FileRouteTypes {
     | '/app-config'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/api/image'
     | '/api/revalidate'
     | '/auth/account-deleted'
     | '/auth/forgot-password'
@@ -486,6 +497,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/_protected/requests'
+    | '/api/image'
     | '/api/revalidate'
     | '/auth/account-deleted'
     | '/auth/forgot-password'
@@ -528,6 +540,7 @@ export interface RootRouteChildren {
   AppConfigRoute: typeof AppConfigRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiImageRoute: typeof ApiImageRoute
   ApiRevalidateRoute: typeof ApiRevalidateRoute
   ApiNewsletterUnsubscribeRoute: typeof ApiNewsletterUnsubscribeRoute
   ApiPreviewExitRoute: typeof ApiPreviewExitRoute
@@ -586,6 +599,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/requests'
       preLoaderRoute: typeof ProtectedRequestsRouteRouteImport
       parentRoute: typeof ProtectedRoute
+    }
+    '/api/image': {
+      id: '/api/image'
+      path: '/api/image'
+      fullPath: '/api/image'
+      preLoaderRoute: typeof ApiImageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/revalidate': {
       id: '/api/revalidate'
@@ -936,6 +956,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppConfigRoute: AppConfigRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiImageRoute: ApiImageRoute,
   ApiRevalidateRoute: ApiRevalidateRoute,
   ApiNewsletterUnsubscribeRoute: ApiNewsletterUnsubscribeRoute,
   ApiPreviewExitRoute: ApiPreviewExitRoute,

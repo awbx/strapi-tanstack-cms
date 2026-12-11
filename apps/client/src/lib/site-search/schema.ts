@@ -43,7 +43,7 @@ export interface SearchHit {
   snippet: TextSegment[]
   categoryName: string | null
   publishedAt: string | null
-  image: { url: string; alt: string | null } | null
+  image: { url: string; alt: string | null; focalPoint?: { x: number; y: number } } | null
 }
 
 export type SearchFacets = Record<SearchContentType, number>

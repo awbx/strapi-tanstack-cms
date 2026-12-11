@@ -64,6 +64,14 @@ describe('buildSearchDocument', () => {
     assert.deepEqual(doc?.image, { url: 'https://cdn/x.png', alt: null });
   });
 
+  it("keeps the image's focal point for the result's cropped thumbnail", () => {
+    const withFocal = (focalPoint: unknown) =>
+      buildSearchDocument('article', { ...article, coverImage: { url: '/uploads/cover.jpg', alternativeText: null, focalPoint } }, 'en')?.image;
+    assert.deepEqual(withFocal({ x: 30, y: 60 }), { url: '/uploads/cover.jpg', alt: null, focalPoint: { x: 30, y: 60 } });
+    assert.deepEqual(withFocal(null), { url: '/uploads/cover.jpg', alt: null });
+    assert.deepEqual(withFocal({ x: 130, y: 60 }), { url: '/uploads/cover.jpg', alt: null });
+  });
+
   it('maps an event: description and location as body, /events url', () => {
     const doc = buildSearchDocument(
       'event',

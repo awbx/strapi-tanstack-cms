@@ -40,6 +40,7 @@ export function ArticleCard({ article, headingLevel = 'h2' }: { article: Article
         <CoverImage
           image={article.coverImage}
           title={article.title}
+          sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw"
           className="aspect-[4/3] motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.02]"
         />
       </div>
@@ -72,6 +73,7 @@ export function FeaturedArticle({ article }: { article: ArticleSummary }) {
           image={article.coverImage}
           title={article.title}
           eager
+          sizes="(min-width: 1024px) 42rem, 100vw"
           className="aspect-[16/10] motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.015]"
         />
       </div>

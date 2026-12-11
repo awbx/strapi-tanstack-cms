@@ -108,7 +108,7 @@ function EventDetailPage() {
         </header>
 
         {event.coverImage && (
-          <CoverImage image={event.coverImage} title={event.title} eager className="mt-12 max-h-[34rem] sm:mt-16" />
+          <CoverImage image={event.coverImage} title={event.title} eager sizes="(min-width: 80rem) 80rem, 100vw" className="mt-12 max-h-[34rem] sm:mt-16" />
         )}
 
         <div className="mt-12 grid gap-12 sm:mt-16 lg:grid-cols-12 lg:gap-16">

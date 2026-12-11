@@ -42,8 +42,11 @@ export interface SearchDocument {
   categoryName: string | null;
   /** ISO date (UTC, fixed width): sorted as a string, it sorts by date. */
   publishedAt: string | null;
-  /** The cover or share image's URL (as Strapi serves it: a path or absolute) and alt text. */
-  image: { url: string; alt: string | null } | null;
+  /**
+   * The cover or share image's URL (as Strapi serves it: a path or absolute),
+   * alt text and, when the editor set one, its focal point (percent).
+   */
+  image: { url: string; alt: string | null; focalPoint?: { x: number; y: number } } | null;
 }
 
 export const searchDocumentId = (type: SearchContentType, documentId: string, locale: string) =>

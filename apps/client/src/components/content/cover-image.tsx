@@ -1,14 +1,9 @@
+import { Image, type ImageMedia } from '@/components/generic/image'
 import { cn } from '@/lib/utils'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
 import { altTextOf } from '@/lib/utils/alt-text'
 
-export interface CoverMedia {
-  url: string
-  alternativeText?: string | null
-  name?: string | null
-  width?: number | null
-  height?: number | null
-}
+/** A cover as the queries return it; cropped to the slot around its focal point. */
+export type CoverMedia = ImageMedia
 
 /*
  * An article's or event's cover. Without an image (covers are optional in
@@ -20,22 +15,28 @@ export function CoverImage({
   title,
   className,
   eager,
+  sizes,
 }: {
   image?: CoverMedia | null
   title: string
   className?: string
-  /** Above the fold (featured article, detail header): load it right away. */
+  /**
+   * The page's main image (featured article, detail header): loaded right
+   * away with a high fetch priority (its LCP). Otherwise lazy.
+   */
   eager?: boolean
+  /** The slot's width per breakpoint (`sizes`). */
+  sizes?: string
 }) {
   if (image?.url) {
     return (
-      <img
-        src={normalizeStrapiUrl(image.url)}
+      <Image
+        media={image}
         alt={altTextOf(image)}
-        width={image.width ?? undefined}
-        height={image.height ?? undefined}
-        loading={eager ? 'eager' : 'lazy'}
-        className={cn('w-full rounded-2xl bg-muted object-cover', className)}
+        priority={eager}
+        sizes={sizes}
+        objectFit="cover"
+        className={cn('rounded-2xl bg-muted', className)}
       />
     )
   }

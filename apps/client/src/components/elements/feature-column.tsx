@@ -23,7 +23,7 @@ export const FeatureColumn = React.forwardRef<HTMLDivElement, FeatureColumnProps
         {icon?.url && (
           <div className="flex size-11 items-center justify-center rounded-xl bg-background shadow-xs ring-1 ring-border">
             {/* Seeded icons are dark single-colour SVGs: inverted in dark mode. */}
-            <Image media={icon} alt="" className="size-5 dark:invert" objectFit="contain" />
+            <Image media={icon} alt="" className="size-5 dark:invert" objectFit="contain" sizes="1.25rem" maxWidth={320} />
           </div>
         )}
         {title && (

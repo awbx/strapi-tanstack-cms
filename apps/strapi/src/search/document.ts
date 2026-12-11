@@ -17,7 +17,7 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Entry = Record<string, any>;
 
-const MEDIA = { fields: ['url', 'alternativeText'] };
+const MEDIA = { fields: ['url', 'alternativeText', 'focalPoint'] };
 const METADATA = { populate: { shareImage: MEDIA } };
 const CATEGORY = { fields: ['name', 'slug'] };
 const ALL = { populate: '*' };
@@ -58,11 +58,20 @@ export const SEARCH_POPULATE: Record<SearchContentType, Record<string, unknown>>
 
 const text = (value: unknown) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 
+/** The Media Library's focal point (`{ x, y }`, percent), for the result's cropped thumbnail. */
+function focal(value: unknown): { x: number; y: number } | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { x, y } = value as { x?: unknown; y?: unknown };
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100;
+  return ok(x) && ok(y) ? { x, y } : undefined;
+}
+
 function image(...candidates: unknown[]): SearchDocument['image'] {
   for (const media of candidates) {
     if (media && typeof media === 'object' && typeof (media as Entry).url === 'string' && (media as Entry).url) {
       const alt = (media as Entry).alternativeText;
-      return { url: (media as Entry).url, alt: typeof alt === 'string' && alt ? alt : null };
+      const focalPoint = focal((media as Entry).focalPoint);
+      return { url: (media as Entry).url, alt: typeof alt === 'string' && alt ? alt : null, ...(focalPoint && { focalPoint }) };
     }
   }
   return null;
