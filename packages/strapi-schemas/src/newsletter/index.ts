@@ -4,7 +4,9 @@
  *
  * - `POST /api/newsletter/subscribe`: `newsletterSubscribeRequestSchema`, the
  *   same neutral answer whatever the address (no enumeration).
- * - `GET /api/newsletter/confirm?token=`: the link of the confirmation email.
+ * - `POST /api/newsletter/confirm` `{ token }`: the confirm page's button
+ *   (the email links to the site's page; opening it changes nothing, as
+ *   mail scanners open links).
  * - `GET /api/newsletter/unsubscribe?token=`: checks an unsubscribe link,
  *   changes nothing (mail scanners follow links).
  * - `POST /api/newsletter/unsubscribe`: the token in the body (the site's
@@ -90,6 +92,12 @@ export const newsletterTokenQueryParams = {
 /** Why a link did not work (`error.details.reason` of a 400). */
 export const NEWSLETTER_TOKEN_ERRORS = ['invalid', 'expired'] as const;
 export type NewsletterTokenError = (typeof NEWSLETTER_TOKEN_ERRORS)[number];
+
+/** `POST /api/newsletter/confirm`: the token of the confirmation email's link. */
+export const newsletterConfirmRequestSchema = z.strictObject({
+  token: newsletterTokenSchema,
+});
+export type NewsletterConfirmRequest = z.infer<typeof newsletterConfirmRequestSchema>;
 
 export const newsletterConfirmResponseSchema = z.object({
   data: z.object({ status: z.literal('subscribed') }),

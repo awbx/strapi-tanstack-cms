@@ -12,6 +12,7 @@ import { resolveForm } from './resolve.ts';
 import type { Condition, FormDefinition, JsonSchema, UISchemaElement } from './types.ts';
 import { FORMAT_VERSION } from './types.ts';
 import { fieldsContainer, isObject, listFields, scopeToPath, walkUi } from './walk.ts';
+import { unsafePatternReason } from './regex-safety.ts';
 
 export interface DefinitionIssue {
   /** JSON pointer into the definition: `/schema/properties/email`, `/uischema/elements/2`. */
@@ -89,7 +90,10 @@ export function validateDefinition(input: unknown): DefinitionReport {
           new RegExp(node, 'u');
         } catch {
           fail(at, `"${name}": invalid pattern`);
+          continue;
         }
+        const unsafe = unsafePatternReason(node);
+        if (unsafe) fail(at, `"${name}": unsafe pattern: ${unsafe}`);
       }
       const choices = choiceList(field);
       if (choices && ['select', 'multiSelect', 'radio', 'checkboxes', 'imageChoice', 'ranking'].includes(type)) {

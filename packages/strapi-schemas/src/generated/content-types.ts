@@ -376,9 +376,9 @@ export type GlobalInput = z.input<typeof globalSchema>;
 
 /** `api::lead-form-submission.lead-form-submission` */
 export const leadFormSubmissionSchema = z.object({
-  email: z.string().optional(),
+  email: z.string().max(254).optional(),
   inboxStatus: z.enum(["seen", "contacted", "ignored"]).optional(),
-  location: z.string().optional(),
+  location: z.string().max(200).optional(),
 });
 export type LeadFormSubmissionInput = z.input<typeof leadFormSubmissionSchema>;
 

@@ -1,5 +1,5 @@
 import { routeActions } from './register';
-import { PERMISSION_UID, ROLE_UID, getConfig, getService } from './utils';
+import { PERMISSION_UID, ROLE_UID, VERIFICATION_UID, getConfig, getService } from './utils';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Strapi = any;
@@ -52,8 +52,33 @@ async function grantRouteActions(strapi: Strapi) {
   }
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Pending magic links, codes and sign-in states a day past their expiry (the
+ * rate-limit window is over by then): deleted. Sends also clean up, but a
+ * quiet site would keep the addresses and numbers indefinitely.
+ */
+export async function purgeVerifications(strapi: Strapi, now = Date.now()): Promise<number> {
+  const { count } = await strapi.db.query(VERIFICATION_UID).deleteMany({ where: { expiresAt: { $lt: new Date(now - DAY) } } });
+  return Number(count) || 0;
+}
+
 export default async ({ strapi }: { strapi: Strapi }) => {
   await getService('oauth').syncSettings();
   await syncRoles(strapi);
   await grantRouteActions(strapi);
+  // Daily at 04:23 (server time), on every replica (idempotent).
+  strapi.cron.add({
+    authVerificationCleanup: {
+      task: async () => {
+        try {
+          await purgeVerifications(strapi);
+        } catch (error) {
+          strapi.log.error(`[auth-extras] verification cleanup failed: ${(error as Error).message}`);
+        }
+      },
+      options: { rule: '0 23 4 * * *' },
+    },
+  });
 };

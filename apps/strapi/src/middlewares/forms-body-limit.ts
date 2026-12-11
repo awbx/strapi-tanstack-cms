@@ -9,12 +9,15 @@
  *   (FORMS_MAX_FILE_MB) plus 64 KB for the multipart envelope.
  *
  * Without a Content-Length (chunked) the request is refused: browsers and
- * fetch always send one. Does nothing when the forms plugin is off.
+ * fetch always send one. Does nothing when the forms plugin is off. The path is
+ * matched as the router matches it (normalizePath: /api/FORMS/x/Submissions/).
  */
+import { normalizePath } from '../utils/request-path';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
 
-const ROUTE = /^\/api\/forms\/[^/]+\/(submissions|start|files)\/?$/;
+const ROUTE = /^\/api\/forms\/[^/]+\/(submissions|start|files)$/;
 const ENVELOPE = 64 * 1024;
 
 const error = (status: number, name: string, message: string) => ({ data: null, error: { status, name, message, details: {} } });
@@ -23,7 +26,7 @@ const error = (status: number, name: string, message: string) => ({ data: null, 
 export default (_config: unknown, { strapi }: { strapi: any }) =>
   async (ctx: Ctx, next: () => Promise<void>) => {
     if (ctx.method !== 'POST') return next();
-    const match = ROUTE.exec(ctx.path);
+    const match = ROUTE.exec(normalizePath(ctx.path));
     if (!match) return next();
     const settings = strapi.config.get('plugin::forms') as { maxBodyBytes?: number; maxFileBytes?: number } | undefined;
     if (!settings?.maxFileBytes) return next();

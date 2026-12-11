@@ -11,6 +11,7 @@
  */
 import { NEWSLETTER_FEATURES } from '@cms/shared';
 import {
+  newsletterConfirmRequestSchema,
   newsletterConfirmResponseSchema,
   newsletterSubscribeRequestSchema,
   newsletterSubscribeResponseSchema,
@@ -36,11 +37,13 @@ export default {
           response: newsletterSubscribeResponseSchema,
         },
         {
-          method: 'GET',
+          // A POST from the site's confirm page (its button): opening the
+          // emailed link, as mail scanners do, confirms nothing.
+          method: 'POST',
           path: '/newsletter/confirm',
           handler: 'newsletter-subscriber.confirm',
           config: open,
-          request: { query: newsletterTokenQueryParams },
+          request: { body: { 'application/json': newsletterConfirmRequestSchema } },
           response: newsletterConfirmResponseSchema,
         },
         {

@@ -5,8 +5,10 @@
  *
  * Statuses: `pending` (signed up, not confirmed) -> `subscribed` (confirmed)
  * -> `unsubscribed` (a link, the profile, the provider) or `bounced` (the
- * provider). A sign-up again from `unsubscribed`/`bounced` goes through
- * `pending` and a new confirmation.
+ * provider). An opt-out is kept: a sign-up again from `unsubscribed` sends a
+ * new confirmation but the record stays `unsubscribed` (with its
+ * `unsubscribedAt`) until that link is confirmed; a `bounced` address gets
+ * nothing. The purge of unconfirmed sign-ups never deletes a past opt-out.
  *
  * Provider sync is a queue on the records themselves (`syncPending`,
  * `syncAttempts`, `nextSyncAt`): a confirm or unsubscribe queues the record
@@ -18,6 +20,7 @@ import { NEWSLETTER_FEATURES } from '@cms/shared';
 import type { NewsletterSource, NewsletterStatus, NewsletterSubscribeRequest } from '@cms/strapi-schemas/newsletter';
 
 import type { NewsletterConfig } from '../../../utils/newsletter/config';
+import { errorText } from '../../../utils/redact';
 import { confirmationEmail, newsletterLinks, welcomeEmail } from '../../../utils/newsletter/emails';
 import {
   backoffSeconds,
@@ -68,7 +71,8 @@ export class NewsletterTokenError extends Error {
 /** Addresses no mail reaches: phone sign-ups' placeholders (`…@phone.invalid`). */
 const undeliverable = (email: string | null | undefined) => !email || /\.invalid$/i.test(email);
 
-const WANTS = new Set<NewsletterStatus>(['pending', 'subscribed']);
+/** The statuses the person sets themselves (a confirm, an unsubscribe): the user's `newsletter` field follows them. */
+const MIRRORED = new Set<NewsletterStatus>(['subscribed', 'unsubscribed']);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) => {
@@ -121,7 +125,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         .service('email')
         .send({ to: subscriber.email, ...(settings.from && { from: settings.from }), ...mail });
     } catch (error) {
-      strapi.log.error(`[newsletter] email to subscriber ${subscriber.documentId} failed: ${(error as Error).message}`);
+      strapi.log.error(`[newsletter] email to subscriber ${subscriber.documentId} failed: ${errorText(error)}`);
     }
   }
 
@@ -179,7 +183,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       const attempts = (subscriber.syncAttempts ?? 0) + 1;
       const retryable = !(error instanceof ProviderError) || error.retryable;
       const giveUp = !retryable || attempts >= settings.sync.maxAttempts;
-      const message = (error as Error).message.slice(0, 1000);
+      // No address in the stored error (it shows in the admin and the CSV export).
+      const message = errorText(error).slice(0, 1000);
       await rows().update({
         where: { id: subscriber.id },
         data: {
@@ -189,7 +194,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
           nextSyncAt: giveUp ? null : new Date(Date.now() + backoffSeconds(attempts, settings.sync.baseDelay, settings.sync.maxDelay) * 1000),
         },
       });
-      strapi.log.warn(`[newsletter] sync of subscriber ${subscriber.documentId} failed (attempt ${attempts}${giveUp ? ', giving up' : ''})`);
+      const status = error instanceof ProviderError && error.status ? `, status ${error.status}` : '';
+      strapi.log.warn(`[newsletter] sync of subscriber ${subscriber.documentId} failed (attempt ${attempts}${status}${giveUp ? ', giving up' : ''})`);
       return giveUp ? 'failed' : 'retry';
     } finally {
       inFlight.delete(subscriber.id);
@@ -199,7 +205,7 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
   /** Right after a status change, without waiting for the cron (its failure is the cron's to retry). */
   function syncSoon(subscriber: Subscriber) {
     if (!provider() || subscriber.subscriptionStatus === 'pending') return;
-    void syncOne(subscriber).catch((error) => strapi.log.error(`[newsletter] sync failed: ${(error as Error).message}`));
+    void syncOne(subscriber).catch((error) => strapi.log.error(`[newsletter] sync of subscriber ${subscriber.documentId} failed: ${errorText(error)}`));
   }
 
   async function byEmail(email: string): Promise<Subscriber | null> {
@@ -214,25 +220,45 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
     return rows().update({ where: { id: subscriber.id }, data });
   }
 
+  /** An unsubscribed address asked again after its opt-out: a confirmation is out, the opt-out still holds. */
+  const askedAgain = (subscriber: Subscriber) =>
+    subscriber.subscriptionStatus === 'unsubscribed' &&
+    Boolean(subscriber.requestedAt) &&
+    (!subscriber.unsubscribedAt || new Date(subscriber.requestedAt!).getTime() > new Date(subscriber.unsubscribedAt).getTime());
+
+  /** The confirmation, after the caller has answered (SMTP is slow: every path takes about the same time). */
+  function confirmationSoon(subscriber: Subscriber) {
+    void sendConfirmation(subscriber).catch((error) =>
+      strapi.log.error(`[newsletter] confirmation for subscriber ${subscriber.documentId} failed: ${errorText(error)}`),
+    );
+  }
+
   return {
     queueFields,
     syncOne,
 
     /**
      * A sign-up from a form: creates or refreshes a pending record and sends
-     * the confirmation. Already subscribed: nothing. A confirmation went out
-     * less than `emailCooldown` ago: refreshed, no new email. The caller
+     * the confirmation (after the caller answers). Already subscribed:
+     * nothing. Bounced: nothing (suppressed). Unsubscribed: a confirmation,
+     * the record stays unsubscribed until it is confirmed. A confirmation went
+     * out less than `emailCooldown` ago: refreshed, no new email. The caller
      * answers the same whatever happened here.
      */
-    async subscribe(input: NewsletterSubscribeRequest & { ipHash?: string }, source: NewsletterSource): Promise<'created' | 'refreshed' | 'cooldown' | 'subscribed'> {
+    async subscribe(
+      input: NewsletterSubscribeRequest & { ipHash?: string },
+      source: NewsletterSource,
+    ): Promise<'created' | 'refreshed' | 'cooldown' | 'subscribed' | 'suppressed'> {
       const settings = config();
       const email = input.email.trim().toLowerCase();
       const { locale } = await siteLocale(input.locale);
       const existing = await byEmail(email);
       if (existing?.subscriptionStatus === 'subscribed') return 'subscribed';
+      if (existing?.subscriptionStatus === 'bounced') return 'suppressed';
 
       const now = new Date();
-      const lastSent = existing?.subscriptionStatus === 'pending' && existing.requestedAt ? new Date(existing.requestedAt).getTime() : 0;
+      const sentBefore = existing && (existing.subscriptionStatus === 'pending' || askedAgain(existing)) && existing.requestedAt;
+      const lastSent = sentBefore ? new Date(existing.requestedAt!).getTime() : 0;
       const cooldown = lastSent > 0 && now.getTime() - lastSent < settings.rateLimit.emailCooldown * 1000;
 
       const fields = {
@@ -242,18 +268,18 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         ipHash: input.ipHash ?? null,
         ...(cooldown ? {} : { requestedAt: now }),
       };
-      const subscriber: Subscriber = existing
-        ? await update(existing, {
-            ...fields,
-            subscriptionStatus: 'pending',
-            source,
-            confirmedAt: existing.subscriptionStatus === 'pending' ? existing.confirmedAt : null,
-            syncPending: false,
-          })
-        : await rows().create({ data: { email, subscriptionStatus: 'pending', source, ...fields, requestedAt: now, syncPending: false } });
+      let subscriber: Subscriber;
+      if (!existing) {
+        subscriber = await rows().create({ data: { email, subscriptionStatus: 'pending', source, ...fields, requestedAt: now, syncPending: false } });
+      } else if (existing.subscriptionStatus === 'unsubscribed') {
+        // The opt-out (status, unsubscribedAt, provider state) holds until the new link is confirmed.
+        subscriber = await update(existing, fields);
+      } else {
+        subscriber = await update(existing, { ...fields, source, syncPending: false });
+      }
 
       if (cooldown) return 'cooldown';
-      await sendConfirmation(subscriber);
+      confirmationSoon(subscriber);
       return existing ? 'refreshed' : 'created';
     },
 
@@ -267,7 +293,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       if (subscriber.subscriptionStatus === 'subscribed') return subscriber;
       // Only the latest sign-up's link: an older one (or one from before an unsubscribe) is retired.
       const current = subscriber.requestedAt ? confirmExpiry(subscriber.requestedAt, settings.confirmTtlSeconds) : NaN;
-      if (subscriber.subscriptionStatus !== 'pending' || current !== verified.value.expires) throw new NewsletterTokenError('invalid');
+      const awaiting = subscriber.subscriptionStatus === 'pending' || askedAgain(subscriber);
+      if (!awaiting || current !== verified.value.expires) throw new NewsletterTokenError('invalid');
 
       const confirmed = await update(subscriber, queueFields({ subscriptionStatus: 'subscribed', confirmedAt: new Date(), unsubscribedAt: null, syncError: null }));
       strapi.log.info(`[newsletter] subscriber ${confirmed.documentId} confirmed`);
@@ -324,6 +351,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         await update(existing, { user: user.id, syncPending: existing.syncPending ?? false });
         return true;
       }
+      // Mail to it bounces: suppressed, the switch stays off.
+      if (existing?.subscriptionStatus === 'bounced') return false;
       const settings = config();
       const { locale } = await siteLocale(user.language);
       const base = {
@@ -342,16 +371,25 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
         syncSoon(subscriber);
         return true;
       }
-      const data = { ...base, subscriptionStatus: 'pending', confirmedAt: null, syncPending: false };
+      // Unconfirmed address: a confirmation first. An earlier opt-out holds until it is confirmed.
+      const data =
+        existing?.subscriptionStatus === 'unsubscribed'
+          ? { ...base, source: existing.source }
+          : { ...base, subscriptionStatus: 'pending', confirmedAt: null, syncPending: false };
       const subscriber: Subscriber = existing ? await update(existing, data) : await rows().create({ data });
-      await sendConfirmation(subscriber);
+      confirmationSoon(subscriber);
       return true;
     },
 
-    /** The user with this address: `newsletter` true while pending or subscribed. */
+    /**
+     * The user with this address follows what the person did: a
+     * confirmation turns `newsletter` on, an unsubscribe turns it off. A
+     * pending sign-up (anyone may type an address) and a bounce change
+     * nothing.
+     */
     async mirrorUser(subscriber: Pick<Subscriber, 'email' | 'subscriptionStatus'>) {
-      if (!subscriber.email) return;
-      const wants = WANTS.has(subscriber.subscriptionStatus);
+      if (!subscriber.email || !MIRRORED.has(subscriber.subscriptionStatus)) return;
+      const wants = subscriber.subscriptionStatus === 'subscribed';
       const user = await strapi.db.query(USER_UID).findOne({ where: { email: subscriber.email.toLowerCase() }, select: ['id', 'newsletter'] });
       if (user && Boolean(user.newsletter) !== wants) {
         await strapi.db.query(USER_UID).update({ where: { id: user.id }, data: { newsletter: wants } });
@@ -396,11 +434,19 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       return counts;
     },
 
-    /** Pending sign-ups older than the retention (30 days): deleted. */
+    /**
+     * Pending sign-ups older than the retention (30 days): deleted. Never a
+     * record with a past opt-out (`unsubscribedAt`): it is the proof of the
+     * opt-out and keeps the address suppressed.
+     */
     async purgePending(now = new Date()): Promise<number> {
       const before = new Date(now.getTime() - config().pendingRetentionDays * 24 * 3600 * 1000);
       const stale = await rows().findMany({
-        where: { subscriptionStatus: 'pending', $or: [{ requestedAt: { $lt: before } }, { requestedAt: { $null: true }, createdAt: { $lt: before } }] },
+        where: {
+          subscriptionStatus: 'pending',
+          unsubscribedAt: { $null: true },
+          $or: [{ requestedAt: { $lt: before } }, { requestedAt: { $null: true }, createdAt: { $lt: before } }],
+        },
         select: ['id'],
       });
       if (stale.length === 0) return 0;
@@ -417,7 +463,8 @@ export default factories.createCoreService(UID, ({ strapi }: { strapi: any }) =>
       try {
         await adapter.remove({ email: row.email, providerId: row.providerId });
       } catch (error) {
-        strapi.log.error(`[newsletter] erasing a subscriber at ${adapter.name} failed, erase it there by hand: ${(error as Error).message}`);
+        const status = error instanceof ProviderError && error.status ? ` (status ${error.status})` : '';
+        strapi.log.error(`[newsletter] erasing a subscriber at ${adapter.name} failed${status}, erase it there by hand: ${errorText(error)}`);
       }
     },
 

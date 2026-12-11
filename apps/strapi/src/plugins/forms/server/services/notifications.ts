@@ -8,6 +8,7 @@ import { resolveForm, translate, type ResolvedForm } from '@cms/forms';
 
 import { SUBMISSION_UID } from '../../shared/constants';
 import { confirmationEmail, staffEmail, staffRecipients, submitterEmail, type FormRow } from '../rules';
+import { errorText } from '../../../../utils/redact';
 import { getService, settings, type Strapi } from '../utils';
 import type { FileRow } from './files';
 
@@ -26,7 +27,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
       await strapi.plugin('email').service('email').send(message);
       return 'sent';
     } catch (error) {
-      strapi.log.error(`[forms] email failed: ${(error as Error).message}`);
+      strapi.log.error(`[forms] email failed: ${errorText(error)}`);
       return 'failed';
     }
   }
@@ -35,7 +36,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async afterSubmit(form: FormRow, resolved: ResolvedForm, submission: StoredSubmission) {
       const notified: Record<string, string> = {};
       const config = settings();
-      const recipients = staffRecipients(form.notifications, submission.answers);
+      const recipients = staffRecipients(form.notifications, submission.answers, resolved);
       if (recipients.length) {
         const adminUrl = config.publicUrl ? `${config.publicUrl}/admin/plugins/forms/forms/${form.id}/submissions/${submission.documentId}` : undefined;
         // Staff read it in the form's default language.

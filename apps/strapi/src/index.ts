@@ -4,6 +4,7 @@ import { registerE2ERoutes } from './e2e';
 import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
+import { assertProductionSecrets } from './utils/secrets';
 import { registerPrivacyAdminRoutes, registerRetentionCron } from './utils/privacy-admin';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { describeRedirectFields, registerRedirects } from './utils/redirects';
@@ -15,12 +16,16 @@ let revalidator: Revalidator | undefined;
 export default {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   register({ strapi }: { strapi: any }) {
+    // Production refuses placeholder or short APP_KEYS, JWT secrets, salts and encryption key (at start, not at build).
+    assertProductionSecrets(process.env);
     // Drafts through the Content API only with an API token (preview).
     guardDrafts(strapi);
     // At most three related articles picked by hand per article and language.
     limitRelatedArticles(strapi);
     // Contact messages are read in the admin only: no GraphQL queries or mutations either.
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::contact-message.contact-message').disable();
+    // Lead form submissions: posted to POST /api/lead-form-submissions only, read in the admin.
+    strapi.plugin('graphql')?.service('extension').shadowCRUD('api::lead-form-submission.lead-form-submission').disable();
     // Newsletter subscribers too (the admin and its CSV export).
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::newsletter-subscriber.newsletter-subscriber').disable();
     // Redirects: checked on save (no loops or chains), added when a published slug changes; admin only.

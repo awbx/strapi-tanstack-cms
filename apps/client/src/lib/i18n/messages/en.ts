@@ -224,6 +224,12 @@ export const en = {
     consent: 'We email you to confirm. Unsubscribe at any time, in one click.',
     success: 'Almost there: check your inbox and click the link to confirm your subscription.',
     error: 'Something went wrong and you were not subscribed. Please try again in a moment.',
+    confirm: {
+      title: 'Confirm your subscription',
+      text: 'One click and our newsletter will reach this inbox.',
+      button: 'Confirm my subscription',
+      working: 'Confirming…',
+    },
     confirmed: {
       title: 'You are subscribed',
       text: 'Thank you for confirming. Our next newsletter will reach your inbox.',

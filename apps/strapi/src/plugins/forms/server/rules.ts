@@ -6,7 +6,7 @@
  */
 import crypto from 'node:crypto';
 
-import { evaluateCondition, pipe, summarizeAnswers, translate, type Condition, type ResolvedForm, type Translatable } from '@cms/forms';
+import { choiceOptions, evaluateCondition, listFields, type FormDefinition, pipe, summarizeAnswers, translate, type Condition, type ResolvedForm, type Translatable } from '@cms/forms';
 
 // ─── Availability ────────────────────────────────────────────────────────────
 
@@ -132,8 +132,15 @@ export function successAction(setting: SuccessSetting | null | undefined, form: 
 export interface StaffRoute {
   /** Fixed addresses. */
   to?: string[];
-  /** Or the address in an answer (an email field, or a select whose values are addresses). */
+  /**
+   * Or the address in an answer: a select or radio field whose option values
+   * are addresses (the visitor picks one of the editor's), or an email field
+   * when `toFieldTrusted` (the visitor's own address: they choose who gets
+   * the answers, so only on purpose).
+   */
   toField?: string;
+  /** The editor accepts that the address typed in the `toField` email field receives the staff email. */
+  toFieldTrusted?: boolean;
   /** Only when this condition holds on the answers (@cms/forms condition). */
   when?: Condition;
 }
@@ -154,16 +161,34 @@ export interface NotificationSettings {
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/;
 export const isEmail = (value: unknown): value is string => typeof value === 'string' && value.length <= 254 && EMAIL.test(value);
 
+const CHOICE_TYPES = new Set(['select', 'radio']);
+
+/**
+ * The addresses a route's `toField` may send to for these answers: the
+ * chosen option of a select or radio whose options are addresses, or the
+ * typed address of an email field the editor trusted. Anything else (another
+ * field type, an answer that is not one of the options, no form to check
+ * against) sends nowhere: a visitor must not pick the recipient of the
+ * team's email.
+ */
+function fieldRecipients(route: StaffRoute, answers: Record<string, unknown>, form: ResolvedForm | undefined): string[] {
+  if (!route.toField || !form) return [];
+  const field = listFields(form).find((entry) => !entry.parent && entry.path === route.toField);
+  if (!field) return [];
+  const value = answers[field.path];
+  if (field.type === 'email') return route.toFieldTrusted && isEmail(value) ? [value] : [];
+  if (!CHOICE_TYPES.has(field.type)) return [];
+  const options = choiceOptions(field.schema).map((option) => option.value);
+  return typeof value === 'string' && isEmail(value) && options.includes(value) ? [value] : [];
+}
+
 /** Every staff address this submission goes to (routes whose condition holds), deduplicated. */
-export function staffRecipients(settings: NotificationSettings | null | undefined, answers: Record<string, unknown>): string[] {
+export function staffRecipients(settings: NotificationSettings | null | undefined, answers: Record<string, unknown>, form?: ResolvedForm): string[] {
   const out = new Set<string>();
   for (const route of settings?.staff ?? []) {
     if (route.when && !evaluateCondition(route.when, answers)) continue;
     for (const address of route.to ?? []) if (isEmail(address.trim())) out.add(address.trim().toLowerCase());
-    if (route.toField) {
-      const value = route.toField.split('.').reduce<unknown>((at, key) => (at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined), answers);
-      for (const address of Array.isArray(value) ? value : [value]) if (isEmail(address)) out.add(address.toLowerCase());
-    }
+    for (const address of fieldRecipients(route, answers, form)) out.add(address.toLowerCase());
   }
   return [...out];
 }
@@ -350,3 +375,35 @@ export function perDay(rows: Array<{ day: string; count: number }>, from: Date, 
 
 /** Submissions over starts (0 to 1), null without starts. */
 export const completionRate = (starts: number, submissions: number) => (starts > 0 ? Math.min(1, submissions / starts) : null);
+
+// ─── Personal data export ────────────────────────────────────────────────────
+
+/** How password answers are stored (services/submissions.ts): `scrypt$<salt>$<hash>`. */
+const PASSWORD_HASH = /^scrypt\$[^$]+\$[^$]+$/;
+
+function dropHashes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.filter((item) => !(typeof item === 'string' && PASSWORD_HASH.test(item))).map(dropHashes);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, inner]) => !(typeof inner === 'string' && PASSWORD_HASH.test(inner)))
+        .map(([key, inner]) => [key, dropHashes(inner)]),
+    );
+  }
+  return value;
+}
+
+/**
+ * The answers for a person's data export: without the password fields of
+ * the definition, nor any stored password hash elsewhere (repeaters, a form
+ * version no longer at hand). A hash is not the person's data to take away,
+ * and could be attacked offline.
+ */
+export function withoutPasswords(definition: Pick<FormDefinition, 'schema' | 'uischema'> | null | undefined, answers: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...(answers ?? {}) };
+  if (definition) {
+    for (const field of listFields(definition)) if (!field.parent && field.type === 'password') delete copy[field.path];
+  }
+  return dropHashes(copy) as Record<string, unknown>;
+}
+

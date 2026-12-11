@@ -21,6 +21,7 @@ import {
   verifyWebhook,
   webhookBackoff,
   webhookUrlProblem,
+  withoutPasswords,
   xlsxRow,
 } from './rules.ts';
 
@@ -95,8 +96,23 @@ describe('notifications', () => {
         { toField: 'email' },
       ],
     };
-    assert.deepEqual(staffRecipients(settings, answers), ['all@example.com', 'help@example.com', 'ada@example.com']);
-    assert.deepEqual(staffRecipients(null, answers), []);
+    assert.deepEqual(staffRecipients(settings, answers, resolved), ['all@example.com', 'help@example.com']);
+    assert.deepEqual(staffRecipients(null, answers, resolved), []);
+  });
+
+  it('sends to an answer only when the editor chose the addresses or trusted the field', () => {
+    let definition = form();
+    definition = addField(definition, 'select', { name: 'desk', label: 'Desk', options: [{ value: 'sales@example.com', label: 'Sales' }, { value: 'help@example.com', label: 'Help' }] }).definition;
+    const withDesk = resolveForm(definition, 'en');
+    // A visitor's typed address is not a recipient unless the editor said so.
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'email' }] }, { email: 'victim@example.org' }, withDesk), []);
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'email', toFieldTrusted: true }] }, { email: 'Ada@Example.com' }, withDesk), ['ada@example.com']);
+    // A select whose options are addresses: the chosen option, and only an option.
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'help@example.com' }, withDesk), ['help@example.com']);
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'victim@example.org' }, withDesk), []);
+    // Any other field, or no form to check against: nothing.
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'name', toFieldTrusted: true }] }, { name: 'x@example.org' }, withDesk), []);
+    assert.deepEqual(staffRecipients({ staff: [{ toField: 'desk' }] }, { desk: 'help@example.com' }), []);
   });
 
   it('writes the staff summary without passwords, the confirmation in the visitor language', () => {
@@ -165,5 +181,14 @@ describe('statistics', () => {
     assert.equal(completionRate(0, 3), null);
     assert.equal(completionRate(4, 3), 0.75);
     assert.equal(completionRate(2, 3), 1);
+  });
+});
+
+describe('personal data export', () => {
+  it('leaves password answers out (password fields, and any stored hash)', () => {
+    const definition = form();
+    const answers = { name: 'Ada', secret: 'scrypt$x$y', team: 'sales' };
+    assert.deepEqual(withoutPasswords(definition, answers), { name: 'Ada', team: 'sales' });
+    assert.deepEqual(withoutPasswords(null, { a: 'scrypt$salt$hash', b: ['scrypt$1$2', 'keep'], c: { d: 'scrypt$3$4' } }), { b: ['keep'], c: {} });
   });
 });

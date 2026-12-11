@@ -75,6 +75,7 @@ pnpm install
 ### 2. Start Strapi
 
 ```bash
+cp apps/strapi/.env.example apps/strapi/.env   # then fill APP_KEYS, *_SECRET, *_SALT, ENCRYPTION_KEY (openssl rand -base64 32)
 pnpm --filter strapi dev
 ```
 
@@ -137,6 +138,9 @@ Edit `.env` and set strong values for the Strapi secrets (`APP_KEYS`,
 `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`,
 `JWT_SECRET`) and
 the database password — e.g. generate each with `openssl rand -base64 32`.
+The example file leaves them empty: in production Strapi refuses to start
+with an empty, placeholder (`tobemodified`, `change-me`, `example`) or short
+(under 32 characters) secret, naming the variables.
 
 `STRAPI_URL` is the public URL of Strapi, **including the `/strapi` prefix**
 (default `http://localhost/strapi`).
@@ -1028,7 +1032,11 @@ Strapi's own Audit Logs are an Enterprise feature. Local plugin
   type; entry id (documentId, or the id of a file, admin user or role); locale
   (`*` for all); the entry's title (its Content Manager main field) at the
   time; changed field names; the client IP (`IS_PROXIED` must be on behind a
-  proxy for the real one).
+  proxy for the real one). The IP is kept in clear on purpose: the log is a
+  security record of admin accounts (who signed in or changed what, from
+  where), a legitimate interest under GDPR art. 6(1)(f); it is personal data
+  of the admins, readable only by those allowed to read the log, and deleted
+  with the rows after the retention (`AUDIT_LOG_RETENTION_DAYS`, 180 days).
 - **Not recorded**: values (no before/after, so no personal data in the log
   beyond the admins themselves); form submissions, sign-ups and consent proofs
   made by visitors (contact messages, lead form, newsletter subscribers,
@@ -1309,9 +1317,11 @@ files on the container's disk.
 
 ### After a submission
 
-All after the answer, never failing it: staff emails (fixed addresses or an
-email field, each route with an optional condition, the answers and an admin
-link), the submitter's confirmation in the language they used (piping
+All after the answer, never failing it: staff emails (fixed addresses, the
+option chosen in a select or radio whose options are addresses, or an email
+field only when the editor ticks "Send to the address the visitor types": a
+visitor must not pick who gets the answers; each route with an optional
+condition, the answers and an admin link), the submitter's confirmation in the language they used (piping
 allowed), and webhooks: a signed POST per webhook
 (`x-cms-signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`),
 retried with backoff for about 4 hours by a cron job, every attempt in the
@@ -1482,11 +1492,15 @@ copied to a newsletter provider that sends the newsletters. On by default:
    subscriber and emails a confirmation link (English or French, by the
    page's locale). It answers the **same** 200 and message for a new, pending
    or already subscribed address, so the form cannot reveal who is
-   subscribed. An address already subscribed gets nothing; a pending one at
-   most one email per `NEWSLETTER_EMAIL_COOLDOWN_SECONDS` (5 min).
+   subscribed. An address already subscribed gets nothing, nor does a
+   bounced one; a pending one at most one email per
+   `NEWSLETTER_EMAIL_COOLDOWN_SECONDS` (5 min). The confirmation is sent
+   after the answer, so every case takes about the same time.
 3. The link, `${CLIENT_URL}[/fr]/newsletter/confirm?token=…`, is valid 48 h
    (`NEWSLETTER_CONFIRM_TTL_HOURS`) and only for the latest sign-up. The
-   site confirms it with `GET /api/newsletter/confirm` and redirects to
+   page only shows a **button**: opening the link (a mail scanner, a
+   preview) confirms nothing. The button posts the token
+   (`POST /api/newsletter/confirm`), then the site goes to
    `/newsletter/confirmed`, or `/newsletter/error?reason=expired|invalid`.
    The subscriber is **subscribed**, queued for the provider, and gets a
    welcome email if `NEWSLETTER_SEND_WELCOME=true`.
@@ -1504,8 +1518,11 @@ copied to a newsletter provider that sends the newsletters. On by default:
      is sent there too.
    - The unsubscribe token never expires; it dies with the subscriber.
 
-Signing up again after unsubscribing (or a bounce) goes through a new
-confirmation. Tokens are HMAC-SHA256 signatures of the subscriber's document
+Signing up again after unsubscribing sends a new confirmation, but the
+subscriber stays **unsubscribed** (with its `unsubscribedAt`) until that link
+is confirmed: someone typing another person's address cannot undo their
+opt-out. A **bounced** address stays suppressed (no email). Neither is ever
+purged. Tokens are HMAC-SHA256 signatures of the subscriber's document
 id (`NEWSLETTER_TOKEN_SECRET`, else a key derived from `APP_KEYS`): nothing
 is stored, and changing the key breaks every link already sent. The
 newsletter pages are `noindex`, send no referrer, and are the same for every
@@ -1517,9 +1534,10 @@ and subscriber writes never purge it.
 the same service: on, an address the user already confirmed (sign-up
 confirmation, magic link, trusted OAuth) is subscribed at once, other
 addresses get the confirmation email; off, unsubscribed. The user's
-`newsletter` field follows the subscriber both ways: true while pending or
-subscribed, false once unsubscribed, bounced, deleted or purged (also when an
-editor changes the status). Phone-only accounts (no real address) keep the
+`newsletter` field follows what the person did: true once they confirm,
+false once they (or an editor) unsubscribe or the subscriber is deleted. A
+pending sign-up (anyone may type an address) and a bounce leave it as it
+is. Phone-only accounts (no real address) keep the
 switch on their profile only. At boot, users with `newsletter: true` and no
 subscriber yet are migrated once: confirmed addresses become subscribed
 (consent version `migrated`), others pending without an email.
@@ -1548,8 +1566,12 @@ runs on every replica (the calls are idempotent); `NEWSLETTER_CRON=false` or
 `CRON_ENABLED=false` stops it on a process.
 
 **Webhooks.** Point the provider's unsubscribe and bounce notifications at
-`${PUBLIC_URL}/api/newsletter/webhooks/<provider>?secret=<NEWSLETTER_WEBHOOK_SECRET>`
-(the secret may also come as `X-Webhook-Secret` or `Authorization: Bearer`).
+`${PUBLIC_URL}/api/newsletter/webhooks/<provider>`, with
+`NEWSLETTER_WEBHOOK_SECRET` (24 characters at least, `openssl rand -base64 32`)
+as a header: `Authorization: Bearer <secret>` (Brevo's webhook "Bearer"
+authentication) or `X-Webhook-Secret`. Providers whose webhooks take a URL
+only (Mailchimp, listmonk, Resend) may send it as `?secret=<secret>`; Brevo
+may not, since URLs end up in proxy and access logs.
 Brevo and listmonk send `{ event, email }` (alone or in an array; `unsubscribe*`
 and `hard_bounce`/`spam`/`blocked` are read), Mailchimp its form post
 (`unsubscribe`, `cleaned`; it checks the URL with a GET first), Resend
@@ -1579,7 +1601,8 @@ unsubscribedAt, a keyed hash of the IP of the last sign-up (never the IP),
 the linked user if any, and the provider's id with the sync state.
 
 - **Unconfirmed sign-ups** are deleted after 30 days
-  (`NEWSLETTER_PENDING_RETENTION_DAYS`, daily cron at 03:17).
+  (`NEWSLETTER_PENDING_RETENTION_DAYS`, daily cron at 03:17), never one
+  with a past opt-out.
 - **Unsubscribed and bounced** subscribers are kept as the record of the
   opt-out (so they are not mailed again by mistake) until an editor deletes
   them.
@@ -1610,7 +1633,7 @@ source), auth-extras' `privacy` service (the account) and workflow-example's
 | User (`plugin::users-permissions.user`) | username, email, phone, profile (name, job, company, team size, language, interests, newsletter switch), role, dates; password hash and reset/confirmation tokens | the account | yes, without hash and tokens | deleted |
 | Auth identity (`plugin::auth-extras.auth-identity`) | provider, provider user id, email, phone, verified date | user | yes | deleted |
 | Sessions (`admin::session`, origin `users-permissions`) | device name, sign-in time, expiry; the ids tokens are built on | user id | device and times only | deleted (every refresh token) |
-| Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, requester IP | email, phone | no (short-lived, hashed) | deleted |
+| Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, a keyed hash of the requester IP | email, phone | no (short-lived, hashed) | deleted |
 | Newsletter subscriber | email, status (`subscriptionStatus`), source, locale (`preferredLocale`), consent text and version, dates, provider id; keyed IP hash | email or user | yes, without the IP hash and sync internals | deleted through its lifecycle, so the provider erases the contact too |
 | Contact message | name, email, company, subject, message, page, user agent; keyed IP hash, spam reason | email (any case) | yes, without the IP hash and spam reason | **deleted** |
 | Lead form submission | email, where it was sent from, status (`inboxStatus`) | email (any case) | yes | **deleted** |
@@ -1623,8 +1646,10 @@ anonymized: a message without its sender is still the sender's words, and an
 anonymous lead is of no use. Workflow requests stay in the team's history
 (status, dates, items, staff notes) without the submitter and the contact's
 name, email and phone; comments lose their author but keep their text. IP
-hashes are never exported: they are keyed hashes, nobody can read an IP from
-them. A phone sign-up's placeholder address (`…@phone.invalid`) matches
+hashes are never exported. They are keyed hashes: **pseudonymous**, not
+anonymous. Without the key (`CONTACT_IP_SALT` or `APP_KEYS`) nobody can turn
+one back into an IP, but whoever holds the key can test candidate addresses
+(IPv4 is small), so they are still personal data, kept and erased as such. A phone sign-up's placeholder address (`…@phone.invalid`) matches
 nothing.
 
 ### "Your data" on the account page (auth on)
@@ -1658,8 +1683,12 @@ When someone asks by email (no account, or cannot sign in):
 2. Get a token as a **Super Admin**:
    `curl -s -X POST https://<cms>/admin/login -H 'content-type: application/json' -d '{"email":"…","password":"…"}' | jq -r .data.token`.
 3. Export, then send the file to the person:
-   `curl -H "Authorization: Bearer $TOKEN" "https://<cms>/admin/privacy/export?email=<address>" -o personal-data.json`.
-   An address that belongs to an account brings the account in.
+   `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>"}' https://<cms>/admin/privacy/export -o personal-data.json`
+   (a POST: the address stays out of URLs, which proxies and access logs keep).
+   An address that belongs to an account brings the account in, if the
+   account's address is confirmed. Only verified addresses count: an
+   account's unconfirmed email, or a linked provider's email the provider did
+   not verify, never brings in (or erases) data filed under that address.
 4. Erase (cannot be undone; `confirm` repeats the address):
    `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"email":"<address>","confirm":"<address>"}' https://<cms>/admin/privacy/erase`.
    The answer lists what each source deleted or anonymized. Other admin
@@ -1680,7 +1709,7 @@ are out of its reach: handle them by hand.
 | Consent records | 395 days (about 13 months) | `CONSENT_LOG_RETENTION_DAYS` | daily cron, and as new ones come in |
 | Unconfirmed newsletter sign-ups | 30 days | `NEWSLETTER_PENDING_RETENTION_DAYS` | daily cron, 03:17 (`NEWSLETTER_CRON`) |
 | Unsubscribed and bounced subscribers | until deleted | | kept as proof of the opt-out |
-| Magic links and codes | 1 day after they expire | | removed on the next send |
+| Magic links and codes | 1 day after they expire | | daily cron, 04:23, and on the next send |
 | Sessions (refresh tokens) | 30 days at most | users-permissions `sessions` | Strapi removes expired ones |
 | Accounts, identities | until the user or a super admin deletes them | | |
 | Workflow requests | until the team deletes them | | anonymized on erasure |

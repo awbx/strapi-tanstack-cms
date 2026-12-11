@@ -1051,8 +1051,6 @@ export interface ContentTypePaths {
   '/events': { uid: 'api::event.event'; kind: 'list' };
   '/events/{id}': { uid: 'api::event.event'; kind: 'detail' };
   '/global': { uid: 'api::global.global'; kind: 'single' };
-  '/lead-form-submissions': { uid: 'api::lead-form-submission.lead-form-submission'; kind: 'list' };
-  '/lead-form-submissions/{id}': { uid: 'api::lead-form-submission.lead-form-submission'; kind: 'detail' };
   '/pages': { uid: 'api::page.page'; kind: 'list' };
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
   '/shared-sections': { uid: 'api::shared-section.shared-section'; kind: 'list' };

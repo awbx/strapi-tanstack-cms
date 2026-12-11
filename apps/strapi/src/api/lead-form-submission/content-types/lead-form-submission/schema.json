@@ -5,21 +5,28 @@
     "singularName": "lead-form-submission",
     "pluralName": "lead-form-submissions",
     "displayName": "Lead form submission",
-    "name": "lead-form-submission"
+    "name": "lead-form-submission",
+    "description": "Emails left with a lead form (POST /api/lead-form-submissions)"
   },
   "options": {
     "draftAndPublish": false
   },
   "attributes": {
     "email": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 254
     },
     "inboxStatus": {
       "type": "enumeration",
       "enum": ["seen", "contacted", "ignored"]
     },
     "location": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 200
+    },
+    "ipHash": {
+      "type": "string",
+      "private": true
     }
   }
 }
