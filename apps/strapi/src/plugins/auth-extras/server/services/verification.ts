@@ -35,11 +35,15 @@ const grantOf = (data: Record<string, unknown> | null | undefined): MagicLinkGra
 export default ({ strapi }: { strapi: any }) => {
   const query = () => strapi.db.query(VERIFICATION_UID);
 
+  /** The requester's IP as stored and compared: a keyed hash, never the address. */
+  const ipHash = (ip: string | undefined) => (ip ? hashSecret(`ip:${ip}`) : undefined);
+
   /** OTP hashes include the identifier: a code is only valid for its own number. */
   const otpHash = (identifier: string, code: string) => hashSecret(`${identifier}:${code}`);
 
   /** Rejects when the identifier or the IP already asked too often in the window. */
-  async function assertSendAllowed(type: VerificationType, identifier: string, ip: string | undefined) {
+  async function assertSendAllowed(type: VerificationType, identifier: string, rawIp: string | undefined) {
+    const ip = ipHash(rawIp);
     const { window, maxPerIdentifier, maxPerIp } = getConfig().rateLimit;
     const since = new Date(Date.now() - window * 1000);
     const byIdentifier = await query().count({ where: { type, identifier, createdAt: { $gt: since } } });
@@ -56,7 +60,8 @@ export default ({ strapi }: { strapi: any }) => {
   }
 
   /** Stores a new secret for `identifier`. Earlier pending ones stop working. */
-  async function store(type: VerificationType, identifier: string, tokenHash: string, ttlSeconds: number, ip?: string, meta?: Record<string, unknown>) {
+  async function store(type: VerificationType, identifier: string, tokenHash: string, ttlSeconds: number, rawIp?: string, meta?: Record<string, unknown>) {
+    const ip = ipHash(rawIp);
     const now = new Date();
     await query().updateMany({ where: { type, identifier, consumedAt: null }, data: { consumedAt: now } });
     // Housekeeping: rows only matter until they expire and the rate-limit window ends.
@@ -87,7 +92,8 @@ export default ({ strapi }: { strapi: any }) => {
     assertSendAllowed,
 
     /** Records the `state` of an OpenID Connect sign-in (hash only), after the per-IP limit on starting one. */
-    async createOAuthState(provider: string, state: string, ttlSeconds: number, ip?: string) {
+    async createOAuthState(provider: string, state: string, ttlSeconds: number, rawIp?: string) {
+      const ip = ipHash(rawIp);
       const { window, oauthStartsPerIp } = getConfig().rateLimit;
       if (ip) {
         const since = new Date(Date.now() - window * 1000);

@@ -35,7 +35,7 @@ const authVerification = {
       expiresAt: { type: 'datetime', required: true },
       attempts: { type: 'integer', default: 0 },
       consumedAt: { type: 'datetime' },
-      /** Requester IP, for the per-IP send limit. */
+      /** Keyed hash (HMAC) of the requester IP, for the per-IP send limit; never the IP. */
       ip: { type: 'string', private: true },
       /** Extra data carried through the link (callbackURL). Not `meta`: reserved in Strapi 5. */
       linkData: { type: 'json', private: true },

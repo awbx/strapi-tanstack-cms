@@ -1623,7 +1623,7 @@ source), auth-extras' `privacy` service (the account) and workflow-example's
 | User (`plugin::users-permissions.user`) | username, email, phone, profile (name, job, company, team size, language, interests, newsletter switch), role, dates; password hash and reset/confirmation tokens | the account | yes, without hash and tokens | deleted |
 | Auth identity (`plugin::auth-extras.auth-identity`) | provider, provider user id, email, phone, verified date | user | yes | deleted |
 | Sessions (`admin::session`, origin `users-permissions`) | device name, sign-in time, expiry; the ids tokens are built on | user id | device and times only | deleted (every refresh token) |
-| Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, requester IP | email, phone | no (short-lived, hashed) | deleted |
+| Auth verification (`plugin::auth-extras.auth-verification`) | email or phone of a pending magic link or code, its hash, a keyed hash of the requester IP | email, phone | no (short-lived, hashed) | deleted |
 | Newsletter subscriber | email, status (`subscriptionStatus`), source, locale (`preferredLocale`), consent text and version, dates, provider id; keyed IP hash | email or user | yes, without the IP hash and sync internals | deleted through its lifecycle, so the provider erases the contact too |
 | Contact message | name, email, company, subject, message, page, user agent; keyed IP hash, spam reason | email (any case) | yes, without the IP hash and spam reason | **deleted** |
 | Lead form submission | email, where it was sent from, status (`inboxStatus`) | email (any case) | yes | **deleted** |
@@ -1697,7 +1697,7 @@ are out of its reach: handle them by hand.
 | Consent records | 395 days (about 13 months) | `CONSENT_LOG_RETENTION_DAYS` | daily cron, and as new ones come in |
 | Unconfirmed newsletter sign-ups | 30 days | `NEWSLETTER_PENDING_RETENTION_DAYS` | daily cron, 03:17 (`NEWSLETTER_CRON`) |
 | Unsubscribed and bounced subscribers | until deleted | | kept as proof of the opt-out |
-| Magic links and codes | 1 day after they expire | | removed on the next send |
+| Magic links and codes | 1 day after they expire | | daily cron, 04:23, and on the next send |
 | Sessions (refresh tokens) | 30 days at most | users-permissions `sessions` | Strapi removes expired ones |
 | Accounts, identities | until the user or a super admin deletes them | | |
 | Workflow requests | until the team deletes them | | anonymized on erasure |
