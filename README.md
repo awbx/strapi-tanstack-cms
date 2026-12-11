@@ -75,6 +75,7 @@ pnpm install
 ### 2. Start Strapi
 
 ```bash
+cp apps/strapi/.env.example apps/strapi/.env   # then fill APP_KEYS, *_SECRET, *_SALT, ENCRYPTION_KEY (openssl rand -base64 32)
 pnpm --filter strapi dev
 ```
 
@@ -137,6 +138,9 @@ Edit `.env` and set strong values for the Strapi secrets (`APP_KEYS`,
 `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`,
 `JWT_SECRET`) and
 the database password — e.g. generate each with `openssl rand -base64 32`.
+The example file leaves them empty: in production Strapi refuses to start
+with an empty, placeholder (`tobemodified`, `change-me`, `example`) or short
+(under 32 characters) secret, naming the variables.
 
 `STRAPI_URL` is the public URL of Strapi, **including the `/strapi` prefix**
 (default `http://localhost/strapi`).

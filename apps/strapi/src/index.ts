@@ -4,6 +4,7 @@ import { registerE2ERoutes } from './e2e';
 import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
+import { assertProductionSecrets } from './utils/secrets';
 import { registerPrivacyAdminRoutes, registerRetentionCron } from './utils/privacy-admin';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
 import { describeRedirectFields, registerRedirects } from './utils/redirects';
@@ -15,6 +16,8 @@ let revalidator: Revalidator | undefined;
 export default {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   register({ strapi }: { strapi: any }) {
+    // Production refuses placeholder or short APP_KEYS, JWT secrets, salts and encryption key (at start, not at build).
+    assertProductionSecrets(process.env);
     // Drafts through the Content API only with an API token (preview).
     guardDrafts(strapi);
     // At most three related articles picked by hand per article and language.
