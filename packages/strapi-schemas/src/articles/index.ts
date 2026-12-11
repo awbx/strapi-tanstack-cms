@@ -62,6 +62,12 @@ const coverImageSchema = z.object({
   alternativeText: z.string().nullable(),
   width: z.number().nullable(),
   height: z.number().nullable(),
+  // What the site's <Image> also reads (README "Images"): the type and version
+  // of the AVIF/WebP variants, Strapi's smaller copies, the editor's focal point.
+  mime: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  formats: z.record(z.string(), z.object({ url: z.string(), width: z.number(), height: z.number() })).nullable(),
+  focalPoint: z.object({ x: z.number(), y: z.number() }).nullable(),
 });
 
 const cardCategorySchema = z.object({
