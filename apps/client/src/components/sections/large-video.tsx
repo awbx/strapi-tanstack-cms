@@ -6,7 +6,7 @@
 
 import { SectionContainer } from '@/components/generic/section-container'
 import { SectionHeader } from '@/components/generic/section-header'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
+import { getResponsiveImageUrl, normalizeStrapiUrl } from '@/lib/utils/url'
 import type { SectionOf } from '@/lib/strapi/types'
 
 export function LargeVideo(props: SectionOf<'sections.large-video'>) {
@@ -15,7 +15,8 @@ export function LargeVideo(props: SectionOf<'sections.large-video'>) {
   if (!video) return null
 
   const videoUrl = normalizeStrapiUrl(video.url)
-  const posterUrl = poster ? normalizeStrapiUrl(poster.url) : undefined
+  // Strapi's large copy (1000px) when it has one: the poster never needs the original.
+  const posterUrl = poster ? getResponsiveImageUrl(poster, 'large') : undefined
 
   return (
     <SectionContainer>

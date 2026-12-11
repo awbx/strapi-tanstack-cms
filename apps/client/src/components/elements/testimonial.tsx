@@ -10,7 +10,8 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import { Image } from '@/components/generic/image'
 import { Link } from '@/components/links/link'
 import { cn } from '@/lib/utils'
-import { normalizeStrapiUrl } from '@/lib/utils/url'
+import { focalObjectPosition } from '@/lib/images/focal-point'
+import { getResponsiveImageUrl } from '@/lib/utils/url'
 import type { SectionOf } from '@/lib/strapi/types'
 
 type ElementsTestimonial = SectionOf<'sections.testimonials-group'>['testimonials'][number]
@@ -23,7 +24,10 @@ export interface TestimonialProps extends ElementsTestimonial {
 export const Testimonial = React.forwardRef<HTMLElement, TestimonialProps>(
   ({ authorName, authorTitle, link, logo, picture, text, className, size = 'default' }, ref) => {
     const large = size === 'large'
-    const avatarSrc = picture?.url ? normalizeStrapiUrl(picture.url) : undefined
+    // A 48px circle: Strapi's thumbnail copy (about 245px) is plenty; cropped
+    // around the editor's focal point.
+    const avatarSrc = picture?.url ? getResponsiveImageUrl(picture, 'thumbnail') : undefined
+    const avatarPosition = focalObjectPosition(picture?.focalPoint)
     const initials = authorName
       ? authorName
           .split(' ')
@@ -74,7 +78,12 @@ export const Testimonial = React.forwardRef<HTMLElement, TestimonialProps>(
         >
           <div className={cn('flex items-center gap-3', large && 'flex-col sm:flex-row sm:text-left')}>
             <Avatar className={large ? 'size-12' : 'size-10'}>
-              {avatarSrc && <AvatarImage src={avatarSrc} alt="" className="object-cover" />}
+              {avatarSrc && <AvatarImage
+                  src={avatarSrc}
+                  alt=""
+                  className="object-cover"
+                  style={avatarPosition ? { objectPosition: avatarPosition } : undefined}
+                />}
               <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
                 {initials}
               </AvatarFallback>
@@ -91,6 +100,8 @@ export const Testimonial = React.forwardRef<HTMLElement, TestimonialProps>(
               <Image
                 media={logo}
                 objectFit="contain"
+                sizes="7rem"
+                maxWidth={320}
                 className="h-6 w-auto max-w-28 opacity-60 grayscale dark:invert"
               />
             </>
