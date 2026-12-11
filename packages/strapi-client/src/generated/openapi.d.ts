@@ -218,26 +218,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["lead-form-submission/get/lead_form_submissions"];
+        get?: never;
         put?: never;
         post: operations["lead-form-submission/post/lead_form_submissions"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/lead-form-submissions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["lead-form-submission/get/lead_form_submissions_by_id"];
-        put: operations["lead-form-submission/put/lead_form_submissions_by_id"];
-        post?: never;
-        delete: operations["lead-form-submission/delete/lead_form_submissions_by_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -266,9 +250,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["newsletter-subscriber/get/newsletter_confirm"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["newsletter-subscriber/post/newsletter_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5239,116 +5223,9 @@ export interface operations {
             };
         };
     };
-    "lead-form-submission/get/lead_form_submissions": {
-        parameters: {
-            query?: {
-                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
-                filters?: {
-                    [key: string]: unknown;
-                };
-                _q?: string;
-                "pagination[withCount]"?: boolean;
-                "pagination[page]"?: number;
-                "pagination[pageSize]"?: number;
-                "pagination[start]"?: number;
-                "pagination[limit]"?: number;
-                sort?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
-                    [key: string]: "asc" | "desc";
-                } | {
-                    [key: string]: "asc" | "desc";
-                }[];
-                populate?: "*" | unknown | unknown[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            inboxStatus?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                        }[];
-                        meta: components["schemas"]["StrapiListMeta"];
-                    };
-                };
-            };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-        };
-    };
     "lead-form-submission/post/lead_form_submissions": {
         parameters: {
-            query?: {
-                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
-                populate?: "*" | unknown | unknown[];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -5356,229 +5233,12 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    data: {
-                        /** @description A string field */
-                        email?: string;
-                        /**
-                         * @description An enum field
-                         * @enum {string}
-                         */
-                        inboxStatus?: "seen" | "contacted" | "ignored";
-                        /** @description A string field */
-                        location?: string;
-                        /** @description A datetime field */
-                        publishedAt?: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            inboxStatus?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
-            };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-        };
-    };
-    "lead-form-submission/get/lead_form_submissions_by_id": {
-        parameters: {
-            query?: {
-                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
-                populate?: "*" | unknown | unknown[];
-                filters?: {
-                    [key: string]: unknown;
-                };
-                sort?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt") | ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[] | {
-                    [key: string]: "asc" | "desc";
-                } | {
-                    [key: string]: "asc" | "desc";
-                }[];
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            inboxStatus?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
-                        };
-                        meta: Record<string, never>;
-                    };
-                };
-            };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-        };
-    };
-    "lead-form-submission/put/lead_form_submissions_by_id": {
-        parameters: {
-            query?: {
-                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
-                populate?: "*" | unknown | unknown[];
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    data: {
-                        /** @description A string field */
-                        email?: string;
-                        /**
-                         * @description An enum field
-                         * @enum {string}
-                         */
-                        inboxStatus?: "seen" | "contacted" | "ignored";
-                        /** @description A string field */
-                        location?: string;
-                        /** @description A datetime field */
-                        publishedAt?: string;
-                    };
+                    /** Format: email */
+                    email: string;
+                    location?: string;
+                    website?: string;
+                    elapsedMs?: number;
+                    turnstileToken?: string;
                 };
             };
         };
@@ -5591,99 +5251,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @description The document ID */
-                            documentId: string;
-                            id: string | number;
-                            /** @description A string field */
-                            email?: string;
-                            /**
-                             * @description An enum field
-                             * @enum {string}
-                             */
-                            inboxStatus?: "seen" | "contacted" | "ignored";
-                            /** @description A string field */
-                            location?: string;
-                            /** @description A datetime field */
-                            createdAt?: string;
-                            /** @description A datetime field */
-                            updatedAt?: string;
-                            /** @description A datetime field */
-                            publishedAt?: string;
+                            /** @constant */
+                            ok: true;
                         };
-                        meta: Record<string, never>;
                     };
                 };
-            };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StrapiError"];
-                };
-            };
-        };
-    };
-    "lead-form-submission/delete/lead_form_submissions_by_id": {
-        parameters: {
-            query?: {
-                fields?: ("email" | "inboxStatus" | "location" | "createdAt" | "updatedAt" | "publishedAt")[];
-                populate?: "*" | unknown | unknown[];
-                filters?: {
-                    [key: string]: unknown;
-                };
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -5817,16 +5389,20 @@ export interface operations {
             };
         };
     };
-    "newsletter-subscriber/get/newsletter_confirm": {
+    "newsletter-subscriber/post/newsletter_confirm": {
         parameters: {
-            query: {
-                token: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
