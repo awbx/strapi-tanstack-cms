@@ -161,7 +161,7 @@ export default ({ env }: { env: any }) => {
         // Claims (signature-checked) -> admin user fields; throwing refuses the
         // sign-in. Only an email the provider vouches for (email_verified, or
         // Entra's xms_edov), never preferred_username (src/utils/admin-sso.ts).
-        userMapping: adminSsoUserMapping,
+        userMapping: (claims: Record<string, unknown>) => adminSsoUserMapping(claims, { issuer: env('OIDC_ISSUER') }),
 
         autoCreateUsers: env.bool('OIDC_AUTO_CREATE', false),
         defaultRoles: env.array('OIDC_DEFAULT_ROLES', []),

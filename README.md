@@ -2061,9 +2061,14 @@ always `${STRAPI_URL}/oidc-sso/callback`:
 Admins are matched by email, so only an email the provider vouches for is
 taken (`apps/strapi/src/utils/admin-sso.ts`): `email_verified: true`, or for
 Microsoft Entra ID `xms_edov: true`; never `preferred_username`. Otherwise the
-sign-in is refused. With Entra, add the optional ID-token claims `email` and
-`xms_edov` to the app registration (Token configuration), or nobody can sign
-in to the admin with SSO.
+sign-in is refused. One exception: with a single-tenant Entra issuer
+(`https://login.microsoftonline.com/<tenant id>/v2.0`, as on the platform), a token
+from that same tenant (`tid`) is trusted for its `email` or UPN
+(`preferred_username`), since only that tenant's admins can set them; no extra
+claims are needed. For a multi-tenant Entra issuer (`common`,
+`organizations`), add the optional ID-token claims `email` and `xms_edov` to
+the app registration (Token configuration), or nobody can sign in to the admin
+with SSO.
 - `OIDC_SCOPES` — defaults to `openid,profile,email`
 - `OIDC_USE_USERINFO` — also merge claims from the userinfo endpoint
 - Button branding — `OIDC_BUTTON_LABEL`, `OIDC_BUTTON_ICON`,

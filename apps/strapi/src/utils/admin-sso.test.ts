@@ -29,6 +29,24 @@ describe('admin SSO user mapping (oidc-sso userMapping)', () => {
     }
   });
 
+  it("single-tenant Entra issuer: the tenant's own UPN or mail counts for that tenant only", () => {
+    const tenant = '00000000-0000-0000-0000-000000000000';
+    const issuer = `https://login.microsoftonline.com/${tenant}/v2.0`;
+    // The shared app registration sends no `email`/`xms_edov`: the UPN of the issuer's tenant is used.
+    assert.equal(adminSsoUserMapping({ preferred_username: 'Ada@Um6p.ma', tid: tenant, name: 'Ada L' }, { issuer }).email, 'ada@um6p.ma');
+    assert.equal(adminSsoUserMapping({ email: 'ada@um6p.ma', tid: tenant }, { issuer }).email, 'ada@um6p.ma');
+    // Another tenant's token, or a multi-tenant issuer, gets no such trust.
+    assert.throws(() => adminSsoUserMapping({ preferred_username: 'admin@um6p.ma', tid: 'other-tenant' }, { issuer }), /email/);
+    for (const multi of ['common', 'organizations', 'consumers']) {
+      assert.throws(
+        () => adminSsoUserMapping({ preferred_username: 'admin@um6p.ma', tid: tenant }, { issuer: `https://login.microsoftonline.com/${multi}/v2.0` }),
+        /email/,
+      );
+    }
+    // A non-email UPN is still refused.
+    assert.throws(() => adminSsoUserMapping({ preferred_username: 'not-an-email', tid: tenant }, { issuer }), /email/);
+  });
+
   it('never takes preferred_username as the email', () => {
     assert.throws(() => adminSsoUserMapping({ preferred_username: 'admin@example.com', email_verified: true }), /email/);
     assert.equal(
