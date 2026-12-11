@@ -13,11 +13,13 @@ const config: LocaleConfig = {
 }
 const ORIGIN = 'https://www.example.com'
 
-// The app's own path builders (routes/-page.tsx, articles/-queries.ts, events/-queries.ts).
+// The app's own path builders (routes/-page.tsx, articles/-queries.ts, events/-queries.ts, tags/, authors/).
 const paths: SitemapPaths = {
   page: (slug) => (slug ? `/${slug}` : '/'),
   article: (slug) => `/articles/${encodeURIComponent(slug)}`,
   event: (slug) => `/events/${encodeURIComponent(slug)}`,
+  tag: (slug) => `/tags/${encodeURIComponent(slug)}`,
+  author: (slug) => `/authors/${encodeURIComponent(slug)}`,
 }
 
 const content: SitemapContent = {
@@ -36,6 +38,15 @@ const content: SitemapContent = {
     { documentId: 'a2', locale: 'en', slug: 'q&a <special>', updatedAt: 'not a date' },
   ],
   events: [{ documentId: 'e1', locale: 'fr', slug: 'rencontre', updatedAt: null }],
+  // A tag's slug is translated; an author's is the same in every language.
+  tags: [
+    { documentId: 't1', locale: 'en', slug: 'planning', updatedAt: '2026-12-01T08:00:00.000Z' },
+    { documentId: 't1', locale: 'fr', slug: 'planification', updatedAt: '2026-12-01T08:00:00.000Z' },
+  ],
+  authors: [
+    { documentId: 'p1', locale: 'en', slug: 'maya-okafor', updatedAt: '2026-12-01T08:00:00.000Z' },
+    { documentId: 'p1', locale: 'fr', slug: 'maya-okafor', updatedAt: '2026-12-01T08:00:00.000Z' },
+  ],
 }
 
 const { urls, truncated } = sitemapUrls(content, paths, `${ORIGIN}/`)
@@ -56,6 +67,10 @@ describe('sitemapUrls', () => {
         `${ORIGIN}/events`,
         `${ORIGIN}/fr/events`,
         `${ORIGIN}/fr/events/rencontre`,
+        `${ORIGIN}/tags/planning`,
+        `${ORIGIN}/fr/tags/planification`,
+        `${ORIGIN}/authors/maya-okafor`,
+        `${ORIGIN}/fr/authors/maya-okafor`,
       ].sort(),
     )
     expect(truncated).toBe(false)
@@ -78,6 +93,19 @@ describe('sitemapUrls', () => {
       { hreflang: 'en', href: `${ORIGIN}/` },
       { hreflang: 'fr', href: `${ORIGIN}/fr` },
       { hreflang: 'x-default', href: `${ORIGIN}/` },
+    ])
+  })
+
+  it('lists tag and author pages with their translations as alternates', () => {
+    expect(byLoc.get(`${ORIGIN}/fr/tags/planification`)!.alternates).toEqual([
+      { hreflang: 'en', href: `${ORIGIN}/tags/planning` },
+      { hreflang: 'fr', href: `${ORIGIN}/fr/tags/planification` },
+      { hreflang: 'x-default', href: `${ORIGIN}/tags/planning` },
+    ])
+    expect(byLoc.get(`${ORIGIN}/authors/maya-okafor`)!.alternates.map((a) => a.href)).toEqual([
+      `${ORIGIN}/authors/maya-okafor`,
+      `${ORIGIN}/fr/authors/maya-okafor`,
+      `${ORIGIN}/authors/maya-okafor`,
     ])
   })
 

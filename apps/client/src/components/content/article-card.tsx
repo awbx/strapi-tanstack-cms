@@ -3,15 +3,18 @@ import { Link } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
 
+import { AuthorByline, type AuthorSummary } from './authors'
 import { CategoryBadge } from './category-badge'
 import { CoverImage, type CoverMedia } from './cover-image'
+import { TagList, type TagSummary } from './tags'
 
 /** The fields a card needs, as the list query returns them. */
 export interface ArticleSummary {
   title: string
   slug: string | null
   excerpt?: string | null
-  author?: string | null
+  authors?: ReadonlyArray<AuthorSummary> | null
+  tags?: ReadonlyArray<TagSummary> | null
   readingTime?: number | null
   publishedAt?: string | null
   coverImage?: CoverMedia | null
@@ -57,7 +60,11 @@ export function ArticleCard({ article, headingLevel = 'h2' }: { article: Article
         {article.excerpt && (
           <p className="mt-3 line-clamp-3 text-pretty text-muted-foreground">{article.excerpt}</p>
         )}
-        <ArticleMeta article={article} className="mt-auto pt-5" />
+        <TagList tags={article.tags} className="mt-4" />
+        <div className="mt-auto flex flex-col gap-3 pt-5">
+          <AuthorByline authors={article.authors} />
+          <ArticleMeta article={article} />
+        </div>
       </div>
     </article>
   )
@@ -87,7 +94,9 @@ export function FeaturedArticle({ article }: { article: ArticleSummary }) {
           </Link>
         </h2>
         {article.excerpt && <p className="mt-5 max-w-prose text-pretty text-lg text-muted-foreground">{article.excerpt}</p>}
-        <ArticleMeta article={article} className="mt-6" />
+        <TagList tags={article.tags} className="mt-5" />
+        <AuthorByline authors={article.authors} className="mt-6" />
+        <ArticleMeta article={article} className="mt-3" />
       </div>
     </article>
   )

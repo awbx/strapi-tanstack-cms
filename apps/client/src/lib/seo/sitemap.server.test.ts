@@ -37,11 +37,13 @@ describe('loadSitemapContent', () => {
     expect(content.articles.map((a) => a.slug)).toEqual(['articles-en-1', 'articles-en-2', 'articles-fr-1'])
     expect(content.pages).toHaveLength(2)
     expect(content.events).toHaveLength(2)
-    // 3 types × 2 languages, plus the second page of English articles.
-    expect(fetchImpl).toHaveBeenCalledTimes(7)
+    expect(content.tags).toHaveLength(2)
+    expect(content.authors).toHaveLength(2)
+    // 5 types × 2 languages, plus the second page of English articles.
+    expect(fetchImpl).toHaveBeenCalledTimes(11)
     const request = fetchImpl.mock.calls[0]![0] as Request
     const url = new URL(request.url)
-    expect(url.origin + url.pathname).toMatch(/^http:\/\/strapi\.internal:1337\/api\/(pages|articles|events)$/)
+    expect(url.origin + url.pathname).toMatch(/^http:\/\/strapi\.internal:1337\/api\/(pages|articles|events|tags|authors)$/)
     expect([...url.searchParams.keys()].filter((key) => key.startsWith('populate'))).toEqual(['populate[metadata][fields][0]'])
     expect(url.searchParams.get('populate[metadata][fields][0]')).toBe('noindex')
     expect(content.articles.every((a) => !('metadata' in a))).toBe(true)
@@ -51,13 +53,24 @@ describe('loadSitemapContent', () => {
     expect(request.headers.has('authorization')).toBe(false)
   })
 
+  it('reads tags and authors that have a published article, without metadata', async () => {
+    const fetchImpl = strapi()
+    await loadSitemapContent({ fetchImpl, now: 0 })
+    const urls = fetchImpl.mock.calls.map(([input]) => new URL((input as Request).url))
+    for (const type of ['tags', 'authors']) {
+      const url = urls.find((u) => u.pathname.endsWith(`/${type}`))!
+      expect(url.searchParams.get('filters[articles][publishedAt][$notNull]')).toBe('true')
+      expect([...url.searchParams.keys()].some((key) => key.startsWith('populate'))).toBe(false)
+    }
+  })
+
   it('is cached for minutes, and one request is shared', async () => {
     const fetchImpl = strapi()
     await Promise.all([loadSitemapContent({ fetchImpl, now: 0 }), loadSitemapContent({ fetchImpl, now: 0 })])
     await loadSitemapContent({ fetchImpl, now: 4 * 60 * 1000 })
-    expect(fetchImpl).toHaveBeenCalledTimes(7)
+    expect(fetchImpl).toHaveBeenCalledTimes(11)
     await loadSitemapContent({ fetchImpl, now: 6 * 60 * 1000 })
-    expect(fetchImpl).toHaveBeenCalledTimes(14)
+    expect(fetchImpl).toHaveBeenCalledTimes(22)
   })
 
   it('keeps the last content when Strapi fails, and fails with none', async () => {

@@ -4,9 +4,11 @@ import {
   absoluteUrl,
   articleJsonLd,
   breadcrumbJsonLd,
+  collectionPageJsonLd,
   eventJsonLd,
   jsonLd,
   organizationJsonLd,
+  profilePageJsonLd,
   siteJsonLd,
   webSiteJsonLd,
   type SiteInfo,
@@ -45,8 +47,17 @@ function richResultProblems(data: Record<string, unknown>): string[] {
       if (!data.headline) problems.push('Article.headline')
       if (data.datePublished && !isoDate(data.datePublished)) problems.push('Article.datePublished')
       if (data.dateModified && !isoDate(data.dateModified)) problems.push('Article.dateModified')
-      const author = data.author as Record<string, unknown> | undefined
-      if (author && !author.name && !author['@id']) problems.push('Article.author.name')
+      const authors = [data.author ?? []].flat() as Array<Record<string, unknown>>
+      for (const author of authors) if (!author.name && !author['@id']) problems.push('Article.author.name')
+      break
+    }
+    case 'ProfilePage': {
+      const person = data.mainEntity as Record<string, unknown> | undefined
+      if (person?.['@type'] !== 'Person' || !person.name) problems.push('ProfilePage.mainEntity.name')
+      break
+    }
+    case 'CollectionPage': {
+      if (!data.name) problems.push('CollectionPage.name')
       break
     }
     case 'Event': {
@@ -125,7 +136,7 @@ describe('articleJsonLd', () => {
   const article = {
     title: 'Bonjour </script><script>alert(1)</script>',
     excerpt: 'Un article',
-    author: 'Ada Lovelace',
+    authors: [{ name: 'Ada Lovelace', path: '/fr/authors/ada-lovelace' }],
     publishedAt: '2026-03-01T10:00:00.000Z',
     updatedAt: '2026-03-02T10:00:00.000Z',
     locale: 'fr',
@@ -141,7 +152,7 @@ describe('articleJsonLd', () => {
       image: ['https://cdn.example.com/share.png', 'https://cdn.example.com/cover.png'],
       datePublished: '2026-03-01T10:00:00.000Z',
       dateModified: '2026-03-02T10:00:00.000Z',
-      author: { '@type': 'Person', name: 'Ada Lovelace' },
+      author: { '@type': 'Person', name: 'Ada Lovelace', url: 'https://www.example.com/fr/authors/ada-lovelace' },
       publisher: {
         '@type': 'Organization',
         '@id': 'https://www.example.com/#organization',
@@ -157,11 +168,23 @@ describe('articleJsonLd', () => {
   })
 
   it('credits the organization without an author, and uses publishedAt as modified', () => {
-    const data = articleJsonLd({ title: 'T', author: '  ', publishedAt: '2026-03-01T10:00:00.000Z' }, { url: URL_, site })
+    const data = articleJsonLd({ title: 'T', authors: [{ name: '  ' }], publishedAt: '2026-03-01T10:00:00.000Z' }, { url: URL_, site })
     expect(data.author).toEqual({ '@id': 'https://www.example.com/#organization' })
     expect(data.dateModified).toBe('2026-03-01T10:00:00.000Z')
     expect(data.image).toBeUndefined()
     expect(data.inLanguage).toBe('fr')
+  })
+
+  it('lists every author, each with their page', () => {
+    const data = articleJsonLd(
+      { title: 'T', authors: [{ name: 'Ada', path: '/authors/ada' }, { name: 'Grace', path: null }] },
+      { url: URL_, site },
+    )
+    expect(ld(data).author).toEqual([
+      { '@type': 'Person', name: 'Ada', url: 'https://www.example.com/authors/ada' },
+      { '@type': 'Person', name: 'Grace' },
+    ])
+    expect(richResultProblems(ld(data))).toEqual([])
   })
 
   it('serializes as JSON the router can escape (no raw </script> left after escaping)', () => {
@@ -247,5 +270,76 @@ describe('breadcrumbJsonLd', () => {
       { '@type': 'ListItem', position: 3, name: 'Bonjour', item: URL_ },
     ])
     expect(richResultProblems(ld(data))).toEqual([])
+  })
+})
+
+describe('profilePageJsonLd', () => {
+  const url = 'https://www.example.com/fr/authors/ada-lovelace'
+
+  it('is a ProfilePage about the Person: role, bio, avatar and profiles elsewhere', () => {
+    const data = profilePageJsonLd(
+      {
+        name: 'Ada Lovelace',
+        role: 'Ingénieure',
+        bio: 'Écrit sur les machines.',
+        avatarUrl: '/uploads/ada.jpg',
+        links: ['https://example.org/ada', 'mailto:ada@example.com', 'https://example.org/ada', null],
+        updatedAt: '2026-03-02T10:00:00.000Z',
+        locale: 'fr',
+      },
+      { url, site },
+    )
+    expect(data).toMatchObject({
+      '@type': 'ProfilePage',
+      url,
+      inLanguage: 'fr',
+      dateModified: '2026-03-02T10:00:00.000Z',
+      isPartOf: { '@id': 'https://www.example.com/#website' },
+      mainEntity: {
+        '@type': 'Person',
+        '@id': `${url}#person`,
+        name: 'Ada Lovelace',
+        url,
+        jobTitle: 'Ingénieure',
+        description: 'Écrit sur les machines.',
+        sameAs: ['https://example.org/ada'],
+      },
+    })
+    expect(data.mainEntity.image).toMatch(/^https?:\/\/[^/]+\/uploads\/ada\.jpg$/)
+    expect(richResultProblems(ld(data))).toEqual([])
+  })
+
+  it('leaves out what the author does not have', () => {
+    const data = ld(profilePageJsonLd({ name: 'Ada', role: ' ', bio: null }, { url, site }))
+    expect(data.mainEntity).toEqual({ '@type': 'Person', '@id': `${url}#person`, name: 'Ada', url })
+  })
+})
+
+describe('collectionPageJsonLd', () => {
+  const url = 'https://www.example.com/fr/tags/planification'
+
+  it('is a CollectionPage listing the articles, URLs absolute', () => {
+    const data = collectionPageJsonLd(
+      { name: 'Planification', description: 'Feuilles de route', locale: 'fr', items: [{ name: 'A', path: '/fr/articles/a' }, { name: 'B', path: '/fr/articles/b' }] },
+      { url, site },
+    )
+    expect(data).toEqual({
+      '@type': 'CollectionPage',
+      url,
+      name: 'Planification',
+      description: 'Feuilles de route',
+      inLanguage: 'fr',
+      isPartOf: { '@id': 'https://www.example.com/#website' },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: 2,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, url: 'https://www.example.com/fr/articles/a', name: 'A' },
+          { '@type': 'ListItem', position: 2, url: 'https://www.example.com/fr/articles/b', name: 'B' },
+        ],
+      },
+    })
+    expect(richResultProblems(ld(data))).toEqual([])
+    expect(collectionPageJsonLd({ name: 'Empty' }, { url, site }).mainEntity).toBeUndefined()
   })
 })

@@ -12,7 +12,9 @@ import type { SitemapContent, SitemapVersion } from './sitemap'
  * minutes, so crawlers do not reach Strapi on every fetch. Published
  * versions only (REST's default status), as a visitor (no session), with
  * `fields` only, plus the metadata's `noindex` flag (entries marked noindex are
- * left out): per content type and language, pages of
+ * left out; tags and authors have no metadata, and only those with a
+ * published article in the language are listed): per content type and
+ * language, pages of
  * 100 `{ documentId, slug, locale, updatedAt }`. A document's language
  * versions share its documentId, which is how they are grouped into
  * alternates (no `localizations` join needed). When Strapi cannot answer,
@@ -78,12 +80,22 @@ async function fetchContent(fetchImpl: typeof fetch): Promise<SitemapContent> {
   const perLocale = (read: (locale: string) => Promise<SitemapVersion[]>) =>
     Promise.all(config.locales.map((l) => read(l.code))).then((lists) => lists.flat())
 
-  const [pages, articles, events] = await Promise.all([
+  // Tags and authors: no SEO metadata; only those with a published article (an empty list page is not worth indexing).
+  const listing = (locale: string, page: number) => ({
+    fields: [...fields],
+    filters: { articles: { publishedAt: { $notNull: true } } },
+    locale,
+    pagination: { page, pageSize: PAGE_SIZE },
+  })
+
+  const [pages, articles, events, tags, authors] = await Promise.all([
     perLocale((locale) => readAll('pages', async (page) => pageOf('pages', await client.GET('/pages', { params: { query: query(locale, page) } })))),
     perLocale((locale) => readAll('articles', async (page) => pageOf('articles', await client.GET('/articles', { params: { query: query(locale, page) } })))),
     perLocale((locale) => readAll('events', async (page) => pageOf('events', await client.GET('/events', { params: { query: query(locale, page) } })))),
+    perLocale((locale) => readAll('tags', async (page) => pageOf('tags', await client.GET('/tags', { params: { query: listing(locale, page) } })))),
+    perLocale((locale) => readAll('authors', async (page) => pageOf('authors', await client.GET('/authors', { params: { query: listing(locale, page) } })))),
   ])
-  return { config, pages, articles, events }
+  return { config, pages, articles, events, tags, authors }
 }
 
 /** The sitemap's content, cached for TTL_MS. */

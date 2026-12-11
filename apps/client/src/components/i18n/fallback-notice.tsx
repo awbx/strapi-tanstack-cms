@@ -5,7 +5,7 @@ import { isFallback } from '@/lib/i18n/fallback'
 import { languageName } from '@/lib/i18n/locales'
 import { useLocale } from '@/lib/i18n/queries'
 
-const NOUNS = { page: 'page', article: 'article', event: 'event' } as const
+const NOUNS = { page: 'page', article: 'article', event: 'event', tag: 'tag', author: 'profile' } as const
 
 /**
  * Shown above a document served in the default locale because it has no

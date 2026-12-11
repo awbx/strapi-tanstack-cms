@@ -1,6 +1,7 @@
 /**
  * The XML sitemap (`/sitemap.xml`): one `<url>` per published language
- * version of each page, article and event, plus the article and event lists
+ * version of each page, article and event, per language version of each tag
+ * and author that has published articles, plus the article and event lists
  * in every language, each with its `hreflang` alternates and `x-default`
  * (https://developers.google.com/search/docs/specialty/international/localized-versions#sitemap).
  *
@@ -134,12 +135,17 @@ export interface SitemapContent {
   pages: readonly SitemapVersion[]
   articles: readonly SitemapVersion[]
   events: readonly SitemapVersion[]
+  /** Tags and authors with at least one published article in that language. */
+  tags?: readonly SitemapVersion[]
+  authors?: readonly SitemapVersion[]
 }
 
 export interface SitemapPaths {
   page: (slug: string) => string
   article: (slug: string) => string
   event: (slug: string) => string
+  tag: (slug: string) => string
+  author: (slug: string) => string
 }
 
 /** The list pages, the same in every language. */
@@ -156,6 +162,8 @@ export function sitemapUrls(content: SitemapContent, paths: SitemapPaths, origin
     ...documentUrls(content.articles, paths.article, site),
     ...listUrls(LIST_PATHS.events, content.events, site),
     ...documentUrls(content.events, paths.event, site),
+    ...documentUrls(content.tags ?? [], paths.tag, site),
+    ...documentUrls(content.authors ?? [], paths.author, site),
   ]
   return { urls: all.slice(0, MAX_URLS), truncated: all.length > MAX_URLS }
 }

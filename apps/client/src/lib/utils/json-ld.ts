@@ -27,7 +27,16 @@ export type Organization = {
   sameAs?: string[]
 }
 
-export type Person = { '@type': 'Person'; name: string }
+export type Person = {
+  '@type': 'Person'
+  '@id'?: string
+  name: string
+  url?: string
+  image?: string
+  jobTitle?: string
+  description?: string
+  sameAs?: string[]
+}
 
 export type WebSite = {
   '@type': 'WebSite'
@@ -45,7 +54,7 @@ export type Article = {
   image?: string[]
   datePublished?: string
   dateModified?: string
-  author?: Person | Organization | Ref
+  author?: Person | Person[] | Organization | Ref
   publisher?: Organization | Ref
   inLanguage?: string
   articleSection?: string
@@ -80,7 +89,31 @@ export type Event = {
 export type ListItem = { '@type': 'ListItem'; position: number; name: string; item: string }
 export type BreadcrumbList = { '@type': 'BreadcrumbList'; itemListElement: ListItem[] }
 
-export type Thing = Organization | WebSite | Article | Event | BreadcrumbList
+export type ItemList = { '@type': 'ItemList'; numberOfItems?: number; itemListElement: Array<{ '@type': 'ListItem'; position: number; url: string; name?: string }> }
+
+/** An author's page: the person is its main entity. */
+export type ProfilePage = {
+  '@type': 'ProfilePage'
+  url: string
+  name?: string
+  inLanguage?: string
+  dateModified?: string
+  isPartOf?: Ref
+  mainEntity: Person
+}
+
+/** A list page (a tag's articles). */
+export type CollectionPage = {
+  '@type': 'CollectionPage'
+  url: string
+  name: string
+  description?: string
+  inLanguage?: string
+  isPartOf?: Ref
+  mainEntity?: ItemList
+}
+
+export type Thing = Organization | WebSite | Article | Event | BreadcrumbList | ProfilePage | CollectionPage
 
 /**
  * A `head().meta` entry the router renders as a JSON-LD script. Typed as a
@@ -156,10 +189,16 @@ export function siteJsonLd(site: SiteInfo): JsonLdMeta[] {
 
 // ─── Article ────────────────────────────────────────────────────────────────
 
+/** An article's author: the name, and their page (a site path or absolute URL). */
+export interface AuthorInput {
+  name: string
+  path?: string | null
+}
+
 export interface ArticleInput {
   title: string
   excerpt?: string | null
-  author?: string | null
+  authors?: ReadonlyArray<AuthorInput> | null
   publishedAt?: string | null
   updatedAt?: string | null
   locale?: string | null
@@ -171,6 +210,9 @@ export interface ArticleInput {
 export function articleJsonLd(article: ArticleInput, { url, site }: { url: string; site: SiteInfo }): Article {
   const publisher = organizationJsonLd(site)
   const images = uniqueUrls(article.images, site.origin)
+  const authors: Person[] = (article.authors ?? [])
+    .filter((author) => author.name?.trim())
+    .map((author) => ({ '@type': 'Person', name: author.name.trim(), url: author.path ? absoluteUrl(author.path, site.origin) : undefined }))
   return {
     '@type': 'Article',
     headline: article.title,
@@ -178,12 +220,73 @@ export function articleJsonLd(article: ArticleInput, { url, site }: { url: strin
     image: images.length ? images : undefined,
     datePublished: article.publishedAt ?? undefined,
     dateModified: article.updatedAt ?? article.publishedAt ?? undefined,
-    author: article.author?.trim() ? { '@type': 'Person', name: article.author.trim() } : { '@id': publisher['@id']! },
+    // The people who wrote it (each with their page), else the organization.
+    author: authors.length === 1 ? authors[0] : authors.length ? authors : { '@id': publisher['@id']! },
     publisher: { '@type': 'Organization', '@id': publisher['@id'], name: publisher.name, logo: publisher.logo },
     inLanguage: article.locale ?? site.locale,
     articleSection: article.category?.name ?? undefined,
     url,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+  }
+}
+
+// ─── Authors and tags ───────────────────────────────────────────────────────
+
+export interface PersonInput {
+  name: string
+  role?: string | null
+  /** Plain text (the bio without its markup). */
+  bio?: string | null
+  avatarUrl?: string | null
+  /** Their profiles elsewhere (the author's social links). */
+  links?: ReadonlyArray<string | null | undefined>
+  updatedAt?: string | null
+  locale?: string | null
+}
+
+/** An author's page: ProfilePage whose main entity is the Person (https://developers.google.com/search/docs/appearance/structured-data/profile-page). */
+export function profilePageJsonLd(person: PersonInput, { url, site }: { url: string; site: SiteInfo }): ProfilePage {
+  const sameAs = [...new Set((person.links ?? []).filter((u): u is string => !!u && /^https?:\/\//i.test(u)))]
+  return {
+    '@type': 'ProfilePage',
+    url,
+    name: person.name,
+    inLanguage: person.locale ?? site.locale,
+    dateModified: person.updatedAt ?? undefined,
+    isPartOf: { '@id': webSiteId(site.origin) },
+    mainEntity: {
+      '@type': 'Person',
+      '@id': `${url}#person`,
+      name: person.name,
+      url,
+      image: person.avatarUrl ? mediaUrl(person.avatarUrl, site.origin) : undefined,
+      jobTitle: person.role?.trim() || undefined,
+      description: person.bio?.trim() || undefined,
+      sameAs: sameAs.length ? sameAs : undefined,
+    },
+  }
+}
+
+/** A list page (a tag's articles): CollectionPage with the listed items' URLs (site paths or absolute). */
+export function collectionPageJsonLd(
+  page: { name: string; description?: string | null; locale?: string | null; items?: ReadonlyArray<{ name: string; path: string }> },
+  { url, site }: { url: string; site: SiteInfo },
+): CollectionPage {
+  const items = page.items ?? []
+  return {
+    '@type': 'CollectionPage',
+    url,
+    name: page.name,
+    description: page.description?.trim() || undefined,
+    inLanguage: page.locale ?? site.locale,
+    isPartOf: { '@id': webSiteId(site.origin) },
+    mainEntity: items.length
+      ? {
+          '@type': 'ItemList',
+          numberOfItems: items.length,
+          itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, url: absoluteUrl(item.path, site.origin), name: item.name })),
+        }
+      : undefined,
   }
 }
 

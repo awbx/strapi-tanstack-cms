@@ -32,21 +32,49 @@ export interface ArticleListParams {
 /** An article's unprefixed path from its slug. */
 export const articlePath = (slug: string) => `/articles/${encodeURIComponent(slug)}`
 
-export const articleQueries = {
-  /** Cards: cover, category name and slug, no SEO metadata. */
-  list: ({ page, category, locale }: ArticleListParams) =>
-    $api.queryOptions('get', '/articles', {
-      params: {
-        query: {
-          fields: ['title', 'slug', 'excerpt', 'author', 'readingTime', 'publishedAt'],
-          populate: { coverImage: true, category: { fields: ['name', 'slug'] } },
-          filters: category ? { category: { slug: { $eq: category } } } : {},
-          sort: ['publishedAt:desc'],
-          locale,
-          pagination: { page, pageSize: ARTICLES_PAGE_SIZE },
+/** What a card shows: cover, category, the byline (names, avatars) and the tags; no SEO metadata. */
+const CARD_QUERY = {
+  fields: ['title', 'slug', 'excerpt', 'readingTime', 'publishedAt'],
+  populate: {
+    coverImage: true,
+    category: { fields: ['name', 'slug'] },
+    authors: { fields: ['name', 'slug'], populate: { avatar: true } },
+    tags: { fields: ['name', 'slug'] },
+  },
+  sort: ['publishedAt:desc'],
+} as const
+
+/** A page of cards, newest first, in `locale`, filtered by category, tag or author (their slug in that language). */
+export interface ArticleCardsParams {
+  page: number
+  locale: string
+  category?: string | null
+  tag?: string | null
+  author?: string | null
+}
+
+const cards = ({ page, locale, category, tag, author }: ArticleCardsParams) =>
+  $api.queryOptions('get', '/articles', {
+    params: {
+      query: {
+        ...CARD_QUERY,
+        filters: {
+          ...(category ? { category: { slug: { $eq: category } } } : {}),
+          ...(tag ? { tags: { slug: { $eq: tag } } } : {}),
+          ...(author ? { authors: { slug: { $eq: author } } } : {}),
         },
+        locale,
+        pagination: { page, pageSize: ARTICLES_PAGE_SIZE },
       },
-    }),
+    },
+  })
+
+export const articleQueries = {
+  /** The articles list: cards, by category. */
+  list: ({ page, category, locale }: ArticleListParams) => cards({ page, category, locale }),
+
+  /** A tag's or an author's page: the cards of their articles. */
+  cards,
 
   /** In preview mode (`preview`), the draft or published version; the default locale's when it has none in `locale`. */
   bySlug: (slug: string, { locale, defaultLocale }: Lang, preview: PreviewState | null = null) =>
@@ -57,7 +85,7 @@ export const articleQueries = {
     ),
 
   /**
-   * The articles to read next (Strapi orders them: the editor's picks, the
+   * The articles to read next (Strapi orders them: the editor's picks, those sharing a tag, the
    * same category's, the newest), published ones in `locale`: the served
    * version's language, so the default locale's on a fallback page. An
    * article with no published version there (a draft in preview) has none.

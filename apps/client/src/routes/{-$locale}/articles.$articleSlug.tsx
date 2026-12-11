@@ -7,11 +7,13 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { usePreview } from '@/lib/preview/queries'
 import type * as React from 'react'
 
+import { AuthorBox, AuthorByline } from '@/components/content/authors'
 import { BackLink } from '@/components/content/back-link'
 import { CategoryBadge } from '@/components/content/category-badge'
 import { CoverImage } from '@/components/content/cover-image'
 import { Prose } from '@/components/content/prose'
 import { RelatedArticles } from '@/components/content/related-articles'
+import { TagList } from '@/components/content/tags'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/date'
 import { articleJsonLd, breadcrumbJsonLd, jsonLd } from '@/lib/utils/json-ld'
@@ -25,6 +27,7 @@ import { localizedDocument } from '@/lib/i18n/routing'
 import { langOf } from '../-page'
 import { homeCrumb, loadSeoSite } from '../-seo'
 import { articlePath, articleQueries } from '../articles/-queries'
+import { authorPath } from '../authors/-queries'
 import { NotFoundPage } from '@/components/status/error-page'
 
 export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
@@ -39,9 +42,14 @@ export const Route = createFileRoute('/{-$locale}/articles/$articleSlug')({
         .ensureQueryData(articleQueries.related(article.slug ?? params.articleSlug, article.locale ?? context.locale))
         .catch(() => undefined),
     ])
-    const { metadata, title, excerpt, author, publishedAt, updatedAt, locale, category, coverImage } = article
+    const { metadata, title, excerpt, publishedAt, updatedAt, locale, category, coverImage } = article
+    // Each author with their page, in the page's language (structured data).
+    const authors = (article.authors ?? []).map((author) => ({
+      name: author.name,
+      path: author.slug ? localizeHref(authorPath(author.slug), context.locale, context.localeConfig) : null,
+    }))
     return {
-      article: { metadata, title, excerpt, author, publishedAt, updatedAt, locale, category: category ? { name: category.name } : null, coverImage },
+      article: { metadata, title, excerpt, authors, publishedAt, updatedAt, locale, category: category ? { name: category.name } : null, coverImage },
       site,
       listPath: localizeHref('/articles', context.locale, context.localeConfig),
       ...localizedDocument(article, articlePath, context),
@@ -121,8 +129,13 @@ function ArticleDetailPage() {
             {article.excerpt}
           </p>
         )}
+        <TagList tags={article.tags} className="mt-6" />
         <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4 border-t pt-6 text-sm">
-          {article.author && <MetaItem label="Written by">{article.author}</MetaItem>}
+          {article.authors.length > 0 && (
+            <MetaItem label="Written by">
+              <AuthorByline authors={article.authors} label="" className="mt-2" />
+            </MetaItem>
+          )}
           {article.publishedAt && (
             <MetaItem label="Published">
               <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, 'long')}</time>
@@ -144,6 +157,7 @@ function ArticleDetailPage() {
         ) : (
           <p className="max-w-prose text-lg text-muted-foreground">The full text of this article is not available yet.</p>
         )}
+        <AuthorBox authors={article.authors} />
         <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
           <BackLink to="/{-$locale}/articles">Back to all articles</BackLink>
           {article.category && (
