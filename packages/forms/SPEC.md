@@ -23,6 +23,7 @@ Contents: §1 parts · §2 the definition · §3 locales and `resolveForm` ·
 | Formulas | `expression.ts` | `parseFormula`, `evaluateFormula`, `formulaReferences` |
 | Piping | `piping.ts` | `pipe`, `pipedReferences` |
 | Submissions | `validate.ts` | `validateSubmission`, `computeCalculations`, `submissionError` |
+| Schema validation | `ajv.ts`, `interpret.ts` | Ajv 2020-12; where a Content-Security-Policy forbids generated code (no `'unsafe-eval'`, e.g. the Strapi admin) `compile` interprets the schema instead, with Ajv's error shape (`canGenerateCode`) |
 | Answers as text | `format.ts` | `formatAnswer`, `summarizeAnswers`, `searchText` |
 | Builder | `builder.ts` | pure editing helpers that keep the schema and UI schema in sync (§13) |
 
