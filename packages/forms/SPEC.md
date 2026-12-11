@@ -131,7 +131,7 @@ On a schema property (a field), `SchemaExtension` in `types.ts`:
 | `source` | collection | `{ collection, filters? }`: a key of the server's allow-list (`events`, `articles`, `categories`, `pages`) and equality filters on whitelisted fields (`events`: `category` slug, `eventStatus`, `isFeatured`; `articles`: `category`). |
 | `prefill` | any (hidden mostly) | `{ "param": "utm_source" }` (URL query) or `{ "profile": "email" \| "firstname" \| "lastname" \| "fullName" \| "phone" \| "username" \| "company" \| "language" }` (signed-in visitor). The renderer fills it; the server validates it like any answer. |
 | `center`, `zoom` | mapPin | Initial OpenStreetMap view. |
-| `link` | consent | `{ href, label }` shown with the consent text (the field's title). |
+| `link` | consent | `{ href, label }` shown with the consent text (the field's title). `href`: an `https:`, `http:` or `mailto:` URL, or a path on the site (`/privacy`); anything else (`javascript:`, `data:`, `//host`) is refused by `validateDefinition` (`safeLinkHref`). |
 | `addLabel`, `removeLabel` | repeater | Button labels. |
 | `marks` | richText | Allowed marks (default bold, italic, link). |
 
@@ -697,14 +697,16 @@ request and response zod schemas in `@cms/strapi-schemas/forms`, typed for
 the site by `pnpm cms-types`. Errors are Strapi's format with a
 machine-readable `error.details.code` (`FORM_ERROR_CODES`): `NOT_FOUND`,
 `AUTH_REQUIRED`, `CLOSED`, `SCHEDULED`, `FULL`, `DUPLICATE`, `VALIDATION`,
-`FILE_TYPE`, `FILE_TOO_LARGE`, `RATE_LIMITED`, `CAPTCHA`; field errors in
+`FILE_TYPE`, `FILE_TOO_LARGE`, `RATE_LIMITED`, `CAPTCHA`, `START_REQUIRED`,
+`UPLOAD_QUOTA`; field errors in
 `error.details.errors` (`path` relative to `answers`).
 
 Access: `public`; `signed-in` (a site user's Bearer token, else 401
 `AUTH_REQUIRED`); `unlisted` (`?token=` / `token` from the form's secret
 link, else 404, never revealed). Drafts and unknown slugs: 404. Unlisted and
 signed-in answers are `Cache-Control: private, no-store`; public forms may be
-cached by the site (purged on publish). Every request counts against a
+cached by the site (purged on publish). A page whose URL carries the token
+should send `Referrer-Policy: no-referrer` (the site does). Every request counts against a
 per-IP limit (`FORMS_RATE_LIMIT_ATTEMPTS_MAX` per 10 minutes, per replica).
 
 ### `GET /api/forms/:slug?locale=&token=`
@@ -741,20 +743,30 @@ collection field.
 ### `POST /api/forms/:slug/files` (multipart)
 
 Fields `file` (one file), `field` (the file field's path: `cv`,
-`attendees.photo`), `token` (unlisted). Answers 201 `{ "data": { "ref",
-"name", "size", "type" } }`; `type` is read from the content (MIME
-sniffing), not the browser's claim. Refused: executables (PE, ELF, Mach-O,
-Java, WebAssembly, archives containing them), scripts, SVG / HTML / XML
-markup, unknown binary types, types the field does not accept (400
-`FILE_TYPE`), larger than the field's `maxFileSize` or `FORMS_MAX_FILE_MB`
-(413 `FILE_TOO_LARGE`; bodies over the limit are refused before parsing).
-Files go to private storage (never the Media Library); an upload no
-submission uses within 24 hours is deleted.
+`attendees.photo`), `token` (unlisted), `uploadToken` (the ticket of
+`POST .../start`, required: 403 `START_REQUIRED` without a valid one, for
+this form and this visitor's IP; ask a new one when it expires). Answers
+201 `{ "data": { "ref", "name", "size", "type" } }`; `type` is read from the
+content (MIME sniffing), not the browser's claim, and `name` carries that
+type's extension (`cv` → `cv.pdf`). Refused (400 `FILE_TYPE`): executables
+(PE, ELF, Mach-O, Java, WebAssembly, archives containing them), scripts,
+SVG / HTML / XML markup anywhere in a text file, Office and OpenDocument
+files with macros, unknown binary types, names whose extension names
+another type or one that runs (`cv.pdf.hta`, `run.bat`, `photo.png.html`,
+`.docm`), types the field does not accept. Larger than the field's
+`maxFileSize` or `FORMS_MAX_FILE_MB`: 413 `FILE_TOO_LARGE` (bodies over the
+limit are refused before parsing). Unused uploads (no submission yet) are
+capped per IP, per form and in all (429 `UPLOAD_QUOTA`, `retryAfter`). Files
+go to private storage (never the Media Library); an upload no submission
+uses within 2 hours is deleted.
 
 ### `POST /api/forms/:slug/start`
 
-`{ "token"? }` → `{ "data": { "ok": true } }`. Call once when a visitor
-starts filling (first interaction): the completion rate in the statistics.
+`{ "token"? }` → `{ "data": { "ok": true, "uploadToken"?, "uploadTokenExpiresAt"? } }`.
+Call once when a visitor starts filling (first interaction): the completion
+rate in the statistics. While the form is open the answer carries the
+ticket file uploads need (2 hours, this visitor's IP); call again for a new
+one when it expires or an upload answers `START_REQUIRED`.
 
 ### `POST /api/forms/:slug/submissions`
 
@@ -773,7 +785,8 @@ embed). Order of checks: availability (403 `CLOSED`/`SCHEDULED`, 409
 Turnstile when configured (400 `CAPTCHA`), per-IP limit per form (429
 `RATE_LIMITED`, `Retry-After`), spam signals (stored as spam, answered
 201 like any other, never notified), duplicates (409 `DUPLICATE`; `user`
-mode without a session: 401), capacity (an atomic reservation: 409
+mode without a session: 401; enforced by a unique key in the database, so
+concurrent requests cannot both pass), capacity (an atomic reservation: 409
 `FULL`). JSON bodies over `FORMS_MAX_BODY_KB` are refused before parsing
 (413).
 
@@ -786,15 +799,23 @@ Plugins > Forms): `plugin::forms.forms.manage`,
 `plugin::forms.submissions.export`, `plugin::forms.submissions.delete`.
 On top, a form whose `allowedRoles` is set is visible only to those roles
 (and super admins): every route naming a form, a submission or a file
-answers 404 otherwise. Reads of a submission, exports and file downloads are
-written to the audit log.
+answers 404 otherwise. Reads of a submission and of submission lists,
+exports, file downloads and changes of `notifications` / `webhooks` (the
+new destinations in the label) are written to the audit log.
+
+Where submissions go needs more than `forms.manage`: a body with
+`notifications` or `webhooks` (create, update) also needs
+`submissions.read` (else 403), so a role cannot route answers it may not
+read to itself; a copy made without it has neither. Webhook URLs and
+secrets are only shown to users with both (`{ id, host, enabled }`
+otherwise), and the delivery log needs both too.
 
 | Route | Permission | |
 | --- | --- | --- |
 | `GET /forms/forms` | read or manage | Forms the user may see: `id, documentId, name, slug, formStatus, access, version, hasChanges, availability, submissionCount, maxSubmissions, updatedAt` |
 | `POST /forms/forms` | manage | Create: `{ name, slug, definition, …settings }` → 201 the form |
 | `POST /forms/forms/validate` | manage | `{ definition }` → `{ ok, errors, warnings }` (§2) |
-| `GET /forms/forms/:id` | read or manage | The form with its settings and draft `definition`; `accessToken` and webhook secrets for managers |
+| `GET /forms/forms/:id` | read or manage | The form with its settings and draft `definition`; `accessToken` for managers; webhook URLs and secrets for managers who may read submissions |
 | `PUT /forms/forms/:id` | manage | Any of the settings, `definition` (draft: the site keeps the published version), `formStatus: "closed" \| "published"` (close / reopen), `regenerateToken: true` (new unlisted link) |
 | `DELETE /forms/forms/:id` | manage | With its versions, submissions, files and deliveries |
 | `POST /forms/forms/:id/publish` | manage | Publishes the draft: a new version when it changed (`newVersion`), else reopens |
@@ -805,9 +826,9 @@ written to the audit log.
 | `GET /forms/forms/:id/submissions` | submissions.read | List (below) |
 | `GET /forms/forms/:id/submissions/export?format=csv\|xlsx&…filters` | submissions.export | Streamed file of what the filters select (no pagination) |
 | `POST /forms/forms/:id/submissions/bulk` | submissions.manage (delete: submissions.delete) | `{ ids: [documentId], action: "status" \| "assign" \| "delete", submissionStatus?, assignee? }` → `{ count }` |
-| `GET /forms/forms/:id/deliveries?page=` | manage | Webhook delivery log |
-| `POST /forms/forms/:id/deliveries/:deliveryId/retry` | manage | Try a failed or pending delivery now |
-| `GET /forms/submissions/:id` | submissions.read | One submission (marks a `new` one `read` for users who may update) |
+| `GET /forms/forms/:id/deliveries?page=` | manage + submissions.read | Webhook delivery log |
+| `POST /forms/forms/:id/deliveries/:deliveryId/retry` | manage + submissions.read | Try a failed or pending delivery now |
+| `GET /forms/submissions/:id` | submissions.read | One submission (marks a `new` one `read` for users who may update); password answers are `"set"`, never the stored hash |
 | `PUT /forms/submissions/:id` | submissions.manage | `{ submissionStatus?, assignee? (admin user id, null unassigns; must see the form), note? (appended) }` |
 | `DELETE /forms/submissions/:id` | submissions.delete | With its files and deliveries |
 | `GET /forms/files/:ref` | submissions.read | Streams the file as an attachment (`nosniff`, sandboxed CSP, no cache) |
@@ -817,18 +838,46 @@ Form settings (`PUT`/`POST` body, all optional on update): `name`, `slug`,
 (`public` \| `signed-in` \| `unlisted`), `opensAt` / `closesAt` (ISO),
 `maxSubmissions`, `success` (`{ type: message \| redirect \| another,
 message?, url?, anotherLabel? }`), `notifications` (`{ staff: [{ to?:
-[emails], toField?: "<select/radio of addresses, or email field>",
-toFieldTrusted?: boolean, when?: <condition> }], confirmation:
-{ enabled, emailField?, subject?, body?, includeAnswers? } }`: staff routes
-whose `when` holds get the answer summary and an admin link; `toField`
-sends to the chosen option of a select or radio whose options are
-addresses, or to an email field's answer only with `toFieldTrusted`; the submitter
-gets the confirmation in the language they used, `{{piping}}` allowed),
-`webhooks` (`[{ id?, url, secret?, enabled? }]`: https only, http for
-localhost; a missing secret is generated), `duplicates` (`none` \| `user` \|
+[emails], toField?: "<select or radio field>", toMap?: { "<option value>":
+[emails] }, when?: <condition> }], confirmation: { enabled, emailField?,
+subject?, body?, includeAnswers?, includeFreeText? } }`), `webhooks`
+(`[{ id?, url, secret?, enabled? }]`: a missing secret is generated),
+`duplicates` (`none` \| `user` \|
 `email`) and `duplicateField`, `allowedRoles` (admin role ids; null: every
 role with the permission), `retentionDays` (null: `FORMS_RETENTION_DAYS`;
 0: keep), `definition`.
+
+Notification rules (400 with `notifications.…` paths otherwise):
+
+- Staff addresses (`to` and every `toMap` list) must be active admin users
+  who hold `submissions.read` (or are super admins) and may see the form
+  (its `allowedRoles` as saved): `GET /forms/forms/:id/assignees` lists
+  them. They are checked again when sending: someone who lost access gets
+  nothing.
+- `toField` routes by an answer only through a top-level `select` or
+  `radio` field: the chosen option's `toMap` addresses, or, without
+  `toMap`, the option value itself when every option is an address. The
+  visitor picks an option, never types the address (`toFieldTrusted`, an
+  earlier opt-in to an email field, is ignored and dropped on save). A
+  free-text field (email, text) is
+  refused; such a route saved earlier sends nothing.
+- Routes whose `when` holds get the answer summary and an admin link.
+- The confirmation goes to `emailField` (default: the first email field) in
+  the language the visitor used. Its subject and body pipe, and
+  `includeAnswers` lists, only checked answers (choices that are options,
+  numbers, dates, ratings, consents, countries, languages, numeric
+  calculations) unless `includeFreeText` is true. Risk of `includeFreeText`:
+  anyone can make the site send their own text (links, spam, phishing) to
+  any address they type. Turning confirmations on needs Turnstile
+  (400 `CAPTCHA_REQUIRED`; the deployer can lift it with
+  `FORMS_CONFIRMATION_WITHOUT_CAPTCHA`); without it nothing is sent
+  (`notified.confirmation: "skipped"`). At most one confirmation per address
+  and form per hour (`"limited"`).
+
+Webhook URLs: `https` on port 443 to a public host (no IP literal or local
+name of a private network); in development (`NODE_ENV=development`) or with
+`FORMS_WEBHOOK_ALLOW_PRIVATE=true`, http, any port and private addresses
+too.
 
 Submissions list query: `page`, `pageSize` (≤ 100), `submissionStatus`
 (`new` \| `read` \| `archived` \| `spam` \| `pending_payment` \| `all`;
@@ -898,6 +947,15 @@ x-cms-signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
 Verify the signature on the raw body and reject timestamps older than 5
 minutes. A 2xx answer delivers; anything else (or no answer within
 `FORMS_WEBHOOK_TIMEOUT_MS`) is retried. Redirects are not followed.
+`answers` never carries password answers.
+
+Each call resolves the host once and is refused when any address is
+loopback, private (10/8, 172.16/12, 192.168/16, fc00::/7), link-local
+(169.254/16 with cloud metadata, fe80::/10), CGNAT (100.64/10), multicast
+or reserved (IPv4-mapped IPv6 checked as IPv4); the connection goes to the
+addresses checked, so a DNS answer cannot change between the check and the
+call. The delivery log keeps generic errors (`Refused: the address is not
+public`, `Connection failed`, `No answer in time`, `HTTP <status>`).
 
 ## 15. Limits
 
@@ -907,6 +965,8 @@ minutes. A 2xx answer delivers; anything else (or no answer within
 | Answers | 256 KB of JSON (`FORMS_MAX_BODY_KB` for the request), depth 16, 5000 array items, 10 000 characters per string without its own limit |
 | Formula | 2000 characters, 1000 tokens, depth 48 |
 | Files | `FORMS_MAX_FILE_MB` (10) per file, or the field's `maxFileSize` if lower; `FORMS_MAX_SUBMISSION_FILES_MB` (25) per submission |
+| Unused uploads | per IP `FORMS_UPLOAD_IP_MB` (50) and 200 files, per form `FORMS_UPLOAD_FORM_MB` (500), in all `FORMS_UPLOAD_TOTAL_MB` (2000); deleted after 2 hours |
+| Confirmation emails | one per address and form per hour |
 | Collection options | 200 per request |
 
 ## 16. Embedding

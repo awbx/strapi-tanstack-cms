@@ -152,7 +152,7 @@ const file = {
       /** What the visitor puts in the answers (32 random characters). Unguessable, but not a read key. */
       ref: { type: 'string', required: true, unique: true, maxLength: 32 },
       form: { type: 'relation', relation: 'manyToOne', target: FORM_UID },
-      /** Null until a submission uses it; still null after 24 h: purged. */
+      /** Null until a submission uses it; still null after 2 h: purged. */
       submission: { type: 'relation', relation: 'manyToOne', target: SUBMISSION_UID },
       /** The file field's path (`cv`, `attendees.photo`). */
       field: { type: 'string', required: true, maxLength: 200 },

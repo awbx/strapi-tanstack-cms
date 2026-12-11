@@ -36,3 +36,25 @@ test('a submission is accepted, an invalid one refused with field errors', async
   expect(accepted.status()).toBe(201)
   expect((await accepted.json()).data.success).toEqual({ type: 'another', message: 'Merci pour votre retour !', anotherLabel: expect.any(String) })
 })
+
+test('uploads need the ticket of the start call, and get the extension of their type', async ({ request }) => {
+  const ip = `203.0.113.${Math.floor(Math.random() * 200) + 20}`
+  const headers = { 'x-forwarded-for': ip }
+  const pdf = { name: 'resume', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n') }
+
+  const without = await request.post(api('/job-application/files'), { headers, multipart: { field: 'cv', file: pdf } })
+  expect(without.status()).toBe(403)
+  expect((await without.json()).error.details.code).toBe('START_REQUIRED')
+
+  const start = await request.post(api('/job-application/start'), { headers, data: {} })
+  expect(start.status()).toBe(200)
+  const { uploadToken } = (await start.json()).data
+  expect(typeof uploadToken).toBe('string')
+
+  const uploaded = await request.post(api('/job-application/files'), { headers, multipart: { field: 'cv', uploadToken, file: pdf } })
+  expect(uploaded.status()).toBe(201)
+  expect((await uploaded.json()).data.name).toBe('resume.pdf')
+
+  const polyglot = await request.post(api('/job-application/files'), { headers, multipart: { field: 'cv', uploadToken, file: { ...pdf, name: 'cv.pdf.hta' } } })
+  expect(polyglot.status()).toBe(400)
+})
