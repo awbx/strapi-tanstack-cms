@@ -1981,8 +1981,10 @@ pnpm workflow-example:remove
 
 On a clean tree, the script deletes the folders above and the registrations,
 which are marked in the code (`// workflow-example:begin` / `:end` blocks,
-lines ending in `// workflow-example`, lines naming
-`CMS_FEATURES_WORKFLOW_EXAMPLE`):
+lines ending in `// workflow-example`, and the switch
+`CMS_FEATURES_WORKFLOW_EXAMPLE`: its whole line where nothing else is on it,
+else the `CMS_FEATURES_WORKFLOW_EXAMPLE=...` token alone, so the CI
+`build-args:` lists keep their other arguments):
 
 - `apps/strapi/config/plugins.ts`: the `workflow-example` entry and its import;
   `apps/strapi/config/env/test/plugins.ts`: its test entry
@@ -1990,15 +1992,18 @@ lines ending in `// workflow-example`, lines naming
   `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
 - `packages/strapi-schemas/package.json`: the `./workflow-example` export
 - `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
-  `docker-compose.e2e.yml`, the `.env.example` files and `apps/client/vite.config.ts`
-- `@strapi/design-system` and `@strapi/icons` from `apps/strapi/package.json`
+  `docker-compose.yml`, `docker-compose.e2e.yml`, `.axis-ci/gitlab-ci.yml`,
+  `deploy/the platform/cms.yaml`, the `.env.example` files and
+  `apps/client/vite.config.ts`
 - the client's feature folder and routes, the header link
   (`components/layout/navbar.tsx`) and the account page card
-  (`routes/_protected/account.tsx`), then the route tree is regenerated; the
+  (`routes/_protected/account/index.tsx`), then the route tree is regenerated; the
   stepper's `onValid` gate and URL `keep` options stay (they are generic)
 - the Playwright spec `apps/e2e/tests/workflow-example.spec.ts` and its staff
   helpers in `apps/e2e/tests/helpers/strapi.ts`
-- this README section and the `workflow-example:remove` script
+- this README section, the `workflow-example:remove` script and its test
+  (`pnpm workflow-example:test`: the removal on a throwaway worktree, then
+  the typechecks, the Strapi build and every test suite)
 
 It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
 itself. Review `git status`, run the tests,

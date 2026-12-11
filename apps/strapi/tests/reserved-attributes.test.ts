@@ -123,7 +123,9 @@ describe('reserved names', () => {
     const checked = Object.keys(app.strapi.contentTypes).filter(own);
     assert.ok(checked.length > 10);
     assert.ok(Object.keys(app.strapi.components).length > 5);
-    for (const name of ['forms', 'publish-schedule', 'audit-log', 'auth-extras', 'workflow-example']) {
+    const plugins = ['forms', 'publish-schedule', 'audit-log', 'auth-extras'];
+    plugins.push('workflow-example'); // workflow-example
+    for (const name of plugins) {
       assert.ok(localPlugins.includes(name), `src/plugins/${name}`);
       assert.ok(checked.some((uid) => uid.startsWith(`plugin::${name}.`)), `plugin::${name} types are checked`);
     }

@@ -57,10 +57,12 @@ services:
         CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
         # Form builder on or off (FEATURES.forms); unset: on.
         CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
-        # End-user auth and the example workflow (FEATURES.auth, .workflowExample):
-        # the workflow example's admin pages are bundled only when it is on.
+        # workflow-example:begin
+        # The example workflow's admin pages are bundled only when it is on
+        # (it needs auth on too).
         CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
         CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
+        # workflow-example:end
     image: cms-strapi
     init: true
     env_file:
