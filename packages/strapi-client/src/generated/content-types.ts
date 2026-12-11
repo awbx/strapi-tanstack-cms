@@ -364,6 +364,34 @@ export interface ContentTypes {
       localizations: { type: 'relation'; target: 'api::page.page'; many: true; required: false };
     };
   };
+  'api::redirect.redirect': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      from: string;
+      to: string | null;
+      type: 'permanent_301' | 'temporary_302' | 'gone_410';
+      enabled: boolean;
+      note: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      from: 'string';
+      to: 'string';
+      type: 'enum';
+      enabled: 'boolean';
+      note: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+    };
+    relations: {};
+  };
   'elements.consent-category': {
     kind: 'component';
     fields: {
@@ -910,5 +938,5 @@ export interface ContentTypePaths {
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
 }
 
-export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page';
+export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page' | 'api::redirect.redirect';
 export type ComponentUID = 'elements.consent-category' | 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.newsletter-signup' | 'sections.pricing' | 'sections.rich-text' | 'sections.testimonials-group';

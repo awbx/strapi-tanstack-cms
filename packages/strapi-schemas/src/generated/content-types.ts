@@ -401,3 +401,13 @@ export const pageSchema = z.object({
   slug: z.string().regex(new RegExp("^$|^[a-zA-Z/-]+$")).optional(),
 });
 export type PageInput = z.input<typeof pageSchema>;
+
+/** `api::redirect.redirect` */
+export const redirectSchema = z.object({
+  from: z.string().min(1).max(2000), // unique: checked by the server
+  to: z.string().max(2000).optional(),
+  type: z.enum(["permanent_301", "temporary_302", "gone_410"]).default("permanent_301"),
+  enabled: z.boolean().default(true),
+  note: z.string().max(1000).optional(),
+});
+export type RedirectInput = z.input<typeof redirectSchema>;

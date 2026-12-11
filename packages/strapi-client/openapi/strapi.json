@@ -12384,6 +12384,330 @@
         ]
       }
     },
+    "/redirects": {
+      "post": {
+        "operationId": "redirect/post/redirects",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "from",
+                  "to",
+                  "type",
+                  "enabled",
+                  "note",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "not": {}
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "not": {}
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "from": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "type": {
+                          "default": "permanent_301",
+                          "description": "An enum field",
+                          "type": "string",
+                          "enum": [
+                            "permanent_301",
+                            "temporary_302",
+                            "gone_410"
+                          ]
+                        },
+                        "enabled": {
+                          "default": true,
+                          "description": "A boolean field",
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "from",
+                        "type",
+                        "enabled"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "redirect"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "to": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "type": {
+                        "default": "permanent_301",
+                        "description": "An enum field",
+                        "type": "string",
+                        "enum": [
+                          "permanent_301",
+                          "temporary_302",
+                          "gone_410"
+                        ]
+                      },
+                      "enabled": {
+                        "default": true,
+                        "description": "A boolean field",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "description": "A text field",
+                        "type": "string"
+                      },
+                      "publishedAt": {
+                        "description": "A datetime field",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/redirects/table": {
+      "get": {
+        "operationId": "redirect/get/redirects_table",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "redirect"
+        ]
+      }
+    },
     "/content-type-builder/content-types": {
       "get": {
         "operationId": "content-type-builder/get/content_type_builder_content_types",
