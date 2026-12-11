@@ -24,7 +24,6 @@ type ArticleFields = {
   slug: string | null;
   excerpt: string | null;
   content: string | null;
-  author: string | null;
   readingTime: number | null;
   createdAt: string;
   updatedAt: string;
@@ -291,7 +290,8 @@ describe("filters", () => {
             readingTime: { $gte: 3 },
             publishedAt: { $notNull: true },
             category: { name: { $in: ["news"] } },
-            $or: [{ author: "a" }, { author: { $startsWith: "b" } }],
+            $or: [{ excerpt: "a" }, { excerpt: { $startsWith: "b" } }],
+            authors: { slug: { $eq: "ada" } },
           },
         },
       },
