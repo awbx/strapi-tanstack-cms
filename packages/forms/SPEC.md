@@ -10,7 +10,7 @@ Contents: §1 parts · §2 the definition · §3 locales and `resolveForm` ·
 §4 `x-cms` keys · §5 conditions and steps · §6 piping · §7 formulas ·
 §8 submissions and validation · §9 field types · §10 structure elements ·
 §11 public API · §12 admin API · §13 builder helpers · §14 webhooks ·
-§15 limits.
+§15 limits · §16 embedding.
 
 ## 1. Parts
 
@@ -904,3 +904,71 @@ minutes. A 2xx answer delivers; anything else (or no answer within
 | Formula | 2000 characters, 1000 tokens, depth 48 |
 | Files | `FORMS_MAX_FILE_MB` (10) per file, or the field's `maxFileSize` if lower; `FORMS_MAX_SUBMISSION_FILES_MB` (25) per submission |
 | Collection options | 200 per request |
+
+## 16. Embedding
+
+The site serves every published form three ways: its standalone page, a
+`sections.form` block in any page, and an embed for other sites. The
+admin's Share panel writes the URLs and snippets below; the site must
+serve exactly these (the admin does not know any other form).
+
+`<site>` is the site's origin (`CLIENT_URL`), `<slug>` the form's slug.
+The default locale has no prefix, other locales are prefixed like every
+page of the site. Unlisted forms add `?token=<token>` (the form's
+`accessToken`) to every URL; signed-in forms need the visitor's session on
+the site (an embed on another site shows the sign-in prompt).
+
+| What | URL |
+| --- | --- |
+| Standalone page | `<site>/forms/<slug>`, `<site>/<locale>/forms/<slug>` |
+| Embed page (iframe) | `<site>/forms/<slug>/embed`, `<site>/<locale>/forms/<slug>/embed` |
+| Embed script | `<site>/forms/embed.js` (one script for every form and locale) |
+
+### Iframe snippet
+
+```html
+<iframe src="<site>/forms/<slug>/embed" title="<form title>" width="100%" height="800" style="border:0;max-width:100%" loading="lazy"></iframe>
+```
+
+The embed page renders only the form (no header, footer, cookie banner or
+navigation), on a transparent background, `noindex`, and may be framed by
+any origin (`Content-Security-Policy: frame-ancestors *`, no
+`X-Frame-Options`); it is not in the sitemap. `sourcePage` of its
+submissions is the embedding page's URL when the embed knows it (the
+`source` query parameter, below), else `document.referrer`, else the
+embed page's path. A redirect success action opens in the top window
+(`target="_top"`).
+
+### Script snippet
+
+```html
+<script src="<site>/forms/embed.js" data-form="<slug>" async></script>
+<!-- other locale, unlisted form: -->
+<script src="<site>/forms/embed.js" data-form="<slug>" data-locale="fr" data-token="<token>" async></script>
+```
+
+`embed.js` (plain JavaScript, no dependencies, cacheable) finds its own
+`<script>` element (`document.currentScript`, else the last
+`script[data-form]` not yet handled, so `async` works) and:
+
+1. Inserts an `<iframe>` right after it (or into the element matched by
+   `data-target="<css selector>"` when given) whose `src` is the embed URL
+   for `data-form`, `data-locale` (default locale when absent) and
+   `data-token`, plus `source=<embedding page origin + path>`
+   (URL-encoded, no query string). The iframe has `title` (the form's
+   title once known, else "Form"), `width="100%"`, `style="border:0;width:100%"`,
+   `loading="lazy"`, and an initial height of 600 px.
+2. Keeps the iframe at the form's height: the embed page posts
+   `{ type: "cms-form:height", slug, height }` (`height` in CSS pixels)
+   to `window.parent` on load and whenever its height changes
+   (ResizeObserver); the script accepts it only from the site's origin and
+   from that iframe's `contentWindow`.
+3. Scrolls the iframe into view when the embed posts
+   `{ type: "cms-form:step", slug, step }` (multi-step forms, a new step).
+4. Re-dispatches `{ type: "cms-form:submitted", slug, id }` (posted by the
+   embed after a successful submission, `id` the submission's documentId)
+   as a `CustomEvent("cms-form:submitted", { detail: { slug, id } })` on the
+   `<script>` element and on `window`, so the host page can react.
+
+Several snippets on one page work independently. Messages are only sent to
+`window.parent` with the target origin `"*"` and carry no answers.
