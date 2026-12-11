@@ -274,6 +274,9 @@ export const pagePopulate = {
                       },
                     },
                   },
+                  'sections.form': {
+                    populate: '*',
+                  },
                   'sections.hero': {
                     populate: {
                       picture: {
@@ -420,6 +423,9 @@ export const sharedSectionPopulate = {
             },
           },
         },
+      },
+      'sections.form': {
+        populate: '*',
       },
       'sections.hero': {
         populate: {

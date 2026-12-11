@@ -446,7 +446,7 @@ export interface ContentTypes {
       locale: 'string';
     };
     relations: {
-      sections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup'; many: true; required: false };
+      sections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup' | 'sections.form'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::shared-section.shared-section'; many: true; required: false };
     };
   };

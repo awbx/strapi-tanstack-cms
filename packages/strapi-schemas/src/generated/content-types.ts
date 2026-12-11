@@ -452,6 +452,7 @@ export const sharedSectionSchema = z.object({
       sectionsEventsSectionSchema.extend({ __component: z.literal("sections.events-section") }),
       sectionsContactFormSchema.extend({ __component: z.literal("sections.contact-form") }),
       sectionsNewsletterSignupSchema.extend({ __component: z.literal("sections.newsletter-signup") }),
+      sectionsFormSchema.extend({ __component: z.literal("sections.form") }),
     ])).optional(),
 });
 export type SharedSectionInput = z.input<typeof sharedSectionSchema>;

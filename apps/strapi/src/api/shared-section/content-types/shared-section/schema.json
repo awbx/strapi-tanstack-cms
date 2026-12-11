@@ -40,7 +40,8 @@
         "sections.articles-section",
         "sections.events-section",
         "sections.contact-form",
-        "sections.newsletter-signup"
+        "sections.newsletter-signup",
+        "sections.form"
       ],
       "pluginOptions": {
         "i18n": {

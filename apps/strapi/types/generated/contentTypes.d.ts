@@ -1500,6 +1500,7 @@ export interface ApiSharedSectionSharedSection
         'sections.events-section',
         'sections.contact-form',
         'sections.newsletter-signup',
+        'sections.form',
       ]
     > &
       Schema.Attribute.SetPluginOptions<{

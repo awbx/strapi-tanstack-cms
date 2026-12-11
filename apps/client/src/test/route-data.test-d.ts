@@ -110,7 +110,7 @@ describe('block manager', () => {
     type Inner = NonNullable<SectionOf<'sections.shared-section'>['sharedSection']>['sections'][number]
     expectTypeOf<Inner>().toMatchTypeOf<Section>()
     // The form block is a page section only (not offered in shared sections).
-    expectTypeOf<Inner['__component']>().toEqualTypeOf<Exclude<SectionComponent, 'sections.shared-section' | 'sections.form'>>()
+    expectTypeOf<Inner['__component']>().toEqualTypeOf<Exclude<SectionComponent, 'sections.shared-section'>>()
     const inner = {} as Inner
     if (inner.__component === 'sections.hero') expectTypeOf(inner.picture).toMatchTypeOf<{ url: string } | null>()
   })
