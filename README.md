@@ -1078,6 +1078,7 @@ Strictly necessary cookies need no consent and cannot be switched off.
 | `cms_profile_skip` | Client server (auth on) | "Skip for now" on the complete-profile step | Session | Strictly necessary |
 | `cms_preview` | Client server | Strapi preview mode for editors (httpOnly) | 1 hour | Strictly necessary |
 | `cms_locale` | Browser | The language the visitor picked in the switch | 1 year | Strictly necessary (a choice the visitor made) |
+| `cms_theme` (localStorage) | Browser | The theme the visitor picked in the switch (`light` or `dark`); written only on an explicit choice, removed when they pick System | Until changed | Strictly necessary (a user-interface setting the visitor asked for, WP29 Opinion 04/2012; like `cms_locale`, it is kept when consent is withdrawn) |
 | `cms_consent` | Browser | The visitor's cookie choices (policy version, time, choices, a random id) | 6 months | Strictly necessary |
 | `cms_banner_dismissed` | Browser | Announcement bar dismissed | 1 year | Preferences: written only with consent, deleted on withdrawal; without it a dismissal lasts for the page view |
 | `sessionStorage` (forms) | Browser | Multi-step form progress (complete profile, the example workflow) | Tab | Strictly necessary |
@@ -2312,7 +2313,9 @@ template covers:
   ring. The search dialog (button or ⌘K / Ctrl+K), the cookie settings dialog
   and the mobile menu keep focus inside while open, close with Escape and give
   focus back to what opened them (after opening a search result: to the new
-  page's content). The language switch is a menu (arrow keys, Escape).
+  page's content). The language and theme switches are menus (arrow keys,
+  Escape); in the mobile menu the theme is a radio group (arrow keys move and
+  choose).
 - **Forms.** A form sent with errors focuses its first invalid field; each
   field points at its error with `aria-describedby` and has `aria-invalid`.
   Form-wide results and errors are `role="status"` / `role="alert"`.
@@ -2329,13 +2332,49 @@ template covers:
   file name is never used, and alternative text that is a file name
   ("IMG_2041.jpg") counts as none (`lib/utils/alt-text.ts`).
 
+### Light and dark theme
+
+A switch in the navbar (a menu: Sun or Moon icon) and in the mobile menu (a
+segmented radio group) offers Light, Dark and System. System is the default:
+the OS setting (`prefers-color-scheme`), followed live when it changes.
+Code: `apps/client/src/lib/theme` and `components/theme/theme-switch.tsx`.
+
+- **The class.** The dark theme is `class="dark"` on `<html>` (the `.dark`
+  tokens and the `dark:` variant in `styles.css`), with `color-scheme` set so
+  form controls and scrollbars match; `<meta name="color-scheme">` and one
+  `<meta name="theme-color">` per OS scheme colour the browser UI.
+- **No flash, one cached page.** The server does not know the theme, so the
+  HTML is the same for everyone and the page cache keeps a single copy (no
+  theme cookie, nothing in the cache key). A tiny inline script, first in
+  `<head>` (`THEME_SCRIPT` in `lib/theme/theme.ts`, rendered by
+  `components/meta/site-head-content.tsx`), reads the stored choice and
+  `matchMedia` and sets the class before the first paint. It is blocking,
+  about 250 bytes, fetches nothing, and does not run again on hydration
+  (`<html suppressHydrationWarning>`: React leaves the class alone). Under a
+  Content-Security-Policy, pass the router's `ssr.nonce` (the script carries
+  it) or allow its `sha256-…` hash (printed by `lib/theme/theme.test.ts`).
+  Without JavaScript the site is light.
+- **Storage.** localStorage `cms_theme` = `light` or `dark`, written only when
+  the visitor picks one; System removes it. Other open tabs follow at once
+  (the `storage` event). See the cookie inventory for why no consent is asked.
+- **Logo.** The navbar and the footer have an optional **Logo dark** in
+  Strapi (Global > Navbar / Footer, `logoDark`), seeded with
+  `logo-dark.png` (the Acme mark with light text). The header shows it in the
+  dark theme and the footer band, which is dark in both themes, always.
+  Without one, the light logo shows as a light silhouette there
+  (`components/layout/brand-mark.tsx`), so a dark wordmark never disappears.
+  Both files are in the HTML and CSS shows one. `public/logo.svg` follows the
+  OS scheme on its own when opened directly.
+
 ### Automated check
 
 `apps/e2e/tests/a11y.spec.ts` runs [axe-core](https://github.com/dequelabs/axe-core)
 (`@axe-core/playwright`, rules for WCAG 2.0 to 2.2 A/AA plus best practices)
 on the home page (English and French), the article and event lists and
-details, search results, sign-in, sign-up, a 404, the open cookie settings and
-search dialogs and the mobile menu, in the light and the dark theme. It fails
+details, search results, sign-in, sign-up, a 404, the "gone" page, the
+account page, the cookie banner, the open cookie settings and search dialogs,
+the theme menu and the mobile menu, in the light and the dark theme (set as
+a visitor would: the stored theme choice, with the OS on the other scheme). It fails
 on any serious or critical violation and lists the moderate and minor ones in
 the report. It also checks the skip link, the landmarks, focus in the dialogs
 and menus, form errors and reduced motion. No axe rule is switched off; if one
