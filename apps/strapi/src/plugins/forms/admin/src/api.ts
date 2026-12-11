@@ -1,55 +1,90 @@
-/** Types of the admin routes (server/controllers/admin.ts) and small formatting helpers. */
+/** Types of the admin routes (server/controllers/admin.ts, SPEC.md §12) and small helpers. */
+import type { Condition, FormDefinition, Translatable } from '@cms/forms';
+
+import { PLUGIN_ID } from '../../shared/constants';
+
+export const API = `/${PLUGIN_ID}`;
+
+export type FormStatus = 'draft' | 'published' | 'closed';
+export type AccessMode = 'public' | 'signed-in' | 'unlisted';
+export type Availability = 'open' | 'scheduled' | 'closed' | 'full';
+
 export interface FormListItem {
   id: number;
   documentId: string;
   name: string;
   slug: string;
-  formStatus: 'draft' | 'published' | 'closed';
-  access: 'public' | 'signed-in' | 'unlisted';
+  title: Translatable | null;
+  formStatus: FormStatus;
+  access: AccessMode;
   version: number;
   hasChanges: boolean;
-  availability: 'open' | 'scheduled' | 'closed' | 'full';
+  availability: Availability;
   submissionCount: number;
   maxSubmissions: number | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  lastSubmissionAt: string | null;
   updatedAt: string;
 }
 
-export interface ValidationIssue {
-  pointer: string;
-  message: string;
+export interface Webhook {
+  id?: string;
+  url: string;
+  secret?: string;
+  enabled?: boolean;
 }
 
-export interface DefinitionReport {
-  ok: boolean;
-  errors: ValidationIssue[];
-  warnings: ValidationIssue[];
+export interface StaffRoute {
+  to?: string[];
+  toField?: string;
+  when?: Condition;
 }
 
-export interface SubmissionItem {
-  id: string;
-  submissionStatus: string;
+export interface Notifications {
+  staff?: StaffRoute[];
+  confirmation?: { enabled?: boolean; emailField?: string; subject?: Translatable; body?: Translatable; includeAnswers?: boolean };
+}
+
+export interface SuccessSetting {
+  type: 'message' | 'redirect' | 'another';
+  message?: Translatable;
+  url?: string;
+  anotherLabel?: Translatable;
+}
+
+/** GET /forms/forms/:id. */
+export interface FormAdmin {
+  id: number;
+  documentId: string;
+  name: string;
+  slug: string;
+  title: Translatable | null;
+  description: Translatable | null;
+  formStatus: FormStatus;
+  access: AccessMode;
+  accessToken?: string;
+  opensAt: string | null;
+  closesAt: string | null;
+  maxSubmissions: number | null;
+  submissionCount: number;
+  closedMessage: Translatable | null;
+  success: SuccessSetting | null;
+  notifications: Notifications | null;
+  webhooks: Webhook[] | null;
+  duplicates: 'none' | 'user' | 'email';
+  duplicateField: string | null;
+  allowedRoles: number[] | null;
+  retentionDays: number | null;
+  definition: FormDefinition;
   version: number;
-  language: string | null;
-  email: string | null;
-  createdAt: string;
-  assignee: { id: number; name: string } | null;
-  preview: Array<{ label: string; text: string }>;
+  hasChanges: boolean;
+  availability: Availability;
+  lastPublishedAt: string | null;
+  updatedAt: string;
 }
 
-export interface SubmissionList {
-  data: SubmissionItem[];
-  meta: { pagination: { page: number; pageSize: number; total: number; pageCount: number }; truncated: boolean };
-}
-
-export interface SubmissionDetail extends Omit<SubmissionItem, 'preview'> {
-  form: { id: number; name: string; slug: string };
-  sourcePage: string | null;
-  notes: Array<{ at: string; author: string; text: string }>;
-  summary: Array<{ path: string; label: string; type: string; text: string }>;
-  files: Array<{ ref: string; field: string; name: string; type: string; size: number }>;
-}
-
-/** Settings edited as JSON next to the definition (what PUT /forms/forms/:id takes). */
+/** The settings PUT /forms/forms/:id takes (everything but the definition). */
 export const SETTING_KEYS = [
   'name',
   'slug',
@@ -68,6 +103,97 @@ export const SETTING_KEYS = [
   'allowedRoles',
   'retentionDays',
 ] as const;
+export type Settings = Pick<FormAdmin, (typeof SETTING_KEYS)[number]>;
+
+export interface SiteConfig {
+  siteUrl: string | null;
+  auth: boolean;
+  turnstile: boolean;
+}
+
+export interface ValidationIssue {
+  pointer: string;
+  message: string;
+}
+
+export interface DefinitionReport {
+  ok: boolean;
+  errors: ValidationIssue[];
+  warnings: ValidationIssue[];
+}
+
+export interface TableFieldMeta {
+  path: string;
+  label: string;
+  type: string;
+  removed: boolean;
+  options?: Array<{ value: string; label: string }>;
+}
+
+export interface SubmissionItem {
+  id: string;
+  submissionStatus: string;
+  version: number;
+  language: string | null;
+  email: string | null;
+  createdAt: string;
+  updatedAt: string;
+  assignee: { id: number; name: string } | null;
+  cells: Record<string, string>;
+  preview: Array<{ label: string; text: string }>;
+}
+
+export interface SubmissionList {
+  data: SubmissionItem[];
+  meta: { pagination: { page: number; pageSize: number; total: number; pageCount: number }; truncated: boolean; fields: TableFieldMeta[] };
+}
+
+export interface SubmissionDetail {
+  id: string;
+  form: { id: number; name: string; slug: string };
+  version: number;
+  submissionStatus: string;
+  spamReason: string | null;
+  language: string | null;
+  sourcePage: string | null;
+  email: string | null;
+  user: { id: number; username: string; email: string } | null;
+  assignee: { id: number; firstname?: string; lastname?: string; email?: string } | null;
+  notes: Array<{ at: string; author: string; text: string }>;
+  notified: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+  answers: Record<string, unknown>;
+  summary: Array<{ path: string; label: string; type: string; text: string }>;
+  files: Array<{ ref: string; field: string; name: string; type: string; size: number }>;
+}
+
+export interface Stats {
+  from: string;
+  to: string;
+  submissions: Array<{ day: string; count: number }>;
+  starts: Array<{ day: string; count: number }>;
+  totals: { submissions: number; spam: number; starts: number; completionRate: number | null; allTime: number; byStatus: Record<string, number> };
+}
+
+export interface Delivery {
+  id: number;
+  url: string;
+  event: string;
+  deliveryStatus: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  lastStatus: number | null;
+  lastError: string | null;
+  nextAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+}
+
+export interface Assignee {
+  id: number;
+  name: string;
+  email: string;
+}
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const formatDate = (value: string | null | undefined) => (value ? dateTime.format(new Date(value)) : '—');
@@ -80,6 +206,13 @@ export function errorLines(error: unknown): string[] {
   return [body.message ?? 'Request failed', ...fields.map((item) => `${item.path.length ? `/${item.path.join('/')}: ` : ''}${item.message}`)];
 }
 
+/** The status and machine-readable code of a failed request. */
+export function errorCode(error: unknown): { status?: number; code?: string; details?: Record<string, unknown> } {
+  const response = (error as { response?: { status?: number; data?: { error?: { details?: Record<string, unknown> } } } })?.response;
+  const details = response?.data?.error?.details;
+  return { status: response?.status, code: typeof details?.code === 'string' ? details.code : undefined, details };
+}
+
 /** Saves a response blob as a file. */
 export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -87,5 +220,12 @@ export function saveBlob(blob: Blob, name: string) {
   link.href = url;
   link.download = name;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** A random secret (webhook rotation), URL-safe. */
+export function randomSecret(length = 40): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
 }
