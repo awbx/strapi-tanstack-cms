@@ -13,7 +13,6 @@ export interface ContentTypes {
       slug: string | null;
       excerpt: string | null;
       content: string | null;
-      author: string | null;
       readingTime: number | null;
       createdAt: string;
       updatedAt: string;
@@ -27,7 +26,6 @@ export interface ContentTypes {
       slug: 'string';
       excerpt: 'string';
       content: 'string';
-      author: 'string';
       readingTime: 'number';
       createdAt: 'date';
       updatedAt: 'date';
@@ -36,10 +34,45 @@ export interface ContentTypes {
     };
     relations: {
       coverImage: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
+      authors: { type: 'relation'; target: 'api::author.author'; many: true; required: false };
       category: { type: 'relation'; target: 'api::category.category'; many: false; required: false };
+      tags: { type: 'relation'; target: 'api::tag.tag'; many: true; required: false };
       relatedArticles: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
       metadata: { type: 'component'; target: 'meta.metadata'; many: false; required: false };
       localizations: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
+    };
+  };
+  'api::author.author': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      name: string;
+      slug: string;
+      role: string | null;
+      bio: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+      locale: string;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      name: 'string';
+      slug: 'string';
+      role: 'string';
+      bio: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+      locale: 'string';
+    };
+    relations: {
+      avatar: { type: 'media'; target: 'plugin::upload.file'; many: false; required: false };
+      socialLinks: { type: 'component'; target: 'links.link'; many: true; required: false };
+      articles: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
+      localizations: { type: 'relation'; target: 'api::author.author'; many: true; required: false };
     };
   };
   'api::category.category': {
@@ -415,6 +448,35 @@ export interface ContentTypes {
     relations: {
       sections: { type: 'dynamiczone'; target: 'sections.hero' | 'sections.bottom-actions' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.testimonials-group' | 'sections.large-video' | 'sections.rich-text' | 'sections.pricing' | 'sections.lead-form' | 'sections.articles-section' | 'sections.events-section' | 'sections.contact-form' | 'sections.newsletter-signup'; many: true; required: false };
       localizations: { type: 'relation'; target: 'api::shared-section.shared-section'; many: true; required: false };
+    };
+  };
+  'api::tag.tag': {
+    kind: 'collectionType';
+    fields: {
+      id: number;
+      documentId: string;
+      name: string;
+      slug: string;
+      description: string | null;
+      createdAt: string;
+      updatedAt: string;
+      publishedAt: string | null;
+      locale: string;
+    };
+    filters: {
+      id: 'number';
+      documentId: 'string';
+      name: 'string';
+      slug: 'string';
+      description: 'string';
+      createdAt: 'date';
+      updatedAt: 'date';
+      publishedAt: 'date';
+      locale: 'string';
+    };
+    relations: {
+      articles: { type: 'relation'; target: 'api::article.article'; many: true; required: false };
+      localizations: { type: 'relation'; target: 'api::tag.tag'; many: true; required: false };
     };
   };
   'elements.consent-category': {
@@ -963,6 +1025,8 @@ export interface ContentTypes {
 export interface ContentTypePaths {
   '/articles': { uid: 'api::article.article'; kind: 'list' };
   '/articles/{id}': { uid: 'api::article.article'; kind: 'detail' };
+  '/authors': { uid: 'api::author.author'; kind: 'list' };
+  '/authors/{id}': { uid: 'api::author.author'; kind: 'detail' };
   '/categories': { uid: 'api::category.category'; kind: 'list' };
   '/categories/{id}': { uid: 'api::category.category'; kind: 'detail' };
   '/cookie-consent': { uid: 'api::cookie-consent.cookie-consent'; kind: 'single' };
@@ -975,7 +1039,9 @@ export interface ContentTypePaths {
   '/pages/{id}': { uid: 'api::page.page'; kind: 'detail' };
   '/shared-sections': { uid: 'api::shared-section.shared-section'; kind: 'list' };
   '/shared-sections/{id}': { uid: 'api::shared-section.shared-section'; kind: 'detail' };
+  '/tags': { uid: 'api::tag.tag'; kind: 'list' };
+  '/tags/{id}': { uid: 'api::tag.tag'; kind: 'detail' };
 }
 
-export type ContentTypeUID = 'api::article.article' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page' | 'api::redirect.redirect' | 'api::shared-section.shared-section';
+export type ContentTypeUID = 'api::article.article' | 'api::author.author' | 'api::category.category' | 'api::consent-record.consent-record' | 'api::contact-message.contact-message' | 'api::cookie-consent.cookie-consent' | 'api::event.event' | 'api::global.global' | 'api::lead-form-submission.lead-form-submission' | 'api::newsletter-subscriber.newsletter-subscriber' | 'api::page.page' | 'api::redirect.redirect' | 'api::shared-section.shared-section' | 'api::tag.tag';
 export type ComponentUID = 'elements.consent-category' | 'elements.feature-column' | 'elements.feature-row' | 'elements.feature' | 'elements.footer-section' | 'elements.logos' | 'elements.notification-banner' | 'elements.plan' | 'elements.testimonial' | 'layout.footer' | 'layout.navbar' | 'links.button-link' | 'links.button' | 'links.link' | 'meta.metadata' | 'sections.articles-section' | 'sections.bottom-actions' | 'sections.contact-form' | 'sections.events-section' | 'sections.feature-columns-group' | 'sections.feature-rows-group' | 'sections.hero' | 'sections.large-video' | 'sections.lead-form' | 'sections.newsletter-signup' | 'sections.pricing' | 'sections.rich-text' | 'sections.shared-section' | 'sections.testimonials-group';

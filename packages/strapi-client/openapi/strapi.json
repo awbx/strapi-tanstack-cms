@@ -125,6 +125,34 @@
         ],
         "additionalProperties": false
       },
+      "LinksLinkEntry": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "url": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "newTab": {
+            "default": false,
+            "description": "A boolean field",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "A string field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "newTab",
+          "text"
+        ],
+        "additionalProperties": false
+      },
       "MetaMetadataEntry": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -174,97 +202,6 @@
           "metaDescription",
           "twitterCardType",
           "noindex"
-        ],
-        "additionalProperties": false
-      },
-      "ApiArticleArticleDocument": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "documentId": {
-            "type": "string",
-            "description": "The document ID"
-          },
-          "id": {
-            "type": [
-              "string",
-              "number"
-            ]
-          },
-          "title": {
-            "description": "A string field",
-            "type": "string"
-          },
-          "slug": {
-            "description": "A UID field",
-            "type": "string"
-          },
-          "excerpt": {
-            "description": "A text field",
-            "type": "string"
-          },
-          "content": {
-            "description": "A text field",
-            "type": "string"
-          },
-          "author": {
-            "description": "A string field",
-            "type": "string"
-          },
-          "readingTime": {
-            "description": "An integer field",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "createdAt": {
-            "description": "A datetime field",
-            "type": "string"
-          },
-          "updatedAt": {
-            "description": "A datetime field",
-            "type": "string"
-          },
-          "publishedAt": {
-            "description": "A datetime field",
-            "type": "string"
-          },
-          "locale": {
-            "description": "A string field",
-            "type": "string"
-          },
-          "coverImage": {
-            "description": "A media field",
-            "$ref": "#/components/schemas/PluginUploadFileDocument"
-          },
-          "category": {
-            "description": "A relational field",
-            "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
-          },
-          "relatedArticles": {
-            "description": "A relational field",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ApiArticleArticleDocument"
-            }
-          },
-          "metadata": {
-            "description": "A component field",
-            "$ref": "#/components/schemas/MetaMetadataEntry"
-          },
-          "localizations": {
-            "readOnly": true,
-            "description": "A relational field",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ApiArticleArticleDocument"
-            }
-          }
-        },
-        "required": [
-          "documentId",
-          "id",
-          "title"
         ],
         "additionalProperties": false
       },
@@ -456,31 +393,251 @@
         ],
         "additionalProperties": false
       },
-      "LinksLinkEntry": {
+      "ApiTagTagDocument": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "url": {
-            "description": "A string field",
-            "type": "string"
+          "documentId": {
+            "type": "string",
+            "description": "The document ID"
           },
-          "newTab": {
-            "default": false,
-            "description": "A boolean field",
+          "id": {
             "type": [
-              "boolean",
-              "null"
+              "string",
+              "number"
             ]
           },
-          "text": {
+          "name": {
             "description": "A string field",
             "type": "string"
+          },
+          "slug": {
+            "description": "A UID field",
+            "type": "string"
+          },
+          "description": {
+            "description": "A text field",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "locale": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "articles": {
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+            }
+          },
+          "localizations": {
+            "readOnly": true,
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiTagTagDocument"
+            }
           }
         },
         "required": [
-          "url",
-          "newTab",
-          "text"
+          "documentId",
+          "id",
+          "name",
+          "slug"
+        ],
+        "additionalProperties": false
+      },
+      "ApiArticleArticleDocument": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The document ID"
+          },
+          "id": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "title": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "slug": {
+            "description": "A UID field",
+            "type": "string"
+          },
+          "excerpt": {
+            "description": "A text field",
+            "type": "string"
+          },
+          "content": {
+            "description": "A text field",
+            "type": "string"
+          },
+          "readingTime": {
+            "description": "An integer field",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "locale": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "coverImage": {
+            "description": "A media field",
+            "$ref": "#/components/schemas/PluginUploadFileDocument"
+          },
+          "authors": {
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+            }
+          },
+          "category": {
+            "description": "A relational field",
+            "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
+          },
+          "tags": {
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiTagTagDocument"
+            }
+          },
+          "relatedArticles": {
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+            }
+          },
+          "metadata": {
+            "description": "A component field",
+            "$ref": "#/components/schemas/MetaMetadataEntry"
+          },
+          "localizations": {
+            "readOnly": true,
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+            }
+          }
+        },
+        "required": [
+          "documentId",
+          "id",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "ApiAuthorAuthorDocument": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The document ID"
+          },
+          "id": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "name": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "slug": {
+            "description": "A UID field",
+            "type": "string"
+          },
+          "role": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "bio": {
+            "description": "A text field",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "A datetime field",
+            "type": "string"
+          },
+          "locale": {
+            "description": "A string field",
+            "type": "string"
+          },
+          "avatar": {
+            "description": "A media field",
+            "$ref": "#/components/schemas/PluginUploadFileDocument"
+          },
+          "socialLinks": {
+            "description": "A component field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinksLinkEntry"
+            }
+          },
+          "articles": {
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+            }
+          },
+          "localizations": {
+            "readOnly": true,
+            "description": "A relational field",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+            }
+          }
+        },
+        "required": [
+          "documentId",
+          "id",
+          "name",
+          "slug"
         ],
         "additionalProperties": false
       },
@@ -1070,7 +1227,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -1095,7 +1251,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -1192,7 +1347,6 @@
                     "slug",
                     "excerpt",
                     "content",
-                    "author",
                     "readingTime",
                     "createdAt",
                     "updatedAt",
@@ -1209,7 +1363,6 @@
                       "slug",
                       "excerpt",
                       "content",
-                      "author",
                       "readingTime",
                       "createdAt",
                       "updatedAt",
@@ -1227,7 +1380,6 @@
                       "slug",
                       "excerpt",
                       "content",
-                      "author",
                       "readingTime",
                       "createdAt",
                       "updatedAt",
@@ -1254,7 +1406,6 @@
                         "slug",
                         "excerpt",
                         "content",
-                        "author",
                         "readingTime",
                         "createdAt",
                         "updatedAt",
@@ -1295,7 +1446,9 @@
                   "type": "string",
                   "enum": [
                     "coverImage",
+                    "authors",
                     "category",
+                    "tags",
                     "relatedArticles",
                     "metadata",
                     "localizations"
@@ -1307,7 +1460,9 @@
                     "type": "string",
                     "enum": [
                       "coverImage",
+                      "authors",
                       "category",
+                      "tags",
                       "relatedArticles",
                       "metadata",
                       "localizations"
@@ -1429,10 +1584,6 @@
                             "description": "A text field",
                             "type": "string"
                           },
-                          "author": {
-                            "description": "A string field",
-                            "type": "string"
-                          },
                           "readingTime": {
                             "description": "An integer field",
                             "type": "integer",
@@ -1459,9 +1610,23 @@
                             "description": "A media field",
                             "$ref": "#/components/schemas/PluginUploadFileDocument"
                           },
+                          "authors": {
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                            }
+                          },
                           "category": {
                             "description": "A relational field",
                             "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
+                          },
+                          "tags": {
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiTagTagDocument"
+                            }
                           },
                           "relatedArticles": {
                             "description": "A relational field",
@@ -1578,7 +1743,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -1608,7 +1772,9 @@
                   "type": "string",
                   "enum": [
                     "coverImage",
+                    "authors",
                     "category",
+                    "tags",
                     "relatedArticles",
                     "metadata",
                     "localizations"
@@ -1620,7 +1786,9 @@
                     "type": "string",
                     "enum": [
                       "coverImage",
+                      "authors",
                       "category",
+                      "tags",
                       "relatedArticles",
                       "metadata",
                       "localizations"
@@ -1740,10 +1908,6 @@
                           "description": "A text field",
                           "type": "string"
                         },
-                        "author": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
                         "readingTime": {
                           "description": "An integer field",
                           "type": "integer",
@@ -1770,9 +1934,23 @@
                           "description": "A media field",
                           "$ref": "#/components/schemas/PluginUploadFileDocument"
                         },
+                        "authors": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        },
                         "category": {
                           "description": "A relational field",
                           "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
+                        },
+                        "tags": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
                         },
                         "relatedArticles": {
                           "description": "A relational field",
@@ -1896,10 +2074,6 @@
                         "description": "A text field",
                         "type": "string"
                       },
-                      "author": {
-                        "description": "A string field",
-                        "type": "string"
-                      },
                       "readingTime": {
                         "description": "A float field",
                         "type": "integer",
@@ -1917,9 +2091,23 @@
                       "coverImage": {
                         "description": "A media field"
                       },
+                      "authors": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
                       "category": {
                         "description": "A relational field",
                         "type": "string"
+                      },
+                      "tags": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       },
                       "relatedArticles": {
                         "description": "A relational field",
@@ -1978,7 +2166,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -2008,7 +2195,9 @@
                   "type": "string",
                   "enum": [
                     "coverImage",
+                    "authors",
                     "category",
+                    "tags",
                     "relatedArticles",
                     "metadata",
                     "localizations"
@@ -2020,7 +2209,9 @@
                     "type": "string",
                     "enum": [
                       "coverImage",
+                      "authors",
                       "category",
+                      "tags",
                       "relatedArticles",
                       "metadata",
                       "localizations"
@@ -2046,7 +2237,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -2075,7 +2265,6 @@
                     "slug",
                     "excerpt",
                     "content",
-                    "author",
                     "readingTime",
                     "createdAt",
                     "updatedAt",
@@ -2092,7 +2281,6 @@
                       "slug",
                       "excerpt",
                       "content",
-                      "author",
                       "readingTime",
                       "createdAt",
                       "updatedAt",
@@ -2110,7 +2298,6 @@
                       "slug",
                       "excerpt",
                       "content",
-                      "author",
                       "readingTime",
                       "createdAt",
                       "updatedAt",
@@ -2137,7 +2324,6 @@
                         "slug",
                         "excerpt",
                         "content",
-                        "author",
                         "readingTime",
                         "createdAt",
                         "updatedAt",
@@ -2267,10 +2453,6 @@
                           "description": "A text field",
                           "type": "string"
                         },
-                        "author": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
                         "readingTime": {
                           "description": "An integer field",
                           "type": "integer",
@@ -2297,9 +2479,23 @@
                           "description": "A media field",
                           "$ref": "#/components/schemas/PluginUploadFileDocument"
                         },
+                        "authors": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        },
                         "category": {
                           "description": "A relational field",
                           "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
+                        },
+                        "tags": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
                         },
                         "relatedArticles": {
                           "description": "A relational field",
@@ -2425,7 +2621,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -2455,7 +2650,9 @@
                   "type": "string",
                   "enum": [
                     "coverImage",
+                    "authors",
                     "category",
+                    "tags",
                     "relatedArticles",
                     "metadata",
                     "localizations"
@@ -2467,7 +2664,9 @@
                     "type": "string",
                     "enum": [
                       "coverImage",
+                      "authors",
                       "category",
+                      "tags",
                       "relatedArticles",
                       "metadata",
                       "localizations"
@@ -2587,10 +2786,6 @@
                           "description": "A text field",
                           "type": "string"
                         },
-                        "author": {
-                          "description": "A string field",
-                          "type": "string"
-                        },
                         "readingTime": {
                           "description": "An integer field",
                           "type": "integer",
@@ -2617,9 +2812,23 @@
                           "description": "A media field",
                           "$ref": "#/components/schemas/PluginUploadFileDocument"
                         },
+                        "authors": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        },
                         "category": {
                           "description": "A relational field",
                           "$ref": "#/components/schemas/ApiCategoryCategoryDocument"
+                        },
+                        "tags": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
                         },
                         "relatedArticles": {
                           "description": "A relational field",
@@ -2743,10 +2952,6 @@
                         "description": "A text field",
                         "type": "string"
                       },
-                      "author": {
-                        "description": "A string field",
-                        "type": "string"
-                      },
                       "readingTime": {
                         "description": "A float field",
                         "type": "integer",
@@ -2764,9 +2969,23 @@
                       "coverImage": {
                         "description": "A media field"
                       },
+                      "authors": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
                       "category": {
                         "description": "A relational field",
                         "type": "string"
+                      },
+                      "tags": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       },
                       "relatedArticles": {
                         "description": "A relational field",
@@ -2820,7 +3039,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -2850,7 +3068,9 @@
                   "type": "string",
                   "enum": [
                     "coverImage",
+                    "authors",
                     "category",
+                    "tags",
                     "relatedArticles",
                     "metadata",
                     "localizations"
@@ -2862,7 +3082,9 @@
                     "type": "string",
                     "enum": [
                       "coverImage",
+                      "authors",
                       "category",
+                      "tags",
                       "relatedArticles",
                       "metadata",
                       "localizations"
@@ -2888,7 +3110,6 @@
                   "slug",
                   "excerpt",
                   "content",
-                  "author",
                   "readingTime",
                   "createdAt",
                   "updatedAt",
@@ -3108,12 +3329,6 @@
                               "null"
                             ]
                           },
-                          "author": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
                           "readingTime": {
                             "anyOf": [
                               {
@@ -3219,6 +3434,115 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "authors": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "number"
+                                },
+                                "documentId": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "slug": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "avatar": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "number"
+                                        },
+                                        "documentId": {
+                                          "type": "string"
+                                        },
+                                        "url": {
+                                          "type": "string"
+                                        },
+                                        "alternativeText": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "height": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "documentId",
+                                        "url",
+                                        "alternativeText",
+                                        "width",
+                                        "height"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "documentId",
+                                "name",
+                                "slug",
+                                "avatar"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "number"
+                                },
+                                "documentId": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "slug": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "documentId",
+                                "name",
+                                "slug"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -3227,12 +3551,13 @@
                           "title",
                           "slug",
                           "excerpt",
-                          "author",
                           "readingTime",
                           "publishedAt",
                           "locale",
                           "coverImage",
-                          "category"
+                          "category",
+                          "authors",
+                          "tags"
                         ],
                         "additionalProperties": false
                       }
@@ -3299,6 +3624,1594 @@
         },
         "tags": [
           "article"
+        ]
+      }
+    },
+    "/authors": {
+      "get": {
+        "operationId": "author/get/authors",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "_q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[withCount]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include total count in response"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[page]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Page number (1-based)"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[pageSize]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Number of entries per page"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[start]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Number of entries to skip"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[limit]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 9007199254740991,
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "slug",
+                    "role",
+                    "bio",
+                    "createdAt",
+                    "updatedAt",
+                    "publishedAt",
+                    "locale"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "role",
+                      "bio",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "role",
+                      "bio",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "slug",
+                        "role",
+                        "bio",
+                        "createdAt",
+                        "updatedAt",
+                        "publishedAt",
+                        "locale"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "description": "Sort the result"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "avatar",
+                    "socialLinks",
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "socialLinks",
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "documentId": {
+                            "type": "string",
+                            "description": "The document ID"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "number"
+                            ]
+                          },
+                          "name": {
+                            "description": "A string field",
+                            "type": "string"
+                          },
+                          "slug": {
+                            "description": "A UID field",
+                            "type": "string"
+                          },
+                          "role": {
+                            "description": "A string field",
+                            "type": "string"
+                          },
+                          "bio": {
+                            "description": "A text field",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "locale": {
+                            "description": "A string field",
+                            "type": "string"
+                          },
+                          "avatar": {
+                            "description": "A media field",
+                            "$ref": "#/components/schemas/PluginUploadFileDocument"
+                          },
+                          "socialLinks": {
+                            "description": "A component field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/LinksLinkEntry"
+                            }
+                          },
+                          "articles": {
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                            }
+                          },
+                          "localizations": {
+                            "readOnly": true,
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                            }
+                          }
+                        },
+                        "required": [
+                          "documentId",
+                          "id",
+                          "name",
+                          "slug"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/StrapiListMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "author"
+        ]
+      },
+      "post": {
+        "operationId": "author/post/authors",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "avatar",
+                    "socialLinks",
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "socialLinks",
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "role": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "bio": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "avatar": {
+                          "description": "A media field",
+                          "$ref": "#/components/schemas/PluginUploadFileDocument"
+                        },
+                        "socialLinks": {
+                          "description": "A component field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LinksLinkEntry"
+                          }
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "author"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "description": "A UID field",
+                        "type": "string"
+                      },
+                      "role": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "bio": {
+                        "description": "A text field",
+                        "type": "string"
+                      },
+                      "publishedAt": {
+                        "description": "A datetime field",
+                        "type": "string"
+                      },
+                      "locale": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "avatar": {
+                        "description": "A media field"
+                      },
+                      "socialLinks": {
+                        "description": "A component field",
+                        "type": "array",
+                        "items": {}
+                      },
+                      "articles": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "slug"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authors/{id}": {
+      "get": {
+        "operationId": "author/get/authors_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "avatar",
+                    "socialLinks",
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "socialLinks",
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "slug",
+                    "role",
+                    "bio",
+                    "createdAt",
+                    "updatedAt",
+                    "publishedAt",
+                    "locale"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "role",
+                      "bio",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "role",
+                      "bio",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "slug",
+                        "role",
+                        "bio",
+                        "createdAt",
+                        "updatedAt",
+                        "publishedAt",
+                        "locale"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "description": "Sort the result"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "role": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "bio": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "avatar": {
+                          "description": "A media field",
+                          "$ref": "#/components/schemas/PluginUploadFileDocument"
+                        },
+                        "socialLinks": {
+                          "description": "A component field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LinksLinkEntry"
+                          }
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "author"
+        ]
+      },
+      "put": {
+        "operationId": "author/put/authors_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "avatar",
+                    "socialLinks",
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "socialLinks",
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "role": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "bio": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "avatar": {
+                          "description": "A media field",
+                          "$ref": "#/components/schemas/PluginUploadFileDocument"
+                        },
+                        "socialLinks": {
+                          "description": "A component field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LinksLinkEntry"
+                          }
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiAuthorAuthorDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "author"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "description": "A UID field",
+                        "type": "string"
+                      },
+                      "role": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "bio": {
+                        "description": "A text field",
+                        "type": "string"
+                      },
+                      "publishedAt": {
+                        "description": "A datetime field",
+                        "type": "string"
+                      },
+                      "locale": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "avatar": {
+                        "description": "A media field"
+                      },
+                      "socialLinks": {
+                        "description": "A component field",
+                        "type": "array",
+                        "items": {}
+                      },
+                      "articles": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "author/delete/authors_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "avatar",
+                    "socialLinks",
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "socialLinks",
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "role",
+                  "bio",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "author"
         ]
       }
     },
@@ -14421,6 +16334,1474 @@
         },
         "tags": [
           "shared-section"
+        ]
+      }
+    },
+    "/tags": {
+      "get": {
+        "operationId": "tag/get/tags",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "_q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[withCount]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include total count in response"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[page]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Page number (1-based)"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[pageSize]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Number of entries per page"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[start]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Number of entries to skip"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "pagination[limit]",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 9007199254740991,
+              "description": "Maximum number of entries to return. -1 returns every entry, or api.rest.maxLimit entries when it is set"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "slug",
+                    "description",
+                    "createdAt",
+                    "updatedAt",
+                    "publishedAt",
+                    "locale"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "description",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "description",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "slug",
+                        "description",
+                        "createdAt",
+                        "updatedAt",
+                        "publishedAt",
+                        "locale"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "description": "Sort the result"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "documentId": {
+                            "type": "string",
+                            "description": "The document ID"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "number"
+                            ]
+                          },
+                          "name": {
+                            "description": "A string field",
+                            "type": "string"
+                          },
+                          "slug": {
+                            "description": "A UID field",
+                            "type": "string"
+                          },
+                          "description": {
+                            "description": "A text field",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "description": "A datetime field",
+                            "type": "string"
+                          },
+                          "locale": {
+                            "description": "A string field",
+                            "type": "string"
+                          },
+                          "articles": {
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                            }
+                          },
+                          "localizations": {
+                            "readOnly": true,
+                            "description": "A relational field",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/ApiTagTagDocument"
+                            }
+                          }
+                        },
+                        "required": [
+                          "documentId",
+                          "id",
+                          "name",
+                          "slug"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/StrapiListMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tag"
+        ]
+      },
+      "post": {
+        "operationId": "tag/post/tags",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tag"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "description": "A UID field",
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "A text field",
+                        "type": "string"
+                      },
+                      "publishedAt": {
+                        "description": "A datetime field",
+                        "type": "string"
+                      },
+                      "locale": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "articles": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "slug"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tags/{id}": {
+      "get": {
+        "operationId": "tag/get/tags_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "slug",
+                    "description",
+                    "createdAt",
+                    "updatedAt",
+                    "publishedAt",
+                    "locale"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "description",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "slug",
+                      "description",
+                      "createdAt",
+                      "updatedAt",
+                      "publishedAt",
+                      "locale"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "slug",
+                        "description",
+                        "createdAt",
+                        "updatedAt",
+                        "publishedAt",
+                        "locale"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "description": "Sort the result"
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tag"
+        ]
+      },
+      "put": {
+        "operationId": "tag/put/tags_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "description": "The document ID"
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        },
+                        "name": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "slug": {
+                          "description": "A UID field",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "A text field",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "description": "A datetime field",
+                          "type": "string"
+                        },
+                        "locale": {
+                          "description": "A string field",
+                          "type": "string"
+                        },
+                        "articles": {
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiArticleArticleDocument"
+                          }
+                        },
+                        "localizations": {
+                          "readOnly": true,
+                          "description": "A relational field",
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiTagTagDocument"
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "id",
+                        "name",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tag"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "description": "A UID field",
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "A text field",
+                        "type": "string"
+                      },
+                      "publishedAt": {
+                        "description": "A datetime field",
+                        "type": "string"
+                      },
+                      "locale": {
+                        "description": "A string field",
+                        "type": "string"
+                      },
+                      "articles": {
+                        "description": "A relational field",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "tag/delete/tags_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "The document ID"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "readOnly": true,
+              "description": "The fields to return, this doesn't include populatable fields like relations, components, files, or dynamic zones",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              }
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "description": "Populate all the first level relations, components, files, and dynamic zones for the entry",
+                  "type": "string",
+                  "const": "*"
+                },
+                {
+                  "readOnly": true,
+                  "description": "Populate a single relation, component, file, or dynamic zone",
+                  "type": "string",
+                  "enum": [
+                    "articles",
+                    "localizations"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "articles",
+                      "localizations"
+                    ]
+                  },
+                  "description": "Populate a selection of multiple relations, components, files, or dynamic zones"
+                }
+              ]
+            },
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "slug",
+                  "description",
+                  "createdAt",
+                  "updatedAt",
+                  "publishedAt",
+                  "locale"
+                ]
+              },
+              "additionalProperties": {},
+              "description": "Filters to apply to the query"
+            },
+            "style": "deepObject",
+            "explode": true,
+            "x-strapi-serialize": "querystring"
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "description": "Select a locale"
+            },
+            "x-strapi-serialize": "querystring"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrapiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tag"
         ]
       }
     },

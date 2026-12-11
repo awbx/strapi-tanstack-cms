@@ -51,6 +51,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/authors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["author/get/authors"];
+        put?: never;
+        post: operations["author/post/authors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["author/get/authors_by_id"];
+        put: operations["author/put/authors_by_id"];
+        post?: never;
+        delete: operations["author/delete/authors_by_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -366,6 +398,38 @@ export interface paths {
         put: operations["shared-section/put/shared_sections_by_id"];
         post?: never;
         delete: operations["shared-section/delete/shared_sections_by_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tag/get/tags"];
+        put?: never;
+        post: operations["tag/post/tags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tag/get/tags_by_id"];
+        put: operations["tag/put/tags_by_id"];
+        post?: never;
+        delete: operations["tag/delete/tags_by_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1297,6 +1361,17 @@ export interface components {
             publishedAt?: string;
             related: unknown;
         };
+        LinksLinkEntry: {
+            /** @description A string field */
+            url: string;
+            /**
+             * @description A boolean field
+             * @default false
+             */
+            newTab: boolean | null;
+            /** @description A string field */
+            text: string;
+        };
         MetaMetadataEntry: {
             /** @description A string field */
             metaTitle: string;
@@ -1319,41 +1394,6 @@ export interface components {
             canonicalUrl?: string;
             /** @description A media field */
             shareImage?: components["schemas"]["PluginUploadFileDocument"];
-        };
-        ApiArticleArticleDocument: {
-            /** @description The document ID */
-            documentId: string;
-            id: string | number;
-            /** @description A string field */
-            title: string;
-            /** @description A UID field */
-            slug?: string;
-            /** @description A text field */
-            excerpt?: string;
-            /** @description A text field */
-            content?: string;
-            /** @description A string field */
-            author?: string;
-            /** @description An integer field */
-            readingTime?: number;
-            /** @description A datetime field */
-            createdAt?: string;
-            /** @description A datetime field */
-            updatedAt?: string;
-            /** @description A datetime field */
-            publishedAt?: string;
-            /** @description A string field */
-            locale?: string;
-            /** @description A media field */
-            coverImage?: components["schemas"]["PluginUploadFileDocument"];
-            /** @description A relational field */
-            category?: components["schemas"]["ApiCategoryCategoryDocument"];
-            /** @description A relational field */
-            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
-            /** @description A component field */
-            metadata?: components["schemas"]["MetaMetadataEntry"];
-            /** @description A relational field */
-            readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
         };
         ApiEventEventDocument: {
             /** @description The document ID */
@@ -1430,16 +1470,94 @@ export interface components {
             /** @description A relational field */
             readonly localizations?: components["schemas"]["ApiCategoryCategoryDocument"][];
         };
-        LinksLinkEntry: {
+        ApiTagTagDocument: {
+            /** @description The document ID */
+            documentId: string;
+            id: string | number;
             /** @description A string field */
-            url: string;
-            /**
-             * @description A boolean field
-             * @default false
-             */
-            newTab: boolean | null;
+            name: string;
+            /** @description A UID field */
+            slug: string;
+            /** @description A text field */
+            description?: string;
+            /** @description A datetime field */
+            createdAt?: string;
+            /** @description A datetime field */
+            updatedAt?: string;
+            /** @description A datetime field */
+            publishedAt?: string;
             /** @description A string field */
-            text: string;
+            locale?: string;
+            /** @description A relational field */
+            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+            /** @description A relational field */
+            readonly localizations?: components["schemas"]["ApiTagTagDocument"][];
+        };
+        ApiArticleArticleDocument: {
+            /** @description The document ID */
+            documentId: string;
+            id: string | number;
+            /** @description A string field */
+            title: string;
+            /** @description A UID field */
+            slug?: string;
+            /** @description A text field */
+            excerpt?: string;
+            /** @description A text field */
+            content?: string;
+            /** @description An integer field */
+            readingTime?: number;
+            /** @description A datetime field */
+            createdAt?: string;
+            /** @description A datetime field */
+            updatedAt?: string;
+            /** @description A datetime field */
+            publishedAt?: string;
+            /** @description A string field */
+            locale?: string;
+            /** @description A media field */
+            coverImage?: components["schemas"]["PluginUploadFileDocument"];
+            /** @description A relational field */
+            authors?: components["schemas"]["ApiAuthorAuthorDocument"][];
+            /** @description A relational field */
+            category?: components["schemas"]["ApiCategoryCategoryDocument"];
+            /** @description A relational field */
+            tags?: components["schemas"]["ApiTagTagDocument"][];
+            /** @description A relational field */
+            relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
+            /** @description A component field */
+            metadata?: components["schemas"]["MetaMetadataEntry"];
+            /** @description A relational field */
+            readonly localizations?: components["schemas"]["ApiArticleArticleDocument"][];
+        };
+        ApiAuthorAuthorDocument: {
+            /** @description The document ID */
+            documentId: string;
+            id: string | number;
+            /** @description A string field */
+            name: string;
+            /** @description A UID field */
+            slug: string;
+            /** @description A string field */
+            role?: string;
+            /** @description A text field */
+            bio?: string;
+            /** @description A datetime field */
+            createdAt?: string;
+            /** @description A datetime field */
+            updatedAt?: string;
+            /** @description A datetime field */
+            publishedAt?: string;
+            /** @description A string field */
+            locale?: string;
+            /** @description A media field */
+            avatar?: components["schemas"]["PluginUploadFileDocument"];
+            /** @description A component field */
+            socialLinks?: components["schemas"]["LinksLinkEntry"][];
+            /** @description A relational field */
+            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+            /** @description A relational field */
+            readonly localizations?: components["schemas"]["ApiAuthorAuthorDocument"][];
         };
         ElementsConsentCategoryEntry: {
             /**
@@ -1663,7 +1781,7 @@ export interface operations {
     "article/get/articles": {
         parameters: {
             query?: {
-                fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                fields?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -1673,12 +1791,12 @@ export interface operations {
                 "pagination[pageSize]"?: number;
                 "pagination[start]"?: number;
                 "pagination[limit]"?: number;
-                sort?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                sort?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
                     [key: string]: "asc" | "desc";
                 } | {
                     [key: string]: "asc" | "desc";
                 }[];
-                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
+                populate?: "*" | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1709,8 +1827,6 @@ export interface operations {
                             excerpt?: string;
                             /** @description A text field */
                             content?: string;
-                            /** @description A string field */
-                            author?: string;
                             /** @description An integer field */
                             readingTime?: number;
                             /** @description A datetime field */
@@ -1724,7 +1840,11 @@ export interface operations {
                             /** @description A media field */
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
+                            authors?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                            /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            tags?: components["schemas"]["ApiTagTagDocument"][];
                             /** @description A relational field */
                             relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
@@ -1786,8 +1906,8 @@ export interface operations {
     "article/post/articles": {
         parameters: {
             query?: {
-                fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
+                fields?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -1809,8 +1929,6 @@ export interface operations {
                         excerpt?: string;
                         /** @description A text field */
                         content?: string;
-                        /** @description A string field */
-                        author?: string;
                         /** @description A float field */
                         readingTime?: number;
                         /** @description A datetime field */
@@ -1820,7 +1938,11 @@ export interface operations {
                         /** @description A media field */
                         coverImage?: unknown;
                         /** @description A relational field */
+                        authors?: string[];
+                        /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        tags?: string[];
                         /** @description A relational field */
                         relatedArticles?: string[];
                         /** @description A component field */
@@ -1849,8 +1971,6 @@ export interface operations {
                             excerpt?: string;
                             /** @description A text field */
                             content?: string;
-                            /** @description A string field */
-                            author?: string;
                             /** @description An integer field */
                             readingTime?: number;
                             /** @description A datetime field */
@@ -1864,7 +1984,11 @@ export interface operations {
                             /** @description A media field */
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
+                            authors?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                            /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            tags?: components["schemas"]["ApiTagTagDocument"][];
                             /** @description A relational field */
                             relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
@@ -1926,12 +2050,12 @@ export interface operations {
     "article/get/articles_by_id": {
         parameters: {
             query?: {
-                fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
+                fields?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
-                sort?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                sort?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
                     [key: string]: "asc" | "desc";
                 } | {
                     [key: string]: "asc" | "desc";
@@ -1968,8 +2092,6 @@ export interface operations {
                             excerpt?: string;
                             /** @description A text field */
                             content?: string;
-                            /** @description A string field */
-                            author?: string;
                             /** @description An integer field */
                             readingTime?: number;
                             /** @description A datetime field */
@@ -1983,7 +2105,11 @@ export interface operations {
                             /** @description A media field */
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
+                            authors?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                            /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            tags?: components["schemas"]["ApiTagTagDocument"][];
                             /** @description A relational field */
                             relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
@@ -2045,8 +2171,8 @@ export interface operations {
     "article/put/articles_by_id": {
         parameters: {
             query?: {
-                fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
+                fields?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations")[];
                 locale?: string;
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
@@ -2070,8 +2196,6 @@ export interface operations {
                         excerpt?: string;
                         /** @description A text field */
                         content?: string;
-                        /** @description A string field */
-                        author?: string;
                         /** @description A float field */
                         readingTime?: number;
                         /** @description A datetime field */
@@ -2081,7 +2205,11 @@ export interface operations {
                         /** @description A media field */
                         coverImage?: unknown;
                         /** @description A relational field */
+                        authors?: string[];
+                        /** @description A relational field */
                         category?: string;
+                        /** @description A relational field */
+                        tags?: string[];
                         /** @description A relational field */
                         relatedArticles?: string[];
                         /** @description A component field */
@@ -2110,8 +2238,6 @@ export interface operations {
                             excerpt?: string;
                             /** @description A text field */
                             content?: string;
-                            /** @description A string field */
-                            author?: string;
                             /** @description An integer field */
                             readingTime?: number;
                             /** @description A datetime field */
@@ -2125,7 +2251,11 @@ export interface operations {
                             /** @description A media field */
                             coverImage?: components["schemas"]["PluginUploadFileDocument"];
                             /** @description A relational field */
+                            authors?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                            /** @description A relational field */
                             category?: components["schemas"]["ApiCategoryCategoryDocument"];
+                            /** @description A relational field */
+                            tags?: components["schemas"]["ApiTagTagDocument"][];
                             /** @description A relational field */
                             relatedArticles?: components["schemas"]["ApiArticleArticleDocument"][];
                             /** @description A component field */
@@ -2187,8 +2317,8 @@ export interface operations {
     "article/delete/articles_by_id": {
         parameters: {
             query?: {
-                fields?: ("title" | "slug" | "excerpt" | "content" | "author" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
-                populate?: "*" | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "category" | "relatedArticles" | "metadata" | "localizations")[];
+                fields?: ("title" | "slug" | "excerpt" | "content" | "readingTime" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations") | ("coverImage" | "authors" | "category" | "tags" | "relatedArticles" | "metadata" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
@@ -2286,7 +2416,6 @@ export interface operations {
                             title: string;
                             slug: string | null;
                             excerpt: string | null;
-                            author: string | null;
                             readingTime: number | null;
                             publishedAt: string | null;
                             locale: string | null;
@@ -2304,9 +2433,577 @@ export interface operations {
                                 name: string;
                                 slug: string | null;
                             } | null;
+                            authors: {
+                                id: number;
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                                avatar: {
+                                    id: number;
+                                    documentId: string;
+                                    url: string;
+                                    alternativeText: string | null;
+                                    width: number | null;
+                                    height: number | null;
+                                } | null;
+                            }[];
+                            tags: {
+                                id: number;
+                                documentId: string;
+                                name: string;
+                                slug: string | null;
+                            }[];
                         }[];
                     };
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "author/get/authors": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                _q?: string;
+                "pagination[withCount]"?: boolean;
+                "pagination[page]"?: number;
+                "pagination[pageSize]"?: number;
+                "pagination[start]"?: number;
+                "pagination[limit]"?: number;
+                sort?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                populate?: "*" | ("avatar" | "socialLinks" | "articles" | "localizations") | ("avatar" | "socialLinks" | "articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A string field */
+                            role?: string;
+                            /** @description A text field */
+                            bio?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A media field */
+                            avatar?: components["schemas"]["PluginUploadFileDocument"];
+                            /** @description A component field */
+                            socialLinks?: components["schemas"]["LinksLinkEntry"][];
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                        }[];
+                        meta: components["schemas"]["StrapiListMeta"];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "author/post/authors": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("avatar" | "socialLinks" | "articles" | "localizations") | ("avatar" | "socialLinks" | "articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name: string;
+                        /** @description A UID field */
+                        slug: string;
+                        /** @description A string field */
+                        role?: string;
+                        /** @description A text field */
+                        bio?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A media field */
+                        avatar?: unknown;
+                        /** @description A component field */
+                        socialLinks?: unknown[];
+                        /** @description A relational field */
+                        articles?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A string field */
+                            role?: string;
+                            /** @description A text field */
+                            bio?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A media field */
+                            avatar?: components["schemas"]["PluginUploadFileDocument"];
+                            /** @description A component field */
+                            socialLinks?: components["schemas"]["LinksLinkEntry"][];
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "author/get/authors_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("avatar" | "socialLinks" | "articles" | "localizations") | ("avatar" | "socialLinks" | "articles" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                sort?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A string field */
+                            role?: string;
+                            /** @description A text field */
+                            bio?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A media field */
+                            avatar?: components["schemas"]["PluginUploadFileDocument"];
+                            /** @description A component field */
+                            socialLinks?: components["schemas"]["LinksLinkEntry"][];
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "author/put/authors_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("avatar" | "socialLinks" | "articles" | "localizations") | ("avatar" | "socialLinks" | "articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name?: string;
+                        /** @description A UID field */
+                        slug?: string;
+                        /** @description A string field */
+                        role?: string;
+                        /** @description A text field */
+                        bio?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A media field */
+                        avatar?: unknown;
+                        /** @description A component field */
+                        socialLinks?: unknown[];
+                        /** @description A relational field */
+                        articles?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A string field */
+                            role?: string;
+                            /** @description A text field */
+                            bio?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A media field */
+                            avatar?: components["schemas"]["PluginUploadFileDocument"];
+                            /** @description A component field */
+                            socialLinks?: components["schemas"]["LinksLinkEntry"][];
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiAuthorAuthorDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "author/delete/authors_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "role" | "bio" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("avatar" | "socialLinks" | "articles" | "localizations") | ("avatar" | "socialLinks" | "articles" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -6436,6 +7133,518 @@ export interface operations {
                 status?: "draft" | "published";
                 publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
                 hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "tag/get/tags": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                _q?: string;
+                "pagination[withCount]"?: boolean;
+                "pagination[page]"?: number;
+                "pagination[pageSize]"?: number;
+                "pagination[start]"?: number;
+                "pagination[limit]"?: number;
+                sort?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                populate?: "*" | ("articles" | "localizations") | ("articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A text field */
+                            description?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiTagTagDocument"][];
+                        }[];
+                        meta: components["schemas"]["StrapiListMeta"];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "tag/post/tags": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("articles" | "localizations") | ("articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name: string;
+                        /** @description A UID field */
+                        slug: string;
+                        /** @description A text field */
+                        description?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A relational field */
+                        articles?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A text field */
+                            description?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiTagTagDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "tag/get/tags_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("articles" | "localizations") | ("articles" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                sort?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A text field */
+                            description?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiTagTagDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "tag/put/tags_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("articles" | "localizations") | ("articles" | "localizations")[];
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name?: string;
+                        /** @description A UID field */
+                        slug?: string;
+                        /** @description A text field */
+                        description?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A relational field */
+                        articles?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A UID field */
+                            slug: string;
+                            /** @description A text field */
+                            description?: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A relational field */
+                            articles?: components["schemas"]["ApiArticleArticleDocument"][];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiTagTagDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "tag/delete/tags_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "slug" | "description" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("articles" | "localizations") | ("articles" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                locale?: string;
             };
             header?: never;
             path: {

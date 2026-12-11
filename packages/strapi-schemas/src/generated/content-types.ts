@@ -256,13 +256,26 @@ export const articleSchema = z.object({
   excerpt: z.string().optional(),
   content: z.string().optional(),
   coverImage: z.number().int().optional(),
-  author: z.string().optional(),
+  authors: z.array(z.string()).optional(),
   readingTime: z.number().int().optional(),
   category: z.string().optional(),
+  tags: z.array(z.string()).optional(),
   relatedArticles: z.array(z.string()).optional(),
   metadata: metaMetadataSchema.optional(),
 });
 export type ArticleInput = z.input<typeof articleSchema>;
+
+/** `api::author.author` */
+export const authorSchema = z.object({
+  name: z.string().min(1),
+  slug: z.string().regex(new RegExp("^[A-Za-z0-9-_.~]*$")).min(1),
+  role: z.string().optional(),
+  bio: z.string().optional(),
+  avatar: z.number().int().optional(),
+  socialLinks: z.array(linksLinkSchema).optional(),
+  articles: z.array(z.string()).optional(),
+});
+export type AuthorInput = z.input<typeof authorSchema>;
 
 /** `api::category.category` */
 export const categorySchema = z.object({
@@ -283,7 +296,6 @@ export const consentRecordSchema = z.object({
   marketing: z.boolean().default(false),
   gpc: z.boolean().default(false),
   locale: z.string().max(20).optional(),
-  ipHash: z.string().optional(),
 });
 export type ConsentRecordInput = z.input<typeof consentRecordSchema>;
 
@@ -298,9 +310,6 @@ export const contactMessageSchema = z.object({
   status: z.enum(["new", "read", "answered", "spam"]).default("new"),
   pagePath: z.string().max(300).optional(),
   pageLocale: z.string().max(20).optional(),
-  spamReason: z.string().optional(),
-  ipHash: z.string().optional(),
-  userAgent: z.string().max(300).optional(),
 });
 export type ContactMessageInput = z.input<typeof contactMessageSchema>;
 
@@ -375,13 +384,9 @@ export const newsletterSubscriberSchema = z.object({
   user: z.string().optional(),
   consentText: z.string().max(500).optional(),
   consentVersion: z.string().max(50).optional(),
-  ipHash: z.string().optional(),
   providerId: z.string().max(100).optional(),
   lastSyncedAt: z.iso.datetime({ offset: true, local: true }).optional(),
   syncError: z.string().optional(),
-  syncPending: z.boolean().default(false),
-  syncAttempts: z.number().int().min(0).default(0),
-  nextSyncAt: z.iso.datetime({ offset: true, local: true }).optional(),
 });
 export type NewsletterSubscriberInput = z.input<typeof newsletterSubscriberSchema>;
 
@@ -439,3 +444,12 @@ export const sharedSectionSchema = z.object({
     ])).optional(),
 });
 export type SharedSectionInput = z.input<typeof sharedSectionSchema>;
+
+/** `api::tag.tag` */
+export const tagSchema = z.object({
+  name: z.string().min(1),
+  slug: z.string().regex(new RegExp("^[A-Za-z0-9-_.~]*$")).min(1),
+  description: z.string().optional(),
+  articles: z.array(z.string()).optional(),
+});
+export type TagInput = z.input<typeof tagSchema>;
