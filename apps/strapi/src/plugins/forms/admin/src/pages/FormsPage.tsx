@@ -129,16 +129,29 @@ export const FormsPage = () => {
                 void create();
               }}
             >
+              {/* The address hint sits under the row, so the button lines up with the input. */}
               <Flex gap={2} alignItems="flex-end">
-                <Field.Root name="new-form" width="320px" hint={name.trim() ? t('list.slugPreview', 'Address: /forms/{slug}', { slug: slugify(name) || '…' }) : undefined}>
+                <Field.Root name="new-form" width="320px">
                   <Field.Label>{t('list.new', 'New form')}</Field.Label>
-                  <TextInput placeholder={t('list.newPlaceholder', 'Name, e.g. Volunteer sign-up')} value={name} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value)} data-testid="new-form-name" />
-                  <Field.Hint />
+                  <TextInput
+                    placeholder={t('list.newPlaceholder', 'Name, e.g. Volunteer sign-up')}
+                    value={name}
+                    onChange={(event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
+                    aria-describedby={name.trim() ? 'new-form-address' : undefined}
+                    data-testid="new-form-name"
+                  />
                 </Field.Root>
-                <Button type="submit" startIcon={<Plus />} loading={creating} disabled={!slugify(name)} data-testid="new-form-create">
+                <Button size="L" type="submit" startIcon={<Plus />} loading={creating} disabled={!slugify(name)} data-testid="new-form-create">
                   {t('list.create', 'Create')}
                 </Button>
               </Flex>
+              {name.trim() && (
+                <Box paddingTop={1}>
+                  <Typography id="new-form-address" variant="pi" textColor="neutral600">
+                    {t('list.slugPreview', 'Address: /forms/{slug}', { slug: slugify(name) || '…' })}
+                  </Typography>
+                </Box>
+              )}
             </form>
           </Box>
         )}
