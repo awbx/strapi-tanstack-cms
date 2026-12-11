@@ -31,6 +31,7 @@ import { LocalizeHrefContext, localeQueries, localizerFor, readLocaleCookie, use
 import { localizeHref, resolveLocale, setLocaleConfig } from "@/lib/i18n/locales";
 import { readSiteOrigin } from "@/lib/i18n/seo";
 import { readSiteIndexing, siteRobotsMeta } from "@/lib/seo/site-indexing";
+import { feedPath } from "@/lib/seo/feed";
 
 import appCss from "../styles.css?url";
 import { consentQueries, globalQueries, navigationQueries } from "./-queries";
@@ -113,6 +114,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       consentRequest,
       // Site name, logo, origin: og:site_name and the Organization/WebSite JSON-LD.
       site: settings ? seoSiteOf(settings, { siteOrigin, locale, localeConfig }) : null,
+      // The page language's RSS feed (lib/seo/feed.ts), for feed readers' discovery.
+      feed: { href: feedPath(locale, localeConfig), title: `${siteNameOf(settings?.metaTitleSuffix)} articles` },
     };
   },
 
@@ -132,6 +135,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: "stylesheet", href: appCss },
       // Public URL: absolute when the media live in the bucket (the platform).
       ...(loaderData?.faviconUrl ? [{ rel: "icon", href: loaderData.faviconUrl }] : []),
+      ...(loaderData?.feed ? [{ rel: "alternate", type: "application/rss+xml", title: loaderData.feed.title, href: loaderData.feed.href }] : []),
     ],
     // The browser's runtime config (error tracking), before the app's
     // module scripts run.
