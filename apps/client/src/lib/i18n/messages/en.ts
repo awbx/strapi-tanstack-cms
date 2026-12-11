@@ -68,6 +68,13 @@ export const en = {
       author: 'This profile isn’t available in {language} yet. Showing the {fallback} version.',
     },
   },
+  theme: {
+    label: 'Theme',
+    current: 'Theme: {name}',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
+  },
   lists: {
     pagination: 'Pagination',
     page: 'Page {page}',
@@ -243,7 +250,7 @@ export const en = {
     title: 'Cookies on this site',
     text: 'We use cookies that the site needs to work. With your permission we would also like to remember your preferences, measure how the site is used and show embedded videos, which set cookies of their own.',
     categories: {
-      necessary: { title: 'Strictly necessary', description: 'Needed for the site to work: sign-in, language, security and this choice.' },
+      necessary: { title: 'Strictly necessary', description: 'Needed for the site to work: sign-in, language and theme, security and this choice.' },
       preferences: { title: 'Preferences', description: 'Remember choices such as an announcement you dismissed.' },
       analytics: { title: 'Analytics', description: 'Count visits and pages read, to improve the site.' },
       marketing: { title: 'Marketing and embedded content', description: 'Content from other sites, such as YouTube videos, which may track you.' },

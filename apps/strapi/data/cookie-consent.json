@@ -9,7 +9,7 @@
       {
         "category": "necessary",
         "title": "Strictly necessary",
-        "description": "Needed for the site to work: your sign-in session, the language you picked, security, and remembering this choice. They cannot be switched off."
+        "description": "Needed for the site to work: your sign-in session, the language and theme you picked, security, and remembering this choice. They cannot be switched off."
       },
       {
         "category": "preferences",
@@ -48,7 +48,7 @@
       {
         "category": "necessary",
         "title": "Strictement nécessaires",
-        "description": "Indispensables au fonctionnement du site : votre session de connexion, la langue choisie, la sécurité et la mémorisation de ce choix. Ils ne peuvent pas être désactivés."
+        "description": "Indispensables au fonctionnement du site : votre session de connexion, la langue et le thème choisis, la sécurité et la mémorisation de ce choix. Ils ne peuvent pas être désactivés."
       },
       {
         "category": "preferences",

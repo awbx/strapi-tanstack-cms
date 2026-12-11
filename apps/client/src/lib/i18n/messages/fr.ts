@@ -65,6 +65,13 @@ export const fr: Catalog = {
       author: 'Ce profil n’est pas encore disponible en {language}. Version {fallback} affichée.',
     },
   },
+  theme: {
+    label: 'Thème',
+    current: 'Thème : {name}',
+    light: 'Clair',
+    dark: 'Sombre',
+    system: 'Système',
+  },
   lists: {
     pagination: 'Pagination',
     page: 'Page {page}',
@@ -240,7 +247,7 @@ export const fr: Catalog = {
     title: 'Les cookies sur ce site',
     text: 'Nous utilisons les cookies nécessaires au fonctionnement du site. Avec votre accord, nous aimerions aussi mémoriser vos préférences, mesurer l’utilisation du site et afficher des vidéos intégrées, qui déposent leurs propres cookies.',
     categories: {
-      necessary: { title: 'Strictement nécessaires', description: 'Indispensables au site : connexion, langue, sécurité et ce choix.' },
+      necessary: { title: 'Strictement nécessaires', description: 'Indispensables au site : connexion, langue et thème, sécurité et ce choix.' },
       preferences: { title: 'Préférences', description: 'Mémoriser des choix, comme une annonce que vous avez masquée.' },
       analytics: { title: 'Mesure d’audience', description: 'Compter les visites et les pages lues, pour améliorer le site.' },
       marketing: { title: 'Marketing et contenus intégrés', description: 'Contenus d’autres sites, comme les vidéos YouTube, qui peuvent vous suivre.' },

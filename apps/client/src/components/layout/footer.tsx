@@ -17,6 +17,8 @@ import { useT } from '@/lib/i18n/use-t'
 interface FooterProps {
   items: NavigationItem[]
   logo?: StrapiMedia | null
+  /** The logo drawn for dark backgrounds (optional); without it the logo shows as a light silhouette. */
+  logoDark?: StrapiMedia | null
   smallText?: string | null
   /** A short line under the logo; nothing when absent. */
   tagline?: string | null
@@ -65,7 +67,7 @@ function FooterLink({ item, className }: { item: NavigationItem; className?: str
   )
 }
 
-export function Footer({ items, logo, smallText, tagline, newsletter }: FooterProps) {
+export function Footer({ items, logo, logoDark, smallText, tagline, newsletter }: FooterProps) {
   // Top-level items with children become columns; top-level leaf items are flat links
   const columns = items.filter((i) => i.items && i.items.length > 0)
   const flatLinks = items.filter((i) => !i.items || i.items.length === 0)
@@ -82,8 +84,8 @@ export function Footer({ items, logo, smallText, tagline, newsletter }: FooterPr
               aria-label={t('nav.home')}
               className="-m-1 inline-flex p-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary"
             >
-              {/* A logo drawn for paper reads as a light silhouette on the dark band. */}
-              <BrandMark logo={logo} className={logo ? 'brightness-0 invert' : 'text-3xl'} />
+              {/* The band is dark in both themes: the dark logo, or a light silhouette of the paper one. */}
+              <BrandMark logo={logo} logoDark={logoDark} onDark className={logo ? undefined : 'text-3xl'} />
             </TanStackLink>
             {tagline && (
               <p className="mt-5 max-w-xs text-pretty font-display text-xl leading-snug text-secondary-foreground/85">
