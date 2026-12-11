@@ -1028,7 +1028,11 @@ Strapi's own Audit Logs are an Enterprise feature. Local plugin
   type; entry id (documentId, or the id of a file, admin user or role); locale
   (`*` for all); the entry's title (its Content Manager main field) at the
   time; changed field names; the client IP (`IS_PROXIED` must be on behind a
-  proxy for the real one).
+  proxy for the real one). The IP is kept in clear on purpose: the log is a
+  security record of admin accounts (who signed in or changed what, from
+  where), a legitimate interest under GDPR art. 6(1)(f); it is personal data
+  of the admins, readable only by those allowed to read the log, and deleted
+  with the rows after the retention (`AUDIT_LOG_RETENTION_DAYS`, 180 days).
 - **Not recorded**: values (no before/after, so no personal data in the log
   beyond the admins themselves); form submissions, sign-ups and consent proofs
   made by visitors (contact messages, lead form, newsletter subscribers,
@@ -1638,8 +1642,10 @@ anonymized: a message without its sender is still the sender's words, and an
 anonymous lead is of no use. Workflow requests stay in the team's history
 (status, dates, items, staff notes) without the submitter and the contact's
 name, email and phone; comments lose their author but keep their text. IP
-hashes are never exported: they are keyed hashes, nobody can read an IP from
-them. A phone sign-up's placeholder address (`…@phone.invalid`) matches
+hashes are never exported. They are keyed hashes: **pseudonymous**, not
+anonymous. Without the key (`CONTACT_IP_SALT` or `APP_KEYS`) nobody can turn
+one back into an IP, but whoever holds the key can test candidate addresses
+(IPv4 is small), so they are still personal data, kept and erased as such. A phone sign-up's placeholder address (`…@phone.invalid`) matches
 nothing.
 
 ### "Your data" on the account page (auth on)
