@@ -9,6 +9,7 @@ import articlesFr from '../data/articles.fr.json';
 import events from '../data/events.json';
 import eventsFr from '../data/events.fr.json';
 import cookieConsent from '../data/cookie-consent.json';
+import sharedSections from '../data/shared-sections.json';
 import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -66,6 +67,14 @@ interface PageSeed extends SeedData {
   shortName?: string;
   metadata?: MetadataSeed;
   contentSections?: ContentSection[];
+}
+
+/** A shared section: `key` is what pages name in a `sections.shared-section` (`"sharedSection": "<key>"`). */
+interface SharedSectionSeed {
+  key: string;
+  name: string;
+  sections: ContentSection[];
+  fr?: { sections: ContentSection[] };
 }
 
 interface GlobalSeed extends SeedData {
@@ -163,7 +172,8 @@ async function seed() {
   await ensureContentPermissions();
   await seedGlobal();
   await seedCookieConsent();
-  await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])]);
+  const shared = await seedSharedSections(sharedSections as SharedSectionSeed[]);
+  await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])], shared);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
   await seedArticles();
@@ -205,6 +215,8 @@ export async function ensureContentPermissions(): Promise<void> {
     // The cookie banner's texts and policy version (apps/client/src/lib/consent).
     'cookie-consent':        ['find'],
     page:                    ['find', 'findOne'],
+    // Read through the pages that place them (sections.shared-section), published only.
+    'shared-section':        ['find', 'findOne'],
     'lead-form-submission':  ['create'],
     // `related`: GET /api/articles/:slug/related (routes/related.ts).
     article:                 ['find', 'findOne', 'related'],
@@ -402,9 +414,9 @@ function getPageFiles(page: PageSeed): FileMap {
   return files;
 }
 
-async function seedPages(pages: PageSeed[]): Promise<void> {
-  const enPages = pages.filter((p) => !p.locale || p.locale === 'en');
-  const frPages = pages.filter((p) => p.locale === 'fr');
+async function seedPages(pages: PageSeed[], shared: Map<string, string>): Promise<void> {
+  const enPages = pages.filter((p) => !p.locale || p.locale === 'en').map((p) => withSharedSections(p, shared));
+  const frPages = pages.filter((p) => p.locale === 'fr').map((p) => withSharedSections(p, shared));
   const slugToDocId = new Map<string, string>();
 
   for (const page of enPages) {
@@ -416,6 +428,35 @@ async function seedPages(pages: PageSeed[]): Promise<void> {
     const docId = slugToDocId.get(page.slug);
     if (docId) await addLocaleIfNotExists('page', docId, 'fr', page, getPageFiles(page));
   }
+}
+
+// ─── Shared sections ──────────────────────────────────────────────────────────
+
+/** Seeds the shared sections (en, then fr), published. Returns their document ids by seed key. */
+async function seedSharedSections(entries: SharedSectionSeed[]): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  for (const { key, name, sections, fr: french } of entries) {
+    const documentId = await createIfNotExists('shared-section', { name }, { name, sections, locale: 'en' });
+    if (!documentId) continue;
+    ids.set(key, documentId);
+    if (french) await addLocaleIfNotExists('shared-section', documentId, 'fr', { name, sections: french.sections });
+  }
+  return ids;
+}
+
+/**
+ * The page with its `sections.shared-section` entries' seed keys swapped for
+ * document ids (Strapi links each locale of the page to the same locale of
+ * the shared section). An unknown key drops the section.
+ */
+function withSharedSections(page: PageSeed, shared: Map<string, string>): PageSeed {
+  if (!page.contentSections) return page;
+  const contentSections = page.contentSections.flatMap((section) => {
+    if (section.__component !== 'sections.shared-section') return [section];
+    const documentId = shared.get(String(section.sharedSection));
+    return documentId ? [{ ...section, sharedSection: documentId }] : [];
+  });
+  return { ...page, contentSections };
 }
 
 // ─── Generic collection seeder ─────────────────────────────────────────────────
