@@ -46,6 +46,7 @@ export const formInputSchema = z.strictObject({
           z.strictObject({
             to: z.array(z.email()).max(20).optional(),
             toField: z.string().max(200).optional(),
+            toFieldTrusted: z.boolean().optional(),
             when: condition.optional(),
           }),
         )

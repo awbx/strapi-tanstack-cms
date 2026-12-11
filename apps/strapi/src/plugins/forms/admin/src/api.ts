@@ -38,6 +38,7 @@ export interface Webhook {
 export interface StaffRoute {
   to?: string[];
   toField?: string;
+  toFieldTrusted?: boolean;
   when?: Condition;
 }
 

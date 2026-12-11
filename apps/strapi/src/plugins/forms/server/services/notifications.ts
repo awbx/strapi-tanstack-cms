@@ -36,7 +36,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async afterSubmit(form: FormRow, resolved: ResolvedForm, submission: StoredSubmission) {
       const notified: Record<string, string> = {};
       const config = settings();
-      const recipients = staffRecipients(form.notifications, submission.answers);
+      const recipients = staffRecipients(form.notifications, submission.answers, resolved);
       if (recipients.length) {
         const adminUrl = config.publicUrl ? `${config.publicUrl}/admin/plugins/forms/forms/${form.id}/submissions/${submission.documentId}` : undefined;
         // Staff read it in the form's default language.

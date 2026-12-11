@@ -16,7 +16,7 @@ import { Alert, Badge, Box, Button, Checkbox, Dialog, Field, Flex, IconButton, S
 import { Eye, EyeStriked, Plus, Trash, ArrowClockwise } from '@strapi/icons';
 import { useFetchClient, useNotification } from '@strapi/strapi/admin';
 
-import { listFields, setTranslation, translate, type Condition, type FormDefinition } from '@cms/forms';
+import { choiceOptions, listFields, setTranslation, translate, type Condition, type FormDefinition } from '@cms/forms';
 
 import { API, errorLines, formatDate, randomSecret, SETTING_KEYS, type Delivery, type FormAdmin, type Settings, type SiteConfig, type StaffRoute, type Webhook } from '../api';
 import { ConditionEditor } from '../components/ConditionEditor';
@@ -93,6 +93,18 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
 
   const emailFields = listFields(definition).filter((field) => !field.parent && field.type === 'email');
   const fieldOptions = [{ value: '', label: t('settings.none', '—') }, ...emailFields.map((field) => ({ value: field.path, label: translate(field.schema.title, locale, dl) || field.name }))];
+  // Staff routes: a select or radio whose options are addresses, or an email field (trusted explicitly below).
+  const isAddress = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  const addressChoiceFields = listFields(definition).filter((field) => {
+    if (field.parent || !['select', 'radio'].includes(field.type)) return false;
+    const options = choiceOptions(field.schema);
+    return options.length > 0 && options.every((option) => isAddress(option.value));
+  });
+  const staffFieldOptions = [
+    ...fieldOptions,
+    ...addressChoiceFields.map((field) => ({ value: field.path, label: translate(field.schema.title, locale, dl) || field.name })),
+  ];
+  const isEmailField = (path: string | undefined) => emailFields.some((field) => field.path === path);
 
   const save = async () => {
     setBusy(true);
@@ -275,7 +287,15 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
                   />
                 </Box>
                 <Box flex="1">
-                  <SelectRow name={`staff-field-${index}`} label={t('settings.staffField', 'And to the address in a field')} disabled={disabled} value={route.toField ?? ''} options={fieldOptions} onChange={(toField) => setStaff(staff.map((item, at) => (at === index ? { ...item, toField: toField || undefined } : item)))} />
+                  <SelectRow
+                    name={`staff-field-${index}`}
+                    label={t('settings.staffField', 'And to the address in a field')}
+                    hint={t('settings.staffFieldHint', 'A choice whose options are addresses, or an email field you trust below.')}
+                    disabled={disabled}
+                    value={route.toField ?? ''}
+                    options={staffFieldOptions}
+                    onChange={(toField) => setStaff(staff.map((item, at) => (at === index ? { ...item, toField: toField || undefined, toFieldTrusted: undefined } : item)))}
+                  />
                 </Box>
                 {!disabled && (
                   <IconButton label={t('settings.removeRule', 'Remove this rule')} variant="ghost" onClick={() => setStaff(staff.filter((_item, at) => at !== index))}>
@@ -283,6 +303,16 @@ export function SettingsPanel({ form, definition, config, canManage, onSaved, on
                   </IconButton>
                 )}
               </Flex>
+              {isEmailField(route.toField) && (
+                <ToggleRow
+                  name={`staff-trusted-${index}`}
+                  label={t('settings.staffTrusted', 'Send to the address the visitor types')}
+                  hint={t('settings.staffTrustedHint', 'The visitor then chooses who receives the answers: anyone could use the form to email anyone. Off, this rule sends nothing to the field.')}
+                  disabled={disabled}
+                  checked={Boolean(route.toFieldTrusted)}
+                  onChange={(toFieldTrusted) => setStaff(staff.map((item, at) => (at === index ? { ...item, toFieldTrusted: toFieldTrusted || undefined } : item)))}
+                />
+              )}
               <ConditionEditor
                 definition={definition}
                 locale={locale}

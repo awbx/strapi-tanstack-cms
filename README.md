@@ -1309,9 +1309,11 @@ files on the container's disk.
 
 ### After a submission
 
-All after the answer, never failing it: staff emails (fixed addresses or an
-email field, each route with an optional condition, the answers and an admin
-link), the submitter's confirmation in the language they used (piping
+All after the answer, never failing it: staff emails (fixed addresses, the
+option chosen in a select or radio whose options are addresses, or an email
+field only when the editor ticks "Send to the address the visitor types": a
+visitor must not pick who gets the answers; each route with an optional
+condition, the answers and an admin link), the submitter's confirmation in the language they used (piping
 allowed), and webhooks: a signed POST per webhook
 (`x-cms-signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`),
 retried with backoff for about 4 hours by a cron job, every attempt in the

@@ -817,9 +817,12 @@ Form settings (`PUT`/`POST` body, all optional on update): `name`, `slug`,
 (`public` \| `signed-in` \| `unlisted`), `opensAt` / `closesAt` (ISO),
 `maxSubmissions`, `success` (`{ type: message \| redirect \| another,
 message?, url?, anotherLabel? }`), `notifications` (`{ staff: [{ to?:
-[emails], toField?: "<email field>", when?: <condition> }], confirmation:
+[emails], toField?: "<select/radio of addresses, or email field>",
+toFieldTrusted?: boolean, when?: <condition> }], confirmation:
 { enabled, emailField?, subject?, body?, includeAnswers? } }`: staff routes
-whose `when` holds get the answer summary and an admin link; the submitter
+whose `when` holds get the answer summary and an admin link; `toField`
+sends to the chosen option of a select or radio whose options are
+addresses, or to an email field's answer only with `toFieldTrusted`; the submitter
 gets the confirmation in the language they used, `{{piping}}` allowed),
 `webhooks` (`[{ id?, url, secret?, enabled? }]`: https only, http for
 localhost; a missing secret is generated), `duplicates` (`none` \| `user` \|
