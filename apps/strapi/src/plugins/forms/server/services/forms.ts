@@ -83,6 +83,12 @@ export const formInputSchema = z.strictObject({
   formStatus: z.enum(['published', 'closed']),
   /** true: a new unlisted link (the old one stops working). */
   regenerateToken: z.literal(true),
+  /**
+   * The `updatedAt` the editor last read (the builder's autosave): when the
+   * form changed since, nothing is saved and the answer is 409 `CONFLICT`
+   * with the current `updatedAt` and `updatedBy`.
+   */
+  expectedUpdatedAt: z.string().max(40),
 });
 export type FormInput = z.infer<typeof formInputSchema>;
 
@@ -160,7 +166,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     async create(body: unknown, actor?: { firstname?: string; lastname?: string; email?: string }) {
       const input = parseInput(body, false);
       if (await slugTaken(input.slug!)) throw new errors.ValidationError('This slug is already used', { errors: [{ path: ['slug'], message: 'Already used by another form', name: 'ValidationError' }] });
-      const { regenerateToken: _regenerate, formStatus: _status, webhooks, ...rest } = input;
+      const { regenerateToken: _regenerate, formStatus: _status, expectedUpdatedAt: _expected, webhooks, ...rest } = input;
       const created = await forms().create({
         data: {
           title: null,
@@ -185,7 +191,10 @@ export default ({ strapi }: { strapi: Strapi }) => {
       if (input.slug && input.slug !== form.slug && (await slugTaken(input.slug, form.id))) {
         throw new errors.ValidationError('This slug is already used', { errors: [{ path: ['slug'], message: 'Already used by another form', name: 'ValidationError' }] });
       }
-      const { regenerateToken, formStatus: status, webhooks, definition, ...rest } = input;
+      const { regenerateToken, formStatus: status, webhooks, definition, expectedUpdatedAt, ...rest } = input;
+      if (expectedUpdatedAt && form.updatedAt && new Date(expectedUpdatedAt).getTime() !== new Date(form.updatedAt).getTime()) {
+        throw refuse(409, 'CONFLICT', 'This form was changed by someone else since you opened it', { updatedAt: new Date(form.updatedAt).toISOString() });
+      }
       const data: Record<string, unknown> = { ...rest };
       if (webhooks !== undefined) data.webhooks = webhooksOf(webhooks, form.webhooks);
       if (regenerateToken) data.accessToken = randomToken();
