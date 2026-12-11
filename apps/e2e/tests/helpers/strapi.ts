@@ -124,3 +124,37 @@ export async function publishArticle(title: string, slug: string, content: unkno
   const published = await call('POST', `${base}/${documentId}/actions/publish`, { token, body: {} })
   if (published.status !== 200) throw new Error(`article publish failed: ${published.status} ${JSON.stringify(published.body)}`)
 }
+
+const SHARED_SECTION_UID = 'api::shared-section.shared-section'
+
+/**
+ * Sets the title of the first section of the shared section `name` in
+ * `locale` and publishes it, through the admin panel's API as an editor
+ * would. Returns the title it had.
+ */
+export async function setSharedSectionTitle(name: string, locale: string, title: string): Promise<string> {
+  const token = await admin()
+  const base = `/content-manager/collection-types/${SHARED_SECTION_UID}`
+  const found = await call<{ results?: Array<{ documentId: string }> }>(
+    'GET',
+    `${base}?filters[$and][0][name][$eq]=${encodeURIComponent(name)}&locale=${locale}`,
+    { token },
+  )
+  const documentId = found.body.results?.[0]?.documentId
+  if (!documentId) throw new Error(`no shared section "${name}": ${found.status} ${JSON.stringify(found.body)}`)
+
+  type Section = { __component: string; title?: string; [key: string]: unknown }
+  const current = await call<{ data?: { sections?: Section[] } }>('GET', `${base}/${documentId}?locale=${locale}`, { token })
+  const sections = current.body.data?.sections
+  if (!sections?.length) throw new Error(`shared section "${name}" (${locale}) has no sections: ${JSON.stringify(current.body)}`)
+  const previous = sections[0]!.title ?? ''
+
+  const updated = await call('PUT', `${base}/${documentId}?locale=${locale}`, {
+    token,
+    body: { sections: [{ ...sections[0], title }, ...sections.slice(1)] },
+  })
+  if (updated.status !== 200) throw new Error(`shared section update failed: ${updated.status} ${JSON.stringify(updated.body)}`)
+  const published = await call('POST', `${base}/${documentId}/actions/publish?locale=${locale}`, { token, body: {} })
+  if (published.status !== 200) throw new Error(`shared section publish failed: ${published.status} ${JSON.stringify(published.body)}`)
+  return previous
+}

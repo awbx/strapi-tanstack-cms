@@ -607,6 +607,53 @@ hidden when there are none. Strapi decides which ones.
 - **Seed**: `related` (slugs) in `data/articles.json` on two articles, set
   when they are created; an existing database keeps what it has.
 
+## 🧩 Shared sections
+
+A section used on many pages (a call to action, a newsletter block) is written
+once and placed on each page, like WordPress's synced patterns: edit and
+publish it once and every page that uses it changes.
+
+- **Strapi**: Content Manager > **Shared section** (`api::shared-section.shared-section`,
+  localized, draft & publish): a `name` for editors (never shown on the site)
+  and `sections`, a dynamic zone with the same section components a page
+  takes. On a page, the **Shared section** block (`sections.shared-section`)
+  picks one. A shared section cannot hold another one: its zone does not list
+  the block, and a Document Service middleware refuses it for code writes too
+  (`apps/strapi/src/utils/shared-sections.ts`). When you add a section
+  component to the page's zone, add it to the shared section's zone as well
+  (a Strapi test checks they match).
+- **Languages and drafts**: Strapi links a relation within one locale, so the
+  French page places the French version of the shared section, and a locale
+  the shared section has no version in cannot place it (create that version
+  first). The published page shows the published version; the preview (a
+  draft page) shows the draft. A shared section with no published version
+  shows nothing on the site.
+- **Unpublishing**: Strapi drops a published page's link to a shared section
+  that is unpublished, or that was a draft when the page was published. When
+  the shared section is published again, those links are put back (matched by
+  position with the page's draft), so pausing a CTA does not remove it from
+  every page for good.
+- **Client**: the page query populates the shared section's sections with the
+  page, in the same request: `pagePopulate` (generated) embeds a component's
+  relation to a content type with that type's own populate, down to the type
+  layer's 5 levels. `BlockManager` renders `sections.shared-section` with
+  `SharedSection`, which renders its sections inline, with no wrapper: the
+  page reads as if it held them. Keys are `shared-<placement id>/<component>_<id>`,
+  so the same shared section can be placed twice on a page.
+- **Cache and search**: publishing, unpublishing or deleting a shared section
+  purges the client's caches like any publish ([Caching](#-caching)); the
+  purge's reason lists the documents that place it (`referencedBy`, logged by
+  the client). The pages that place it are re-indexed for [search](#-search):
+  a shared section's text is indexed as part of each page (not its name).
+- **Admin**: the edit view of a shared section has a **Used on** panel: the
+  pages that place it in the locale being edited, with links
+  (`GET /admin/shared-sections/:documentId/usage?locale=`, admins who can read
+  shared sections).
+- **Seed**: `data/shared-sections.json`: the "Ready when your team is" call to
+  action (English and French), placed on the home and pricing pages
+  (`"sharedSection": "<key>"` in `data/en.json` and `fr.json`). An existing
+  database gets the shared section but keeps its pages as they are.
+
 ## ⏰ Scheduled publishing
 
 Pages, articles and events can publish and unpublish by themselves at a time
@@ -1546,6 +1593,7 @@ export function BlockManager({ sections }: BlockManagerProps) {
 - `sections.pricing` - Pricing plans
 - `sections.lead-form` - Email capture form
 - `sections.contact-form` - Contact form (see [Contact form](#️-contact-form))
+- `sections.shared-section` - Places a shared section (see [Shared sections](#-shared-sections))
 
 ### Elements (Reusable)
 - `elements.feature` - Simple feature
