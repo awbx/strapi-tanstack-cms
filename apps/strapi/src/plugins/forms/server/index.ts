@@ -5,7 +5,8 @@
  *
  * - Content types: ./content-types.ts (plugin types, private, no GraphQL).
  * - Public routes `/api/forms/*`, admin routes `/forms/*`: ./routes.ts.
- * - Cron (`server.cron.enabled`): webhook deliveries every minute; unused
+ * - Cron (`server.cron.enabled`): webhook deliveries and scheduled actions
+ *   (publish, close, open: ./services/schedules.ts) every minute; unused
  *   uploads purged every 15 minutes (after 2 hours); daily retention and
  *   expired throttles.
  * - Personal data: the `privacy` service is a source of the app's privacy
@@ -26,6 +27,7 @@ import maintenance from './services/maintenance';
 import notifications from './services/notifications';
 import options from './services/options';
 import privacy from './services/privacy';
+import schedules from './services/schedules';
 import stats from './services/stats';
 import submissions from './services/submissions';
 import throttle from './services/throttle';
@@ -70,7 +72,10 @@ export default {
         options: { rule: '0 50 3 * * *' },
       },
       formsOrphans: { task: guard('unused uploads purge', () => service('maintenance').purgeOrphans()), options: { rule: '0 */15 * * * *' } },
+      formsSchedules: { task: guard('scheduled actions', () => service('schedules').tick()), options: { rule: '0 * * * * *' } },
     });
+    // Catch up on schedules due while Strapi was down, once it is up.
+    if (strapi.config.get('server.cron.enabled')) setTimeout(guard('scheduled actions', () => service('schedules').tick()), 5_000).unref();
 
     // Files attached before `attachedAt` existed: the upload quotas count unused uploads only.
     try {
@@ -105,7 +110,7 @@ export default {
 
   contentTypes,
   controllers: { admin, public: publicController },
-  services: { forms, submissions, files, options, notifications, webhooks, stats, inbox, privacy, maintenance, throttle },
+  services: { forms, submissions, files, options, notifications, webhooks, stats, inbox, privacy, maintenance, throttle, schedules },
   policies: {
     /** Any of `config.actions` (Strapi's admin::hasPermissions wants them all). */
     has(ctx: Ctx, config: { actions: string[] }) {

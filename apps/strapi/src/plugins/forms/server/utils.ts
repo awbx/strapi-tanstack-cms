@@ -97,11 +97,25 @@ export async function visibleForm(ctx: Ctx, id: unknown): Promise<FormRow> {
   return form;
 }
 
-/** Records a read, export or download of private data in the audit log (when the plugin is there). */
-export function audit(action: 'read' | 'export' | 'download' | 'create' | 'update' | 'delete' | 'publish', contentType: string, entryId: unknown, label?: string | null, changedFields?: string[]) {
+/** The audit log's actor of jobs (no request): the scheduled actions. */
+export const SYSTEM_ACTOR = { type: 'system', id: null, label: 'system', ip: null } as const;
+
+/**
+ * Records a read, export or download of private data, or a change of a form,
+ * in the audit log (when the plugin is there). The actor is the request's
+ * (admin user) unless `actor` is given (`SYSTEM_ACTOR` for jobs).
+ */
+export function audit(
+  action: 'read' | 'export' | 'download' | 'create' | 'update' | 'delete' | 'publish',
+  contentType: string,
+  entryId: unknown,
+  label?: string | null,
+  changedFields?: string[],
+  actor?: typeof SYSTEM_ACTOR,
+) {
   const recorder = strapi.plugin('audit-log')?.service('recorder');
   if (!recorder) return;
-  void recorder.record({ action, actor: recorder.actor(), contentType, entryId, label: label ?? null, changedFields: changedFields ?? null });
+  void recorder.record({ action, actor: actor ?? recorder.actor(), contentType, entryId, label: label ?? null, changedFields: changedFields ?? null });
 }
 
 /** "Ada Admin (ada@example.com)". */
