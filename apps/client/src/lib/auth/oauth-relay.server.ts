@@ -64,7 +64,6 @@ const returnPage = (provider: string, error?: string, extra: Record<string, stri
   return `/auth/callback/${encodeURIComponent(provider)}${search ? `?${search}` : ''}`
 }
 
-
 /*
  * A POST that starts a link must come from this site's own page: the
  * browser says so (Sec-Fetch-Site), or, from an older one, the Origin
