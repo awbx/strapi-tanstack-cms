@@ -1,7 +1,14 @@
 /**
- * OAuth providers users-permissions can sign users in with (its grant
- * providers). Each one needs `<PROVIDER>_CLIENT_ID` and
- * `<PROVIDER>_CLIENT_SECRET` in Strapi's env when enabled.
+ * OAuth providers end users can sign in with. Each one needs its client id
+ * and secret in Strapi's env when enabled (README "Sign-in with Microsoft,
+ * Google or OpenID Connect").
+ *
+ * - `microsoft`, `google` and `oidc` (any OpenID Connect provider, from its
+ *   issuer's discovery document) run auth-extras' own OpenID Connect flow:
+ *   authorization code with PKCE, state and nonce, ID token verified against
+ *   the provider's keys (`OIDC_PROVIDERS`).
+ * - The others are users-permissions' grant providers (plain OAuth 2, profile
+ *   from the provider's API), `<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
  */
 export type OAuthProvider =
   | 'auth0'
@@ -15,11 +22,40 @@ export type OAuthProvider =
   | 'keycloak'
   | 'linkedin'
   | 'microsoft'
+  | 'oidc'
   | 'patreon'
   | 'reddit'
   | 'twitch'
   | 'twitter'
   | 'vk';
+
+/** Every provider name, in the order buttons are shown. */
+export const OAUTH_PROVIDERS = [
+  'microsoft',
+  'google',
+  'oidc',
+  'auth0',
+  'cas',
+  'cognito',
+  'discord',
+  'facebook',
+  'github',
+  'instagram',
+  'keycloak',
+  'linkedin',
+  'patreon',
+  'reddit',
+  'twitch',
+  'twitter',
+  'vk',
+] as const satisfies readonly OAuthProvider[];
+
+/** Providers signed in with auth-extras' OpenID Connect flow; the rest use users-permissions' grant flow. */
+export const OIDC_PROVIDERS = ['microsoft', 'google', 'oidc'] as const satisfies readonly OAuthProvider[];
+export type OidcProvider = (typeof OIDC_PROVIDERS)[number];
+
+export const isOidcProvider = (provider: string): provider is OidcProvider =>
+  (OIDC_PROVIDERS as readonly string[]).includes(provider);
 
 /**
  * Isomorphic feature switches, read by Strapi (`config/plugins.ts`) and the
@@ -108,6 +144,11 @@ export const FEATURES = {
  *   with exactly the listed methods (`password`, `magic-link`, `phone-otp`)
  *   and access control when listed. For a deployment: `phone-otp` needs a
  *   real SMS gateway in production (src/auth.ts), which `1` would require.
+ * - OAuth providers are list items too, by name (`OAUTH_PROVIDERS`):
+ *   `CMS_FEATURES_AUTH=password,microsoft,google` adds "Continue with
+ *   Microsoft" and "Continue with Google", in place of `methods.oauth`. Each
+ *   needs its client secret in Strapi's env in production. A list without
+ *   providers (and `1`) keeps `methods.oauth`; `0` turns them off.
  *
  * Strapi reads it at boot; the client inlines it when it is built
  * (`define` in apps/client/vite.config.ts), like every other UI switch, so
@@ -132,21 +173,35 @@ export interface AuthOverride {
   magicLink: boolean;
   phoneOtp: boolean;
   accessControl: boolean;
+  /** The providers listed, when any; undefined keeps `FEATURES.auth.methods.oauth`. */
+  oauth?: OAuthProvider[];
 }
 
 const AUTH_OVERRIDE_ITEMS = { password: 'password', 'magic-link': 'magicLink', 'phone-otp': 'phoneOtp', 'access-control': 'accessControl' } as const;
 
-/** `1`/`true`, `0`/`false`, or a comma-separated list of AUTH_OVERRIDE_ITEMS (an unknown item throws); unset or empty is no override. */
+/**
+ * `1`/`true`, `0`/`false`, or a comma-separated list of AUTH_OVERRIDE_ITEMS
+ * and OAuth provider names (an unknown item throws); unset or empty is no
+ * override.
+ */
 export function parseAuthOverride(value: string | undefined): AuthOverride | undefined {
   const all = (on: boolean): AuthOverride => ({ enabled: on, password: on, magicLink: on, phoneOtp: on, accessControl: on });
   const raw = value?.trim();
   if (!raw) return undefined;
   if (raw === '1' || raw === 'true') return all(true);
-  if (raw === '0' || raw === 'false') return all(false);
-  const override = { ...all(false), enabled: true };
+  if (raw === '0' || raw === 'false') return { ...all(false), oauth: [] };
+  const override: AuthOverride = { ...all(false), enabled: true };
   for (const item of raw.split(',').map((part) => part.trim()).filter(Boolean)) {
+    if ((OAUTH_PROVIDERS as readonly string[]).includes(item)) {
+      override.oauth = [...new Set([...(override.oauth ?? []), item as OAuthProvider])];
+      continue;
+    }
     const key = AUTH_OVERRIDE_ITEMS[item as keyof typeof AUTH_OVERRIDE_ITEMS];
-    if (!key) throw new Error(`CMS_FEATURES_AUTH: unknown item "${item}" (use 1, 0, or a list of ${Object.keys(AUTH_OVERRIDE_ITEMS).join(', ')})`);
+    if (!key) {
+      throw new Error(
+        `CMS_FEATURES_AUTH: unknown item "${item}" (use 1, 0, or a list of ${Object.keys(AUTH_OVERRIDE_ITEMS).join(', ')} and OAuth providers: ${OAUTH_PROVIDERS.join(', ')})`,
+      );
+    }
     override[key] = true;
   }
   return override;
@@ -263,6 +318,7 @@ const auth = {
   magicLink: override?.magicLink ?? FEATURES.auth.methods.magicLink,
   phoneOtp: override?.phoneOtp ?? FEATURES.auth.methods.phoneOtp,
   accessControl: override?.accessControl ?? FEATURES.auth.accessControl,
+  oauth: (override?.oauth ?? FEATURES.auth.methods.oauth) as readonly OAuthProvider[],
 };
 
 /**
@@ -274,7 +330,8 @@ export const AUTH_FEATURES = {
   password: auth.enabled && auth.password,
   magicLink: auth.enabled && auth.magicLink,
   phoneOtp: auth.enabled && auth.phoneOtp,
-  oauth: (auth.enabled ? FEATURES.auth.methods.oauth : []) as readonly OAuthProvider[],
+  /** In button order (`OAUTH_PROVIDERS`). */
+  oauth: auth.enabled ? OAUTH_PROVIDERS.filter((provider) => auth.oauth.includes(provider)) : ([] as readonly OAuthProvider[]),
   emailConfirmation: auth.enabled && FEATURES.auth.emailConfirmation,
   accessControl: auth.enabled && auth.accessControl,
 };

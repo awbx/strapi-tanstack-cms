@@ -113,6 +113,40 @@ export const signInSocialSchema = z.object({
 });
 export type SignInSocial = z.infer<typeof signInSocialSchema>;
 
+/**
+ * OpenID Connect sign-in (auth-extras' own flow: authorization code with
+ * PKCE, state and nonce, ID token checked against the provider's keys).
+ * Strapi answers the authorize step with the provider's URL and a sealed
+ * `transaction` (state, nonce, PKCE verifier, who links) that the client's
+ * server keeps in an httpOnly cookie until the provider sends the browser
+ * back; the callback step hands both to Strapi.
+ */
+export const oidcIntentSchema = z.enum(['signIn', 'link']);
+export type OidcIntent = z.infer<typeof oidcIntentSchema>;
+
+/** `POST /auth/oidc/:provider/authorize`. `link` needs a signed-in user. */
+export const oidcAuthorizeSchema = z.strictObject({
+  intent: oidcIntentSchema.default('signIn'),
+});
+export type OidcAuthorize = z.infer<typeof oidcAuthorizeSchema>;
+
+export const oidcAuthorizeResponseSchema = z.object({
+  /** The provider's authorization URL, to send the browser to. */
+  url: z.string(),
+  /** Sealed by Strapi: opaque to the client, which only stores and returns it. */
+  transaction: z.string(),
+});
+export type OidcAuthorizeResponse = z.infer<typeof oidcAuthorizeResponseSchema>;
+
+/** `POST /auth/oidc/:provider/callback`: the provider's answer and the sealed transaction. */
+export const oidcCallbackSchema = z.strictObject({
+  code: z.string().min(1).max(4096),
+  state: z.string().min(16).max(200),
+  transaction: z.string().min(16).max(8192),
+  deviceId: deviceIdSchema.optional(),
+});
+export type OidcCallback = z.infer<typeof oidcCallbackSchema>;
+
 // ─── Magic link ───────────────────────────────────────────────────────────────
 
 export const magicLinkSendSchema = z.object({
@@ -342,6 +376,20 @@ export type AuthIdentity = z.infer<typeof authIdentitySchema>;
 export const authIdentitiesResponseSchema = z.object({ data: z.array(authIdentitySchema) });
 export type AuthIdentitiesResponse = z.infer<typeof authIdentitiesResponseSchema>;
 
+/**
+ * `POST /auth/oidc/:provider/callback`: a session (`signIn`), or the provider
+ * linked to the signed-in user (`link`, no new tokens).
+ */
+export const oidcCallbackResponseSchema = z.object({
+  intent: oidcIntentSchema,
+  jwt: z.string().optional(),
+  refreshToken: z.string().optional(),
+  user: authUserSchema,
+  /** A new account was created by this sign-in (the client goes on to complete the profile). */
+  created: z.boolean(),
+});
+export type OidcCallbackResponse = z.infer<typeof oidcCallbackResponseSchema>;
+
 /** One entry of users-permissions `GET /auth/sessions` (`{ data: [...] }`). */
 export const authSessionEntrySchema = z.object({
   id: z.string(),
@@ -410,5 +458,11 @@ export const AUTH_ERROR_CODES = {
   /** Deleting the account needs the password, or a sign-in within the last few minutes. */
   reauthRequired: 'REAUTH_REQUIRED',
   invalidPassword: 'INVALID_PASSWORD',
+  /** The provider did not assert that the email is verified: no new account, no linking by email. */
+  emailNotVerified: 'EMAIL_NOT_VERIFIED',
+  /** Removing this sign-in method would leave the account with none. */
+  lastSignInMethod: 'LAST_SIGN_IN_METHOD',
+  /** The provider round trip failed (state, nonce, token exchange or ID token checks). */
+  oauthFailed: 'OAUTH_FAILED',
 } as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
