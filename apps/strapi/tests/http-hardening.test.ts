@@ -44,3 +44,24 @@ describe('body limits', () => {
     assert.notEqual(small.status, 413);
   });
 });
+
+describe('CORS', () => {
+  const preflight = (origin: string) =>
+    fetch(`${app.url}/api/articles`, { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET' } });
+
+  it('answers the configured origins (CORS_ORIGINS, CLIENT_URL), with credentials', async () => {
+    for (const origin of ['https://site.test', 'https://other.test']) {
+      const res = await preflight(origin);
+      assert.equal(res.headers.get('access-control-allow-origin'), origin);
+      assert.equal(res.headers.get('access-control-allow-credentials'), 'true');
+    }
+  });
+
+  it('gives any other origin nothing', async () => {
+    const res = await preflight('https://evil.test');
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+    assert.equal(res.headers.get('access-control-allow-credentials'), null);
+    const get = await fetch(`${app.url}/api/articles`, { headers: { origin: 'https://evil.test' } });
+    assert.equal(get.headers.get('access-control-allow-origin'), null);
+  });
+});

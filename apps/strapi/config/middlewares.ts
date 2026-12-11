@@ -1,3 +1,4 @@
+import { corsOrigins } from '../src/utils/cors';
 import { mediaOrigins } from '../src/utils/upload';
 
 export default ({ env }) => {
@@ -23,7 +24,8 @@ export default ({ env }) => {
         },
       },
     },
-    'strapi::cors',
+    // Only the site and the origins in CORS_ORIGINS, with credentials (src/utils/cors.ts).
+    { name: 'strapi::cors', config: { origin: corsOrigins(process.env), credentials: true } },
     'strapi::poweredBy',
     'strapi::query',
     // POST /api/contact: a 16 KB body at most, refused before it is parsed.
