@@ -2281,10 +2281,18 @@ the old one: keep the data with a migration in `apps/strapi/database/migrations`
 ### Modifying Existing Components
 
 1. **Update Schema** in Strapi admin
-2. **Run Sync** to update types
+2. **Regenerate** the types
    ```bash
-   pnpm --filter client cms-types  # Faster, types only
+   pnpm cms-types
    ```
+   It builds the workspace packages Strapi loads (`@cms/shared`,
+   `@cms/strapi-schemas`, `@cms/forms`), boots Strapi on a throwaway SQLite
+   database and writes the OpenAPI spec, the `$api` types, the populate
+   presets and the zod schemas. `pnpm --filter client cms-types` runs the same
+   generator (`@cms/sync-tool`'s `types-only` script, an alias of its
+   `cms-types`) without that build step: it is not "types only" and only
+   saves the few seconds of an up-to-date `turbo` build; on a fresh clone it
+   fails until those packages are built.
 3. **Fix TypeScript Errors** - The type system will guide you
 
 ### Adding Pages
@@ -2645,7 +2653,7 @@ NVDA).
 ### Client
 - `pnpm --filter client dev` - Start dev server
 - `pnpm --filter client cms-sync` - Sync components
-- `pnpm --filter client cms-types` - Generate types only (faster)
+- `pnpm --filter client cms-types` - The same generator as `pnpm cms-types` (spec, types, presets, zod), without building `@cms/shared`, `@cms/strapi-schemas` and `@cms/forms` first
 - `pnpm --filter client build` - Production build
 
 ### Sync Tool
