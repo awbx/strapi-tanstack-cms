@@ -14,6 +14,9 @@ import { PREVIEW_COOKIE, type PreviewKind, type PreviewState } from './preview'
  * rendered in preview mode is never stored by a cache, nor indexed.
  */
 export async function currentPreview(): Promise<PreviewState | null> {
+  // Without the preview token drafts cannot be read: the published site is
+  // served, even to a browser that still holds a preview cookie.
+  if (!process.env.STRAPI_PREVIEW_TOKEN) return null
   const state = await readPreviewCookie(getCookie(PREVIEW_COOKIE), process.env.PREVIEW_SECRET)
   if (state) {
     setResponseHeader('cache-control', 'private, no-store')
