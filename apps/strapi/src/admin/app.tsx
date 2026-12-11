@@ -12,6 +12,7 @@ import mark from './extensions/acme-mark.svg';
 import { NewsletterExport } from './extensions/newsletter-export';
 import { SharedSectionUsagePanel } from './extensions/shared-section-usage';
 import { DroppedImagesNotice, wordPaste } from './extensions/word-paste';
+import { installAuthScreens } from './extensions/auth-screens';
 import { theme } from './theme';
 
 const BRAND = 'Acme';
@@ -36,7 +37,8 @@ const youtube = defineRichTextComponent<YoutubeAttrs>({
 
 export default {
   config: {
-    locales: [],
+    // English is built in; French for the interface language menu (login included).
+    locales: ['fr'],
     auth: { logo: mark },
     menu: { logo: mark },
     theme,
@@ -45,10 +47,25 @@ export default {
     translations: {
       en: {
         'Auth.form.welcome.title': `Welcome to ${BRAND}`,
-        'Auth.form.welcome.subtitle': `Log in to your ${BRAND} account`,
+        'Auth.form.welcome.subtitle': 'Good to see you again. Sign in to manage the site.',
         'Auth.form.register.subtitle': `Credentials are only used to authenticate in ${BRAND}. All saved data will be stored in your database.`,
+        'Auth.form.button.login': 'Sign in',
+        'Auth.form.email.placeholder': 'you@company.com',
+        'Auth.form.button.password-recovery': 'Forgot your password?',
+        'Auth.form.button.forgot-password': 'Send reset link',
         'app.components.LeftMenu.navbrand.title': `${BRAND} Dashboard`,
         'Settings.permissions.users.listview.header.subtitle': `All the users who have access to the ${BRAND} admin panel`,
+      },
+      fr: {
+        'Auth.form.welcome.title': `Bienvenue sur ${BRAND}`,
+        'Auth.form.welcome.subtitle': 'Ravi de vous revoir. Connectez-vous pour gérer le site.',
+        'Auth.form.register.subtitle': `Vos identifiants servent uniquement à vous connecter à ${BRAND}. Toutes les données sont enregistrées dans votre base de données.`,
+        'Auth.form.button.login': 'Se connecter',
+        'Auth.form.email.placeholder': 'vous@entreprise.com',
+        'Auth.form.button.password-recovery': 'Mot de passe oublié ?',
+        'Auth.form.button.forgot-password': 'Envoyer le lien',
+        'app.components.LeftMenu.navbrand.title': `Tableau de bord ${BRAND}`,
+        'Settings.permissions.users.listview.header.subtitle': `Tous les utilisateurs qui ont accès au panneau d’administration ${BRAND}`,
       },
     },
     tutorials: false,
@@ -60,6 +77,9 @@ export default {
     registerRichTextComponent(wordPaste);
   },
   bootstrap(app: StrapiApp) {
+    // Login, first admin, forgot and reset password in the site's sign-in design (./extensions/auth-screens).
+    installAuthScreens({ brand: BRAND, theme });
+
     // The notice for images a Word paste left out.
     app.getPlugin('content-manager').injectComponent('editView', 'right-links', {
       name: 'rich-text-dropped-images',
