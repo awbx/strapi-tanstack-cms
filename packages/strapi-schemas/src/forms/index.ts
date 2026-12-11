@@ -170,11 +170,15 @@ export const formSubmissionRequestSchema = z.strictObject({
   website: z.string().max(500).optional(),
   /** Milliseconds between the form appearing and its submission. */
   elapsedMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-  /** The page the form was on (path only): a standalone page, a page embedding it, or the embed. */
+  /**
+   * The page the form was on: a path on this site (its page, a page with the
+   * block, the embed), or the http(s) URL of another site's page embedding it
+   * (SPEC.md §16).
+   */
   sourcePage: z
     .string()
     .max(300)
-    .regex(/^\/(?![/\\])[^\s]*$/, { error: 'sourcePage must be a path on this site' })
+    .regex(/^(\/(?![/\\])|https?:\/\/[^/\s]+)[^\s]*$/, { error: 'sourcePage must be a path on this site or an http(s) URL' })
     .optional(),
   turnstileToken: z.string().max(2048).optional(),
 });

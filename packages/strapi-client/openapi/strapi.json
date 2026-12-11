@@ -33082,7 +33082,7 @@
                   "sourcePage": {
                     "type": "string",
                     "maxLength": 300,
-                    "pattern": "^\\/(?![/\\\\])[^\\s]*$"
+                    "pattern": "^(\\/(?![/\\\\])|https?:\\/\\/[^/\\s]+)[^\\s]*$"
                   },
                   "turnstileToken": {
                     "type": "string",
