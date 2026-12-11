@@ -5,6 +5,7 @@ import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
 import { guardDrafts } from './utils/preview';
 import { describeRelatedArticlesField, limitRelatedArticles } from './utils/related-articles';
+import { registerRedirects } from './utils/redirects';
 import { registerRevalidation, startRevalidation, type Revalidator } from './utils/revalidate';
 
 let revalidator: Revalidator | undefined;
@@ -20,6 +21,9 @@ export default {
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::contact-message.contact-message').disable();
     // Newsletter subscribers too (the admin and its CSV export).
     strapi.plugin('graphql')?.service('extension').shadowCRUD('api::newsletter-subscriber.newsletter-subscriber').disable();
+    // Redirects: checked on save (no loops or chains), added when a published slug changes; admin only.
+    registerRedirects(strapi);
+    strapi.plugin('graphql')?.service('extension').shadowCRUD('api::redirect.redirect').disable();
     // The client's page cache is purged when public content changes (CLIENT_REVALIDATE_URL).
     revalidator = registerRevalidation(strapi);
   },
