@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "i18n:check": "node scripts/find-hardcoded-strings.ts",
     "cms-sync": "cd ../../packages/sync-tool && pnpm run sync",
     "cms-types": "cd ../../packages/sync-tool && pnpm run types-only",
     "clean": "git clean -xdf node_modules dist dist-ssr .next .vinxi .output .turbo"
