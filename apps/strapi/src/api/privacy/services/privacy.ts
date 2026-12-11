@@ -60,8 +60,14 @@ const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : (
 /** `{ email: { $eqi } }` for each address (stored as typed, compared case-insensitively). */
 const byEmails = (field: string, emails: string[]) => ({ $or: emails.map((email) => ({ [field]: { $eqi: email } })) });
 
-const pick = (row: Record<string, unknown>, keys: readonly string[]) =>
-  Object.fromEntries(keys.map((key) => [key, iso(row[key])]));
+/**
+ * The listed fields of a row. `from` maps an export key to the attribute it
+ * reads: the export keeps `status` and `locale`, the attributes are
+ * `subscriptionStatus`, `inboxStatus` and `preferredLocale` (Strapi 5
+ * reserves `status` and `locale`), so exports keep their shape.
+ */
+const pick = (row: Record<string, unknown>, keys: readonly string[], from: Record<string, string> = {}) =>
+  Object.fromEntries(keys.map((key) => [key, iso(row[from[key] ?? key])]));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default ({ strapi }: { strapi: any }) => {
@@ -75,7 +81,10 @@ export default ({ strapi }: { strapi: any }) => {
       if (!has(NEWSLETTER_UID)) return [];
       const rows = await findSubscribers(subject);
       return rows.map((row: Record<string, unknown>) =>
-        pick(row, ['email', 'status', 'source', 'locale', 'requestedAt', 'confirmedAt', 'unsubscribedAt', 'consentText', 'consentVersion', 'providerId', 'lastSyncedAt', 'createdAt']),
+        pick(row, ['email', 'status', 'source', 'locale', 'requestedAt', 'confirmedAt', 'unsubscribedAt', 'consentText', 'consentVersion', 'providerId', 'lastSyncedAt', 'createdAt'], {
+          status: 'subscriptionStatus',
+          locale: 'preferredLocale',
+        }),
       );
     },
     /**
@@ -109,7 +118,7 @@ export default ({ strapi }: { strapi: any }) => {
       if (!subject.emails.length) return [];
       const rows = await query(CONTACT_UID).findMany({ where: byEmails('email', subject.emails), orderBy: { createdAt: 'asc' } });
       return rows.map((row: Record<string, unknown>) =>
-        pick(row, ['name', 'email', 'company', 'subject', 'message', 'consent', 'status', 'pagePath', 'pageLocale', 'userAgent', 'createdAt']),
+        pick(row, ['name', 'email', 'company', 'subject', 'message', 'consent', 'status', 'pagePath', 'pageLocale', 'userAgent', 'createdAt'], { status: 'inboxStatus' }),
       );
     },
     async erase(subject) {
@@ -125,7 +134,7 @@ export default ({ strapi }: { strapi: any }) => {
     async export(subject) {
       if (!subject.emails.length) return [];
       const rows = await query(LEAD_UID).findMany({ where: byEmails('email', subject.emails), orderBy: { createdAt: 'asc' } });
-      return rows.map((row: Record<string, unknown>) => pick(row, ['email', 'location', 'status', 'createdAt']));
+      return rows.map((row: Record<string, unknown>) => pick(row, ['email', 'location', 'status', 'createdAt'], { status: 'inboxStatus' }));
     },
     async erase(subject) {
       if (!subject.emails.length) return {};

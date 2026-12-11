@@ -86,7 +86,7 @@ interface GlobalSeed extends SeedData {
 
 interface LeadFormSubmissionSeed extends SeedData {
   email: string;
-  status?: 'seen' | 'contacted' | 'ignored';
+  inboxStatus?: 'seen' | 'contacted' | 'ignored';
   location?: string;
 }
 

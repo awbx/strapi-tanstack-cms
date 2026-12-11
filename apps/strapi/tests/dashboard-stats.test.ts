@@ -77,7 +77,7 @@ async function seed(strapi: any) { // eslint-disable-line @typescript-eslint/no-
   // Contact messages: 3 new, 1 read, 1 answered, 1 spam; one from 10 days ago.
   const message = (status: string, subject: string, createdAt?: Date) =>
     strapi.db.query(MESSAGE).create({
-      data: { name: `Sender ${subject}`, email: 'a@example.com', subject, message: 'Hello', consent: true, status, ...(createdAt && { createdAt }) },
+      data: { name: `Sender ${subject}`, email: 'a@example.com', subject, message: 'Hello', consent: true, inboxStatus: status, ...(createdAt && { createdAt }) },
     });
   await message('new', 'First');
   await message('new', 'Second');
@@ -85,7 +85,7 @@ async function seed(strapi: any) { // eslint-disable-line @typescript-eslint/no-
   await message('read', 'Read one');
   await message('answered', 'Answered one');
   await message('spam', 'Buy now');
-  await strapi.db.query(LEAD).create({ data: { email: 'lead@example.com', status: 'seen' } });
+  await strapi.db.query(LEAD).create({ data: { email: 'lead@example.com', inboxStatus: 'seen' } });
   await strapi.db.query(LEAD).create({ data: { email: 'lead2@example.com' } });
 
   // End users.

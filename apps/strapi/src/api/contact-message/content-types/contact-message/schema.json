@@ -39,7 +39,7 @@
       "required": true,
       "default": false
     },
-    "status": {
+    "inboxStatus": {
       "type": "enumeration",
       "enum": ["new", "read", "answered", "spam"],
       "default": "new",

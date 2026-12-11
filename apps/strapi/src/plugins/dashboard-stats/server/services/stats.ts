@@ -289,17 +289,18 @@ export default ({ strapi }: { strapi: Strapi }) => {
     return { upcoming, ongoing, past, unscheduled, next, listUrl: listUrl(uid) };
   }
 
+  /** Contact messages and leads by `inboxStatus` (column `inbox_status`), read back as `status`. */
   async function inbox({ leads }: Scope): Promise<InboxStats> {
     const uid = UID.contactMessage;
     const k = knex();
     const weekAgo = new Date(Date.now() - 7 * DAY_MS);
-    const notSpam = (query: Knex) => query.where((q: Knex) => q.whereNull('status').orWhereNot('status', 'spam'));
+    const notSpam = (query: Knex) => query.where((q: Knex) => q.whereNull('inbox_status').orWhereNot('inbox_status', 'spam'));
     const [statusRows, newThisWeek, series, latestRows] = await Promise.all([
-      k(table(uid)).select('status').count({ n: '*' }).groupBy('status'),
+      k(table(uid)).select('inbox_status as status').count({ n: '*' }).groupBy('inbox_status'),
       countOf(notSpam(k(table(uid))).where('created_at', '>=', weekAgo)),
       dailyCounts(strapi, notSpam(k(table(uid))), 'created_at'),
       notSpam(k(table(uid)))
-        .select('document_id', 'subject', 'name', 'created_at', 'status')
+        .select('document_id', 'subject', 'name', 'created_at', 'inbox_status as status')
         .orderBy('created_at', 'desc')
         .limit(RECENT),
     ]);
@@ -313,7 +314,7 @@ export default ({ strapi }: { strapi: Strapi }) => {
     if (leads) {
       const leadUid = UID.leadFormSubmission;
       const [rows, leadsThisWeek] = await Promise.all([
-        k(table(leadUid)).select('status').count({ n: '*' }).groupBy('status'),
+        k(table(leadUid)).select('inbox_status as status').count({ n: '*' }).groupBy('inbox_status'),
         countOf(k(table(leadUid)).where('created_at', '>=', weekAgo)),
       ]);
       const leadByStatus: Record<string, number> = {};

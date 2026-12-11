@@ -71,13 +71,13 @@ async function ageSession(userId: number, minutes: number) {
 /** Everything the site keeps for one address, as a visitor and a user would leave it. */
 async function leaveTraces(email: string, userId: number) {
   const shouted = email.toUpperCase();
-  await app.strapi.db.query(CONTACT).create({ data: { name: 'Ada', email: shouted, message: 'Call me back', consent: true, status: 'new', ipHash: 'iphash-secret', userAgent: 'test-agent', spamReason: null } });
-  await app.strapi.db.query(LEAD).create({ data: { email, location: 'footer', status: 'seen' } });
+  await app.strapi.db.query(CONTACT).create({ data: { name: 'Ada', email: shouted, message: 'Call me back', consent: true, inboxStatus: 'new', ipHash: 'iphash-secret', userAgent: 'test-agent', spamReason: null } });
+  await app.strapi.db.query(LEAD).create({ data: { email, location: 'footer', inboxStatus: 'seen' } });
   await app.strapi.db.query(NEWSLETTER).create({
-    data: { email, status: 'subscribed', source: 'profile', user: userId, providerId: 'brevo-42', ipHash: 'iphash-secret', syncPending: false },
+    data: { email, subscriptionStatus: 'subscribed', source: 'profile', user: userId, providerId: 'brevo-42', ipHash: 'iphash-secret', syncPending: false },
   });
   const request = await app.strapi.db.query(REQUEST).create({
-    data: { kind: 'room', title: 'Offsite', status: 'draft', history: [], contactName: 'Ada Lovelace', contactEmail: email, contactPhone: '+212612345678', submitter: userId },
+    data: { kind: 'room', title: 'Offsite', requestStatus: 'draft', history: [], contactName: 'Ada Lovelace', contactEmail: email, contactPhone: '+212612345678', submitter: userId },
   });
   await app.strapi.db.query(COMMENT).create({ data: { body: 'Any update?', authorType: 'user', author: userId, request: request.id } });
   return { requestId: request.id as number };
@@ -117,7 +117,7 @@ describe('GET /auth/me/export', () => {
     const session = await magicLinkSession();
     await leaveTraces(session.user.email, session.user.id);
     const stranger = `${unique('other')}@example.com`;
-    await app.strapi.db.query(CONTACT).create({ data: { name: 'Bob', email: stranger, message: 'Not yours', consent: true, status: 'new' } });
+    await app.strapi.db.query(CONTACT).create({ data: { name: 'Bob', email: stranger, message: 'Not yours', consent: true, inboxStatus: 'new' } });
 
     const res = await fetch(`${app.url}/api/auth/me/export`, { headers: { authorization: `Bearer ${session.jwt}` } });
     assert.equal(res.status, 200);
@@ -216,7 +216,7 @@ describe('DELETE /auth/me', () => {
     const session = await magicLinkSession();
     const { requestId } = await leaveTraces(session.user.email, session.user.id);
     const other = `${unique('keep')}@example.com`;
-    await app.strapi.db.query(CONTACT).create({ data: { name: 'Bob', email: other, message: 'Keep me', consent: true, status: 'new' } });
+    await app.strapi.db.query(CONTACT).create({ data: { name: 'Bob', email: other, message: 'Keep me', consent: true, inboxStatus: 'new' } });
     providerCalls = [];
 
     const res = await api.request('DELETE', '/api/auth/me', { token: session.jwt });
@@ -290,8 +290,8 @@ describe('retention', () => {
   it('deletes contact messages and lead submissions past CONTACT_RETENTION_DAYS, and old consent records', async () => {
     const contact = app.strapi.config.get('contact');
     const consent = app.strapi.config.get('consent');
-    const old = await app.strapi.db.query(CONTACT).create({ data: { name: 'Old', email: 'old@example.com', message: 'old', consent: true, status: 'answered' } });
-    const recent = await app.strapi.db.query(CONTACT).create({ data: { name: 'New', email: 'new@example.com', message: 'new', consent: true, status: 'new' } });
+    const old = await app.strapi.db.query(CONTACT).create({ data: { name: 'Old', email: 'old@example.com', message: 'old', consent: true, inboxStatus: 'answered' } });
+    const recent = await app.strapi.db.query(CONTACT).create({ data: { name: 'New', email: 'new@example.com', message: 'new', consent: true, inboxStatus: 'new' } });
     const oldLead = await app.strapi.db.query(LEAD).create({ data: { email: 'old@example.com' } });
     const oldConsent = await app.strapi.db.query(CONSENT).create({ data: { consentId: 'abcdefgh1', policyVersion: 1, preferences: false, analytics: false, marketing: false } });
     await backdate('contact_messages', old.id, 400);

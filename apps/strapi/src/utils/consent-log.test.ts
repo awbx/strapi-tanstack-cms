@@ -41,7 +41,7 @@ describe('parseConsentRecord', () => {
       analytics: false,
       marketing: false,
       gpc: true,
-      locale: 'fr',
+      pageLocale: 'fr',
     });
   });
 

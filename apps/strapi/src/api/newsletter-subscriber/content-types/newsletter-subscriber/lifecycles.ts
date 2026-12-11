@@ -18,13 +18,13 @@ async function normalize(event: Event, update: boolean) {
   const data = event.params.data;
   if (!data) return;
   if (typeof data.email === 'string') data.email = data.email.trim().toLowerCase();
-  if (typeof data.status !== 'string' || data.syncPending !== undefined) return;
+  if (typeof data.subscriptionStatus !== 'string' || data.syncPending !== undefined) return;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const strapi = (globalThis as any).strapi;
   if (update) {
     // The admin sends every field on save: only a real change of status syncs.
-    const current = await strapi.db.query(UID).findOne({ where: event.params.where, select: ['status'] });
-    if (current?.status === data.status) return;
+    const current = await strapi.db.query(UID).findOne({ where: event.params.where, select: ['subscriptionStatus'] });
+    if (current?.subscriptionStatus === data.subscriptionStatus) return;
   }
   strapi.service(SERVICE).queueFields(data);
 }
@@ -32,7 +32,7 @@ async function normalize(event: Event, update: boolean) {
 async function remember(event: Event) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const strapi = (globalThis as any).strapi;
-  event.state.deleted = await strapi.db.query(UID).findMany({ where: event.params.where, select: ['email', 'status', 'providerId'] });
+  event.state.deleted = await strapi.db.query(UID).findMany({ where: event.params.where, select: ['email', 'subscriptionStatus', 'providerId'] });
 }
 
 async function eraseFromProvider(event: Event) {
@@ -40,7 +40,7 @@ async function eraseFromProvider(event: Event) {
   const service = (globalThis as any).strapi.service(SERVICE);
   for (const row of event.state.deleted ?? []) {
     await service.removeFromProvider(row);
-    await service.mirrorUser({ ...row, status: 'unsubscribed' });
+    await service.mirrorUser({ ...row, subscriptionStatus: 'unsubscribed' });
   }
 }
 
@@ -48,7 +48,7 @@ async function eraseFromProvider(event: Event) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function mirror(event: Event & { result?: any }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (event.result?.email && event.result?.status) await (globalThis as any).strapi.service(SERVICE).mirrorUser(event.result);
+  if (event.result?.email && event.result?.subscriptionStatus) await (globalThis as any).strapi.service(SERVICE).mirrorUser(event.result);
 }
 
 export default {

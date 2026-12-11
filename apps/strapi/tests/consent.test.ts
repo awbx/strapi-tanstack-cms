@@ -54,6 +54,7 @@ describe('POST /api/consent', () => {
     assert.equal(row.analytics, true);
     assert.equal(row.marketing, false);
     assert.equal(row.ipHash, null);
+    assert.equal(row.pageLocale, 'en');
   });
 
   it('keeps a hash of the IP with CONSENT_LOG_IP=hash', async () => {
