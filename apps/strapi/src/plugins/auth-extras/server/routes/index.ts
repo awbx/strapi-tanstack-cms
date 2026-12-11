@@ -20,13 +20,17 @@ import {
   magicLinkLinkSchema,
   magicLinkSendSchema,
   magicLinkVerifySchema,
+  oidcAuthorizeResponseSchema,
+  oidcAuthorizeSchema,
+  oidcCallbackResponseSchema,
+  oidcCallbackSchema,
   phoneLinkSchema,
   phoneSendOtpSchema,
   phoneVerifySchema,
   profileUpdateSchema,
 } from '@cms/strapi-schemas/auth';
 
-export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'profile' | 'account' | 'devOtp';
+export type RouteGroup = 'magicLink' | 'phoneNumber' | 'oidc' | 'identities' | 'profile' | 'account' | 'devOtp';
 
 const json = (schema: unknown) => ({ 'application/json': schema });
 
@@ -111,6 +115,40 @@ export const routes = [
     handler: 'auth.listIdentities',
     config: { prefix: '' },
     response: authIdentitiesResponseSchema,
+  },
+  {
+    // Removes a provider from the account; never the last way to sign in.
+    group: 'identities',
+    public: false,
+    method: 'DELETE',
+    path: '/auth/identities/:documentId',
+    handler: 'auth.unlinkIdentity',
+    config: rateLimited,
+  },
+  {
+    // OpenID Connect (microsoft, google, oidc), for the client's server: the
+    // provider's URL and the sealed transaction it keeps in a cookie. The BFF
+    // proxy refuses /auth/oidc/* from browsers.
+    group: 'oidc',
+    public: true,
+    method: 'POST',
+    path: '/auth/oidc/:provider/authorize',
+    handler: 'auth.oidcAuthorize',
+    config: rateLimited,
+    request: { body: json(oidcAuthorizeSchema) },
+    response: oidcAuthorizeResponseSchema,
+  },
+  {
+    // The provider's answer and the transaction: a session, or the provider
+    // linked to the signed-in user (who must be the one that started it).
+    group: 'oidc',
+    public: true,
+    method: 'POST',
+    path: '/auth/oidc/:provider/callback',
+    handler: 'auth.oidcCallback',
+    config: rateLimited,
+    request: { body: json(oidcCallbackSchema) },
+    response: oidcCallbackResponseSchema,
   },
   {
     // The signed-in user's own profile fields (whitelisted, strict); answers

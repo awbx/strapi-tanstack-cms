@@ -6,7 +6,7 @@ import crypto from 'crypto';
 
 import { AUTH_ERROR_CODES, VERIFICATION_UID, authError, getConfig, hashSecret, safeEqualHex } from '../utils';
 
-export type VerificationType = 'magic_link' | 'phone_otp';
+export type VerificationType = 'magic_link' | 'phone_otp' | 'oauth_state';
 
 interface VerificationRow {
   id: number;
@@ -37,7 +37,8 @@ export default ({ strapi }: { strapi: any }) => {
       throw authError('rateLimit', AUTH_ERROR_CODES.rateLimited, 'Too many requests, please try again later.');
     }
     if (ip) {
-      const byIp = await query().count({ where: { ip, createdAt: { $gt: since } } });
+      // Emails and texts sent from this IP (OpenID Connect sign-ins have their own limit).
+      const byIp = await query().count({ where: { ip, type: { $ne: 'oauth_state' }, createdAt: { $gt: since } } });
       if (byIp >= maxPerIp) {
         throw authError('rateLimit', AUTH_ERROR_CODES.rateLimited, 'Too many requests, please try again later.');
       }
@@ -74,6 +75,40 @@ export default ({ strapi }: { strapi: any }) => {
 
   return {
     assertSendAllowed,
+
+    /** Records the `state` of an OpenID Connect sign-in (hash only), after the per-IP limit on starting one. */
+    async createOAuthState(provider: string, state: string, ttlSeconds: number, ip?: string) {
+      const { window, oauthStartsPerIp } = getConfig().rateLimit;
+      if (ip) {
+        const since = new Date(Date.now() - window * 1000);
+        const byIp = await query().count({ where: { type: 'oauth_state', ip, createdAt: { $gt: since } } });
+        if (byIp >= oauthStartsPerIp) {
+          throw authError('rateLimit', AUTH_ERROR_CODES.rateLimited, 'Too many requests, please try again later.');
+        }
+      }
+      const now = new Date();
+      await query().deleteMany({ where: { expiresAt: { $lt: new Date(now.getTime() - DAY) } } });
+      // Unlike links and codes, earlier pending states stay valid: one per browser, many browsers.
+      await query().create({
+        data: {
+          type: 'oauth_state',
+          identifier: `oidc:${provider}`,
+          tokenHash: hashSecret(`oidc:${provider}:${state}`),
+          expiresAt: new Date(now.getTime() + ttlSeconds * 1000),
+          attempts: 0,
+          consumedAt: null,
+          ip: ip ?? null,
+        },
+      });
+    },
+
+    /** Uses up the `state` of a sign-in: false when unknown, expired or already used (a replayed answer). */
+    async consumeOAuthState(provider: string, state: string): Promise<boolean> {
+      const row: VerificationRow | null = await query().findOne({
+        where: { type: 'oauth_state', tokenHash: hashSecret(`oidc:${provider}:${state}`) },
+      });
+      return !!row && !row.consumedAt && !isExpired(row) && (await consume(row));
+    },
 
     /** New magic link token (256 bits, base64url). Returns the clear token for the link. */
     async createMagicLinkToken(email: string, ttlSeconds: number, ip?: string, meta?: Record<string, unknown>) {
