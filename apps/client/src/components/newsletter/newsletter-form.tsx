@@ -166,7 +166,8 @@ function NewsletterFormView({
             />
           </div>
           <SubmitButton
-            className="h-11 px-6 sm:mt-[1.375rem]"
+            // On the band: a light button in both themes (outline's background is the page's, near black in dark).
+            className={cn('h-11 px-6 sm:mt-[1.375rem]', footer && 'border-transparent bg-secondary-foreground text-secondary hover:bg-secondary-foreground/90 hover:text-secondary')}
             variant={footer ? 'outline' : 'default'}
             label={buttonLabel || t('newsletter.subscribe')}
             loadingText={t('newsletter.subscribing')}

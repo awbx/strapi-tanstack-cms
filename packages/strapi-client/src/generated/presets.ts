@@ -89,11 +89,17 @@ export const globalPopulate = {
       logo: {
         populate: '*',
       },
+      logoDark: {
+        populate: '*',
+      },
     },
   },
   footer: {
     populate: {
       logo: {
+        populate: '*',
+      },
+      logoDark: {
         populate: '*',
       },
       columns: {

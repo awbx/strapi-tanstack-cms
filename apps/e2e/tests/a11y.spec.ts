@@ -1,6 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
+import { expectAccountPage, signInWithPhone } from './helpers/auth'
+import { ensureRedirect } from './helpers/strapi'
+
 /*
  * Accessibility baseline (WCAG 2.2 AA): axe-core scans the key pages, in the
  * light and the dark theme, and the test fails on any serious or critical
@@ -23,13 +26,20 @@ const EVENT = '/events/spring-meetup-lisbon-2027'
 
 type Theme = 'light' | 'dark'
 
-/** The dark theme is the `.dark` class on <html> (styles.css), as a theme switch would set it. */
-async function applyTheme(page: Page, theme: Theme) {
-  await page.emulateMedia({ colorScheme: theme })
-  await page.evaluate((dark) => {
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-  }, theme === 'dark')
+/**
+ * The visitor's stored choice (the theme switch's localStorage `cms_theme`),
+ * with the OS set to the other scheme: the site's own head script and theme
+ * store must put the theme on <html> (theme.spec.ts drives the switch).
+ */
+async function useStoredTheme(page: Page, theme: Theme) {
+  await page.emulateMedia({ colorScheme: theme === 'dark' ? 'light' : 'dark' })
+  await page.addInitScript((value) => localStorage.setItem('cms_theme', value), theme)
+}
+
+async function gotoInTheme(page: Page, path: string, theme: Theme) {
+  await useStoredTheme(page, theme)
+  await page.goto(path)
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
 }
 
 /** Hydrated, and no transition or one-off animation half-way (axe would read mid-fade colours). */
@@ -75,15 +85,41 @@ for (const theme of ['light', 'dark'] as const) {
   test.describe(`axe, ${theme} theme`, () => {
     for (const [name, path] of PAGES) {
       test(name, async ({ page }) => {
-        await page.goto(path)
-        await applyTheme(page, theme)
+        await gotoInTheme(page, path, theme)
         await scan(page, `${name} (${theme})`)
       })
     }
 
+    test('the "gone" page', async ({ page }) => {
+      await ensureRedirect({ from: '/e2e-gone', type: 'gone_410' })
+      await expect.poll(async () => (await page.request.get('/e2e-gone', { maxRedirects: 0 })).status()).toBe(410)
+      await gotoInTheme(page, '/e2e-gone', theme)
+      await scan(page, `gone page (${theme})`)
+    })
+
+    test('account', async ({ page }) => {
+      await gotoInTheme(page, '/auth/sign-in', theme)
+      await expectAccountPage(page, await signInWithPhone(page))
+      await scan(page, `account (${theme})`)
+    })
+
+    test('cookie banner', async ({ page }) => {
+      await page.context().clearCookies()
+      await gotoInTheme(page, '/', theme)
+      await expect(page.getByTestId('consent-banner')).toBeVisible()
+      await scan(page, `cookie banner (${theme})`)
+    })
+
+    test('theme menu', async ({ page }) => {
+      await gotoInTheme(page, '/', theme)
+      await settle(page)
+      await page.getByRole('banner').getByRole('button', { name: /^Theme:/ }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await scan(page, `theme menu (${theme})`, '[role="menu"]')
+    })
+
     test('cookie settings dialog', async ({ page }) => {
-      await page.goto('/')
-      await applyTheme(page, theme)
+      await gotoInTheme(page, '/', theme)
       await settle(page)
       await page.getByRole('contentinfo').getByTestId('cookie-settings').click()
       await expect(page.getByTestId('consent-dialog')).toBeVisible()
@@ -91,8 +127,7 @@ for (const theme of ['light', 'dark'] as const) {
     })
 
     test('search dialog', async ({ page }) => {
-      await page.goto('/')
-      await applyTheme(page, theme)
+      await gotoInTheme(page, '/', theme)
       await settle(page)
       await page.getByRole('banner').getByRole('button', { name: 'Search' }).first().click()
       const dialog = page.getByRole('dialog', { name: 'Search the site' })

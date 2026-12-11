@@ -88,6 +88,7 @@ export type ElementsTestimonialInput = z.input<typeof elementsTestimonialSchema>
 /** `layout.footer` */
 export const layoutFooterSchema = z.object({
   logo: z.number().int().optional(),
+  logoDark: z.number().int().optional(),
   columns: z.array(elementsFooterSectionSchema).optional(),
   smallText: z.string().optional(),
   newsletterEnabled: z.boolean().default(false),
@@ -110,6 +111,7 @@ export const layoutNavbarSchema = z.object({
   links: z.array(linksLinkSchema).optional(),
   button: linksButtonLinkSchema.optional(),
   logo: z.number().int(),
+  logoDark: z.number().int().optional(),
 });
 export type LayoutNavbarInput = z.input<typeof layoutNavbarSchema>;
 

@@ -5,6 +5,7 @@ import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
 import { LanguageSwitch } from '@/components/i18n/language-switch'
+import { ThemeSegmented, ThemeSwitch } from '@/components/theme/theme-switch'
 import { SiteSearch } from '@/components/search/search-dialog'
 import { RequestsLink } from '@/features/workflow-example/components/links' // workflow-example
 import { ButtonLink } from '@/components/links/button-link'
@@ -19,6 +20,8 @@ import { useT } from '@/lib/i18n/use-t'
 interface NavbarProps {
   items: NavigationItem[]
   logo?: StrapiMedia | null
+  /** The logo drawn for the dark theme (optional). */
+  logoDark?: StrapiMedia | null
   button?: LinksButtonLink | null
 }
 
@@ -79,7 +82,7 @@ function useScrolled() {
   return scrolled
 }
 
-export function Navbar({ items, logo, button }: NavbarProps) {
+export function Navbar({ items, logo, logoDark, button }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false)
   const scrolled = useScrolled()
   const close = () => setIsOpen(false)
@@ -102,7 +105,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
         <div className="flex h-16 items-center justify-between gap-6 md:h-[4.5rem]">
           <div className="flex items-center gap-10">
             <TanStackLink to="/{-$locale}" className={cn('-m-1 flex items-center p-1', focusRing)} aria-label={t('nav.home')}>
-              <BrandMark logo={logo} />
+              <BrandMark logo={logo} logoDark={logoDark} />
             </TanStackLink>
             {visibleItems.length > 0 && (
               <nav className="hidden items-center gap-7 md:flex" aria-label={t('nav.main')}>
@@ -117,6 +120,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
             {/* Site search (FEATURES.search): the button, and ⌘K / Ctrl+K at every width. */}
             <SiteSearch />
             <LanguageSwitch />
+            <ThemeSwitch />
             <RequestsLink />
             <AccountLink />
             {headerButton && <ButtonLink {...headerButton} size="sm" />}
@@ -133,7 +137,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
               <div className="flex h-16 items-center border-b px-6">
                 <SheetTitle asChild>
                   <TanStackLink to="/{-$locale}" onClick={close} className={cn('-m-1 p-1', focusRing)} aria-label={t('nav.home')}>
-                    <BrandMark logo={logo} />
+                    <BrandMark logo={logo} logoDark={logoDark} />
                   </TanStackLink>
                 </SheetTitle>
               </div>
@@ -146,6 +150,7 @@ export function Navbar({ items, logo, button }: NavbarProps) {
                 <div className="flex items-center empty:hidden">
                   <LanguageSwitch align="start" className="-ml-3" onNavigate={close} />
                 </div>
+                <ThemeSegmented />
                 <div onClick={close}>
                   <RequestsLink
                     className={cn(

@@ -841,6 +841,10 @@
           "logo": {
             "description": "A media field",
             "$ref": "#/components/schemas/PluginUploadFileDocument"
+          },
+          "logoDark": {
+            "description": "A media field",
+            "$ref": "#/components/schemas/PluginUploadFileDocument"
           }
         },
         "required": [
@@ -907,6 +911,10 @@
             "type": "string"
           },
           "logo": {
+            "description": "A media field",
+            "$ref": "#/components/schemas/PluginUploadFileDocument"
+          },
+          "logoDark": {
             "description": "A media field",
             "$ref": "#/components/schemas/PluginUploadFileDocument"
           },

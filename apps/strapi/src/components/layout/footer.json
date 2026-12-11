@@ -13,6 +13,12 @@
       "multiple": false,
       "required": false
     },
+    "logoDark": {
+      "allowedTypes": ["images"],
+      "type": "media",
+      "multiple": false,
+      "required": false
+    },
     "columns": {
       "type": "component",
       "repeatable": true,

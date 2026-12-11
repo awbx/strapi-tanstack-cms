@@ -1767,6 +1767,8 @@ export interface components {
             button?: components["schemas"]["LinksButtonLinkEntry"];
             /** @description A media field */
             logo: components["schemas"]["PluginUploadFileDocument"];
+            /** @description A media field */
+            logoDark?: components["schemas"]["PluginUploadFileDocument"];
         };
         LinksButtonLinkEntry: {
             /** @description A string field */
@@ -1798,6 +1800,8 @@ export interface components {
             newsletterText?: string;
             /** @description A media field */
             logo?: components["schemas"]["PluginUploadFileDocument"];
+            /** @description A media field */
+            logoDark?: components["schemas"]["PluginUploadFileDocument"];
             /** @description A component field */
             columns?: components["schemas"]["ElementsFooterSectionEntry"][];
         };
