@@ -23,7 +23,8 @@ import { seoHead } from '@/lib/utils/meta'
 
 import { langOf } from '../-page'
 import { homeCrumb, loadSeoSite } from '../-seo'
-import { articlePath, articleQueries } from '../articles/-queries'
+import { articleCardQueries } from '@/lib/strapi/article-cards'
+import { articlePath } from '../articles/-queries'
 import { tagPath, tagQueries, tagSearch } from '../tags/-queries'
 
 const serialize = createSerializer(tagSearch)
@@ -39,7 +40,7 @@ export const Route = createFileRoute('/{-$locale}/tags/$tagSlug')({
     const locale = tag.locale ?? context.locale
     const [site, articles] = await Promise.all([
       loadSeoSite(context),
-      context.queryClient.ensureQueryData(articleQueries.cards({ page: deps.page, locale, tag: tag.slug })),
+      context.queryClient.ensureQueryData(articleCardQueries.byTagOrAuthor({ page: deps.page, locale, tag: tag.slug })),
     ])
     return {
       tag: { name: tag.name, description: tag.description, locale },
@@ -84,7 +85,7 @@ function TagPage() {
   const tag = useSuspenseQuery(tagQueries.bySlug(tagSlug, { locale, defaultLocale: config.defaultLocale })).data.data[0]
   const lang = useContentLang(tag)
   const { data: articles, meta } = useSuspenseQuery(
-    articleQueries.cards({ page: deferredPage, locale: tag?.locale ?? locale, tag: tag?.slug ?? tagSlug }),
+    articleCardQueries.byTagOrAuthor({ page: deferredPage, locale: tag?.locale ?? locale, tag: tag?.slug ?? tagSlug }),
   ).data
   if (!tag) return null
   const total = meta.pagination.total

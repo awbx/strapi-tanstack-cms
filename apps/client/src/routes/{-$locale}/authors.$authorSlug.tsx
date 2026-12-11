@@ -27,7 +27,7 @@ import { seoHead } from '@/lib/utils/meta'
 
 import { langOf } from '../-page'
 import { homeCrumb, loadSeoSite } from '../-seo'
-import { articleQueries } from '../articles/-queries'
+import { articleCardQueries } from '@/lib/strapi/article-cards'
 import { authorPath, authorQueries, authorSearch } from '../authors/-queries'
 
 const serialize = createSerializer(authorSearch)
@@ -43,7 +43,7 @@ export const Route = createFileRoute('/{-$locale}/authors/$authorSlug')({
     const locale = author.locale ?? context.locale
     const [site] = await Promise.all([
       loadSeoSite(context),
-      context.queryClient.ensureQueryData(articleQueries.cards({ page: deps.page, locale, author: author.slug })),
+      context.queryClient.ensureQueryData(articleCardQueries.byTagOrAuthor({ page: deps.page, locale, author: author.slug })),
     ])
     const bio = richTextToSearchText(author.bio)
     return {
@@ -96,7 +96,7 @@ function AuthorPage() {
   const author = useSuspenseQuery(authorQueries.bySlug(authorSlug, { locale, defaultLocale: config.defaultLocale })).data.data[0]
   const lang = useContentLang(author)
   const { data: articles, meta } = useSuspenseQuery(
-    articleQueries.cards({ page: deferredPage, locale: author?.locale ?? locale, author: author?.slug ?? authorSlug }),
+    articleCardQueries.byTagOrAuthor({ page: deferredPage, locale: author?.locale ?? locale, author: author?.slug ?? authorSlug }),
   ).data
   if (!author) return null
   const total = meta.pagination.total
