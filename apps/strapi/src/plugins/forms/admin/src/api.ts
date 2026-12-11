@@ -28,24 +28,30 @@ export interface FormListItem {
   updatedAt: string;
 }
 
+/** A webhook; users who may not change webhooks only get `{ id, host, enabled }`. */
 export interface Webhook {
   id?: string;
   url: string;
   secret?: string;
   enabled?: boolean;
+  host?: string;
 }
 
+/** Staff: admin users who may read the form (fixed `to`, or per option of a select or radio `toField` via `toMap`). */
 export interface StaffRoute {
   to?: string[];
   toField?: string;
-  toFieldTrusted?: boolean;
+  toMap?: Record<string, string[]>;
   when?: Condition;
 }
 
 export interface Notifications {
   staff?: StaffRoute[];
-  confirmation?: { enabled?: boolean; emailField?: string; subject?: Translatable; body?: Translatable; includeAnswers?: boolean };
+  confirmation?: { enabled?: boolean; emailField?: string; subject?: Translatable; body?: Translatable; includeAnswers?: boolean; includeFreeText?: boolean };
 }
+
+/** Settings only users with "Read submissions" (and "Manage forms") may change: where submissions go. */
+export const DESTINATION_KEYS = ['notifications', 'webhooks'] as const;
 
 export interface SuccessSetting {
   type: 'message' | 'redirect' | 'another';
@@ -110,6 +116,10 @@ export interface SiteConfig {
   siteUrl: string | null;
   auth: boolean;
   turnstile: boolean;
+  /** Confirmation emails may be turned on (Turnstile set up, or the requirement lifted). */
+  confirmations?: boolean;
+  /** This user may change notifications and webhooks (needs "Read submissions" too). */
+  integrations?: boolean;
 }
 
 export interface ValidationIssue {
