@@ -263,7 +263,8 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
   `off` drops it. `vite dev` sends none.
 - In production a route error reaches the browser without its message
   (`lib/security/dehydrated-error.ts`); the server still reports it in full.
-  Source maps are only built when CI uploads them to GlitchTip.
+  Source maps are only built when the build can upload them to GlitchTip
+  (not on the platform today, see "Running on the platform"); they are never served.
 
 **Uploads.** Media are served from the site's own origin (compose:
 `/strapi/uploads/`, the platform: the bucket behind `<site>/uploads`), so a file a
@@ -324,49 +325,67 @@ replaced by the connection's scheme. The real client IP is recovered from
 
 ## ☸️ Running on the platform
 
-On the platform (`dev-team/cms`, production only, deployed from `main` by
-`.forgejo/workflows/ci.yml`) Strapi and the client have their own hosts,
-without the `/strapi` prefix the compose stack uses:
+On the platform the template runs as the project `cms` (runtime
+`cms`, production only). Its shape (services, hosts, buckets,
+database, secrets, volumes) is `deploy/the platform/cms.yaml`;
+change the file, then apply it with
+`the platform CLI project update cms -f deploy/the platform/cms.yaml`
+(`--dry-run` first). CI is `.axis-ci/gitlab-ci.yml` on the platform's GitLab: merge
+requests and pushes run the tests, the generated-types check and the E2E
+stack; a push to `main` also builds both images from `apps/*/Dockerfile.axis`
+(the platform component `platform/ci/build-image`), pushes them to the registry
+(`example.com/axis/cms-{strapi,client}:<sha8>`) and writes the tag into
+the GitOps repository, which deploys it. Strapi and the client have their own
+hosts, without the `/strapi` prefix the compose stack uses:
 
 | | production |
 | --- | --- |
-| client | `https://example.com` |
-| Strapi (admin, API) | `https://example.com` |
-| media | `https://example.com/uploads/…` |
+| client | `https://cms.example.com` |
+| Strapi (admin, API) | `https://cms-api.example.com` |
+| media | `https://cms.example.com/uploads/…` (the `uploads` bucket) |
 
+Secrets are set with `the platform CLI secret set
+cms/production/<secret> KEY=value` (merged per
+key); the spec lists `app` (Strapi), `client` and `search` (Meilisearch).
 What each service reads there:
 
 - **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
-  database); `PUBLIC_URL`, `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`,
-  `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, `JWT_SECRET`
-  (Vault).
-  - **Media Library** in the environment's RustFS bucket
+  database, `databases: [main]`); `PUBLIC_URL`, `IS_PROXIED=true`;
+  `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`,
+  `ENCRYPTION_KEY`, `JWT_SECRET` (the `app` secret).
+  - **Media Library** in the project's `uploads` bucket
     (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
     `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
-    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE`. Files are
-    linked as `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a
-    bucket, the local provider (compose).
+    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE` (the platform's
+    bucket Secret, `uses: buckets`). Files are linked as
+    `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a bucket,
+    the local provider (compose).
   - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
-    set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`, `POD_NAME`.
+    set (the platform's `glitchtip` Secret): `SENTRY_ENVIRONMENT`, release
+    `APP_VERSION`, `POD_NAME`.
 - **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
-  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (Vault), see
+  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (`app` and `client` secrets), see
   [Preview](#️-preview-draft-pages-in-the-admin).
 - **Purge on publish**: Strapi `CLIENT_REVALIDATE_URL` (spec) and
-  `REVALIDATE_SECRET` (Vault, `app` secret); client `REVALIDATE_SECRET`
-  (Vault, `client` secret, same value), `PAGE_CACHE_TTL` (spec); see
-  [Caching](#-caching).
+  `REVALIDATE_SECRET` (`app` secret); client `REVALIDATE_SECRET` (`client`
+  secret, same value), `PAGE_CACHE_TTL` (spec); see [Caching](#-caching).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
-  served at runtime as `/app-config`). Source maps are uploaded by CI and never
-  served. `SITE_URL` and `SITE_INDEXING=true` on production only, see
+  served at runtime as `/app-config`). Source maps: the build makes and
+  uploads them only when it is given `SENTRY_URL`, `SENTRY_ORG`,
+  `SENTRY_PROJECT` and the `sentry_auth_token` BuildKit secret; `.axis-ci`
+  passes none of them, so the the platform images have no source maps and nothing
+  is uploaded (browser errors arrive minified). Maps are never served either
+  way. `SITE_URL` and `SITE_INDEXING=true` on production only, see
   [Sitemap and robots](#️-sitemap-and-robots).
 - Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
   the registry, under the image's accessories, and uploaded to Dependency-Track
-  (project `dev-team/cms-<app>`, version the environment):
-  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/dev-team/cms-strapi:<sha8>`.
+  (project `axis/cms-<app>`, version the environment):
+  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/axis/cms-strapi:<sha8>`.
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
-  through the Gateway, with `X-Forwarded-For`, gets 404).
+  through the Gateway, with `X-Forwarded-For`, gets 404). The the platform spec
+  sets `noMetrics: true`, so the platform does not scrape them.
 
 ## 👁️ Preview (draft pages in the admin)
 

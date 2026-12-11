@@ -1,10 +1,11 @@
 /**
  * Where the Media Library stores files.
  *
- * On the platform the environment's bucket is in RustFS (its Secret `s3`: short-lived
- * STS credentials, S3_BUCKET_UPLOADS) and browsers read objects through the
- * site's own host (UPLOADS_PUBLIC_URL, e.g. https://example.com/uploads),
- * which the platform serves from the public-read bucket. Without a bucket
+ * On the platform the project's `uploads` bucket comes with the platform's bucket
+ * Secret (`uses: buckets`: S3_BUCKET_UPLOADS and short-lived AWS_*
+ * credentials) and browsers read objects through the site's own host
+ * (UPLOADS_PUBLIC_URL, e.g. https://cms.example.com/uploads), which the
+ * platform serves from the public-read bucket. Without a bucket
  * (docker compose, local development) Strapi keeps its local provider.
  */
 type Env = Record<string, string | undefined>;
