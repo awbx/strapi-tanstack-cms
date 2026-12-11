@@ -152,6 +152,9 @@ services:
       EMAIL_FROM: "CMS E2E <no-reply@example.com>"
       # The contact form's notifications (apps/e2e/tests/contact.spec.ts).
       CONTACT_TO_EMAIL: team@example.com
+      # Every page of the form builder's specs comes from the client container's one IP.
+      FORMS_RATE_LIMIT_ATTEMPTS_MAX: "2000"
+      FORMS_RATE_LIMIT_IP_MAX: "100"
       OIDC_ENABLED: "false"
       STRAPI_TELEMETRY_DISABLED: "true"
       # Site search: the seed is indexed by the check at boot (apps/e2e/tests/search.spec.ts).
