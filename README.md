@@ -1250,6 +1250,42 @@ form's (honeypot, minimum fill time, Turnstile when `TURNSTILE_SECRET_KEY` is
 set) plus a per-IP limit per form; spam is stored as `spam`, never notified.
 Optional duplicate control: one submission per account or per email.
 
+### On the site
+
+- **Pages**: `/forms/<slug>` and `/fr/forms/<slug>` (server-rendered, the
+  form's title and description as metadata, hreflang for the languages the
+  form is written in). Closed, full and not-yet-open forms show their closed
+  message; a signed-in-only form sends visitors to sign in and back
+  (`nextUrl`); an unlisted form is a 404 without its `?token=` and, with it,
+  `Cache-Control: private, no-store` and `noindex`. Public forms are in the
+  sitemap in each of their languages; unlisted and signed-in ones never.
+- **Renderer** (`apps/client/src/features/forms`, react-hook-form + shadcn):
+  every field type of SPEC.md §9, steps with a progress bar and per-step
+  validation, conditions, skip logic, live calculations and piping (the
+  server's own engine, `@cms/forms`), prefill from URL parameters and the
+  signed-in profile, uploads with progress, a signature pad with a typed
+  alternative, a map pin (OpenStreetMap tiles, latitude/longitude inputs as
+  the keyboard alternative), and the answers kept in the browser
+  (`localStorage`, per form and version, passwords excluded) so a reload
+  resumes where the visitor was; sent answers clear it.
+- **In a page**: the *Form* block (`sections.form`: the form's slug, an
+  optional title and intro) in a page's or a shared section's sections. The
+  seeded About page embeds the event registration.
+- **In another site**: either snippet (the admin's Share panel shows them)
+
+  ```html
+  <script src="https://<site>/forms/embed.js" data-form="quote-request"></script>
+  <iframe src="https://<site>/forms/quote-request/embed" title="Request a quote" style="width:100%;border:0" height="900"></iframe>
+  ```
+
+  `/forms/<slug>/embed` is the form alone (no header, footer or banners),
+  framable by any site (`frame-ancestors *`, the rest of the site keeps its
+  own policy). It posts `{ source: "cms-form", type: "resize", height }` and
+  `{ type: "submitted" }` to its parent; `embed.js` injects the iframe after
+  the script (`data-locale`, `data-token`, `data-title`, `data-height`),
+  sizes it from those messages (accepted from the site's origin and its own
+  iframe only) and fires a bubbling `cms-form:submitted` DOM event.
+
 ### Files
 
 Uploads never go to the Media Library. Each file is checked against its
