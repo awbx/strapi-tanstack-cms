@@ -11,6 +11,7 @@ import { ROOT } from '../src/cms-types/paths.js'
 import { generateComponentContent, generateComponents } from '../src/generators/component-generator.js'
 import { generateBlockManagerContent } from '../src/generators/registry-generator.js'
 import { componentSchemas } from '../src/types.js'
+import { populateOf } from '../src/cms-types/gen-presets.js'
 
 const CLIENT_COMPONENTS = path.join(ROOT, 'apps/client/src/components')
 
@@ -47,7 +48,7 @@ describe('schema.json model', async () => {
   it('sections are the members of the page dynamic zone', () => {
     const page = models.find((m) => m.uid === 'api::page.page')!
     expect([...sectionUids(models)].sort()).toEqual([...page.attributes.contentSections.components!].sort())
-    expect(sectionUids(models).size).toBe(13)
+    expect(sectionUids(models).size).toBe(14)
   })
 
   it('a dynamic-zone member outside sections/ is a section; a sections/ component outside it is not', () => {
@@ -71,7 +72,40 @@ describe('schema.json model', async () => {
   it('groups components by category', () => {
     const counts: Record<string, number> = {}
     for (const c of componentSchemas(models)) counts[c.category] = (counts[c.category] ?? 0) + 1
-    expect(counts).toEqual({ elements: 9, layout: 2, links: 3, meta: 1, sections: 13 })
+    expect(counts).toEqual({ elements: 9, layout: 2, links: 3, meta: 1, sections: 14 })
+  })
+})
+
+describe('populate presets', async () => {
+  const models = await readModels()
+  const byUid = new Map(models.map((m) => [m.uid, m]))
+  const page = populateOf(byUid.get('api::page.page')!, byUid) as any // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it("embeds a component's relation to a content type with that type's populate (a shared section's sections)", () => {
+    const shared = page.contentSections.on['sections.shared-section'].populate.sharedSection.populate
+    expect(Object.keys(shared.sections.on).sort()).toEqual(
+      Object.keys(page.contentSections.on).filter((uid) => uid !== 'sections.shared-section').sort(),
+    )
+    expect(shared.sections.on['sections.hero']).toEqual(page.contentSections.on['sections.hero'])
+  })
+
+  it("stops at the type layer's fifth level with `true`", () => {
+    const inner = page.contentSections.on['sections.shared-section'].populate.sharedSection.populate.sections.on
+    expect(inner['sections.feature-columns-group']).toEqual({ populate: { features: { populate: { icon: true } } } })
+    expect(page.contentSections.on['sections.feature-columns-group']).toEqual({ populate: { features: { populate: { icon: { populate: '*' } } } } })
+  })
+
+  it('relations of content types stay one level, and nothing is embedded twice (no cycles)', () => {
+    const article = populateOf(byUid.get('api::article.article')!, byUid)
+    expect(article.category).toBe(true)
+    const loop: Model[] = models.map((m) =>
+      m.uid === 'api::shared-section.shared-section'
+        ? { ...m, attributes: { ...m.attributes, sections: { type: 'dynamiczone', components: ['sections.shared-section'] } } }
+        : m,
+    )
+    const loopByUid = new Map(loop.map((m) => [m.uid, m]))
+    const shared = populateOf(loopByUid.get('api::shared-section.shared-section')!, loopByUid) as any // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(shared.sections.on['sections.shared-section']).toEqual({ populate: { sharedSection: true } })
   })
 })
 
