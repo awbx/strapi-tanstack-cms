@@ -32,6 +32,8 @@ import { localizeHref, resolveLocale, setLocaleConfig } from "@/lib/i18n/locales
 import { readSiteOrigin } from "@/lib/i18n/seo";
 import { readSiteIndexing, siteRobotsMeta } from "@/lib/seo/site-indexing";
 import { feedPath } from "@/lib/seo/feed";
+import { readGone } from "@/lib/redirects/gone";
+import { GonePage } from "@/components/status/error-page";
 
 import appCss from "../styles.css?url";
 import { consentQueries, globalQueries, navigationQueries } from "./-queries";
@@ -72,7 +74,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       }
     }
 
-    const [session, profileSkippedFor, preview, siteOrigin] = await Promise.all([
+    const [session, profileSkippedFor, preview, siteOrigin, gone] = await Promise.all([
       AUTH_FEATURES.enabled
         ? queryClient
             .ensureQueryData({ ...authClient.sessionQueryOptions(), revalidateIfStale: true })
@@ -82,8 +84,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       AUTH_FEATURES.enabled ? queryClient.ensureQueryData(profileSkipQueryOptions()).catch(() => null) : null,
       queryClient.ensureQueryData(previewQueries.state()),
       readSiteOrigin(),
+      // A path marked gone (410) in Strapi's redirects (lib/redirects): the "gone" page instead of the route's.
+      readGone(),
     ]);
-    return { session, profileSkippedFor, preview, locale, localeConfig, siteOrigin };
+    return { session, profileSkippedFor, preview, locale, localeConfig, siteOrigin, gone };
   },
 
   /*
@@ -91,7 +95,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    * database, SKIP_SEED): the QueryCache reports the error and the layout
    * renders without it, so the rest of the app still works.
    */
-  loader: async ({ context: { queryClient, locale, localeConfig, siteOrigin } }) => {
+  loader: async ({ context: { queryClient, locale, localeConfig, siteOrigin, gone } }) => {
     const lang = { locale, defaultLocale: localeConfig.defaultLocale };
     const [global, bannerCookie] = await Promise.all([
       queryClient.ensureQueryData(globalQueries.settings(lang)).catch(() => null),
@@ -112,6 +116,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       faviconUrl: settings?.favicon ? normalizeStrapiUrl(settings.favicon.url) : null,
       bannerCookie,
       consentRequest,
+      gone,
       // Site name, logo, origin: og:site_name and the Organization/WebSite JSON-LD.
       site: settings ? seoSiteOf(settings, { siteOrigin, locale, localeConfig }) : null,
       // The page language's RSS feed (lib/seo/feed.ts), for feed readers' discovery.
@@ -126,7 +131,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { title: loaderData?.metaTitle ?? "Acme" },
       { name: "description", content: loaderData?.metaDescription ?? "" },
       // Off outside production (SITE_INDEXING): noindex on every page.
-      ...siteRobotsMeta(readSiteIndexing()),
+      ...siteRobotsMeta(readSiteIndexing() && !loaderData?.gone),
       ...(loaderData?.site
         ? [{ property: "og:site_name", content: loaderData.site.name }, { property: "og:locale", content: ogLocale(loaderData.site.locale) }, ...siteJsonLd(loaderData.site)]
         : []),
@@ -154,7 +159,7 @@ function RootComponent() {
   const mainNav = useQuery(navigationQueries.menu("main-nav", locale, lang.defaultLocale)).data ?? [];
   const footerNav = useQuery(navigationQueries.menu("footer-nav", locale, lang.defaultLocale)).data ?? [];
   const announcements = visibleAnnouncements(global?.notificationBanner);
-  const { bannerCookie, consentRequest } = Route.useLoaderData();
+  const { bannerCookie, consentRequest, gone } = Route.useLoaderData();
   const localize = useMemo(() => localizerFor(locale, config), [locale, config]);
 
   return (
@@ -180,7 +185,7 @@ function RootComponent() {
           />
 
           <main>
-            <Outlet />
+            {gone ? <GonePage /> : <Outlet />}
           </main>
 
           <Footer

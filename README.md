@@ -535,6 +535,81 @@ Strapi locale. `/en/rss.xml` redirects to `/rss.xml`; an unknown prefix is a 404
 No events feed: add one the same way (`rssXml` with the event paths) if a
 site needs it.
 
+## ↪️ Redirects
+
+Editors manage redirects in the admin: **Content Manager > Redirect**. The
+client's server applies them to requests before the page cache and the router.
+
+| Field | Meaning |
+| --- | --- |
+| `from` | The old path: `/blog`, `/fr/blog`. Stored normalized: a leading slash, no trailing slash, no host (a pasted `https://old.example.com/blog/` becomes `/blog`). Matched exactly and case-sensitive. A query string is not allowed: the visitor's query string is passed on to the target. Unique. |
+| `to` | A site path (`/articles`, query and `#hash` allowed) or a full `http(s)` URL. Required unless the type is `gone_410`. |
+| `type` | `permanent_301` (moved for good), `temporary_302` (moved for now), `gone_410` (removed: the site renders its "gone" page with status 410 and `noindex`). |
+| `enabled` | Off: kept, not applied. |
+| `note` | For editors; never sent to the site. |
+
+**Checks on save** (`apps/strapi/src/utils/redirects.ts`, the admin shows the
+reason on the field):
+
+- no redirect to itself, and no loop (`/a → /b` while `/b → /a` is refused);
+- no chain: saving `/a → /b` while `/b → /c` exists stores `/a → /c`, and a
+  new `/b → /c` moves the existing `/a → /b` to `/a → /c`. Pointing at a path
+  that is gone (410) is refused. A visitor is therefore never redirected twice;
+- reserved paths cannot be a `from`: `/api`, `/admin`, `/assets`, `/uploads`,
+  `/metrics`, `/app-config`, `/robots.txt`, `/sitemap.xml`, `/favicon.ico`,
+  and any path starting with `/_` or `/@` (server functions, framework files).
+
+**Automatic redirects on slug change.** When a published page, article or
+event gets a new URL (its slug changes and the change is published, per
+locale), Strapi adds `old path → new path` (301), with a note saying so, and
+moves the redirects that pointed at the old path. Paths are the site's:
+`/<slug>` for pages (the home page, empty slug, is left out),
+`/articles/<slug>`, `/events/<slug>`, with `/<locale>` in front outside the
+default locale. A redirect whose `from` is a live URL again (renamed back, or
+a new entry with that slug) is removed. Saving a draft changes nothing.
+
+**On the site** (`apps/client/src/lib/redirects`): the client reads the table
+from Strapi's `GET /api/redirects/table` (public, enabled rules only, `from`,
+`to` and `type`), keeps it in memory for a minute, and drops it whenever
+Strapi calls `POST /api/revalidate` (any content or redirect change, see
+[Caching](#-caching)). Without `CLIENT_REVALIDATE_URL` a change shows within
+the minute. Only GET and HEAD requests are redirected, never the reserved paths
+above. A 301 is sent with `Cache-Control: public, max-age=3600` (browsers do
+not keep it forever, so an editor can still change it), a 302 with
+`no-cache`. When Strapi cannot answer, the last table is kept.
+
+A default-locale prefix is redirected by the site first (`/en/blog` → `/blog`),
+then the rule for `/blog` applies.
+
+**Seed:** `/blog → /articles` and `/calendar → /events` (301), as examples.
+
+### Bulk import
+
+There is no Content API read or update for redirects (GraphQL is off too); the
+one write is `POST /api/redirects`, for imports, with an API token. Create one
+in **Settings > API Tokens** (type Custom with **Redirect > create**, or Full
+access), then:
+
+```bash
+# redirects.csv: a header row, then one redirect per line ("to" empty for 410)
+# from,to,type,note
+# /old-blog,/articles,301,"Migrated from the old site"
+# /2019/launch,,410,
+STRAPI_URL=https://cms.example.com STRAPI_API_TOKEN=<token> \
+  pnpm --filter strapi redirects:import redirects.csv
+```
+
+Each row goes through the same checks as the admin; failed rows are listed
+with their reason and the others are created. One row by hand:
+
+```bash
+curl -X POST "$STRAPI_URL/api/redirects" -H "Authorization: Bearer $STRAPI_API_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"data":{"from":"/old","to":"/new","type":"301"}}'
+```
+
+`type` accepts `301`, `302`, `410` or the admin's values. Delete the token
+after the import.
+
 ## 🔎 Structured data and share tags
 
 Every public page renders schema.org JSON-LD and OpenGraph/Twitter tags on the
@@ -1695,6 +1770,7 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
 - `pnpm --filter strapi dev` - Start Strapi dev server
 - `pnpm --filter strapi build` - Build the admin panel
 - `pnpm --filter strapi start` - Start Strapi in production mode
+- `pnpm --filter strapi redirects:import <file.csv>` - Create redirects in bulk (see [Redirects](#️-redirects))
 
 ### Docker
 - `make up` / `make down` / `make logs` / `make ps` - See [Running with Docker](#-running-with-docker)

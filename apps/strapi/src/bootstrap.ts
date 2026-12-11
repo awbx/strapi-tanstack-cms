@@ -172,6 +172,19 @@ async function seed() {
   await seedTranslations('event', eventsFr as TranslationSeed[], 'fr');
   await seedNavigations();
   await removeDefaultNavigation();
+  await seedRedirects();
+}
+
+// ─── Redirects ────────────────────────────────────────────────────────────────
+
+/* Examples of editor-managed redirects (README "Redirects"), added when no rule has their `from`, like the rest of the seed. */
+const REDIRECTS = [
+  { from: '/blog', to: '/articles', type: '301', enabled: true, note: 'Example: the old blog URL goes to the articles.' },
+  { from: '/calendar', to: '/events', type: '301', enabled: true, note: 'Example: the old calendar URL goes to the events.' },
+];
+
+async function seedRedirects(): Promise<void> {
+  for (const redirect of REDIRECTS) await createIfNotExists('redirect', { from: redirect.from }, redirect);
 }
 
 // ─── Locale ────────────────────────────────────────────────────────────────────

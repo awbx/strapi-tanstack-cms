@@ -1,0 +1,45 @@
+{
+  "kind": "collectionType",
+  "collectionName": "redirects",
+  "info": {
+    "singularName": "redirect",
+    "pluralName": "redirects",
+    "displayName": "Redirect",
+    "description": "Old site paths sent elsewhere (301, 302) or marked gone (410), applied by the site before its pages. Slug changes of published pages, articles and events add one."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "from": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "maxLength": 2000
+    },
+    "to": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": ["permanent_301", "temporary_302", "gone_410"],
+      "default": "permanent_301",
+      "required": true
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "required": true
+    },
+    "note": {
+      "type": "text",
+      "maxLength": 1000
+    }
+  }
+}

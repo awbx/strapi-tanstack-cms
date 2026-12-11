@@ -124,3 +124,29 @@ export async function publishArticle(title: string, slug: string, content: unkno
   const published = await call('POST', `${base}/${documentId}/actions/publish`, { token, body: {} })
   if (published.status !== 200) throw new Error(`article publish failed: ${published.status} ${JSON.stringify(published.body)}`)
 }
+
+/** A redirect, through the admin panel's API (kept when one already has this `from`). */
+export async function ensureRedirect(data: { from: string; to?: string; type: 'permanent_301' | 'temporary_302' | 'gone_410' }) {
+  const token = await admin()
+  const base = '/content-manager/collection-types/api::redirect.redirect'
+  const existing = await call<{ results?: unknown[] }>('GET', `${base}?filters[$and][0][from][$eq]=${encodeURIComponent(data.from)}`, { token })
+  if (existing.body.results?.length) return
+  const created = await call('POST', base, { token, body: data })
+  if (created.status !== 201 && created.status !== 200) throw new Error(`redirect create failed: ${created.status} ${JSON.stringify(created.body)}`)
+}
+
+/**
+ * Renames a published article (the admin panel's API, as an editor would:
+ * save the new slug, then publish). Strapi adds `old → new` to its redirects.
+ */
+export async function renameArticle(slug: string, newSlug: string) {
+  const token = await admin()
+  const base = `/content-manager/collection-types/${ARTICLE_UID}`
+  const found = await call<{ results?: Array<{ documentId: string }> }>('GET', `${base}?filters[$and][0][slug][$eq]=${encodeURIComponent(slug)}`, { token })
+  const documentId = found.body.results?.[0]?.documentId
+  if (!documentId) throw new Error(`no article ${slug}: ${JSON.stringify(found.body)}`)
+  const saved = await call('PUT', `${base}/${documentId}`, { token, body: { slug: newSlug } })
+  if (saved.status !== 200) throw new Error(`article rename failed: ${saved.status} ${JSON.stringify(saved.body)}`)
+  const published = await call('POST', `${base}/${documentId}/actions/publish`, { token, body: {} })
+  if (published.status !== 200) throw new Error(`article publish failed: ${published.status} ${JSON.stringify(published.body)}`)
+}
