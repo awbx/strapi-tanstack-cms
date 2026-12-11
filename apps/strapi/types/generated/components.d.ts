@@ -434,6 +434,21 @@ export interface SectionsRichText extends Struct.ComponentSchema {
   };
 }
 
+export interface SectionsSharedSection extends Struct.ComponentSchema {
+  collectionName: 'components_sections_shared_sections';
+  info: {
+    description: 'Places a shared section (Content Manager > Shared section): its sections render here and are edited in one place';
+    displayName: 'Shared section';
+    icon: 'sync';
+  };
+  attributes: {
+    sharedSection: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::shared-section.shared-section'
+    >;
+  };
+}
+
 export interface SectionsTestimonialsGroup extends Struct.ComponentSchema {
   collectionName: 'components_slices_testimonials_groups';
   info: {
@@ -480,6 +495,7 @@ declare module '@strapi/strapi' {
       'sections.newsletter-signup': SectionsNewsletterSignup;
       'sections.pricing': SectionsPricing;
       'sections.rich-text': SectionsRichText;
+      'sections.shared-section': SectionsSharedSection;
       'sections.testimonials-group': SectionsTestimonialsGroup;
     }
   }

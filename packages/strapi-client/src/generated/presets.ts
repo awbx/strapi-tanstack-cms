@@ -203,6 +203,121 @@ export const pagePopulate = {
       'sections.rich-text': {
         populate: '*',
       },
+      'sections.shared-section': {
+        populate: {
+          sharedSection: {
+            populate: {
+              sections: {
+                on: {
+                  'sections.articles-section': {
+                    populate: {
+                      viewAllLink: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.bottom-actions': {
+                    populate: {
+                      buttons: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.contact-form': {
+                    populate: '*',
+                  },
+                  'sections.events-section': {
+                    populate: {
+                      viewAllLink: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.feature-columns-group': {
+                    populate: {
+                      features: {
+                        populate: {
+                          icon: true,
+                        },
+                      },
+                    },
+                  },
+                  'sections.feature-rows-group': {
+                    populate: {
+                      features: {
+                        populate: {
+                          media: true,
+                          link: true,
+                        },
+                      },
+                    },
+                  },
+                  'sections.hero': {
+                    populate: {
+                      picture: {
+                        populate: '*',
+                      },
+                      buttons: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.large-video': {
+                    populate: {
+                      video: {
+                        populate: '*',
+                      },
+                      poster: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.lead-form': {
+                    populate: {
+                      submitButton: {
+                        populate: '*',
+                      },
+                    },
+                  },
+                  'sections.newsletter-signup': {
+                    populate: '*',
+                  },
+                  'sections.pricing': {
+                    populate: {
+                      plans: {
+                        populate: {
+                          features: true,
+                        },
+                      },
+                    },
+                  },
+                  'sections.rich-text': {
+                    populate: '*',
+                  },
+                  'sections.testimonials-group': {
+                    populate: {
+                      link: {
+                        populate: '*',
+                      },
+                      logos: {
+                        populate: {
+                          logo: true,
+                        },
+                      },
+                      testimonials: {
+                        populate: {
+                          logo: true,
+                          picture: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       'sections.testimonials-group': {
         populate: {
           link: {
@@ -230,3 +345,128 @@ export const pagePopulate = {
     },
   },
 } as const satisfies Populate<'api::page.page'>;
+
+/** Deep populate for `api::shared-section.shared-section`. */
+export const sharedSectionPopulate = {
+  sections: {
+    on: {
+      'sections.articles-section': {
+        populate: {
+          viewAllLink: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.bottom-actions': {
+        populate: {
+          buttons: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.contact-form': {
+        populate: '*',
+      },
+      'sections.events-section': {
+        populate: {
+          viewAllLink: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.feature-columns-group': {
+        populate: {
+          features: {
+            populate: {
+              icon: {
+                populate: '*',
+              },
+            },
+          },
+        },
+      },
+      'sections.feature-rows-group': {
+        populate: {
+          features: {
+            populate: {
+              media: {
+                populate: '*',
+              },
+              link: {
+                populate: '*',
+              },
+            },
+          },
+        },
+      },
+      'sections.hero': {
+        populate: {
+          picture: {
+            populate: '*',
+          },
+          buttons: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.large-video': {
+        populate: {
+          video: {
+            populate: '*',
+          },
+          poster: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.lead-form': {
+        populate: {
+          submitButton: {
+            populate: '*',
+          },
+        },
+      },
+      'sections.newsletter-signup': {
+        populate: '*',
+      },
+      'sections.pricing': {
+        populate: {
+          plans: {
+            populate: {
+              features: {
+                populate: '*',
+              },
+            },
+          },
+        },
+      },
+      'sections.rich-text': {
+        populate: '*',
+      },
+      'sections.testimonials-group': {
+        populate: {
+          link: {
+            populate: '*',
+          },
+          logos: {
+            populate: {
+              logo: {
+                populate: '*',
+              },
+            },
+          },
+          testimonials: {
+            populate: {
+              logo: {
+                populate: '*',
+              },
+              picture: {
+                populate: '*',
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const satisfies Populate<'api::shared-section.shared-section'>;

@@ -36,3 +36,6 @@ export type leadFormSubmissionAssignable = Expect<Assignable<typeof s.leadFormSu
 export type pageKeys = Expect<SameKeys<typeof s.pageSchema, Body<paths["/pages"]["post"]>>>;
 export type pageRequired = Expect<SameRequired<typeof s.pageSchema, Body<paths["/pages"]["post"]>>>;
 export type pageAssignable = Expect<Assignable<typeof s.pageSchema, Body<paths["/pages"]["post"]>>>;
+export type sharedSectionKeys = Expect<SameKeys<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;
+export type sharedSectionRequired = Expect<SameRequired<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;
+export type sharedSectionAssignable = Expect<Assignable<typeof s.sharedSectionSchema, Body<paths["/shared-sections"]["post"]>>>;

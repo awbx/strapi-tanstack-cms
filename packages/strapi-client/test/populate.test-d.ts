@@ -186,6 +186,7 @@ describe("dynamic zones", () => {
         case "sections.events-section":
         case "sections.contact-form":
         case "sections.newsletter-signup":
+        case "sections.shared-section":
           return section.__component;
         default:
           return assertNever(section);
@@ -205,6 +206,7 @@ describe("dynamic zones", () => {
         case "sections.articles-section":
         case "sections.contact-form":
         case "sections.newsletter-signup":
+        case "sections.shared-section":
           return section.__component;
         default:
           // @ts-expect-error sections.events-section is not rendered
@@ -220,6 +222,25 @@ describe("dynamic zones", () => {
     if (hero?.__component === "sections.hero") {
       expectTypeOf(hero.picture?.url).toEqualTypeOf<string | undefined>();
       expectTypeOf(hero.buttons).items.toHaveProperty("text");
+    }
+  });
+
+  test("a component's relation to a content type embeds it: a shared section's sections", () => {
+    const { data } = $api.useSuspenseQuery("get", "/pages", { params: { query: { populate: pagePopulate } } });
+    type Section = (typeof data.data)[number]["contentSections"][number];
+    const section = data.data[0].contentSections[0];
+    if (section.__component !== "sections.shared-section") return;
+    expectTypeOf(section.sharedSection).toMatchTypeOf<{ documentId: string; name: string } | null>();
+    const inner = section.sharedSection!.sections[0];
+    // No recursion: a shared section's zone does not take a shared section.
+    expectTypeOf(inner.__component).toEqualTypeOf<Exclude<Section["__component"], "sections.shared-section">>();
+    if (inner.__component === "sections.hero") {
+      expectTypeOf(inner.picture?.url).toEqualTypeOf<string | undefined>();
+      expectTypeOf(inner.buttons).items.toHaveProperty("text");
+    }
+    if (inner.__component === "sections.feature-columns-group") {
+      // The type layer's last level: `true`, the media's fields.
+      expectTypeOf(inner.features[0].icon.url).toEqualTypeOf<string>();
     }
   });
 

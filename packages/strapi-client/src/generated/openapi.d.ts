@@ -307,6 +307,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shared-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shared-section/get/shared_sections"];
+        put?: never;
+        post: operations["shared-section/post/shared_sections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared-sections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shared-section/get/shared_sections_by_id"];
+        put: operations["shared-section/put/shared_sections_by_id"];
+        post?: never;
+        delete: operations["shared-section/delete/shared_sections_by_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/content-type-builder/content-types": {
         parameters: {
             query?: never;
@@ -1546,6 +1578,25 @@ export interface components {
             contentSections?: unknown[];
             /** @description A relational field */
             readonly localizations?: components["schemas"]["ApiPagePageDocument"][];
+        };
+        ApiSharedSectionSharedSectionDocument: {
+            /** @description The document ID */
+            documentId: string;
+            id: string | number;
+            /** @description A string field */
+            name: string;
+            /** @description A datetime field */
+            createdAt?: string;
+            /** @description A datetime field */
+            updatedAt?: string;
+            /** @description A datetime field */
+            publishedAt?: string;
+            /** @description A string field */
+            locale?: string;
+            /** @description A dynamic zone field */
+            sections?: unknown[];
+            /** @description A relational field */
+            readonly localizations?: components["schemas"]["ApiSharedSectionSharedSectionDocument"][];
         };
         StrapiError: {
             data: null;
@@ -5663,6 +5714,509 @@ export interface operations {
             query?: {
                 fields?: ("shortName" | "slug" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
                 populate?: "*" | ("metadata" | "contentSections" | "localizations") | ("metadata" | "contentSections" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                locale?: string;
+                status?: "draft" | "published";
+                publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
+                hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "shared-section/get/shared_sections": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                _q?: string;
+                "pagination[withCount]"?: boolean;
+                "pagination[page]"?: number;
+                "pagination[pageSize]"?: number;
+                "pagination[start]"?: number;
+                "pagination[limit]"?: number;
+                sort?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                populate?: "*" | ("sections" | "localizations") | ("sections" | "localizations")[];
+                locale?: string;
+                status?: "draft" | "published";
+                publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
+                hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A dynamic zone field */
+                            sections?: unknown[];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiSharedSectionSharedSectionDocument"][];
+                        }[];
+                        meta: components["schemas"]["StrapiListMeta"];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "shared-section/post/shared_sections": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("sections" | "localizations") | ("sections" | "localizations")[];
+                locale?: string;
+                status?: "draft" | "published";
+                publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
+                hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A dynamic zone field */
+                        sections?: unknown[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A dynamic zone field */
+                            sections?: unknown[];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiSharedSectionSharedSectionDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "shared-section/get/shared_sections_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("sections" | "localizations") | ("sections" | "localizations")[];
+                filters?: {
+                    [key: string]: unknown;
+                };
+                sort?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale") | ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[] | {
+                    [key: string]: "asc" | "desc";
+                } | {
+                    [key: string]: "asc" | "desc";
+                }[];
+                locale?: string;
+                status?: "draft" | "published";
+                publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
+                hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A dynamic zone field */
+                            sections?: unknown[];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiSharedSectionSharedSectionDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "shared-section/put/shared_sections_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("sections" | "localizations") | ("sections" | "localizations")[];
+                locale?: string;
+                status?: "draft" | "published";
+                publicationFilter?: "never-published" | "has-published-version" | "modified" | "unmodified" | "never-published-document" | "has-published-version-document" | "published-without-draft" | "published-with-draft";
+                hasPublishedVersion?: boolean | ("true" | "false");
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description A string field */
+                        name?: string;
+                        /** @description A datetime field */
+                        publishedAt?: string;
+                        /** @description A string field */
+                        locale?: string;
+                        /** @description A dynamic zone field */
+                        sections?: unknown[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description The document ID */
+                            documentId: string;
+                            id: string | number;
+                            /** @description A string field */
+                            name: string;
+                            /** @description A datetime field */
+                            createdAt?: string;
+                            /** @description A datetime field */
+                            updatedAt?: string;
+                            /** @description A datetime field */
+                            publishedAt?: string;
+                            /** @description A string field */
+                            locale?: string;
+                            /** @description A dynamic zone field */
+                            sections?: unknown[];
+                            /** @description A relational field */
+                            readonly localizations?: components["schemas"]["ApiSharedSectionSharedSectionDocument"][];
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrapiError"];
+                };
+            };
+        };
+    };
+    "shared-section/delete/shared_sections_by_id": {
+        parameters: {
+            query?: {
+                fields?: ("name" | "createdAt" | "updatedAt" | "publishedAt" | "locale")[];
+                populate?: "*" | ("sections" | "localizations") | ("sections" | "localizations")[];
                 filters?: {
                     [key: string]: unknown;
                 };
