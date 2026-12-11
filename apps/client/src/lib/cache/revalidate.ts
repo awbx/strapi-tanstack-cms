@@ -6,7 +6,8 @@ import { timingSafeEqual } from 'node:crypto'
  * <REVALIDATE_SECRET>`. Drops every cached page and Strapi read of this
  * process. Everything, not the changed type only: a page embeds the
  * navigation, the global settings and related entries, so no narrower purge
- * is safe. The body (`{ uid, action }`) is only logged.
+ * is safe. The body (`{ uid, action }`, and for a shared section the
+ * documents that place it, `referencedBy`) is only logged.
  *
  * 404 when REVALIDATE_SECRET is not set (the route does not exist), 401 for
  * a missing or wrong secret, 405 for another method.
@@ -33,8 +34,10 @@ export async function handleRevalidate(
 
   let reason = ''
   try {
-    const body = (await request.json()) as { uid?: unknown; action?: unknown }
-    if (typeof body?.uid === 'string') reason = ` (${String(body.action ?? 'change')} ${body.uid})`.slice(0, 200)
+    const body = (await request.json()) as { uid?: unknown; action?: unknown; referencedBy?: unknown }
+    // A shared section lists the documents that place it.
+    const used = Array.isArray(body?.referencedBy) ? `, used by ${body.referencedBy.length} document(s)` : ''
+    if (typeof body?.uid === 'string') reason = ` (${String(body.action ?? 'change')} ${body.uid}${used})`.slice(0, 200)
   } catch {
     // No or not a JSON body: purge anyway.
   }

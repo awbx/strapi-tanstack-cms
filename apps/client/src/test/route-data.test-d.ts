@@ -6,7 +6,7 @@ import type { ComponentUID, ContentTypes } from '@cms/strapi-client'
 import { describe, expectTypeOf, test } from 'vitest'
 
 import { renderSection } from '@/components/block-manager'
-import type { Global, Page, Section, SectionComponent } from '@/lib/strapi/types'
+import type { Global, Page, Section, SectionComponent, SectionOf } from '@/lib/strapi/types'
 import { categoryQueries, globalQueries, pageQueries } from '@/routes/-queries'
 import { articleQueries } from '@/routes/articles/-queries'
 import { eventQueries } from '@/routes/events/-queries'
@@ -104,6 +104,14 @@ describe('block manager', () => {
       }
     }
     void missesPricing
+  })
+
+  test("a shared section's sections are page sections, populated with the page, and never a shared section", () => {
+    type Inner = NonNullable<SectionOf<'sections.shared-section'>['sharedSection']>['sections'][number]
+    expectTypeOf<Inner>().toMatchTypeOf<Section>()
+    expectTypeOf<Inner['__component']>().toEqualTypeOf<Exclude<SectionComponent, 'sections.shared-section'>>()
+    const inner = {} as Inner
+    if (inner.__component === 'sections.hero') expectTypeOf(inner.picture).toMatchTypeOf<{ url: string } | null>()
   })
 
   test('each member is narrowed by its own populate', () => {
