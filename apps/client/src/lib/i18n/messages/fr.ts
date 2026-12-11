@@ -801,6 +801,9 @@ export const fr: Catalog = {
     searchLanguage: 'Rechercher une langue',
     poweredBy: 'Formulaire de {site}',
     embedTitle: 'Formulaire : {title}',
+    openFormPage: 'Ouvrir ce formulaire sur sa propre page',
+    signInTitle: 'Connectez-vous pour remplir ce formulaire',
+    signInText: 'Ce formulaire est réservé aux membres connectés.',
   },
   search: {
     button: 'Rechercher',

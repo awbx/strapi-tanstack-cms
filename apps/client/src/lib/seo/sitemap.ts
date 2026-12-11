@@ -12,7 +12,7 @@
  * URLs come from the same helpers as the pages' own canonical and hreflang
  * links (lib/i18n), so the two always agree. Framework-free, unit-tested.
  */
-import { documentAlternates, isUnlocalizedPath, pathAlternates, type LocaleConfig } from '@/lib/i18n/locales'
+import { documentAlternates, isUnlocalizedPath, localizeHref, pathAlternates, type LocaleConfig } from '@/lib/i18n/locales'
 import { languageLinks } from '@/lib/i18n/seo'
 
 import { isPrivatePath } from './indexing'
@@ -88,6 +88,28 @@ export function documentUrls(versions: readonly SitemapVersion[], toPath: (slug:
   return urls
 }
 
+/** A public form of the form builder (`GET /api/forms`): one document, its texts in `locales`. */
+export interface SitemapForm {
+  slug: string
+  locales: readonly string[]
+  updatedAt?: string | null
+}
+
+/** The pages of the public forms: one URL per language the form is written in (and the site has). Unlisted and signed-in forms are never listed by Strapi. */
+export function formUrls(forms: readonly SitemapForm[], toPath: (slug: string) => string, site: Site): SitemapUrl[] {
+  const urls: SitemapUrl[] = []
+  for (const form of forms) {
+    const alternates: Record<string, string> = {}
+    for (const code of form.locales) {
+      if (site.config.locales.some((locale) => locale.code === code)) alternates[code] = localizeHref(toPath(form.slug), code, site.config)
+    }
+    for (const [code, path] of Object.entries(alternates)) {
+      urls.push({ loc: `${site.origin}${path}`, lastmod: lastmodOf(form.updatedAt), alternates: hreflangLinks(alternates, code, site) })
+    }
+  }
+  return urls
+}
+
 /** A page that exists in every language (`/articles`): one URL per language, its lastmod the newest of `items` in that language. */
 export function listUrls(path: string, items: readonly SitemapVersion[], site: Site): SitemapUrl[] {
   const alternates = pathAlternates(path, site.config)
@@ -138,6 +160,8 @@ export interface SitemapContent {
   /** Tags and authors with at least one published article in that language. */
   tags?: readonly SitemapVersion[]
   authors?: readonly SitemapVersion[]
+  /** Public forms (form builder on). */
+  forms?: readonly SitemapForm[]
 }
 
 export interface SitemapPaths {
@@ -146,6 +170,7 @@ export interface SitemapPaths {
   event: (slug: string) => string
   tag: (slug: string) => string
   author: (slug: string) => string
+  form?: (slug: string) => string
 }
 
 /** The list pages, the same in every language. */
@@ -164,6 +189,7 @@ export function sitemapUrls(content: SitemapContent, paths: SitemapPaths, origin
     ...documentUrls(content.events, paths.event, site),
     ...documentUrls(content.tags ?? [], paths.tag, site),
     ...documentUrls(content.authors ?? [], paths.author, site),
+    ...(paths.form ? formUrls(content.forms ?? [], paths.form, site) : []),
   ]
   return { urls: all.slice(0, MAX_URLS), truncated: all.length > MAX_URLS }
 }

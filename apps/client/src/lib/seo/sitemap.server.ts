@@ -1,11 +1,12 @@
 import '@tanstack/react-start/server-only'
 
+import { FORMS_FEATURES } from '@cms/shared'
 import { createStrapiApi } from '@cms/strapi-client'
 
 import { loadLocaleConfig } from '@/lib/i18n/locales.server'
 import { strapiInternalUrl } from '@/lib/session/session.server'
 
-import type { SitemapContent, SitemapVersion } from './sitemap'
+import type { SitemapContent, SitemapForm, SitemapVersion } from './sitemap'
 
 /*
  * What the sitemap lists, read from Strapi and cached in memory for a few
@@ -95,7 +96,19 @@ async function fetchContent(fetchImpl: typeof fetch): Promise<SitemapContent> {
     perLocale((locale) => readAll('tags', async (page) => pageOf('tags', await client.GET('/tags', { params: { query: listing(locale, page) } })))),
     perLocale((locale) => readAll('authors', async (page) => pageOf('authors', await client.GET('/authors', { params: { query: listing(locale, page) } })))),
   ])
-  return { config, pages, articles, events, tags, authors }
+  return { config, pages, articles, events, tags, authors, forms: await readForms(client) }
+}
+
+/** The public forms (unlisted and signed-in ones are never listed); none when the form builder is off or Strapi does not answer. */
+async function readForms(client: ReturnType<typeof strapiApi>): Promise<SitemapForm[]> {
+  if (!FORMS_FEATURES.enabled) return []
+  try {
+    const { data } = await client.GET('/forms')
+    return (data?.data ?? []).map(({ slug, locales, updatedAt }) => ({ slug, locales, updatedAt }))
+  } catch (error) {
+    console.warn('[sitemap] Could not read the forms:', error instanceof Error ? error.message : error)
+    return []
+  }
 }
 
 /** The sitemap's content, cached for TTL_MS. */

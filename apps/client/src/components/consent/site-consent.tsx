@@ -20,9 +20,11 @@ export interface SiteConsentProps {
   lang: Lang
   request: ConsentRequest | null | undefined
   children: React.ReactNode
+  /** Off for a page shown inside another site (a form's embed): consent state without the banner. */
+  banner?: boolean
 }
 
-export function SiteConsent({ lang, request, children }: SiteConsentProps) {
+export function SiteConsent({ lang, request, children, banner = true }: SiteConsentProps) {
   const entry = useQuery({ ...consentQueries.settings(lang), enabled: CONSENT_FEATURES.enabled }).data?.data
   const t = useT()
   const settings = React.useMemo(() => consentSettingsFrom(entry, consentDefaults(t)), [entry, t])
@@ -34,9 +36,9 @@ export function SiteConsent({ lang, request, children }: SiteConsentProps) {
       gpc={request?.gpc ?? false}
       locale={lang.locale}
     >
-      <ConsentBanner />
+      {banner && <ConsentBanner />}
       {children}
-      <ConsentBannerSpacer />
+      {banner && <ConsentBannerSpacer />}
       <AnalyticsTracker />
     </ConsentProvider>
   )

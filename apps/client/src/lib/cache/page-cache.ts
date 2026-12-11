@@ -33,6 +33,8 @@ const APP_COOKIE_PREFIX = 'cms_'
 
 /* Never cached; their HTML is personal (sign-in, account), or the URL is (newsletter links' tokens). */
 const PRIVATE_PATHS = [/^\/auth(\/|$)/, /^\/account(\/|$)/, /^(\/[a-z]{2})?\/newsletter\/(confirm|unsubscribe)\/?$/]
+/* A form's page or embed (`/forms/<slug>`, `/fr/forms/<slug>/embed`). */
+const FORM_PATH = /^(\/[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)?\/forms\/[^/]+(\/embed)?\/?$/
 /* Not pages: the BFF, server functions, metrics, runtime config. Their own headers apply. */
 const PASS_THROUGH_PATHS = [/^\/api\//, /^\/_serverFn\//, /^\/metrics$/, /^\/app-config$/]
 
@@ -60,6 +62,8 @@ export function pagePolicy(request: Request): PagePolicy {
   if (PASS_THROUGH_PATHS.some((path) => path.test(url.pathname))) return { cache: false, private: false }
   if (method !== 'GET' && method !== 'HEAD') return { cache: false, private: false }
   if (PRIVATE_PATHS.some((path) => path.test(url.pathname))) return { cache: false, private: true }
+  // An unlisted form's secret link (features/forms/page.ts).
+  if (FORM_PATH.test(url.pathname) && url.searchParams.has('token')) return { cache: false, private: true }
   if (request.headers.has('authorization')) return { cache: false, private: true }
 
   const vary = new Map<string, string>()

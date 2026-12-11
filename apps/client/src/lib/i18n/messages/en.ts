@@ -802,6 +802,9 @@ export const en = {
     searchLanguage: 'Search a language',
     poweredBy: 'Form by {site}',
     embedTitle: 'Form: {title}',
+    openFormPage: 'Open this form on its own page',
+    signInTitle: 'Sign in to fill this form',
+    signInText: 'This form is for signed-in members.',
   },
   search: {
     button: 'Search',

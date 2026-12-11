@@ -51,6 +51,8 @@ export interface FormRendererProps {
   headingLevel?: 2 | 3
   /** After a successful submission (the embed tells its parent page). */
   onSubmitted?: (success: SuccessAction) => void
+  /** Follows a `redirect` success action (default: this window; the embed: the top page). */
+  onRedirect?: (url: string) => void
   className?: string
 }
 
@@ -81,7 +83,7 @@ export function ClosedNotice({ site, availability, headingLevel = 2 }: { site: S
 
 type Sent = { success: SuccessAction }
 
-function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmitted, onClosed, className }: FormRendererProps & { onClosed: (availability: Availability) => void }) {
+function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmitted, onRedirect, onClosed, className }: FormRendererProps & { onClosed: (availability: Availability) => void }) {
   const t = useT()
   const { form, slug } = site
   const idPrefix = `f${useId().replace(/[^A-Za-z0-9]/g, '')}`
@@ -249,7 +251,7 @@ function OpenForm({ site, token, profile, sourcePage, headingLevel = 2, onSubmit
       onSubmitted?.(response.success)
       if (response.success.type === 'redirect') {
         const url = response.success.url
-        if (/^(https?:\/\/|\/(?!\/))/.test(url)) window.location.assign(url)
+        if (/^(https?:\/\/|\/(?!\/))/.test(url)) (onRedirect ?? ((target: string) => window.location.assign(target)))(url)
       }
       requestAnimationFrame(() => successHeading.current?.focus())
     } catch (error) {
