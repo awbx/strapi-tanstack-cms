@@ -141,6 +141,11 @@ export interface StrapiAuthOptions {
   rateLimit?: { window?: number; maxPerIdentifier?: number; maxPerIp?: number };
   /** HMAC key for stored token hashes. Defaults to users-permissions' JWT secret. */
   secret?: string;
+  /**
+   * `DELETE /auth/me`: an account without a password must have signed in
+   * within `reauthMaxAge` seconds (default 10 minutes); with one, it gives it.
+   */
+  account?: { reauthMaxAge?: number };
 }
 
 /** The plugin's resolved config (`strapi.config.get('plugin::auth-extras')`). */
@@ -154,6 +159,7 @@ export interface AuthExtrasConfig {
   clientURL?: string;
   rateLimit: { window: number; maxPerIdentifier: number; maxPerIp: number };
   secret?: string;
+  account: { reauthMaxAge: number };
 }
 
 export const magicLink = (options: MagicLinkOptions): MagicLinkPlugin => ({ id: 'magicLink', options });
@@ -198,6 +204,7 @@ export function strapiAuth(options: StrapiAuthOptions = {}): AuthExtrasConfig {
       maxPerIp: options.rateLimit?.maxPerIp ?? 30,
     },
     ...(options.secret && { secret: options.secret }),
+    account: { reauthMaxAge: options.account?.reauthMaxAge ?? 10 * 60 },
   };
 }
 

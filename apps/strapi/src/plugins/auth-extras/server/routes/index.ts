@@ -7,9 +7,12 @@
  * `register()` drops the routes of disabled methods, and the dev OTP route
  * outside its env gate. Access goes through users-permissions permissions,
  * granted at bootstrap (send/verify: public and every role; link,
- * identities, me and profile: every role but public).
+ * identities, me, profile and the account's data: every role but public).
  */
 import {
+  accountExportSchema,
+  accountReauthRequestSchema,
+  accountReauthSchema,
   authIdentitiesResponseSchema,
   authMeResponseSchema,
   authResponseSchema,
@@ -23,7 +26,7 @@ import {
   profileUpdateSchema,
 } from '@cms/strapi-schemas/auth';
 
-export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'profile' | 'devOtp';
+export type RouteGroup = 'magicLink' | 'phoneNumber' | 'identities' | 'profile' | 'account' | 'devOtp';
 
 const json = (schema: unknown) => ({ 'application/json': schema });
 
@@ -120,6 +123,48 @@ export const routes = [
     config: { prefix: '' },
     request: { body: json(profileUpdateSchema) },
     response: authMeResponseSchema,
+  },
+  {
+    // Your data (GDPR access): everything the site holds about the user, as
+    // a JSON download. Rate limited per IP; no secrets in it.
+    group: 'account',
+    public: false,
+    method: 'GET',
+    path: '/auth/me/export',
+    handler: 'auth.exportMe',
+    config: rateLimited,
+    response: accountExportSchema,
+  },
+  {
+    // What deleting the account will ask: the password, or a recent sign-in.
+    group: 'account',
+    public: false,
+    method: 'GET',
+    path: '/auth/me/reauth',
+    handler: 'auth.reauthStatus',
+    config: { prefix: '' },
+    response: accountReauthSchema,
+  },
+  {
+    // The password again: the session counts as just confirmed (sudo mode).
+    group: 'account',
+    public: false,
+    method: 'POST',
+    path: '/auth/me/reauth',
+    handler: 'auth.reauth',
+    config: rateLimited,
+    request: { body: json(accountReauthRequestSchema) },
+    response: accountReauthSchema,
+  },
+  {
+    // Erasure: needs a session confirmed within `account.reauthMaxAge`;
+    // deletes the account and every trace of it (README "Personal data").
+    group: 'account',
+    public: false,
+    method: 'DELETE',
+    path: '/auth/me',
+    handler: 'auth.deleteMe',
+    config: rateLimited,
   },
   {
     // Dev/E2E only: never registered in production (see register()).

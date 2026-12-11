@@ -149,6 +149,29 @@ describe('auth server actions', () => {
     expect(deps.fetchAsUser).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }))
     expect(deps.clearSession).toHaveBeenCalled()
   })
+
+  it('deleteAccount: DELETE /api/auth/me as the user, then the cookies are cleared', async () => {
+    const { actions, deps } = setup(() => new Response(null, { status: 204 }), { hasSession: () => true })
+    expect(await actions.deleteAccount()).toEqual({ data: { deleted: true }, error: null })
+    expect(deps.fetchAsUser).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({ method: 'DELETE' }))
+    expect(deps.clearSession).toHaveBeenCalledOnce()
+  })
+
+  it('deleteAccount keeps the session when Strapi wants a re-authentication first', async () => {
+    const { actions, deps } = setup(
+      () => Response.json({ data: null, error: { status: 403, name: 'PolicyError', message: 'Confirm', details: { code: 'REAUTH_REQUIRED' } } }, { status: 403 }),
+      { hasSession: () => true },
+    )
+    const result = await actions.deleteAccount()
+    expect(result.error?.error).toMatchObject({ status: 403, details: { code: 'REAUTH_REQUIRED' } })
+    expect(deps.clearSession).not.toHaveBeenCalled()
+  })
+
+  it('deleteAccount needs a session', async () => {
+    const { actions, deps } = setup()
+    expect((await actions.deleteAccount()).error?.error.status).toBe(401)
+    expect(deps.fetchAsUser).not.toHaveBeenCalled()
+  })
 })
 
 describe('toWire', () => {

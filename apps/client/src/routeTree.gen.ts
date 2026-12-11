@@ -17,6 +17,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
 import { Route as ProtectedRequestsRouteRouteImport } from './routes/_protected/requests/route'
 import { Route as ApiRevalidateRouteImport } from './routes/api/revalidate'
+import { Route as AuthAccountDeletedRouteImport } from './routes/auth/account-deleted'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthMagicLinkRouteImport } from './routes/auth/magic-link'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
@@ -88,6 +89,11 @@ const ApiRevalidateRoute = ApiRevalidateRouteImport.update({
   id: '/api/revalidate',
   path: '/api/revalidate',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAccountDeletedRoute = AuthAccountDeletedRouteImport.update({
+  id: '/account-deleted',
+  path: '/account-deleted',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/forgot-password',
@@ -272,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -353,6 +361,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_protected/requests': typeof ProtectedRequestsRouteRouteWithChildren
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/auth/account-deleted': typeof AuthAccountDeletedRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/magic-link': typeof AuthMagicLinkRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -396,6 +405,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/requests'
     | '/api/revalidate'
+    | '/auth/account-deleted'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -435,6 +445,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/revalidate'
+    | '/auth/account-deleted'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -476,6 +487,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/_protected/requests'
     | '/api/revalidate'
+    | '/auth/account-deleted'
     | '/auth/forgot-password'
     | '/auth/magic-link'
     | '/auth/reset-password'
@@ -581,6 +593,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/revalidate'
       preLoaderRoute: typeof ApiRevalidateRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auth/account-deleted': {
+      id: '/auth/account-deleted'
+      path: '/account-deleted'
+      fullPath: '/auth/account-deleted'
+      preLoaderRoute: typeof AuthAccountDeletedRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/auth/forgot-password': {
       id: '/auth/forgot-password'
@@ -803,6 +822,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthRouteRouteChildren {
+  AuthAccountDeletedRoute: typeof AuthAccountDeletedRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthMagicLinkRoute: typeof AuthMagicLinkRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
@@ -813,6 +833,7 @@ interface AuthRouteRouteChildren {
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthAccountDeletedRoute: AuthAccountDeletedRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthMagicLinkRoute: AuthMagicLinkRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,

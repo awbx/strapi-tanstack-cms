@@ -197,6 +197,25 @@ export function createAuthActions(deps: AuthActionDeps) {
       return result.data ? ok({ ...result.data, ...(callbackURL ? { callbackURL } : {}) }) : result
     },
 
+    /**
+     * DELETE /api/auth/me: erases the account (Strapi checks the session was
+     * confirmed recently, REAUTH_REQUIRED otherwise), then clears the cookies.
+     * Strapi has already ended every session; nothing to sign out of.
+     */
+    async deleteAccount(): Promise<AuthResult<{ deleted: true }>> {
+      if (!deps.hasSession()) return fail({ error: { status: 401, name: 'UnauthorizedError', message: 'Sign in first', details: {} } }, 401)
+      let res: Response
+      try {
+        res = await deps.fetchAsUser('/api/auth/me', { method: 'DELETE', headers: { accept: 'application/json', ...deps.forwardedHeaders() } })
+      } catch (error) {
+        return fail(error, 502)
+      }
+      if (!res.ok) return fail(await readJson(res), res.status)
+      await res.body?.cancel()
+      deps.clearSession()
+      return ok({ deleted: true as const })
+    },
+
     /** POST /api/auth/logout (revokes this device's refresh token), then clears the cookies anyway. */
     async signOut(): Promise<AuthResult<{ ok: true }>> {
       if (deps.hasSession()) {

@@ -75,7 +75,7 @@ export function assertConfig(config: AuthExtrasConfig, strapi: Strapi) {
 }
 
 const enabledGroups = (config: AuthExtrasConfig): Set<RouteGroup> => {
-  const groups = new Set<RouteGroup>(['identities', 'profile']);
+  const groups = new Set<RouteGroup>(['identities', 'profile', 'account']);
   if (config.magicLink) groups.add('magicLink');
   if (config.phoneNumber) {
     groups.add('phoneNumber');

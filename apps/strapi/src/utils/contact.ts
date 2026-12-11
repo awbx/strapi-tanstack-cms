@@ -43,6 +43,12 @@ export interface ContactConfig {
   turnstileSecret?: string;
   /** Strapi's public URL, for the admin link in the notification. */
   publicUrl?: string;
+  /**
+   * Days contact messages and lead form submissions are kept
+   * (CONTACT_RETENTION_DAYS, default 365); 0 keeps them forever. A daily cron
+   * deletes older ones (src/api/privacy).
+   */
+  retentionDays: number;
 }
 
 function nonNegativeInt(env: Env, key: string, fallback: number): number {
@@ -77,6 +83,7 @@ export function contactConfig(env: Env): ContactConfig {
     maxBodyBytes: nonNegativeInt(env, 'CONTACT_MAX_BODY_BYTES', 16 * 1024),
     turnstileSecret: env.TURNSTILE_SECRET_KEY || undefined,
     publicUrl: env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/+$/, '') : undefined,
+    retentionDays: nonNegativeInt(env, 'CONTACT_RETENTION_DAYS', 365),
   };
 }
 

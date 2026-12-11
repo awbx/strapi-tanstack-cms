@@ -28,6 +28,13 @@ describe('contactConfig', () => {
     assert.equal(config.maxBodyBytes, 16384);
     assert.equal(config.turnstileSecret, undefined);
     assert.equal(config.ipSalt, 'a,b');
+    assert.equal(config.retentionDays, 365);
+  });
+
+  it('keeps messages CONTACT_RETENTION_DAYS days, 0 for ever', () => {
+    assert.equal(contactConfig({ APP_KEYS: 'a', CONTACT_RETENTION_DAYS: '30' }).retentionDays, 30);
+    assert.equal(contactConfig({ APP_KEYS: 'a', CONTACT_RETENTION_DAYS: '0' }).retentionDays, 0);
+    assert.throws(() => contactConfig({ APP_KEYS: 'a', CONTACT_RETENTION_DAYS: '-1' }), /CONTACT_RETENTION_DAYS/);
   });
 
   it('reads the environment', () => {
