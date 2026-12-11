@@ -51,6 +51,9 @@ describe('builder', () => {
     const definition = createDefinition({ locales: ['fr', 'en'], defaultLocale: 'en' });
     assert.deepEqual(definition.locales, ['en', 'fr']);
     assert.ok(validateDefinition(definition).ok);
+    // An empty form's first step is the only step.
+    const stepped = addStep(definition, { id: 'first', label: { en: 'One', fr: 'Un' } }).definition;
+    assert.deepEqual(stepped.uischema, { type: 'Categorization', elements: [{ type: 'Category', label: { en: 'One', fr: 'Un' }, elements: [], 'x-cms': { id: 'first' } }] });
   });
 
   it('names fields from labels, uniquely', () => {

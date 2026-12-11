@@ -246,7 +246,8 @@ export function addElement(definition: FormDefinition, type: StructureType, opti
 
 /**
  * Adds a step. A one-page form becomes a multi-step one: its elements go
- * into a first step, the new step comes after it.
+ * into a first step ("Step 1" in each locale), the new step comes after
+ * it; an empty form just gets the new step.
  */
 export function addStep(definition: FormDefinition, options: { label?: Translatable; id?: string; index?: number } = {}): { definition: FormDefinition; elementPath: ElementPath } {
   const next = clone(definition);
@@ -260,8 +261,8 @@ export function addStep(definition: FormDefinition, options: { label?: Translata
   };
   if (next.uischema.type !== 'Categorization') {
     const existing = Array.isArray((next.uischema as LayoutElement).elements) ? (next.uischema as LayoutElement).elements : [next.uischema];
-    const first = make({ [next.defaultLocale]: next.defaultLocale === 'fr' ? 'Étape 1' : 'Step 1' }, existing);
-    next.uischema = { type: 'Categorization', elements: [first] };
+    const label = Object.fromEntries(next.locales.map((locale) => [locale, locale.startsWith('fr') ? 'Étape 1' : 'Step 1']));
+    next.uischema = { type: 'Categorization', elements: existing.length ? [make(label, existing)] : [] };
   }
   const steps = next.uischema.elements;
   if (options.id && ids.has(options.id)) throw new BuilderError(`A step already has the id "${options.id}"`);
