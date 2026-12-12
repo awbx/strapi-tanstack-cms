@@ -1,0 +1,90 @@
+# Publishes create-strapi-tanstack-cms (packages/create-strapi-tanstack-cms)
+# to npm from the release tag v<version>. Called by the release workflow when
+# a release is created, or run by hand (Actions > Publish create CLI > Run).
+#
+# Authentication: npm trusted publishing (OIDC, no token), which also signs
+# provenance. npm tries it first; when the package has no trusted publisher
+# yet, or this run does not match it, npm falls back to the NPM_TOKEN secret
+# if there is one (the first publish needs it: a trusted publisher is set on
+# an existing package). On npmjs.com the trusted publisher's workflow is the
+# CALLING workflow's file when this runs from another workflow (npm checks
+# the caller); see packages/create-strapi-tanstack-cms/README.md, "Publishing".
+name: Publish create CLI
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to publish, without the v (the release tag is v<version>)
+        type: string
+        required: true
+    secrets:
+      NPM_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, without the v (the release tag v<version> must exist)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-cli-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The OIDC token npm exchanges for a publish token, and provenance.
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/create-strapi-tanstack-cms
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      # Version from package.json's packageManager.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No registry-url: setup-node would write an .npmrc with a placeholder token.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # Trusted publishing needs npm 11.5.1 or later (and Node 22.14 or later).
+      - name: npm 11
+        run: npm install --global npm@11 && npm --version
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          actual=$(node -p "require('./package.json').version")
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::package.json says $actual, the release is $VERSION"
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile --filter create-strapi-tanstack-cms
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if npm view "create-strapi-tanstack-cms@$VERSION" version >/dev/null 2>&1; then
+            echo "create-strapi-tanstack-cms@$VERSION is already on npm."
+            exit 0
+          fi
+          # The token only when the secret is set; npm still tries OIDC first.
+          # npm expands ${NPM_TOKEN} itself: the token is never written to disk.
+          if [ -n "$NPM_TOKEN" ]; then
+            # shellcheck disable=SC2016
+            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$RUNNER_TEMP/.npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
+          fi
+          # prepack builds dist/.
+          npm publish --provenance --access public
