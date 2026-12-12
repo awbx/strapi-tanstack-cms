@@ -39,7 +39,8 @@ perl -0pi -e 's/\n *<RequestsAccountCard \/>\n//' apps/client/src/routes/_protec
 
 # ─── Marked registrations ─────────────────────────────────────────────────────
 files=$(git grep -l -E 'workflow-example(:begin| *$|: drop )|CMS_FEATURES_WORKFLOW_EXAMPLE|example request approval workflow' -- \
-  ':!scripts/remove-workflow-example.sh' ':!scripts/test-remove-workflow-example.sh' || true)
+  ':!scripts/remove-workflow-example.sh' ':!scripts/test-remove-workflow-example.sh' \
+  ':!packages/create-strapi-tanstack-cms' || true) # the CLI names the switch to write it
 for file in $files; do
   [ -f "$file" ] || continue
   case "$file" in *.json) continue ;; esac # edited below
@@ -91,6 +92,13 @@ sed -i.bak '/src\/workflow-example/d' packages/strapi-schemas/src/index.ts && rm
 # admin pages (forms, audit-log, dashboard-stats, ...) use them too.
 
 # ─── Regenerate ───────────────────────────────────────────────────────────────
+# SKIP_REGENERATE=1 (create-strapi-tanstack-cms without an install) leaves the
+# generated files to the caller: the route tree, then `pnpm cms-types`.
+if [ "${SKIP_REGENERATE:-}" = 1 ]; then
+  rm -f -- scripts/test-remove-workflow-example.sh "$0"
+  echo "Removed. Not regenerated (SKIP_REGENERATE=1): run \`pnpm install && pnpm cms-types\`."
+  exit 0
+fi
 pnpm install
 pnpm cms-types
 # The client's route tree without the example's routes (what its router plugin does on dev

@@ -56,7 +56,8 @@ echo "── remove-workflow-example.sh"
 bash scripts/remove-workflow-example.sh
 
 echo "── checks"
-leftover=$(git grep -n -E 'CMS_FEATURES_WORKFLOW_EXAMPLE|WORKFLOW_EXAMPLE_FEATURES|workflow-example:(begin|end)' || true)
+leftover=$(git grep -n -E 'CMS_FEATURES_WORKFLOW_EXAMPLE|WORKFLOW_EXAMPLE_FEATURES|workflow-example:(begin|end)' -- \
+  ':!packages/create-strapi-tanstack-cms' || true)
 [ -z "$leftover" ] || fail "left behind:
 $leftover"
 for app in client strapi; do
