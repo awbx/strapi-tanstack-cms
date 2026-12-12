@@ -10,8 +10,33 @@ import events from '../data/events.json';
 import eventsFr from '../data/events.fr.json';
 import cookieConsent from '../data/cookie-consent.json';
 import sharedSections from '../data/shared-sections.json';
+import seedLocales from '../data/locales.json';
 import { convertRichTextData, migrateRichText, richTextColumns } from './utils/rich-text';
 import { hideLegacyAuthorField, migrateArticleAuthors } from './utils/authors';
+
+// ─── Languages ─────────────────────────────────────────────────────────────────
+
+/*
+ * The seed's languages (data/locales.json; `pnpm create strapi-tanstack-cms`
+ * writes it from the languages picked). Every locale listed is created, and on
+ * a fresh database `defaultLocale` becomes Strapi's default (README
+ * "Languages"). The demo content is written in English (data/en.json,
+ * articles.json...) and French (data/fr.json, *.fr.json, `fr` keys): the
+ * English goes to `en` when it is listed, else to the default locale; the
+ * French to `fr` when it is listed and is not that locale. Other locales get
+ * no content: the site shows the default locale's version with a notice until
+ * editors translate it.
+ */
+interface SeedLocales {
+  defaultLocale: string;
+  locales: Array<{ code: string; name: string }>;
+}
+const LOCALES = seedLocales as SeedLocales;
+const LOCALE_CODES = LOCALES.locales.map((locale) => locale.code);
+/** Where the English demo content goes. */
+const BASE = LOCALE_CODES.includes('en') ? 'en' : LOCALES.defaultLocale;
+/** Where the French demo content goes, if anywhere. */
+const FRENCH: string | null = LOCALE_CODES.includes('fr') && BASE !== 'fr' ? 'fr' : null;
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -204,20 +229,22 @@ export async function bootstrap() {
 // ─── Seed orchestration ────────────────────────────────────────────────────────
 
 async function seed() {
-  await ensureLocale('fr', 'French (fr)');
+  await ensureLocales();
   await ensureContentPermissions();
   await seedGlobal();
   await seedCookieConsent();
   const shared = await seedSharedSections(sharedSections as SharedSectionSeed[]);
-  await seedPages([...(en.pages as PageSeed[]), ...(fr.pages as PageSeed[])], shared);
+  await seedPages([...(en.pages as PageSeed[]), ...(FRENCH ? (fr.pages as PageSeed[]) : [])], shared);
   await seedCollection<LeadFormSubmissionSeed>('lead-form-submission', leadFormSubmissions as LeadFormSubmissionSeed[]);
   await seedCategories();
   await seedAuthors();
   await seedTags();
   await seedArticles();
   await seedEvents();
-  await seedTranslations('article', articlesFr as TranslationSeed[], 'fr');
-  await seedTranslations('event', eventsFr as TranslationSeed[], 'fr');
+  if (FRENCH) {
+    await seedTranslations('article', articlesFr as TranslationSeed[], FRENCH);
+    await seedTranslations('event', eventsFr as TranslationSeed[], FRENCH);
+  }
   await seedNavigations();
   await removeDefaultNavigation();
   await seedRedirects();
@@ -241,6 +268,24 @@ async function ensureLocale(code: string, name: string): Promise<void> {
   const existing = await strapi.db.query('plugin::i18n.locale').findOne({ where: { code } });
   if (!existing) {
     await strapi.db.query('plugin::i18n.locale').create({ data: { code, name } });
+  }
+}
+
+/**
+ * The locales of data/locales.json. On a fresh database (no Global yet) the
+ * listed default becomes Strapi's default, and the `en` the i18n plugin
+ * creates on first start goes when it is not listed. Afterwards the admin
+ * decides (Settings > Internationalization): nothing is changed back.
+ */
+async function ensureLocales(): Promise<void> {
+  for (const { code, name } of LOCALES.locales) await ensureLocale(code, name);
+  const fresh = !(await strapi.db.query('api::global.global').findOne({}));
+  if (!fresh) return;
+  const locales = strapi.plugin('i18n').service('locales');
+  if ((await locales.getDefaultLocale()) !== LOCALES.defaultLocale) await locales.setDefaultLocale({ code: LOCALES.defaultLocale });
+  if (!LOCALE_CODES.includes('en')) {
+    const english = (await locales.findByCode('en')) as DbEntity | null;
+    if (english) await locales.delete({ id: english.id });
   }
 }
 
@@ -354,13 +399,16 @@ async function createIfNotExists(
     const entry: SeedData = { ...data };
     if (files) await uploadFiles(entry, files);
 
-    // In Strapi v5, locale must be a top-level option, not inside data
-    const { locale, ...entryData } = seedRichText(uid, entry);
+    // In Strapi v5, locale must be a top-level option, not inside data. The
+    // first version of a localized document is the English demo content's:
+    // BASE, whatever the data says.
+    const { locale: _locale, ...entryData } = seedRichText(uid, entry);
+    const localized = Boolean(strapi.plugin('i18n').service('content-types').isLocalizedContentType(strapi.contentType(uid)));
     // Seeded content is meant to be visible: publish it when the type has drafts.
     const draftAndPublish = Boolean(strapi.contentType(uid)?.options?.draftAndPublish);
     const created = await strapi.documents(uid).create({
       data: entryData as Parameters<ReturnType<typeof strapi.documents>['create']>[0]['data'],
-      ...(typeof locale === 'string' ? { locale } : {}),
+      ...(localized ? { locale: BASE } : {}),
       ...(draftAndPublish ? { status: 'published' as const } : {}),
     });
     return created.documentId;
@@ -420,7 +468,7 @@ async function seedGlobal(): Promise<void> {
   const frGlobal = fr.global as GlobalSeed;
 
   const docId = await createIfNotExists('global', {}, enGlobal, { ...files });
-  if (docId) await addLocaleIfNotExists('global', docId, 'fr', frGlobal, { ...files });
+  if (docId && FRENCH) await addLocaleIfNotExists('global', docId, FRENCH, frGlobal, { ...files });
 }
 
 // ─── Cookie consent ───────────────────────────────────────────────────────────
@@ -432,7 +480,7 @@ async function seedGlobal(): Promise<void> {
  */
 async function seedCookieConsent(): Promise<void> {
   const docId = await createIfNotExists('cookie-consent', {}, cookieConsent.en);
-  if (docId) await addLocaleIfNotExists('cookie-consent', docId, 'fr', cookieConsent.fr);
+  if (docId && FRENCH) await addLocaleIfNotExists('cookie-consent', docId, FRENCH, cookieConsent.fr);
 }
 
 // ─── Pages ────────────────────────────────────────────────────────────────────
@@ -483,7 +531,7 @@ async function seedPages(pages: PageSeed[], shared: Map<string, string>): Promis
 
   for (const page of frPages) {
     const docId = slugToDocId.get(page.slug);
-    if (docId) await addLocaleIfNotExists('page', docId, 'fr', page, getPageFiles(page));
+    if (docId && FRENCH) await addLocaleIfNotExists('page', docId, FRENCH, page, getPageFiles(page));
   }
 }
 
@@ -493,10 +541,10 @@ async function seedPages(pages: PageSeed[], shared: Map<string, string>): Promis
 async function seedSharedSections(entries: SharedSectionSeed[]): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
   for (const { key, name, sections, fr: french } of entries) {
-    const documentId = await createIfNotExists('shared-section', { name }, { name, sections, locale: 'en' });
+    const documentId = await createIfNotExists('shared-section', { name }, { name, sections });
     if (!documentId) continue;
     ids.set(key, documentId);
-    if (french) await addLocaleIfNotExists('shared-section', documentId, 'fr', { name, sections: french.sections });
+    if (french && FRENCH) await addLocaleIfNotExists('shared-section', documentId, FRENCH, { name, sections: french.sections });
   }
   return ids;
 }
@@ -544,7 +592,7 @@ async function seedCategories(): Promise<void> {
   for (const { fr: frCategory, ...cat } of CATEGORIES) {
     const docId = await createIfNotExists('category', { slug: cat.slug }, cat);
     // The slug (a uid field) is per locale in Strapi 5: the French version keeps the English one.
-    if (docId) await addLocaleIfNotExists('category', docId, 'fr', { ...frCategory, slug: cat.slug });
+    if (docId && FRENCH) await addLocaleIfNotExists('category', docId, FRENCH, { ...frCategory, slug: cat.slug });
   }
 }
 
@@ -560,13 +608,13 @@ async function seedCategories(): Promise<void> {
 async function seedAuthors(): Promise<void> {
   const translations = new Map((fr.authors as AuthorTranslationSeed[]).map((author) => [author.slug, author]));
   for (const { avatar, ...author } of en.authors as AuthorSeed[]) {
-    const docId = await createIfNotExists('author', { slug: author.slug }, { ...author, locale: 'en' }, avatar ? { avatar: fileData(avatar) } : undefined);
+    const docId = await createIfNotExists('author', { slug: author.slug }, author, avatar ? { avatar: fileData(avatar) } : undefined);
     const translation = translations.get(author.slug);
-    if (!docId || !translation) continue;
-    const original = (await strapi.documents('api::author.author').findOne({ documentId: docId, locale: 'en', populate: ['avatar', 'socialLinks'] })) as
+    if (!docId || !translation || !FRENCH) continue;
+    const original = (await strapi.documents('api::author.author').findOne({ documentId: docId, locale: BASE, populate: ['avatar', 'socialLinks'] })) as
       | (DbEntity & { avatar?: { id: number } | null; socialLinks?: Array<Record<string, unknown>> })
       | null;
-    await addLocaleIfNotExists('author', docId, 'fr', {
+    await addLocaleIfNotExists('author', docId, FRENCH, {
       name: author.name,
       slug: author.slug,
       avatar: original?.avatar?.id ?? null,
@@ -579,16 +627,16 @@ async function seedAuthors(): Promise<void> {
 async function seedTags(): Promise<void> {
   const translations = new Map((fr.tags as Array<TagSeed & { source: string }>).map(({ source, ...tag }) => [source, tag]));
   for (const tag of en.tags as TagSeed[]) {
-    const docId = await createIfNotExists('tag', { slug: tag.slug, locale: 'en' }, { ...tag, locale: 'en' });
+    const docId = await createIfNotExists('tag', { slug: tag.slug, locale: BASE }, tag);
     const translation = translations.get(tag.slug);
-    if (docId && translation) await addLocaleIfNotExists('tag', docId, 'fr', translation);
+    if (docId && translation && FRENCH) await addLocaleIfNotExists('tag', docId, FRENCH, translation);
   }
 }
 
 /** documentIds of the default locale's entries of `uid` by slug, in the order given. */
 async function documentIdsBySlug(uid: 'api::author.author' | 'api::tag.tag', slugs: string[] | undefined): Promise<string[]> {
   if (!slugs?.length) return [];
-  const found = (await strapi.db.query(uid).findMany({ where: { slug: { $in: slugs }, locale: 'en' }, select: ['slug', 'documentId'] })) as Array<DbEntity & { slug: string }>;
+  const found = (await strapi.db.query(uid).findMany({ where: { slug: { $in: slugs }, locale: BASE }, select: ['slug', 'documentId'] })) as Array<DbEntity & { slug: string }>;
   const bySlug = new Map(found.map((entry) => [entry.slug, entry.documentId]));
   return slugs.map((slug) => bySlug.get(slug)).filter((id): id is string => Boolean(id));
 }
@@ -609,7 +657,7 @@ async function categoryId(slug?: string): Promise<string | undefined> {
 
 async function seedWithCover(model: 'article' | 'event', { category, cover, ...entry }: ArticleSeed | EventSeed): Promise<void> {
   const { related, authors, tags, ...fields } = entry as ArticleSeed;
-  const data: SeedData = { ...fields, locale: 'en', category: await categoryId(category) };
+  const data: SeedData = { ...fields, category: await categoryId(category) };
   if (authors?.length) data.authors = await documentIdsBySlug('api::author.author', authors);
   if (tags?.length) data.tags = await documentIdsBySlug('api::tag.tag', tags);
   // The editor's picks, by slug, set when the article is created: an existing
@@ -623,7 +671,7 @@ async function seedWithCover(model: 'article' | 'event', { category, cover, ...e
 /** English articles' documentIds by slug, in the order given. */
 async function articleIds(slugs: string[]): Promise<string[]> {
   const found = (await strapi.db.query('api::article.article').findMany({
-    where: { slug: { $in: slugs }, locale: 'en' },
+    where: { slug: { $in: slugs }, locale: BASE },
     select: ['slug', 'documentId'],
   })) as Array<DbEntity & { slug: string }>;
   const bySlug = new Map(found.map((article) => [article.slug, article.documentId]));
@@ -657,7 +705,7 @@ async function seedTranslations(model: 'article' | 'event', translations: Transl
   for (const { source, ...translation } of translations) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const populate = model === 'article' ? ['coverImage', 'category', 'authors', 'tags'] : ['coverImage', 'category'];
-    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: 'en', populate } as any)) as
+    const original = (await strapi.documents(uid).findFirst({ filters: { slug: source }, locale: BASE, populate } as any)) as
       | (DbEntity & {
           coverImage?: { id: number } | null;
           category?: { documentId: string } | null;
@@ -747,7 +795,9 @@ const NAV_LABELS: Record<string, NavLabels> = {
 async function seedNavigations(): Promise<void> {
   let mainDocumentId: string | undefined;
   let footerDocumentId: string | undefined;
-  for (const [locale, t] of Object.entries(NAV_LABELS)) {
+  // The English labels in BASE, the French ones in FRENCH (the menus of other locales fall back to the default's).
+  const menus = [{ locale: BASE, t: NAV_LABELS.en! }, ...(FRENCH ? [{ locale: FRENCH, t: NAV_LABELS.fr! }] : [])];
+  for (const { locale, t } of menus) {
     // Main navigation ─────────────────────────────────────────────────────────
     const mainNav = await ensureNavigation(t.mainNav, 'main-nav', locale, mainDocumentId);
     mainDocumentId ??= mainNav.documentId;

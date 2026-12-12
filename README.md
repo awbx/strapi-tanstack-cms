@@ -74,7 +74,7 @@ cp apps/client/.env.example apps/client/.env
 pnpm dev
 ```
 
-The site runs on http://localhost:3000 and the admin on http://localhost:1337/admin. Strapi seeds example content in English and French on first start.
+The site runs on http://localhost:3000 and the admin on http://localhost:1337/admin. Strapi seeds example content in English and French on first start (the languages are listed in `apps/strapi/data/locales.json`).
 
 ## Configuration
 

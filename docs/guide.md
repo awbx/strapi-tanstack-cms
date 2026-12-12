@@ -501,6 +501,16 @@ The site's languages are the locales configured in Strapi (Settings →
 Internationalization); nothing is listed in the client. Add a locale in the
 admin and it shows up in the language switch within five minutes.
 
+- **Seed**: on first start, Strapi creates the locales of
+  `apps/strapi/data/locales.json` (`defaultLocale` and `locales`, written by
+  `pnpm create strapi-tanstack-cms`; English and French here) and, on a fresh
+  database, makes `defaultLocale` Strapi's default (dropping the i18n
+  plugin's initial `en` when it is not listed). The demo content is in English
+  and French: English goes to `en` when listed, else to the default locale;
+  French to `fr` when listed. Other locales get no content and show the
+  default locale's versions (below) until editors translate them. Afterwards
+  the admin decides: the seed never changes the default again.
+
 - **Discovery**: the client's server reads `GET /api/i18n/locales` (the seed
   grants every end-user role the read-only `plugin::i18n.locales.listLocales`
   action, next to the content grants) and keeps it in memory for five
