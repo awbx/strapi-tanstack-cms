@@ -47,8 +47,8 @@ services:
       timeout: 5s
       retries: 20
 
-  # The script is built into the image, not bind-mounted: on the platform CI the
-  # Docker daemon is shared and has no checkout to mount from.
+  # The script is built into the image, not bind-mounted: on a CI with a
+  # shared Docker daemon there is no checkout to mount from.
   meilisearch-keys:
     build:
       context: scripts

@@ -104,7 +104,7 @@ packages/
   strapi-schemas/ zod schemas of the API
   strapi-client/ Typed API client, generated from Strapi's OpenAPI
   sync-tool/     Generates types, populate presets and section components from Strapi
-deploy/          nginx config, and a worked example of a production deploy (the platform)
+deploy/          nginx config
 ```
 
 ## Development

@@ -3,8 +3,8 @@
 #
 # Runs it on a throwaway copy of the repository (a git worktree under
 # $TMPDIR of HEAD plus the uncommitted changes and new files), then checks
-# that no trace of the switch is left, that the CI build-args lines kept
-# everything but `CMS_FEATURES_WORKFLOW_EXAMPLE=...`, that the client and the
+# that no trace of the switch is left, that the Dockerfiles kept every other
+# build ARG, that the client and the
 # E2E specs typecheck, that Strapi builds (its TypeScript and its admin) and
 # that every package's tests pass. The copy is
 # removed afterwards, pass or fail. Slow (an install, `pnpm cms-types`, every
@@ -43,9 +43,11 @@ fail() {
   exit 1
 }
 
-# What the CI lines must be once the switch is gone.
-grep -n 'build-args:' .axis-ci/gitlab-ci.yml | sed 's/ CMS_FEATURES_WORKFLOW_EXAMPLE=[^ ]*//' >"$tmp/build-args.expected"
-[ -s "$tmp/build-args.expected" ] || fail "no build-args line in .axis-ci/gitlab-ci.yml"
+# What the Dockerfiles' ARGs must be once the switch is gone.
+for app in client strapi; do
+  grep -o '^ARG [A-Z_]*' "apps/$app/Dockerfile" | grep -v '^ARG CMS_FEATURES_WORKFLOW_EXAMPLE$' >"$tmp/args-$app.expected"
+  grep -q '^ARG GIT_SHA$' "$tmp/args-$app.expected" || fail "no GIT_SHA ARG in apps/$app/Dockerfile"
+done
 
 echo "── install"
 pnpm install --frozen-lockfile >"$tmp/install.log" 2>&1 || { cat "$tmp/install.log"; fail "pnpm install"; }
@@ -57,10 +59,10 @@ echo "── checks"
 leftover=$(git grep -n -E 'CMS_FEATURES_WORKFLOW_EXAMPLE|WORKFLOW_EXAMPLE_FEATURES|workflow-example:(begin|end)' || true)
 [ -z "$leftover" ] || fail "left behind:
 $leftover"
-# The same line numbers too: nothing above them was removed in this file.
-grep -n 'build-args:' .axis-ci/gitlab-ci.yml | diff -u "$tmp/build-args.expected" - ||
-  fail ".axis-ci/gitlab-ci.yml build-args lines changed beyond the switch"
-grep -q 'GIT_SHA=\$CI_COMMIT_SHORT_SHA' .axis-ci/gitlab-ci.yml || fail "GIT_SHA build arg lost"
+for app in client strapi; do
+  grep -o '^ARG [A-Z_]*' "apps/$app/Dockerfile" | diff -u "$tmp/args-$app.expected" - ||
+    fail "apps/$app/Dockerfile ARGs changed beyond the switch"
+done
 
 (cd apps/client && pnpm exec tsc --noEmit) || fail "client typecheck"
 # Strapi's TypeScript compile (it stops on a type error) and its admin bundle.

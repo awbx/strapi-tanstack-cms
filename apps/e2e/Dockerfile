@@ -8,7 +8,7 @@ ARG PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d
 
 FROM ${PLAYWRIGHT_IMAGE} AS base
 ARG PNPM_VERSION=12.28.0
-# An npm registry to install from (the platform CI: its Verdaccio proxy); empty is
+# An npm registry to install from (e.g. a CI's caching proxy); empty is
 # the public registry.
 ARG NPM_CONFIG_REGISTRY=
 ENV PNPM_HOME="/pnpm" \

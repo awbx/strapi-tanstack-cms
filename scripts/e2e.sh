@@ -8,7 +8,7 @@
 #   E2E_KEEP=1         leave the stack running afterwards (debugging)
 #   E2E_RMI=1          also remove the images it built (CI; the build cache stays)
 #   E2E_COMPOSE_OVERRIDE=file  a compose file over docker-compose.e2e.yml
-#                      (the platform CI: docker-compose.e2e.axis.yml)
+#                      (e.g. a CI's own image builds)
 #   extra arguments    passed to `playwright test`, e.g. `pnpm e2e tests/roles.spec.ts`
 set -uo pipefail
 cd "$(dirname "$0")/.."

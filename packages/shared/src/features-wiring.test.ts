@@ -35,10 +35,6 @@ const composeBuildArgs = (compose: string, service: string) => {
   return sorted(matches(argsBlock[1], /^ {8}(\w+):/gm));
 };
 
-/** ARGs only one of a Dockerfile pair has, on purpose. */
-const ONLY_IN_DOCKERFILE = ['PNPM_VERSION', 'PNPM_CACHE_SCOPE'];
-const ONLY_IN_AXIS = ['NPM_CONFIG_REGISTRY', 'COREPACK_NPM_REGISTRY', 'TURBO_API', 'TURBO_TEAM'];
-
 describe('feature switch wiring', () => {
   it('features.ts reads the switches (sanity)', () => {
     assert.ok(SWITCHES.includes('CMS_FEATURES_AUTH'), SWITCHES.join(' '));
@@ -55,13 +51,11 @@ describe('feature switch wiring', () => {
     assert.deepEqual(sorted(matches(vite, /'process\.env\.(CMS_FEATURES_\w+)'/g)), SWITCHES);
   });
 
-  for (const file of ['apps/client/Dockerfile', 'apps/client/Dockerfile.axis']) {
-    it(`${file} takes every switch as an ARG and passes it to the build`, () => {
-      const dockerfile = read(file);
-      assert.deepEqual(switchArgs(dockerfile), SWITCHES);
-      assert.deepEqual(passed(dockerfile), SWITCHES);
-    });
-  }
+  it('apps/client/Dockerfile takes every switch as an ARG and passes it to the build', () => {
+    const dockerfile = read('apps/client/Dockerfile');
+    assert.deepEqual(switchArgs(dockerfile), SWITCHES);
+    assert.deepEqual(passed(dockerfile), SWITCHES);
+  });
 
   it("docker-compose.yml passes every switch to the client's build", () => {
     assert.deepEqual(
@@ -70,25 +64,14 @@ describe('feature switch wiring', () => {
     );
   });
 
-  it("Strapi's Dockerfiles and compose take the same switches", () => {
+  it("Strapi's Dockerfile and compose take the same switches", () => {
     const dockerfile = read('apps/strapi/Dockerfile');
-    const axis = read('apps/strapi/Dockerfile.axis');
     const strapiSwitches = switchArgs(dockerfile);
     assert.ok(strapiSwitches.every((name) => SWITCHES.includes(name)), strapiSwitches.join(' '));
-    assert.deepEqual(switchArgs(axis), strapiSwitches);
     assert.deepEqual(passed(dockerfile), strapiSwitches);
-    assert.deepEqual(passed(axis), strapiSwitches);
     assert.deepEqual(
       composeBuildArgs(read('docker-compose.yml'), 'strapi').filter((name) => name.startsWith('CMS_FEATURES_')),
       strapiSwitches,
     );
   });
-
-  for (const app of ['client', 'strapi']) {
-    it(`apps/${app}/Dockerfile and Dockerfile.axis declare the same build ARGs`, () => {
-      const own = args(read(`apps/${app}/Dockerfile`)).filter((name) => !ONLY_IN_DOCKERFILE.includes(name));
-      const axis = args(read(`apps/${app}/Dockerfile.axis`)).filter((name) => !ONLY_IN_AXIS.includes(name));
-      assert.deepEqual(axis, own);
-    });
-  }
 });

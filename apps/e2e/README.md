@@ -50,11 +50,10 @@ Playwright in a container inside the stack, copies the HTML report to
 `apps/e2e/playwright-report` (`pnpm --filter @cms/e2e exec playwright show-report`)
 and removes the stack and its volumes. Nothing is published on the host.
 
-CI runs the same script in the `e2e` job of `.axis-ci/gitlab-ci.yml` (the platform
-GitLab, runner `docker`), on merge requests and on pushes, with its own
-compose project (`E2E_PROJECT=cms-e2e-$CI_JOB_ID`) and the images built from
-`Dockerfile.axis` (`E2E_COMPOSE_OVERRIDE=docker-compose.e2e.axis.yml`). On
-`main` the images are built and pushed only after it passes.
+A CI job can run the same script with its own compose project per run
+(`E2E_PROJECT=cms-e2e-$CI_JOB_ID`, `E2E_RMI=1`), and with
+`E2E_COMPOSE_OVERRIDE=<file>` for a compose file over
+`docker-compose.e2e.yml` (its own image builds, for example).
 
 ## The stack
 
