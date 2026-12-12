@@ -197,7 +197,7 @@ describe('features', () => {
     const shared = repoFile('packages/shared/src/features.ts');
     const turbo = repoFile('turbo.json');
     for (const key of Object.keys(featureEnv({ features: ['workflow-example'], authMethods: [] }))) {
-      assert.ok(shared.includes(`process.env.${key}`), key);
+      assert.ok(shared.includes(`'${key}'`), key);
       assert.ok(turbo.includes(`"${key}"`), key);
     }
   });
