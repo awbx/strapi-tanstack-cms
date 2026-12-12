@@ -2010,7 +2010,9 @@ else the `CMS_FEATURES_WORKFLOW_EXAMPLE=...` token alone, so the CI
   the typechecks, the Strapi build and every test suite)
 
 It then reinstalls, regenerates the types (`pnpm cms-types`) and deletes
-itself. Review `git status`, run the tests,
+itself (with `SKIP_REGENERATE=1` it stops before the reinstall, leaving the
+route tree and `pnpm cms-types` to the caller: `pnpm create
+strapi-tanstack-cms` does this before anything is installed). Review `git status`, run the tests,
 commit. Existing databases keep the `workflow_example_*` tables: drop them
 once the data is no longer needed.
 <!-- workflow-example:end -->
