@@ -148,11 +148,17 @@ with an empty, placeholder (`tobemodified`, `change-me`, `example`) or short
 `STRAPI_URL` is the public URL of Strapi, **including the `/strapi` prefix**
 (default `http://localhost/strapi`).
 
-### 2. Build and start
+### 2. Start
 
 ```bash
-make up            # build, start, and wait until every service is healthy (--wait)
+make up            # pull the published images, start, and wait until every service is healthy (--wait)
+make up-build      # the same with the images built from this checkout (docker-compose.build.yml)
 ```
+
+`make up` runs `awbx/strapi-tanstack-cms-strapi` and
+`awbx/strapi-tanstack-cms-client` from Docker Hub, tag `CMS_IMAGE_TAG`
+(default `latest`, the newest release; README "Versions and images").
+Contributors and forks build their own with `make up-build`.
 
 | What          | URL                               |
 |---------------|-----------------------------------|
@@ -165,7 +171,7 @@ make up            # build, start, and wait until every service is healthy (--wa
 ```bash
 make config          # validate and print the resolved compose file
 make nginx-test      # syntax-check the nginx config (nginx -t)
-make build s=client  # rebuild images (omit s= for all)
+make build s=client  # build images from source (omit s= for all)
 make logs s=strapi   # tail a service's logs (omit s= for all)
 make ps              # list services and their health
 make down            # stop the stack (keeps data)
@@ -207,7 +213,8 @@ browser ──► proxy (nginx) ──  /          ──►  client  (TanStack 
   **client page slugs can't be `strapi`**.
 - **client** — server-side rendering reaches Strapi directly over the internal
   network via `STRAPI_INTERNAL_URL` (`http://strapi:1337`); the browser uses the
-  public `STRAPI_URL`. The client gets only the env vars it needs (no Strapi or
+  public `STRAPI_URL` (the client's `STRAPI_PUBLIC_URL`, sent to the browser by
+  `/app-config`). The client gets only the env vars it needs (no Strapi or
   database secrets).
 - **strapi** — knows its public URL (`PUBLIC_URL=${STRAPI_URL}`) and trusts the
   proxy's `X-Forwarded-*` headers, so admin links, auth cookies and SSO
@@ -215,18 +222,36 @@ browser ──► proxy (nginx) ──  /          ──►  client  (TanStack 
 - **db** — Postgres 17 on an internal-only network; its port is never published.
 - **Volumes** — `data` (Postgres) and `uploads` (`apps/strapi/public/uploads`).
 
-### Changing the domain = rebuild
+### Changing the domain = restart
 
-`STRAPI_URL` is baked in at **build time** into both images:
+No URL and no feature switch is built into the images; they read
+everything when they start, so one image serves every deployment:
 
-- **client** (`VITE_STRAPI_URL`) — Vite inlines `VITE_*` values into
-  content-hashed assets, and Nitro records each asset's size/etag at build
-  time. Rewriting the URL at runtime would change the body length and desync
-  `Content-Length`, which browsers reject as a truncated module.
-- **strapi** (`PUBLIC_URL`) — the admin panel bundle is compiled with its
-  public path and backend URL.
+- **client** — the server reads `STRAPI_PUBLIC_URL` and the `CMS_FEATURES_*`
+  switches from its environment and sends them to the browser in
+  `/app-config` (`apps/client/src/lib/app-config.ts`), a script the page
+  loads before the app's modules: the server and the browser resolve the
+  same features (`resolveFeatures` in `@cms/shared`), so the hydrated page
+  matches the server's. A feature that is off answers 404 on its pages,
+  renders nothing, and its code (search dialog, consent banner, form
+  renderer, newsletter form, the example workflow's pages) is never
+  downloaded.
+- **strapi** — `PUBLIC_URL` is read at start (links in emails, uploads, SSO
+  callbacks, the admin cookie's path). The admin panel is built without a
+  URL: its page loads a small script (`cms-admin-boot.js`,
+  `apps/strapi/src/admin/runtime/build.ts`) that takes the prefix from the
+  page's own address (what comes before `/admin`: nothing at the root of a
+  host, `/strapi` behind this nginx), sets the admin's backend URL, base path
+  and cookie path from it, then loads the bundle from `<prefix>/admin/`.
+  `/admin` redirects to `admin/` (relative, so a proxy's prefix stays). Every
+  switchable plugin (forms, search, the SSO button, the example workflow) is
+  in the bundle; the admin asks `GET /admin/runtime-config` at start which
+  ones the server loaded and starts only those.
 
-So after changing `STRAPI_URL`, run `make build` (then `make up`).
+So after changing `STRAPI_URL` or a switch, `docker compose up -d` recreates
+the containers with the new values. Limits: the admin's path must end in
+`/admin` (Strapi's default) and the prefix in front of it must not contain
+`/admin/`.
 
 ### Hardening
 
@@ -318,7 +343,7 @@ server {
 }
 ```
 
-Then set `STRAPI_URL=https://example.com/strapi` in `.env` and rebuild. The
+Then set `STRAPI_URL=https://example.com/strapi` in `.env` and `docker compose up -d`. The
 container proxy passes `X-Forwarded-Proto` through from a proxy on a private
 address (the host nginx reaches it through Docker's gateway), so Strapi sees
 `https` and issues `Secure` cookies; anyone else's `X-Forwarded-Proto` is
@@ -405,7 +430,7 @@ How it works:
    a document-service middleware refuses draft reads on the Content API to
    anything but an API token (403).
 5. Framing: the client sends `Content-Security-Policy: frame-ancestors
-   <Strapi's origin>` (`STRAPI_PUBLIC_URL`, else `VITE_STRAPI_URL`) on its
+   <Strapi's origin>` (`STRAPI_PUBLIC_URL`) on its
    pages; Strapi adds `CLIENT_URL`'s origin to its admin's `frame-src`.
 
 Setup (local dev, compose or any deployment):
@@ -416,7 +441,7 @@ Setup (local dev, compose or any deployment):
 | Strapi | `PREVIEW_SECRET` | `openssl rand -base64 32` |
 | client | `PREVIEW_SECRET` | the same value |
 | client | `STRAPI_PREVIEW_TOKEN` | Strapi admin, Settings > API Tokens > Create, type **Read-only**, duration unlimited |
-| client | `STRAPI_PUBLIC_URL` | optional: Strapi's public URL when it differs from the one baked into the build (`VITE_STRAPI_URL`) |
+| client | `STRAPI_PUBLIC_URL` | Strapi's public URL (compose sets it from `STRAPI_URL`) |
 
 Preview stays off in Strapi (no button) until `CLIENT_URL` and
 `PREVIEW_SECRET` are both set. Restart both apps after setting them; the
@@ -794,7 +819,7 @@ server (`lib/utils/json-ld.ts`, `lib/utils/meta.ts`):
   `<meta name="robots" content="noindex">`; `canonicalUrl` (an absolute URL
   or a site path) replaces the canonical link and `og:url`.
 - URLs are absolute from `SITE_URL`: set it in production. Upload URLs are
-  absolute when the uploads live in a bucket, else on `VITE_STRAPI_URL`.
+  absolute when the uploads live in a bucket, else on `STRAPI_PUBLIC_URL`.
 - Check a page by hand: paste its public URL into Google's
   [Rich Results Test](https://search.google.com/test/rich-results) or the
   [Schema Markup Validator](https://validator.schema.org/). The unit tests
@@ -1155,7 +1180,7 @@ Strapi's own Audit Logs are an Enterprise feature. Local plugin
 
 A cookie banner asks visitors before anything optional is stored or loaded,
 and analytics only loads with their consent. On by default
-(`FEATURES.consent` in `packages/shared/src/features.ts`); build the client
+(`FEATURES.consent` in `packages/shared/src/features.ts`); start the client
 with `CMS_FEATURES_CONSENT=0` to turn it off (no banner, embeds load at once,
 and analytics loads whenever a provider is configured). Editors can also
 switch the banner off in Strapi (Cookie consent, `enabled`), with the same
@@ -1625,7 +1650,7 @@ the **Newsletter** switch of their profile. Subscribers live in Strapi as
 **Newsletter subscriber** entries (Content Manager, not localized), and can be
 copied to a newsletter provider that sends the newsletters. On by default:
 `FEATURES.newsletter` in `packages/shared/src/features.ts`, overridden by
-`CMS_FEATURES_NEWSLETTER=0|1` (Strapi at boot, the client at build).
+`CMS_FEATURES_NEWSLETTER=0|1` (Strapi and the client read it at start).
 
 ### The flow (double opt-in)
 
@@ -1878,10 +1903,10 @@ on the request's page and edits and resubmits when changes are requested.
 Off by default. Turn it on with `FEATURES.workflowExample.enabled` in
 `packages/shared/src/features.ts` (it needs `FEATURES.auth.enabled`), or with
 `CMS_FEATURES_WORKFLOW_EXAMPLE=1` next to `CMS_FEATURES_AUTH=1` in
-`apps/strapi/.env` and `apps/client/.env` (the E2E stack sets both). The
-admin page is bundled by `strapi build` only when the switch is on at build
-time (Docker: build args of the same names). Off, the plugin is not loaded:
-no routes, no tables created, no admin page or widget.
+`apps/strapi/.env` and `apps/client/.env` (the E2E stack sets both); both
+read it at start. Off, the plugin is not loaded: no routes, no tables
+created, and the admin leaves out its page and widget (its code is in every
+admin build, started only when the server loaded the plugin).
 
 | Where | What |
 |---|---|
@@ -1994,11 +2019,12 @@ else the `CMS_FEATURES_WORKFLOW_EXAMPLE=...` token alone, so the CI
 - `apps/strapi/config/plugins.ts`: the `workflow-example` entry and its import;
   `apps/strapi/config/env/test/plugins.ts`: its test entry
 - `packages/shared/src/features.ts` (and its test): `FEATURES.workflowExample`,
-  `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
+  its switch and resolved flag, `WORKFLOW_EXAMPLE_FEATURES`
+- `apps/strapi/src/utils/admin-runtime-config.ts`: its entry in the admin's
+  switchable plugins
 - `packages/strapi-schemas/package.json`: the `./workflow-example` export
-- `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
-  `docker-compose.yml`, `docker-compose.e2e.yml`, the `.env.example` files and
-  `apps/client/vite.config.ts`
+- `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, `packages/shared`'s switch list,
+  `docker-compose.yml`, `docker-compose.e2e.yml` and the `.env.example` files
 - the client's feature folder and routes, the header link
   (`components/layout/navbar.tsx`) and the account page card
   (`routes/_protected/account/index.tsx`), then the route tree is regenerated; the
@@ -2099,7 +2125,7 @@ discovery document, so another provider is configuration only
 ### Turn it on
 
 1. Provider names in `CMS_FEATURES_AUTH` (or `FEATURES.auth.methods.oauth`),
-   the **same value for Strapi and the client build** (the client inlines it):
+   the **same value for Strapi and the client** (both read it at start):
    `CMS_FEATURES_AUTH=password,magic-link,access-control,microsoft,google`.
 2. Strapi env (production refuses to boot when an enabled provider has no
    secret; with no provider enabled nothing is required):
@@ -2217,11 +2243,10 @@ OIDC_CLIENT_SECRET=...
 # OIDC_REDIRECT_URI=http://localhost/strapi/oidc-sso/callback
 ```
 
-> **Rebuild after toggling.** Strapi only bundles a plugin's admin UI when the
-> plugin is enabled at build time, so `OIDC_ENABLED` is also a Docker build arg.
-> Run `make build s=strapi && make up` (or restart `pnpm --filter strapi dev`
-> locally); setting it at runtime alone starts the SSO routes without the
-> login button.
+> **Restart after toggling.** `OIDC_ENABLED` is read at start: the admin
+> build always contains the SSO button, and shows it only when the server
+> loaded the plugin (`GET /admin/runtime-config`). `docker compose up -d`
+> (or restart `pnpm --filter strapi dev` locally).
 
 Register the redirect URI with your identity provider **verbatim**. It is
 always `${STRAPI_URL}/oidc-sso/callback`:
@@ -2452,8 +2477,8 @@ Site search over pages, articles and events, on
 `/fr/search`), and a search button in the header that opens instant results
 (⌘K / Ctrl+K anywhere). **On by default** (`FEATURES.search` in
 `packages/shared/src/features.ts`); `CMS_FEATURES_SEARCH=0` turns it off in
-Strapi and the client (`1` forces it on). The client reads it at build time,
-so set it as a build arg too (the Dockerfiles take `CMS_FEATURES_SEARCH`).
+Strapi and the client (`1` forces it on); both read it at start, so set it
+on both.
 
 ### How it works
 
@@ -2553,8 +2578,8 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
   the index is lost or stale, Strapi's check rebuilds it within 10 minutes (or
   `pnpm search:reindex`).
 - **Anywhere**: give Strapi and the client the same variables (a Meilisearch
-  service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
-  client's build arg; without either, production Strapi stops at boot.
+  service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and the
+  client; without either, production Strapi stops at boot.
 
 ## ♿ Accessibility
 

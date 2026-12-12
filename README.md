@@ -65,12 +65,14 @@ It asks which features to keep (the others are switched off, the example workflo
 
 Requirements: Node.js 22+, pnpm 12 (pinned in `package.json`), and Docker for the full stack.
 
-**With Docker** (Postgres, Strapi, the site and an nginx proxy on one origin):
+**With Docker** (Postgres, Strapi, the site and an nginx proxy on one origin), from the [published images](#docker-images):
 
 ```bash
 cp .env.example .env      # fill the secrets: openssl rand -base64 32 for each
-make up
+make up                   # pulls awbx/strapi-tanstack-cms-{strapi,client}
 ```
+
+Changing the code? Build the images from your checkout instead: `make up-build` (`docker-compose.build.yml`).
 
 | What | URL |
 | --- | --- |
@@ -101,7 +103,7 @@ Settings come from environment variables; each `.env.example` lists and explains
 | `CMS_FEATURES_CONSENT` | Cookie consent |
 | `CMS_FEATURES_WORKFLOW_EXAMPLE` | The example request workflow (remove it with `pnpm workflow-example:remove`) |
 
-The site reads these switches at build time, Strapi at start.
+Strapi and the site read them when they start (set the same values on both); nothing is built into the images, so a change needs a restart, not a rebuild. A feature that is off answers 404 on its pages and its code is never sent to browsers.
 
 ## Project structure
 
@@ -126,10 +128,53 @@ pnpm dev               # Strapi and the site
 pnpm cms-types         # regenerate API types after changing a content type
 pnpm cms-sync          # generate components for new sections
 pnpm test              # all unit and integration tests
-pnpm e2e               # end-to-end tests in Docker
+pnpm e2e               # end-to-end tests in Docker (Strapi under /strapi behind nginx;
+                       # E2E_LAYOUT=root: Strapi at the root of its own origin)
 ```
 
 Before a pull request, run `pnpm test`, `pnpm cms-types:check` and the end-to-end tests for what you changed.
+
+## Docker images
+
+Two images on Docker Hub, for `linux/amd64` and `linux/arm64`:
+
+| Image | |
+| --- | --- |
+| [`awbx/strapi-tanstack-cms-strapi`](https://hub.docker.com/r/awbx/strapi-tanstack-cms-strapi) | Strapi with the admin panel, port 1337 |
+| [`awbx/strapi-tanstack-cms-client`](https://hub.docker.com/r/awbx/strapi-tanstack-cms-client) | The site, port 3000 |
+
+Each image runs in any deployment: no URL or switch is built in. They read their settings from the environment when they start:
+
+- the site: `SITE_URL`, `STRAPI_INTERNAL_URL` (Strapi from the server), `STRAPI_PUBLIC_URL` (Strapi from browsers) and the `CMS_FEATURES_*` switches, which it sends to the browser at run time;
+- Strapi: `PUBLIC_URL`, the database, the secrets, the switches and `OIDC_ENABLED`. The admin panel finds its own address in the browser, so it works at the root of a host (`https://cms.example.com/admin`) and under a prefix (`https://example.com/strapi/admin`, as the bundled nginx serves it).
+
+The variables, their defaults, ports and volumes are on each image's Docker Hub page ([docs/dockerhub](docs/dockerhub)) and in the `.env.example` files.
+
+Every image is signed with [cosign](https://docs.sigstore.dev/) (keyless, from this repository's GitHub Actions) and carries SBOM and provenance attestations. To check one before running it:
+
+```bash
+cosign verify awbx/strapi-tanstack-cms-strapi:0.1 \
+  --certificate-identity-regexp '^https://github.com/awbx/strapi-tanstack-cms/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+docker buildx imagetools inspect awbx/strapi-tanstack-cms-strapi:0.1 --format '{{ json .SBOM }}'
+```
+
+To build them yourself: `make up-build`, or `docker build -f apps/strapi/Dockerfile .` and `docker build -f apps/client/Dockerfile .` from the repository root (no build arguments needed).
+
+## Versions and images
+
+Releases follow [semantic versioning](https://semver.org/) from 0.1.0 and are cut by [release-please](https://github.com/googleapis/release-please): it keeps a release pull request open with the next version, computed from the [Conventional Commits](https://www.conventionalcommits.org/) merged since the last release, and its [CHANGELOG.md](CHANGELOG.md) entry. Merging that pull request tags `vX.Y.Z`, creates the GitHub release and publishes the images. While the version is 0.x, a new feature or a breaking change raises the minor version (0.1 to 0.2) and a fix the patch version.
+
+| Tag | Published | Follows |
+| --- | --- | --- |
+| `X.Y.Z` (e.g. `0.1.0`) | a release | nothing: one release |
+| `X.Y` (e.g. `0.1`) | a release | the patch releases of 0.1 |
+| `X` (from 1.0.0) | a release | the releases of a major version |
+| `latest` | a release | the newest release |
+| `edge` | every push to `main` | `main` (not a release) |
+| `sha-<7>` | every push to `main` | nothing: one commit |
+
+Pin a release in production (`CMS_IMAGE_TAG=0.1` in `.env` for compose follows the fixes of 0.1; `0.1.0` never changes), and read the changelog before moving to the next minor version.
 
 ## Deployment
 
