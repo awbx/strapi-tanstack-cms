@@ -17,11 +17,11 @@ const pages = caches().pages
 // Only Strapi's admin may frame the pages (its preview pane).
 const frameAncestors = frameAncestorsPolicy({
   STRAPI_PUBLIC_URL: process.env.STRAPI_PUBLIC_URL,
-  VITE_STRAPI_URL: process.env.VITE_STRAPI_URL || import.meta.env.VITE_STRAPI_URL,
+  VITE_STRAPI_URL: process.env.VITE_STRAPI_URL,
 })
 // The pages' Content-Security-Policy (lib/security/headers.ts); none from Vite's dev server.
 const csp = import.meta.env.DEV ? 'off' : cspMode(process.env)
-const cspEnv = { ...process.env, VITE_STRAPI_URL: process.env.VITE_STRAPI_URL || import.meta.env.VITE_STRAPI_URL }
+const cspEnv = process.env
 
 /*
  * Renders a page with a fresh nonce: the router puts it on the scripts it

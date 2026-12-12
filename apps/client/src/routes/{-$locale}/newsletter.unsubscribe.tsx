@@ -4,14 +4,18 @@
  * confirms with the button, then lands on the unsubscribed page. The HTML is
  * the same for everyone with this URL, the action happens in the browser.
  */
+import { NEWSLETTER_FEATURES } from '@cms/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
 import { NOINDEX } from '@/components/newsletter/newsletter-status'
 import { UnsubscribeConfirm } from '@/components/newsletter/unsubscribe-confirm'
 import { translatorOf } from '@/lib/i18n/translate'
 import { useOneTimeParam } from '@/lib/security/scrub-url'
+import { requireFeature } from '@/lib/auth/features'
 
 export const Route = createFileRoute('/{-$locale}/newsletter/unsubscribe')({
+  // Not found while the newsletter is off (FEATURES.newsletter, CMS_FEATURES_NEWSLETTER).
+  beforeLoad: () => requireFeature(NEWSLETTER_FEATURES.enabled),
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === 'string' ? search.token : undefined,
   }),

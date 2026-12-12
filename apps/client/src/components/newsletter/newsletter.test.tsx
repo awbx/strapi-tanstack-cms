@@ -119,7 +119,8 @@ describe('NewsletterSignup section', () => {
     wrap(<NewsletterSignup {...section} submit={submit} />)
     expect(screen.getByRole('heading', { level: 2, name: 'Notes from Acme' })).toBeTruthy()
     expect(screen.getByText('Once a month.')).toBeTruthy()
-    expect(screen.getByRole('form', { name: 'Notes from Acme' })).toBeTruthy()
+    // The form loads on demand (lazy-newsletter-form.tsx).
+    expect(await screen.findByRole('form', { name: 'Notes from Acme' })).toBeTruthy()
     fireEvent.change(email(), { target: { value: 'ada@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign me up' }))
     expect((await screen.findByRole('status')).textContent).toContain('check your inbox')

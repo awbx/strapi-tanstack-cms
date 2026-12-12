@@ -15,7 +15,7 @@
 **/.cache
 **/*.tsbuildinfo
 
-# Local env files (secrets come from env_file at runtime, public URLs from build args)
+# Local env files: every setting comes from the environment at run time
 .env
 .env.*
 **/.env

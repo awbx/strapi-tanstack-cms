@@ -1,7 +1,7 @@
 /*
  * Who may frame the site's pages: the Strapi admin only (its preview pane).
  * The admin is served from Strapi's public URL: STRAPI_PUBLIC_URL at runtime,
- * else VITE_STRAPI_URL (baked at build). Without either, only the site itself.
+ * else VITE_STRAPI_URL (its older name). Without either, only the site itself.
  */
 export function frameAncestorsPolicy(env: { STRAPI_PUBLIC_URL?: string; VITE_STRAPI_URL?: string }) {
   for (const url of [env.STRAPI_PUBLIC_URL, env.VITE_STRAPI_URL]) {

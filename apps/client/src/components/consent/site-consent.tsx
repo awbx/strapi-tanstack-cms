@@ -13,8 +13,11 @@ import type { ConsentRequest } from '@/lib/consent/cookie'
 import { consentDefaults, consentSettingsFrom } from '@/lib/consent/texts'
 import { consentQueries, type Lang } from '@/routes/-queries'
 import { AnalyticsTracker } from './analytics-tracker'
-import { ConsentBanner, ConsentBannerSpacer } from './consent-banner'
+import { ConsentBannerSpacer } from './consent-controls'
 import { useT } from '@/lib/i18n/use-t'
+
+// The banner and its settings dialog: downloaded only when consent is on.
+const ConsentBanner = React.lazy(() => import('./consent-banner').then((module) => ({ default: module.ConsentBanner })))
 
 export interface SiteConsentProps {
   lang: Lang
@@ -36,7 +39,11 @@ export function SiteConsent({ lang, request, children, banner = true }: SiteCons
       gpc={request?.gpc ?? false}
       locale={lang.locale}
     >
-      {banner && <ConsentBanner />}
+      {banner && CONSENT_FEATURES.enabled && (
+        <React.Suspense fallback={null}>
+          <ConsentBanner />
+        </React.Suspense>
+      )}
       {children}
       {banner && <ConsentBannerSpacer />}
       <AnalyticsTracker />

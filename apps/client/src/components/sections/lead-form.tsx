@@ -10,7 +10,7 @@ import { useId } from 'react'
 
 import { SectionContainer } from '@/components/generic/section-container'
 import { Text } from '@/components/generic/text'
-import { NewsletterForm } from '@/components/newsletter/newsletter-form'
+import { NewsletterForm } from '@/components/newsletter/lazy-newsletter-form'
 import type { SectionOf } from '@/lib/strapi/types'
 
 export function LeadForm(props: SectionOf<'sections.lead-form'>) {

@@ -10,15 +10,28 @@
  */
 import { FORMS_FEATURES } from '@cms/shared'
 import { useQuery } from '@tanstack/react-query'
-import { useId } from 'react'
+import { lazy, Suspense, useId } from 'react'
 
 import { SectionContainer } from '@/components/generic/section-container'
 import { Text } from '@/components/generic/text'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formQueries } from '@/features/forms/api'
-import { FormRenderer } from '@/features/forms/renderer'
 import { useLocale } from '@/lib/i18n/queries'
 import type { SectionOf } from '@/lib/strapi/types'
+
+// The renderer (every field type, conditions, validation): downloaded only
+// for a page that has a form, never when the form builder is off.
+const FormRenderer = lazy(() => import('@/features/forms/renderer').then((module) => ({ default: module.FormRenderer })))
+
+function FormSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-hidden>
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-28 w-full" />
+    </div>
+  )
+}
 
 export function Form({ formSlug, title, intro }: SectionOf<'sections.form'>) {
   const { locale } = useLocale()
@@ -40,13 +53,11 @@ export function Form({ formSlug, title, intro }: SectionOf<'sections.form'>) {
         </div>
         <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-10">
           {site ? (
-            <FormRenderer site={site} headingLevel={3} />
+            <Suspense fallback={<FormSkeleton />}>
+              <FormRenderer site={site} headingLevel={3} />
+            </Suspense>
           ) : (
-            <div className="flex flex-col gap-6" aria-hidden>
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-28 w-full" />
-            </div>
+            <FormSkeleton />
           )}
         </div>
       </div>

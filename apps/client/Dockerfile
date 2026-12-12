@@ -42,10 +42,11 @@ RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
   && pnpm --filter client sbom --sbom-format cyclonedx --sbom-type application \
        --prod --out /sbom/client.cdx.json
 
-# VITE_* values are inlined into content-hashed assets and Nitro records each
-# asset's size/etag at build time, so the public Strapi URL must be final here:
-# rewriting it at runtime changes the body length and desyncs Content-Length.
-ARG VITE_STRAPI_URL=http://localhost/strapi
+# Nothing deployment-specific is built in: Strapi's public URL
+# (STRAPI_PUBLIC_URL) and the feature switches (CMS_FEATURES_*) are read when
+# the server starts and sent to the browser (/app-config), so one image runs
+# anywhere.
+
 # The commit CI built (the image tag), the release the source maps are
 # uploaded under; GlitchTip's upload settings come from CI (the token as a
 # BuildKit secret, never in a layer). Without them nothing is uploaded.
@@ -53,31 +54,12 @@ ARG GIT_SHA=dev
 ARG SENTRY_URL
 ARG SENTRY_ORG
 ARG SENTRY_PROJECT
-# End-to-end test builds only (docker-compose.e2e.yml): @cms/shared's auth
-# override, inlined into the bundle. Empty in production: FEATURES decides.
-ARG CMS_FEATURES_AUTH=
-ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
-# Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search (inlined).
-ARG CMS_FEATURES_SEARCH=
-# Cookie consent off (CMS_FEATURES_CONSENT=0) without editing FEATURES.
-ARG CMS_FEATURES_CONSENT=
-# The newsletter's switch (on unless FEATURES says otherwise); `0` builds the UI without it.
-ARG CMS_FEATURES_NEWSLETTER=
-# The form builder (FEATURES.forms, on by default); `0` builds the site without forms.
-ARG CMS_FEATURES_FORMS=
 COPY --from=pruner /app/out/full/ .
 # Source maps are uploaded (and deleted) by the build; never served.
 RUN --mount=type=secret,id=sentry_auth_token \
-    printf 'VITE_STRAPI_URL="%s"\n' "$VITE_STRAPI_URL" > apps/client/.env \
-  && APP_VERSION="$GIT_SHA" \
-     CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
-     CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
-     CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
-     CMS_FEATURES_CONSENT="$CMS_FEATURES_CONSENT" \
-     CMS_FEATURES_NEWSLETTER="$CMS_FEATURES_NEWSLETTER" \
-     CMS_FEATURES_FORMS="$CMS_FEATURES_FORMS" \
-     SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
-     pnpm turbo run build --filter=client --env-mode=loose \
+    APP_VERSION="$GIT_SHA" \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
+    pnpm turbo run build --filter=client --env-mode=loose \
   && find apps/client/.output -name '*.map' -delete
 
 # Minimal runtime: Nitro's node-server output is self-contained (no pnpm; its

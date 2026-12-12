@@ -6,7 +6,7 @@ import { BrandMark } from './brand-mark'
 import { AccountLink, useAuthLinkVisible } from '@/components/auth/account-link'
 import { LanguageSwitch } from '@/components/i18n/language-switch'
 import { ThemeSegmented, ThemeSwitch } from '@/components/theme/theme-switch'
-import { SiteSearch } from '@/components/search/search-dialog'
+import { SiteSearch } from '@/components/search/site-search'
 import { RequestsLink } from '@/features/workflow-example/components/links' // workflow-example
 import { ButtonLink } from '@/components/links/button-link'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'

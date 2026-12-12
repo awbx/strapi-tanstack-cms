@@ -1,6 +1,6 @@
 /**
- * The header's search: a button (and ⌘K / Ctrl+K anywhere) opening a dialog
- * with instant results as you type (debounced), in the page's language.
+ * The header's search dialog: instant results as you type (debounced), in
+ * the page's language. Loaded the first time it opens (./site-search.tsx).
  *
  * Accessibility: the dialog (Radix) traps focus and returns it to the button
  * on close; the input is a combobox over a listbox (cmdk), the arrow keys
@@ -8,19 +8,16 @@
  * last option goes to the full results page. Result counts and states are
  * announced (`role="status"`).
  */
-import { SEARCH_FEATURES } from '@cms/shared'
 import type { SearchContentType } from '@cms/shared/search'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, CalendarDays, FileText, Newspaper, Search } from 'lucide-react'
+import { ArrowRight, CalendarDays, FileText, Newspaper } from 'lucide-react'
 import { createSerializer } from 'nuqs'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
 import { focusMainContent } from '@/components/layout/skip-link'
-import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Kbd } from '@/components/ui/kbd'
 import { useLocale, useLocalizeHref } from '@/lib/i18n/queries'
 import { searchQueries } from '@/lib/site-search/queries'
 import { SEARCH_INSTANT_SIZE, SEARCH_QUERY_MAX_LENGTH, searchPageParsers, type SearchHit, type SearchResult } from '@/lib/site-search/schema'
@@ -47,15 +44,6 @@ export function useDebouncedValue<T>(value: T, delay: number) {
     return () => clearTimeout(timer)
   }, [value, delay])
   return debounced
-}
-
-/** ⌘ on Apple keyboards, Ctrl elsewhere; null until mounted (the server cannot know). */
-function useModifierLabel() {
-  const [label, setLabel] = useState<string | null>(null)
-  useEffect(() => {
-    setLabel(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl')
-  }, [])
-  return label
 }
 
 function statusText(t: Translator, q: string, result: SearchResult | undefined, fetching: boolean) {
@@ -182,67 +170,5 @@ export function SearchDialog({
         </Command>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * The header's button, and the ⌘K / Ctrl+K shortcut unless `shortcut` is
- * false (a second button for small screens). Nothing without FEATURES.search.
- */
-export function SiteSearch({ className, shortcut = true }: { className?: string; shortcut?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const modifier = useModifierLabel()
-  // What had focus when the dialog opened, given back on close.
-  const opener = useRef<HTMLElement | null>(null)
-  const remember = () => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  }
-  const toggle = (next: boolean) => {
-    if (next) remember()
-    setOpen(next)
-  }
-  const t = useT()
-
-  useEffect(() => {
-    if (!SEARCH_FEATURES.enabled || !shortcut) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
-        event.preventDefault()
-        setOpen((value) => {
-          if (!value) remember()
-          return !value
-        })
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [shortcut])
-
-  if (!SEARCH_FEATURES.enabled) return null
-  return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => toggle(true)}
-        aria-haspopup="dialog"
-        aria-keyshortcuts={shortcut ? "Meta+K Control+K" : undefined}
-        className={cn(
-          'size-10 rounded-full p-0 text-muted-foreground hover:text-foreground md:h-9 md:w-auto md:gap-2 md:border md:border-border md:px-3 md:pr-2',
-          className,
-        )}
-      >
-        <Search aria-hidden className="!size-[1.125rem] md:!size-4" />
-        {/* The button's name, shown from md up (no aria-label: a name must contain the visible text). */}
-        <span className="sr-only text-sm font-normal md:not-sr-only">{t('search.button')}</span>
-        {modifier && (
-          <span aria-hidden className="hidden items-center gap-0.5 md:inline-flex">
-            <Kbd>{modifier}</Kbd>
-            <Kbd>K</Kbd>
-          </span>
-        )}
-      </Button>
-      <SearchDialog open={open} onOpenChange={toggle} returnFocus={opener} />
-    </>
   )
 }

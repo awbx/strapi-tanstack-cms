@@ -36,7 +36,7 @@ export interface ImageRequest {
 }
 
 export interface ImageSourceSettings {
-  /** Strapi as the browser reaches it (VITE_STRAPI_URL): its `/uploads/` are read from `strapiInternalUrl`. */
+  /** Strapi as the browser reaches it (STRAPI_PUBLIC_URL): its `/uploads/` are read from `strapiInternalUrl`. */
   strapiPublicUrl?: string
   /** Strapi on the internal network (STRAPI_INTERNAL_URL). */
   strapiInternalUrl?: string
@@ -148,7 +148,7 @@ export function resolveImageSource(src: string, settings: ImageSourceSettings): 
 
 export function imageSourceSettings(env: Record<string, string | undefined> = process.env): ImageSourceSettings {
   return {
-    strapiPublicUrl: env.VITE_STRAPI_URL || import.meta.env?.VITE_STRAPI_URL,
+    strapiPublicUrl: env.STRAPI_PUBLIC_URL || env.VITE_STRAPI_URL,
     strapiInternalUrl: env.STRAPI_INTERNAL_URL,
     siteUrl: env.SITE_URL,
     extraSources: (env.IMAGE_SOURCES ?? '')

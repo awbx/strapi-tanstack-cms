@@ -5,13 +5,17 @@
  * confirmed page, or on the error page with the reason. The HTML is the same
  * for everyone with this URL, the action happens in the browser.
  */
+import { NEWSLETTER_FEATURES } from '@cms/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
 import { ConfirmSubscription } from '@/components/newsletter/confirm-subscription'
 import { NOINDEX } from '@/components/newsletter/newsletter-status'
 import { translatorOf } from '@/lib/i18n/translate'
+import { requireFeature } from '@/lib/auth/features'
 
 export const Route = createFileRoute('/{-$locale}/newsletter/confirm')({
+  // Not found while the newsletter is off (FEATURES.newsletter, CMS_FEATURES_NEWSLETTER).
+  beforeLoad: () => requireFeature(NEWSLETTER_FEATURES.enabled),
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === 'string' ? search.token : undefined,
   }),

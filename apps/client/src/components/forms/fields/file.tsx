@@ -4,6 +4,7 @@ import type { ControllerRenderProps, FieldPath, FieldValues } from 'react-hook-f
 
 import { FormControl, FormDescription, FormField, FormItem, FormMessage, useFormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { strapiPublicUrl } from '@/lib/strapi-url'
 import { cn } from '@/lib/utils'
 
 import { type UploadedMedia, uploadToStrapi } from '../upload'
@@ -42,7 +43,7 @@ const MB = 1024 * 1024
 
 /* S3 media URLs are absolute; the local provider's are relative to Strapi's public URL. */
 function mediaUrl(url: string) {
-  return /^https?:\/\//.test(url) ? url : `${import.meta.env.VITE_STRAPI_URL ?? ''}${url}`
+  return /^https?:\/\//.test(url) ? url : `${strapiPublicUrl()}${url}`
 }
 
 export function OneFileField<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>>({

@@ -2,10 +2,10 @@ import { NEWSLETTER_FEATURES } from '@cms/shared'
 import { Link as TanStackLink } from '@tanstack/react-router'
 import { useId } from 'react'
 
-import { NewsletterForm } from '@/components/newsletter/newsletter-form'
+import { NewsletterForm } from '@/components/newsletter/lazy-newsletter-form'
 
 import { useAuthLinkVisible } from '@/components/auth/account-link'
-import { CookieSettingsButton } from '@/components/consent/consent-banner'
+import { CookieSettingsButton } from '@/components/consent/consent-controls'
 import { ContentContainer } from './content-container'
 import { BrandMark } from './brand-mark'
 import { cn } from '@/lib/utils'

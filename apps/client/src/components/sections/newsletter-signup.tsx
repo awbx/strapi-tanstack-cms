@@ -10,7 +10,7 @@ import { useId } from 'react'
 
 import { SectionContainer } from '@/components/generic/section-container'
 import { Text } from '@/components/generic/text'
-import { NewsletterForm, type NewsletterSubmit } from '@/components/newsletter/newsletter-form'
+import { NewsletterForm, type NewsletterSubmit } from '@/components/newsletter/lazy-newsletter-form'
 import type { SectionOf } from '@/lib/strapi/types'
 
 export function NewsletterSignup(props: SectionOf<'sections.newsletter-signup'> & { submit?: NewsletterSubmit }) {

@@ -1,3 +1,5 @@
+import { strapiPublicUrl } from '@/lib/strapi-url'
+
 /** The media fields the URL helpers read (any populate of an upload file has them). */
 type StrapiMedia = {
   url: string
@@ -22,7 +24,7 @@ export function normalizeStrapiUrl(url: string): string {
   if (!url) return ''
   if (isExternalUrl(url)) return url
 
-  const baseUrl = import.meta.env.VITE_STRAPI_URL ?? 'http://localhost:1337'
+  const baseUrl = strapiPublicUrl()
   // Remove trailing slash from base URL and leading slash from url to avoid double slashes
   const normalizedBase = baseUrl.replace(/\/$/, '')
   const normalizedPath = url.startsWith('/') ? url : `/${url}`

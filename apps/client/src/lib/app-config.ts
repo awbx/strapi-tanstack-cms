@@ -1,13 +1,21 @@
 /**
  * What the browser needs at runtime, served by SSR as /app-config (a script
- * that sets window.__APP_CONFIG__) instead of baked into the bundle: the same
- * image runs in every environment, and each gets its own DSN from the
- * platform (PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT). The
- * DSN is public by design: it can only send events.
+ * that sets window.__APP_CONFIG__ and the feature switches) instead of baked
+ * into the bundle: the same image runs in every environment. The document
+ * loads it before the app's module scripts, so @cms/shared's feature
+ * switches and Strapi's public URL are known when the first module runs, and
+ * the browser resolves the same features the server rendered with.
+ * Everything here is public: the Sentry DSN can only send events.
  */
+import { FEATURE_SWITCHES_GLOBAL, featureSwitchValues, type FeatureSwitchValues } from '@cms/shared'
+
 import { indexingEnabled } from './seo/indexing'
 
 export interface AppConfig {
+  /** Strapi as the browser reaches it (media and file URLs): STRAPI_PUBLIC_URL, read when the server starts. */
+  PUBLIC_STRAPI_URL?: string
+  /** The feature switches that are set (`CMS_FEATURES_*`, @cms/shared), the same the server resolves its features with. */
+  FEATURES?: FeatureSwitchValues
   PUBLIC_SENTRY_DSN?: string
   PUBLIC_SENTRY_ENVIRONMENT?: string
   PUBLIC_SENTRY_RELEASE?: string
@@ -32,7 +40,10 @@ export interface AppConfig {
 type Env = Record<string, string | undefined>
 
 export function publicConfig(env: Env): AppConfig {
+  const features = featureSwitchValues(env)
   return {
+    PUBLIC_STRAPI_URL: strapiPublicUrlFrom(env),
+    ...(Object.keys(features).length > 0 && { FEATURES: features }),
     PUBLIC_SENTRY_DSN: env.PUBLIC_SENTRY_DSN || undefined,
     PUBLIC_SENTRY_ENVIRONMENT: env.PUBLIC_SENTRY_ENVIRONMENT || undefined,
     // The image's version (CI's commit), the release its source maps belong to.
@@ -57,9 +68,19 @@ function analyticsEnv(env: Env): Partial<AppConfig> {
   }
 }
 
+/**
+ * Strapi's public URL from the server's environment: STRAPI_PUBLIC_URL, or
+ * VITE_STRAPI_URL (the older name, still read at run time). Unset: undefined.
+ */
+export function strapiPublicUrlFrom(env: Env): string | undefined {
+  return (env.STRAPI_PUBLIC_URL || env.VITE_STRAPI_URL)?.trim().replace(/\/+$/, '') || undefined
+}
+
+const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+
 export function appConfigScript(config: AppConfig): string {
   // JSON in a script: "<" escaped so a value can never close the tag.
-  return `window.__APP_CONFIG__=${JSON.stringify(config).replace(/</g, '\\u003c')};`
+  return `window.__APP_CONFIG__=${json(config)};window.${FEATURE_SWITCHES_GLOBAL}=${json(config.FEATURES ?? {})};`
 }
 
 export function runtimeConfig(): AppConfig {

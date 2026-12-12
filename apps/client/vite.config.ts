@@ -41,22 +41,8 @@ const config = defineConfig(({ mode }) => {
     server: { allowedHosts: ['dev.test'] },
     // The `@/` alias and the other tsconfig.json paths, resolved by Vite.
     resolve: { tsconfigPaths: true },
-    /*
-     * @cms/shared's E2E override of the auth switches (CMS_FEATURES_AUTH, see
-     * packages/shared/src/features.ts), inlined at build time into the browser
-     * and server bundles alike. Empty (no override) unless the build or
-     * apps/client/.env sets it (local auth testing: match apps/strapi/.env).
-     */
-    define: {
-      'process.env.CMS_FEATURES_AUTH': JSON.stringify(env.CMS_FEATURES_AUTH ?? ''),
-      'process.env.CMS_FEATURES_CONSENT': JSON.stringify(env.CMS_FEATURES_CONSENT ?? ''),
-      'process.env.CMS_FEATURES_WORKFLOW_EXAMPLE': JSON.stringify(env.CMS_FEATURES_WORKFLOW_EXAMPLE ?? ''), // workflow-example
-      // Site search on or off (FEATURES.search), the same value as Strapi's.
-      'process.env.CMS_FEATURES_SEARCH': JSON.stringify(env.CMS_FEATURES_SEARCH ?? ''),
-      'process.env.CMS_FEATURES_NEWSLETTER': JSON.stringify(env.CMS_FEATURES_NEWSLETTER ?? ''),
-      // The form builder on or off (FEATURES.forms), the same value as Strapi's.
-      'process.env.CMS_FEATURES_FORMS': JSON.stringify(env.CMS_FEATURES_FORMS ?? ''),
-    },
+    // No `define`: feature switches and Strapi's public URL are read at run
+    // time (src/lib/app-config.ts), so one build serves every deployment.
     plugins: <PluginOption[]>[
       devtools(),
       // src/nitro/check-env.ts: required settings checked when the server starts.
