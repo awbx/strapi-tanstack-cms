@@ -15,7 +15,7 @@ const local: ImageSourceSettings = {
   strapiPublicUrl: 'http://localhost/strapi',
   strapiInternalUrl: 'http://strapi:1337',
 }
-const axis: ImageSourceSettings = {
+const separateHosts: ImageSourceSettings = {
   strapiPublicUrl: 'https://cms-strapi.example.com',
   strapiInternalUrl: 'http://strapi:1337',
   siteUrl: 'https://cms.example.com/',
@@ -57,15 +57,15 @@ describe('resolveImageSource (only our uploads)', () => {
   })
 
   it("reads absolute URLs under Strapi's public uploads internally", () => {
-    expect(resolveImageSource('https://cms-strapi.example.com/uploads/a.jpg', axis)).toEqual({
+    expect(resolveImageSource('https://cms-strapi.example.com/uploads/a.jpg', separateHosts)).toEqual({
       fetchUrl: 'http://strapi:1337/uploads/a.jpg',
       publicUrl: 'https://cms-strapi.example.com/uploads/a.jpg',
     })
   })
 
   it("reads the site's /uploads/ (a bucket behind the site's host) and IMAGE_SOURCES prefixes as they are", () => {
-    expect(resolveImageSource('https://cms.example.com/uploads/b.png', axis)?.fetchUrl).toBe('https://cms.example.com/uploads/b.png')
-    expect(resolveImageSource('https://cdn.example.net/media/c.png', axis)?.fetchUrl).toBe('https://cdn.example.net/media/c.png')
+    expect(resolveImageSource('https://cms.example.com/uploads/b.png', separateHosts)?.fetchUrl).toBe('https://cms.example.com/uploads/b.png')
+    expect(resolveImageSource('https://cdn.example.net/media/c.png', separateHosts)?.fetchUrl).toBe('https://cdn.example.net/media/c.png')
   })
 
   it('refuses anything else', () => {
@@ -82,7 +82,7 @@ describe('resolveImageSource (only our uploads)', () => {
       'file:///etc/passwd',
       'data:image/png;base64,AAAA',
     ]) {
-      expect(resolveImageSource(src, axis), src).toBeNull()
+      expect(resolveImageSource(src, separateHosts), src).toBeNull()
     }
   })
 })
@@ -226,7 +226,7 @@ describe('GET /api/image', () => {
 
     it('100 query or encoding variants of one source cost at most one conversion', async () => {
       const encode = vi.fn(async () => new Uint8Array([1, 2, 3]))
-      const handle = createImageHandler({ settings: axis, cache: memoryVariantCache(), fetchOriginal: async () => jpeg, encode, log: quiet })
+      const handle = createImageHandler({ settings: separateHosts, cache: memoryVariantCache(), fetchOriginal: async () => jpeg, encode, log: quiet })
       const statuses = new Set<number>()
       for (let i = 0; i < 100; i++) {
         const variants = [
