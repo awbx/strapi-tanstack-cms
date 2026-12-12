@@ -1,0 +1,24 @@
+# Builds the Strapi and client images from this checkout instead of pulling
+# the published ones (contributors, forks):
+#
+#   make up-build
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build --wait
+#
+# No build argument carries a URL or a feature switch: the images read every
+# setting when they start, like the published ones.
+services:
+  strapi:
+    build:
+      context: .
+      dockerfile: apps/strapi/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: cms-strapi:local
+
+  client:
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: cms-client:local

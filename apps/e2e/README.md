@@ -42,7 +42,16 @@ the providers with a mocked server.
 pnpm e2e                          # from the repository root
 pnpm e2e tests/roles.spec.ts      # arguments go to `playwright test`
 E2E_KEEP=1 pnpm e2e               # leave the stack running afterwards
+E2E_LAYOUT=root pnpm e2e tests/admin-login.spec.ts tests/content.spec.ts tests/forms-site.spec.ts tests/search.spec.ts
 ```
+
+Two layouts, the same images (nothing in them depends on where they are
+served; see the guide, "Changing the domain = restart"):
+
+| `E2E_LAYOUT` | Compose files | The browser opens | Strapi |
+| --- | --- | --- | --- |
+| `prefix` (default) | `docker-compose.e2e.yml` + `docker-compose.e2e.prefix.yml` | `http://localhost:8080`, through deploy/nginx | `http://localhost:8080/strapi` (admin at `/strapi/admin`), as in production |
+| `root` | `docker-compose.e2e.yml` | `http://localhost:3000`, the client itself | `http://strapi:1337`, at the root of its own origin |
 
 Needs Docker with Compose v2. `scripts/e2e.sh` builds and starts
 `docker-compose.e2e.yml`, waits until every service is healthy, runs
@@ -66,11 +75,10 @@ differences that never reach production:
   (`packages/shared/src/features.ts`): password, magic link, phone OTP,
   access control, and sign-in with Microsoft and Google, whose issuers point
   at the `mock-oidc` service (`MICROSOFT_AUTHORITY`, `GOOGLE_ISSUER`). Strapi
-  reads it at boot; the client inlines it at build time (`define` in
-  `apps/client/vite.config.ts`, build arg `CMS_FEATURES_AUTH` of
-  `apps/client/Dockerfile`), so both get it. Unset (production), `FEATURES`
-  alone decides; the committed default stays off.
-- **The example workflow on** for both images and Strapi: `CMS_FEATURES_WORKFLOW_EXAMPLE=1`.
+  and the client both read it when they start (the client sends it to the
+  browser in `/app-config`). Unset, `FEATURES` alone decides; the committed
+  default stays off.
+- **The example workflow on** for Strapi and the client: `CMS_FEATURES_WORKFLOW_EXAMPLE=1`.
 - **Strapi is not in production mode.** `NODE_ENV=development` on a throwaway
   SQLite file, so the console SMS adapter and the dev OTP route
   (`AUTH_DEV_OTP=true`, `GET /api/auth/phone/dev/last-otp`) are allowed;
@@ -82,9 +90,9 @@ differences that never reach production:
 The role test promotes a user through Strapi's admin API (it registers the
 first admin of the fresh database), as an editor would in the admin panel.
 
-Playwright shares the client container's network, so the browser opens
-`http://localhost:3000` (plain-http localhost: the session cookies are not
-`Secure`), and Strapi and Mailpit are `http://strapi:1337` and
+Playwright shares the proxy's network (`prefix`) or the client's (`root`),
+so the browser opens `http://localhost:8080` or `http://localhost:3000`
+(plain-http localhost: the session cookies are not `Secure`); Mailpit is
 `http://mailpit:8025`.
 
 ## Against another stack
@@ -101,7 +109,7 @@ The tests only need URLs:
 Strapi must run with the e2e stack's `CMS_FEATURES_AUTH` (above), its
 Microsoft and Google settings pointing at a `mock-oidc`, `AUTH_DEV_OTP=true`
 and `E2E_ROUTES=true`, outside production, sending email to Mailpit, with
-`CLIENT_URL` set to the client; the client must be built with the same
+`CLIENT_URL` set to the client; the client must run with the same
 `CMS_FEATURES_AUTH`.
 The example workflow's spec also needs `CMS_FEATURES_WORKFLOW_EXAMPLE=1` on both.
 Then:

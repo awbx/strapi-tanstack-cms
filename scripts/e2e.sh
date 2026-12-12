@@ -9,13 +9,24 @@
 #   E2E_RMI=1          also remove the images it built (CI; the build cache stays)
 #   E2E_COMPOSE_OVERRIDE=file  a compose file over docker-compose.e2e.yml
 #                      (e.g. a CI's own image builds)
+#   E2E_LAYOUT=prefix  (default) nginx in front, Strapi under /strapi
+#                      (docker-compose.e2e.prefix.yml), as in production
+#   E2E_LAYOUT=root    Strapi at the root of its own origin, the client
+#                      without a proxy: the same images, configured at run time
 #   extra arguments    passed to `playwright test`, e.g. `pnpm e2e tests/roles.spec.ts`
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 project="${E2E_PROJECT:-cms-e2e}"
 export E2E_TAG="$project"
+layout="${E2E_LAYOUT:-prefix}"
 compose=(docker compose -f docker-compose.e2e.yml)
+services=(mailpit strapi client)
+case "$layout" in
+  prefix) compose+=(-f docker-compose.e2e.prefix.yml) services+=(proxy) ;;
+  root) ;;
+  *) echo "E2E_LAYOUT: prefix or root, not \"$layout\"" >&2; exit 2 ;;
+esac
 [ -n "${E2E_COMPOSE_OVERRIDE:-}" ] && compose+=(-f "$E2E_COMPOSE_OVERRIDE")
 compose+=(-p "$project" --profile test)
 
@@ -35,8 +46,8 @@ trap teardown EXIT
 echo "Building the E2E images..."
 "${compose[@]}" build || exit 1
 
-echo "Starting Strapi, the client and Mailpit..."
-if ! "${compose[@]}" up -d --wait --wait-timeout 600 mailpit strapi client; then
+echo "Starting ${services[*]} (layout: $layout)..."
+if ! "${compose[@]}" up -d --wait --wait-timeout 600 "${services[@]}"; then
   echo "The stack did not become healthy:" >&2
   "${compose[@]}" ps >&2
   "${compose[@]}" logs --no-color --tail 200 strapi client >&2

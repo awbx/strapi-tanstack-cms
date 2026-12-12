@@ -1,14 +1,18 @@
 COMPOSE ?= docker compose
+# The same stack with the images built from this checkout (docker-compose.build.yml).
+COMPOSE_BUILD ?= $(COMPOSE) -f docker-compose.yml -f docker-compose.build.yml
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down restart build logs ps config nginx-test clean nuke
+.PHONY: help up up-build pull down restart build logs ps config nginx-test clean nuke
 
 help:
 	@echo "Targets:"
-	@echo "  make up             - build (if needed), start the stack and wait until healthy"
+	@echo "  make up             - pull the published images (if needed), start the stack and wait until healthy"
+	@echo "  make up-build       - the same with the images built from this checkout"
+	@echo "  make pull           - pull the published images (CMS_IMAGE_TAG, default latest)"
 	@echo "  make down           - stop the stack"
-	@echo "  make build s=client - rebuild images (optionally one service)"
+	@echo "  make build s=client - build the images from source (optionally one service)"
 	@echo "  make restart s=...  - restart a service"
 	@echo "  make logs s=strapi  - tail logs (default: all)"
 	@echo "  make ps             - list running services"
@@ -18,7 +22,13 @@ help:
 	@echo "  make nuke           - remove containers AND volumes (destructive)"
 
 up:
-	$(COMPOSE) up -d --build --wait
+	$(COMPOSE) up -d --wait
+
+up-build:
+	$(COMPOSE_BUILD) up -d --build --wait
+
+pull:
+	$(COMPOSE) pull strapi client
 
 down:
 	$(COMPOSE) down
@@ -27,7 +37,7 @@ restart:
 	$(COMPOSE) restart $(s)
 
 build:
-	$(COMPOSE) build $(s)
+	$(COMPOSE_BUILD) build $(s)
 
 logs:
 	$(COMPOSE) logs -f --tail=200 $(s)

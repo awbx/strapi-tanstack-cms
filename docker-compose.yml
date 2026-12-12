@@ -45,25 +45,10 @@ services:
 
   strapi:
     <<: *service
-    build:
-      context: .
-      dockerfile: apps/strapi/Dockerfile
-      args:
-        # Baked into the admin bundle: rebuild after changing STRAPI_URL.
-        PUBLIC_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
-        # Bundles the SSO login button into the admin panel: rebuild after toggling.
-        OIDC_ENABLED: ${OIDC_ENABLED:-false}
-        # Site search on or off (FEATURES.search); unset: FEATURES decides (on).
-        CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
-        # Form builder on or off (FEATURES.forms); unset: on.
-        CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
-        # workflow-example:begin
-        # The example workflow's admin pages are bundled only when it is on
-        # (it needs auth on too).
-        CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
-        CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
-        # workflow-example:end
-    image: cms-strapi
+    # Published image (Docker Hub); `make up-build` builds it from source
+    # instead (docker-compose.build.yml). Nothing is built in: every setting
+    # below is read when the container starts.
+    image: awbx/strapi-tanstack-cms-strapi:${CMS_IMAGE_TAG:-latest}
     init: true
     env_file:
       - path: .env
@@ -135,21 +120,7 @@ services:
 
   client:
     <<: *service
-    build:
-      context: .
-      dockerfile: apps/client/Dockerfile
-      args:
-        # Inlined into the browser bundle: rebuild after changing STRAPI_URL.
-        VITE_STRAPI_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
-        # Feature switches, inlined into the bundle: the same values as
-        # Strapi's (it reads them from .env at boot). Rebuild after a change.
-        CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
-        CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
-        CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
-        CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
-        CMS_FEATURES_NEWSLETTER: ${CMS_FEATURES_NEWSLETTER:-}
-        CMS_FEATURES_CONSENT: ${CMS_FEATURES_CONSENT:-}
-    image: cms-client
+    image: awbx/strapi-tanstack-cms-client:${CMS_IMAGE_TAG:-latest}
     init: true
     # No env_file: the client must not receive database or Strapi secrets.
     environment:
@@ -158,6 +129,17 @@ services:
       PORT: "3000"
       # SSR talks to Strapi directly over the Docker network (no proxy, no prefix).
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Strapi as the browser reaches it (media, files): sent to the browser
+      # at run time (/app-config).
+      STRAPI_PUBLIC_URL: ${STRAPI_URL:?set STRAPI_URL in .env}
+      # Feature switches (packages/shared/src/features.ts): read at start,
+      # the same values as Strapi's (which gets them from .env).
+      CMS_FEATURES_AUTH: ${CMS_FEATURES_AUTH:-}
+      CMS_FEATURES_WORKFLOW_EXAMPLE: ${CMS_FEATURES_WORKFLOW_EXAMPLE:-}
+      CMS_FEATURES_SEARCH: ${CMS_FEATURES_SEARCH:-}
+      CMS_FEATURES_FORMS: ${CMS_FEATURES_FORMS:-}
+      CMS_FEATURES_NEWSLETTER: ${CMS_FEATURES_NEWSLETTER:-}
+      CMS_FEATURES_CONSENT: ${CMS_FEATURES_CONSENT:-}
       # Preview (optional): the secret Strapi signs preview links with, and a
       # read-only Strapi API token for drafts. Server-side only.
       PREVIEW_SECRET: ${PREVIEW_SECRET:-}

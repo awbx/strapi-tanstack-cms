@@ -1,6 +1,12 @@
 # End-to-end test stack (apps/e2e). Run it with `pnpm e2e` (scripts/e2e.sh):
-# builds the production images with end-user auth switched on, starts them
-# with Mailpit, runs Playwright inside the stack and tears everything down.
+# builds the production images (no build arguments: they are the images
+# that get published), starts them with end-user auth switched on and with
+# Mailpit, runs Playwright inside the stack and tears everything down.
+#
+# This file alone is the `root` layout (E2E_LAYOUT=root): Strapi at the root
+# of its own origin, the browser on the client. `pnpm e2e` adds
+# docker-compose.e2e.prefix.yml by default: nginx in front, Strapi under
+# /strapi, as in production.
 #
 # Not production: Strapi runs with NODE_ENV=development on a throwaway SQLite
 # file, so the console SMS adapter and the dev OTP route (AUTH_DEV_OTP) are
@@ -98,13 +104,6 @@ services:
     build:
       context: .
       dockerfile: apps/strapi/Dockerfile
-      args:
-        PUBLIC_URL: http://strapi:1337
-        # workflow-example:begin
-        # The example workflow's admin page is bundled at build time.
-        CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
-        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
-        # workflow-example:end
     image: cms-strapi:${E2E_TAG:-e2e}
     init: true
     # The SQLite database (DATABASE_FILENAME .tmp/e2e.db): the image's app
@@ -183,12 +182,6 @@ services:
     build:
       context: .
       dockerfile: apps/client/Dockerfile
-      args:
-        # Media URLs in the browser: resolvable from the Playwright container.
-        VITE_STRAPI_URL: http://strapi:1337
-        # Inlined into the bundle: the UI's auth switches match Strapi's.
-        CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
-        CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
     image: cms-client:${E2E_TAG:-e2e}
     init: true
     logging: *logging
@@ -197,6 +190,11 @@ services:
       HOST: 0.0.0.0
       PORT: "3000"
       STRAPI_INTERNAL_URL: http://strapi:1337
+      # Media URLs in the browser: resolvable from the Playwright container.
+      STRAPI_PUBLIC_URL: http://strapi:1337
+      # The UI's switches match Strapi's (read at start, like Strapi's).
+      CMS_FEATURES_AUTH: "password,magic-link,phone-otp,access-control,microsoft,google"
+      CMS_FEATURES_WORKFLOW_EXAMPLE: "1"
       # Checks Strapi's preview links (no STRAPI_PREVIEW_TOKEN: drafts are not loaded).
       PREVIEW_SECRET: e2e-preview-secret
       # Indexing on, so the e2e checks robots.txt's Sitemap line (seo.spec.ts).
