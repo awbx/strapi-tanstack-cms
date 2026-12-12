@@ -35,6 +35,18 @@
         "$TURBO_ROOT$/docker-compose.yml"
       ]
     },
+    "create-strapi-tanstack-cms#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/*",
+        "$TURBO_ROOT$/.github/**",
+        "$TURBO_ROOT$/apps/**",
+        "$TURBO_ROOT$/deploy/**",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/packages/**",
+        "$TURBO_ROOT$/scripts/**"
+      ]
+    },
     "@cms/sync-tool#test": {
       "dependsOn": ["^build", "@cms/shared#build", "@cms/strapi-schemas#build"]
     },
