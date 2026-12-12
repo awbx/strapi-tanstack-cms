@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { AUTH_FEATURES, FEATURES, NEWSLETTER_FEATURES, parseAuthOverride, WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example: drop WORKFLOW_EXAMPLE_FEATURES
+import {
+  AUTH_FEATURES,
+  FEATURE_SWITCHES,
+  FEATURES,
+  featureSwitchValues,
+  NEWSLETTER_FEATURES,
+  parseAuthOverride,
+  resolveFeatures,
+} from './features.ts';
+import { WORKFLOW_EXAMPLE_FEATURES } from './features.ts'; // workflow-example
 
 /** AUTH_FEATURES as a fresh process sees it with CMS_FEATURES_AUTH set to `value`. */
 const resolvedWith = (value: string | undefined) => {
@@ -193,5 +203,70 @@ describe('FORMS_FEATURES', () => {
     assert.equal(formsWith('0').enabled, false);
     assert.equal(formsWith('false').enabled, false);
     assert.equal(formsWith('1').enabled, true);
+  });
+});
+
+/** The module's exports as a browser loads it: no `process`, the switches on the global /app-config set. */
+const browserWith = (global: Record<string, string> | undefined, env: Record<string, string> = {}) => {
+  const module = JSON.stringify(new URL('./features.ts', import.meta.url).href);
+  const setup = global ? `globalThis.__CMS_FEATURES__ = ${JSON.stringify(global)};` : '';
+  const out = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `${setup} const m = await import(${module}); console.log(JSON.stringify({ auth: m.AUTH_FEATURES, search: m.SEARCH_FEATURES, forms: m.FORMS_FEATURES }))`,
+    ],
+    { env: { ...process.env, CMS_FEATURES_AUTH: '', CMS_FEATURES_SEARCH: '', CMS_FEATURES_FORMS: '', ...env }, encoding: 'utf8' },
+  );
+  return JSON.parse(out) as { auth: typeof AUTH_FEATURES; search: { enabled: boolean }; forms: { enabled: boolean } };
+};
+
+describe('runtime switches', () => {
+  it('featureSwitchValues keeps only the switches that are set', () => {
+    assert.deepEqual(
+      featureSwitchValues({ CMS_FEATURES_SEARCH: '0', CMS_FEATURES_FORMS: ' ', CMS_FEATURES_UNKNOWN: '1', APP_KEYS: 'secret' }),
+      { CMS_FEATURES_SEARCH: '0' },
+    );
+  });
+
+  it('FEATURE_SWITCHES lists every switch resolveFeatures reads', () => {
+    const source = readFileSync(new URL('./features.ts', import.meta.url), 'utf8');
+    const read = new Set([...source.matchAll(/switches\.(CMS_FEATURES_\w+)/g)].map((m) => m[1]));
+    assert.deepEqual([...read].sort(), [...FEATURE_SWITCHES].sort());
+  });
+
+  it('resolveFeatures is FEATURES without switches', () => {
+    const features = resolveFeatures({});
+    assert.equal(features.auth.enabled, FEATURES.auth.enabled);
+    assert.equal(features.search.enabled, FEATURES.search.enabled);
+    assert.equal(features.forms.enabled, FEATURES.forms.enabled);
+    assert.equal(features.consent.enabled, FEATURES.consent.enabled);
+    assert.equal(features.newsletter.enabled, FEATURES.newsletter.enabled);
+  });
+
+  it('resolveFeatures applies the switches', () => {
+    const features = resolveFeatures({ CMS_FEATURES_AUTH: 'password,google', CMS_FEATURES_SEARCH: '0', CMS_FEATURES_CONSENT: 'false', CMS_FEATURES_FORMS: '1' });
+    assert.equal(features.auth.enabled, true);
+    assert.equal(features.auth.password, true);
+    assert.equal(features.auth.magicLink, false);
+    assert.deepEqual(features.auth.oauth, ['google']);
+    assert.equal(features.search.enabled, false);
+    assert.equal(features.consent.enabled, false);
+    assert.equal(features.forms.enabled, true);
+  });
+
+  it('a browser reads the switches its server sent, never its own environment', () => {
+    const features = browserWith({ CMS_FEATURES_AUTH: '1', CMS_FEATURES_SEARCH: '0' }, { CMS_FEATURES_FORMS: '0' });
+    assert.equal(features.auth.enabled, true);
+    assert.equal(features.search.enabled, false);
+    // The global wins over process.env: the server's switches, not this process's.
+    assert.equal(features.forms.enabled, FEATURES.forms.enabled);
+  });
+
+  it('a server reads its environment', () => {
+    const features = browserWith(undefined, { CMS_FEATURES_SEARCH: '0', CMS_FEATURES_AUTH: '1' });
+    assert.equal(features.search.enabled, false);
+    assert.equal(features.auth.enabled, true);
   });
 });

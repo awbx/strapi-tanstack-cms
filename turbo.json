@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalEnv": ["CMS_FEATURES_AUTH", "CMS_FEATURES_WORKFLOW_EXAMPLE", "CMS_FEATURES_SEARCH", "CMS_FEATURES_CONSENT", "CMS_FEATURES_FORMS", "CMS_FEATURES_NEWSLETTER"],
+  "globalPassThroughEnv": ["CMS_FEATURES_AUTH", "CMS_FEATURES_WORKFLOW_EXAMPLE", "CMS_FEATURES_SEARCH", "CMS_FEATURES_CONSENT", "CMS_FEATURES_FORMS", "CMS_FEATURES_NEWSLETTER"],
   "tasks": {
     "dev": {
       "dependsOn": ["^build"],
@@ -17,7 +17,7 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist", "build", ".next", ".vinxi", ".output"],
-      "env": ["VITE_STRAPI_URL", "PUBLIC_URL", "OIDC_ENABLED", "APP_VERSION", "GIT_SHA", "SENTRY_URL", "SENTRY_ORG", "SENTRY_PROJECT"],
+      "env": ["APP_VERSION", "GIT_SHA", "SENTRY_URL", "SENTRY_ORG", "SENTRY_PROJECT"],
       "passThroughEnv": ["SENTRY_AUTH_TOKEN"]
     },
     "sync": {
@@ -32,7 +32,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/*/Dockerfile",
         "$TURBO_ROOT$/apps/client/vite.config.ts",
-        "$TURBO_ROOT$/docker-compose.yml"
+        "$TURBO_ROOT$/docker-compose.yml",
+        "$TURBO_ROOT$/docker-compose.build.yml",
+        "$TURBO_ROOT$/apps/client/src/lib/app-config.ts"
       ]
     },
     "create-strapi-tanstack-cms#test": {

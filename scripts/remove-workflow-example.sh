@@ -59,7 +59,6 @@ for file in $files; do
       return "$rest\n";
     }
     s{(?:^[ \t]*\n)?^[ \t]*(?://|<!--|\#) workflow-example:begin.*?(?://|<!--|\#) workflow-example:end[^\n]*\n}{}gms;
-    s{^[ \t]*CMS_FEATURES_AUTH="\$CMS_FEATURES_AUTH" \\\n}{}gm if $ARGV =~ m{^apps/strapi/Dockerfile};
     s{^([^\n]*?), (\w+)([^\n]*?) // workflow-example: drop \2[ \t]*$}{$1$3}gm;
     s{^[^\n]*// workflow-example[ \t]*\n}{}gm;
     s{^([^\n]*\bCMS_FEATURES_WORKFLOW_EXAMPLE\b[^\n]*)\n}{strip_switch($1)}gme;
