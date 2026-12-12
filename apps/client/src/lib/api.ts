@@ -1,6 +1,6 @@
 /**
  * The app's typed Strapi client (`$api` for TanStack Query, `fetchClient` for
- * plain calls). See docs/specs/strapi-auth-and-typed-api.md.
+ * plain calls).
  *
  * - Browser: through the BFF proxy (`/api/strapi/*`), which adds the session.
  * - Server (SSR loaders, server functions): straight to Strapi on the internal

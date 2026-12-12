@@ -2,7 +2,7 @@
  * Every feature switch reaches every build that inlines it. The client
  * inlines `process.env.CMS_FEATURES_*` at build time (vite.config.ts), so a
  * switch missing from a Dockerfile's ARGs, compose's build args or turbo's
- * globalEnv is silently ignored there (AGENTS.md, "Feature switches").
+ * globalEnv is silently ignored there.
  * Reads the repository's files; no build.
  */
 import assert from 'node:assert/strict';

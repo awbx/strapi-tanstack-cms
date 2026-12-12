@@ -6,7 +6,7 @@ content type and component `schema.json` files under `apps/strapi/src`, read by
 
 | Command (repo root) | Generates |
 |---|---|
-| `pnpm cms-types` | `@cms/strapi-client`: OpenAPI `paths`, the populate-aware `ContentTypes` map, populate presets (`pagePopulate`, …), zod schemas. See `docs/specs/strapi-auth-and-typed-api.md`. |
+| `pnpm cms-types` | `@cms/strapi-client`: OpenAPI `paths`, the populate-aware `ContentTypes` map, populate presets (`pagePopulate`, …), zod schemas. |
 | `pnpm cms-sync` | Client component stubs and the `BlockManager`. |
 | `pnpm cms-sync scaffold <content-type>` | Routes (and with `--form` a form) for one content type. |
 

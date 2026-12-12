@@ -2,8 +2,6 @@
 
 A fully type-safe, component-driven CMS built with **Strapi 5.66** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
 
-Coding agents (and people new to the repo): start with [AGENTS.md](AGENTS.md), a map of every feature, its switches, code, tests and pitfalls.
-
 **Deployment.** The template runs anywhere Docker runs: `docker compose` (see Quick start) or any Kubernetes. It was built and is hosted on the platform, a private platform; its files are kept as a worked example of a production deploy, not something you need: `.axis-ci/` (GitLab CI with SBOMs), `deploy/the platform/` (the project spec, with placeholder Entra IDs) and `docker-compose.e2e.axis.yml`. Replace or delete them for your own setup.
 
 License: [MIT](LICENSE). Security reports: see [SECURITY.md](SECURITY.md);.
