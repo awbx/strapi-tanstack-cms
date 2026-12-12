@@ -1,5 +1,6 @@
 // import type { Core } from '@strapi/strapi';
 import { bootstrap } from './bootstrap';
+import { registerAdminRuntimeRoutes } from './utils/admin-runtime';
 import { registerE2ERoutes } from './e2e';
 import { bootstrapSearch, destroySearch } from './search/sync';
 import { bootstrapNewsletter, registerNewsletterAdminRoutes } from './utils/newsletter/bootstrap';
@@ -40,6 +41,8 @@ export default {
   async bootstrap({ strapi }: { strapi: any }) {
     // Only with E2E_ROUTES=true outside production (apps/e2e).
     registerE2ERoutes(strapi);
+    // The admin's runtime config and its base path (src/utils/admin-runtime.ts).
+    registerAdminRuntimeRoutes(strapi);
     registerNewsletterAdminRoutes(strapi);
     // Personal data requests by email (super admins) and the inbox retention cron.
     registerPrivacyAdminRoutes(strapi);

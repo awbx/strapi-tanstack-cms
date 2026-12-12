@@ -2,8 +2,8 @@
  * Admin side of the example workflow: a "Requests" page in the left menu and a
  * homepage widget, both shown only to roles with `plugin::workflow-example.read`
  * (Settings > Administration panel > Roles > Plugins > Workflow example).
- * The plugin is only bundled when WORKFLOW_EXAMPLE_FEATURES.enabled at
- * `strapi build` time (config/plugins.ts).
+ * Always bundled; started only when the server loaded the plugin
+ * (WORKFLOW_EXAMPLE_FEATURES at boot, src/utils/admin-runtime-config.ts).
  */
 import type { StrapiApp } from '@strapi/strapi/admin';
 import { BulletList } from '@strapi/icons';

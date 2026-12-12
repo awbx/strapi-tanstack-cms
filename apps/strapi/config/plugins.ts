@@ -39,6 +39,15 @@ const tiptapPresets = {
   inline: { bold: true, italic: true, link: true, hardBreak: true, history: true },
 };
 
+/*
+ * `strapi build` (package.json's build script sets CMS_ADMIN_BUNDLE_ALL)
+ * bundles every switchable plugin's admin pages; the running server loads
+ * only the ones switched on, and the admin leaves out the others at boot
+ * (src/utils/admin-runtime-config.ts). So one image serves every
+ * combination of CMS_FEATURES_* and OIDC_ENABLED.
+ */
+const bundleAll = process.env.CMS_ADMIN_BUNDLE_ALL === 'true';
+
 export default ({ env }: { env: any }) => {
   // Blank entries in .env (`OIDC_BUTTON_COLOR=`) must mean "unset", not "".
   const optional = (key: string): string | undefined => env(key) || undefined;
@@ -85,7 +94,7 @@ export default ({ env }: { env: any }) => {
     // Example request approval workflow: off unless FEATURES.workflowExample
     // (and auth) is on. Remove it with `pnpm workflow-example:remove`.
     'workflow-example': {
-      enabled: WORKFLOW_EXAMPLE_FEATURES.enabled,
+      enabled: bundleAll || WORKFLOW_EXAMPLE_FEATURES.enabled,
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'workflow-example'),
     },
     // workflow-example:end
@@ -117,14 +126,14 @@ export default ({ env }: { env: any }) => {
     // FEATURES.forms is off (CMS_FEATURES_FORMS=0): the plugin is not loaded.
     // Settings from the environment (FORMS_*, S3_BUCKET_FORM_FILES).
     forms: {
-      enabled: FORMS_FEATURES.enabled,
+      enabled: bundleAll || FORMS_FEATURES.enabled,
       resolve: path.join(__dirname, '..', 'src', 'plugins', 'forms'),
     },
     // Site search (README "Search"): the official Meilisearch plugin indexes
     // published pages, articles and events (src/search). Off unless
     // FEATURES.search (@cms/shared, on by default; CMS_FEATURES_SEARCH=0 turns
     // it off): no plugin and no Meilisearch needed then.
-    meilisearch: SEARCH_FEATURES.enabled ? { enabled: true, config: searchPluginConfig(env) } : { enabled: false },
+    meilisearch: bundleAll || SEARCH_FEATURES.enabled ? { enabled: true, config: searchPluginConfig(env) } : { enabled: false },
     sentry: sentryConfig(process.env),
     // Rich text: the Tiptap editor (custom field plugin::tiptap-editor.RichText),
     // stored as Tiptap JSON. A field picks its preset in schema.json
@@ -145,7 +154,7 @@ export default ({ env }: { env: any }) => {
       },
     },
     'oidc-sso': {
-      enabled: env.bool('OIDC_ENABLED', false),
+      enabled: bundleAll || env.bool('OIDC_ENABLED', false),
       config: {
         issuer: env('OIDC_ISSUER'),
         endpoints: {

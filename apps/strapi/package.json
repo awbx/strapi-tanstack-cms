@@ -4,7 +4,7 @@
   "private": true,
   "description": "A Strapi application",
   "scripts": {
-    "build": "strapi build",
+    "build": "CMS_ADMIN_BUNDLE_ALL=true strapi build",
     "deploy": "strapi deploy",
     "develop": "strapi develop",
     "dev": "strapi develop",

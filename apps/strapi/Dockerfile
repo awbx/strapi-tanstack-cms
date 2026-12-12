@@ -34,37 +34,18 @@ COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store-${PNPM_CACHE_SCOPE},target=/pnpm/store \
     pnpm install --frozen-lockfile
 
-# The admin bundle bakes the public URL (backend URL and /strapi/admin base path),
-# so it must be final here. Must be absolute and include the proxy prefix.
-ARG PUBLIC_URL=http://localhost/strapi
-# Plugins are only bundled into the admin panel when enabled at build time, so
-# the SSO login button needs this at build as well as at runtime.
-ARG OIDC_ENABLED=false
-# workflow-example:begin
-# End-to-end test builds only (docker-compose.e2e.yml): @cms/shared's switch
-# overrides, as at runtime (the example workflow's admin page is only bundled
-# when it is on at build time). Empty in production: FEATURES decides.
-ARG CMS_FEATURES_AUTH=
-ARG CMS_FEATURES_WORKFLOW_EXAMPLE=
-# workflow-example:end
-# Site search: `CMS_FEATURES_SEARCH=0|1` overrides FEATURES.search at build
-# too (the Meilisearch plugin's admin page is bundled only when it is on).
-ARG CMS_FEATURES_SEARCH=
-# The form builder: `CMS_FEATURES_FORMS=0|1` overrides FEATURES.forms (its
-# plugin and admin pages are bundled only when it is on).
-ARG CMS_FEATURES_FORMS=
+# Nothing deployment-specific is built in: the admin is built without its
+# URL and finds its base path and backend in the page's URL (any prefix, e.g.
+# /strapi behind deploy/nginx), and every switchable plugin (forms, search,
+# SSO, ...) is bundled; the server loads the ones that
+# CMS_FEATURES_* and OIDC_ENABLED turn on at start, and the admin starts only
+# those (src/admin/runtime). PUBLIC_URL is read at run time.
 
 # Loading config during the build requires these to be set. They are throwaway
 # values scoped to this RUN (not persisted as ENV); real secrets come from
 # env_file at runtime.
 COPY --from=pruner /app/out/full/ .
-RUN PUBLIC_URL="$PUBLIC_URL" \
-    OIDC_ENABLED="$OIDC_ENABLED" \
-    CMS_FEATURES_AUTH="$CMS_FEATURES_AUTH" \
-    CMS_FEATURES_WORKFLOW_EXAMPLE="$CMS_FEATURES_WORKFLOW_EXAMPLE" \
-    CMS_FEATURES_SEARCH="$CMS_FEATURES_SEARCH" \
-    CMS_FEATURES_FORMS="$CMS_FEATURES_FORMS" \
-    NODE_OPTIONS="--max-old-space-size=4096" \
+RUN NODE_OPTIONS="--max-old-space-size=4096" \
     APP_KEYS="build1,build2" \
     API_TOKEN_SALT="build" \
     ADMIN_JWT_SECRET="build" \

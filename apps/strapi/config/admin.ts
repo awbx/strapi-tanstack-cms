@@ -15,8 +15,8 @@ const adminCookiePath = (publicUrl: string): string | undefined => {
 export default ({ env }) => ({
   auth: {
     secret: env('ADMIN_JWT_SECRET'),
-    // Inlined into the admin bundle at build time, so PUBLIC_URL must be set
-    // for `strapi build` too, not only at runtime.
+    // Read at run time; the admin bundle computes the same path from the
+    // page's URL (src/admin/runtime/build.ts), so no URL is needed at build.
     cookie: {
       path: adminCookiePath(env('PUBLIC_URL', '')),
     },
