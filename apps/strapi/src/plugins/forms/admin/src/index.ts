@@ -9,7 +9,7 @@
  * (Settings > Administration panel > Roles > Plugins > Forms).
  */
 import type { StrapiApp } from '@strapi/strapi/admin';
-import { Feather } from '@strapi/icons';
+import { ListPlus } from '@strapi/icons';
 
 import { ACTIONS, PLUGIN_ID } from '../../shared/constants';
 
@@ -29,7 +29,7 @@ export default {
 
     app.addMenuLink({
       to: `plugins/${PLUGIN_ID}`,
-      icon: Feather,
+      icon: ListPlus,
       intlLabel: { id: `${PLUGIN_ID}.menu`, defaultMessage: 'Forms' },
       permissions: [{ action: ACTIONS.manage, subject: null } as never, { action: ACTIONS.read, subject: null } as never],
       Component: () => import('./pages/App'),
