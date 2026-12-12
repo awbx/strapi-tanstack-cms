@@ -1,8 +1,8 @@
 /**
  * Where form files are kept: never in the Media Library, never public.
  *
- * - S3 (S3_BUCKET_FORM_FILES): a private bucket (the platform: `form-files`, no
- *   route), same AWS_* credentials as the uploads bucket.
+ * - S3 (S3_BUCKET_FORM_FILES): a private bucket (e.g. `form-files`, never
+ *   served publicly), same AWS_* credentials as the uploads bucket.
  * - Local disk (FORMS_FILES_DIR, default `.tmp/form-files`): development,
  *   docker compose (a named volume).
  *

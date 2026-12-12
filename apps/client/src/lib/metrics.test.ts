@@ -18,7 +18,7 @@ describe('metrics', () => {
 
   it('hides /metrics from requests through the Gateway', async () => {
     const handle = createMetrics(new Registry())
-    const res = await handle(new Request('https://example.com/metrics', { headers: { 'x-forwarded-for': '203.0.113.7' } }), ok)
+    const res = await handle(new Request('https://cms.example.com/metrics', { headers: { 'x-forwarded-for': '203.0.113.7' } }), ok)
     expect(res.status).toBe(404)
     expect(await res.text()).not.toContain('http_requests_total')
   })

@@ -9,7 +9,7 @@ import type { VariantCache } from './variant-cache.server'
  *
  * - Only our uploads: `src` is Strapi's `/uploads/…` (read from Strapi on the
  *   internal network), or an absolute URL under the uploads of Strapi's public
- *   URL, of the site (SITE_URL + /uploads/: the bucket on the platform) or of a
+ *   URL, of the site (SITE_URL + /uploads/: a bucket behind the site's host) or of a
  *   prefix in IMAGE_SOURCES. Anything else is 400: no open proxy.
  * - Only listed widths and formats, quality fixed per format: a bounded set
  *   of variants per file, cached on disk (variant-cache.server.ts).
@@ -40,7 +40,7 @@ export interface ImageSourceSettings {
   strapiPublicUrl?: string
   /** Strapi on the internal network (STRAPI_INTERNAL_URL). */
   strapiInternalUrl?: string
-  /** The site's public URL (SITE_URL): its `/uploads/` (the bucket behind the site's host on the platform). */
+  /** The site's public URL (SITE_URL): its `/uploads/` (a bucket behind the site's host, S3 storage). */
   siteUrl?: string
   /** More URL prefixes to read from (IMAGE_SOURCES, comma-separated): a CDN, another bucket. */
   extraSources?: string[]

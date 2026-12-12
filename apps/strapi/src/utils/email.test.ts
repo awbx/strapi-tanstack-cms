@@ -23,9 +23,9 @@ describe('emailConfig', () => {
     assert.deepEqual(tls.config.providerOptions.auth, { user: 'u', pass: 'p' });
   });
 
-  it("reads the platform's smtp Secret names (MAIL_FROM, SMTP_USER)", () => {
-    const { config } = emailConfig({ SMTP_HOST: 'live.smtp.mailtrap.io', SMTP_PORT: '587', SMTP_USER: 'api', SMTP_PASSWORD: 't', MAIL_FROM: 'no-reply@the platform.com' })!;
-    assert.equal(config.settings.defaultFrom, 'no-reply@the platform.com');
+  it("reads the SMTP Secret names (MAIL_FROM, SMTP_USER)", () => {
+    const { config } = emailConfig({ SMTP_HOST: 'live.smtp.mailtrap.io', SMTP_PORT: '587', SMTP_USER: 'api', SMTP_PASSWORD: 't', MAIL_FROM: 'no-reply@example.com' })!;
+    assert.equal(config.settings.defaultFrom, 'no-reply@example.com');
     assert.deepEqual(config.providerOptions.auth, { user: 'api', pass: 't' });
     assert.equal(config.providerOptions.secure, false);
   });

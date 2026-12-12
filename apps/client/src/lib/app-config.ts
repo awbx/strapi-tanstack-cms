@@ -1,8 +1,8 @@
 /**
  * What the browser needs at runtime, served by SSR as /app-config (a script
  * that sets window.__APP_CONFIG__) instead of baked into the bundle: the same
- * image runs in every environment, and the platform gives each its own DSN
- * (PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT, its Secret `glitchtip`). The
+ * image runs in every environment, and each gets its own DSN from the
+ * platform (PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT). The
  * DSN is public by design: it can only send events.
  */
 import { indexingEnabled } from './seo/indexing'

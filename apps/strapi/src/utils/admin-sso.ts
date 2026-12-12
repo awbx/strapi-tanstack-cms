@@ -17,8 +17,8 @@
  * (`https://login.microsoftonline.com/<tenant id>/v2.0`, not common,
  * organizations or consumers) and the token comes from that tenant (`tid`),
  * only that tenant's admins can set its users' UPN and mail, so they are
- * taken as is. That is how the platform's shared app registration signs in, without
- * the optional `email`/`xms_edov` claims.
+ * taken as is. That is how a single-tenant Entra app registration signs in,
+ * without the optional `email`/`xms_edov` claims.
  * Anything else throws, which refuses the sign-in.
  */
 type Claims = Record<string, unknown>;

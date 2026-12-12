@@ -1,6 +1,6 @@
 /**
  * The site's security headers (README "Security headers"), set by the server
- * entry (src/server.ts) on every response, on the platform as in compose:
+ * entry (src/server.ts) on every response, behind nginx (compose) or not:
  *
  * - `X-Content-Type-Options: nosniff`, `Referrer-Policy:
  *   strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off
@@ -79,8 +79,8 @@ const unique = (values: (string | undefined)[]) => [...new Set(values.filter((va
 
 /**
  * The page's policy, without frame-ancestors (added by withFrameAncestors).
- * Uploads come from Strapi's public URL, the site's own /uploads/ (the bucket
- * on the platform) or IMAGE_SOURCES.
+ * Uploads come from Strapi's public URL, the site's own /uploads/ (a bucket
+ * behind the site's host, S3 storage) or IMAGE_SOURCES.
  */
 export function contentSecurityPolicy(nonce: string, env: Env): string {
   const analytics = analyticsOrigins(env)

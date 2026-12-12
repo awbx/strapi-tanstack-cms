@@ -104,7 +104,7 @@ export function routePath(path: string) {
 /*
  * Cross-site request forgery: a write must come from this site's own pages.
  * Sec-Fetch-Site says so (`same-origin`; `none` is the user typing or a
- * bookmark). `same-site` is refused: a sibling subdomain (*example.com) is
+ * bookmark). `same-site` is refused: a sibling subdomain (*.example.com) is
  * another site whose requests still carry the SameSite=Lax cookies. Browsers
  * without the header send Origin on writes: its host must be this one (as
  * start.ts checks server functions; behind the TLS ingress this server sees

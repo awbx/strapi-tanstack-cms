@@ -26,7 +26,7 @@ export interface Visitor {
 /**
  * The visitor's IP as this server sees it: the last X-Forwarded-For entry,
  * the one the gateway in front of us wrote (nginx sets it to the address it
- * resolved, the the platform ingress appends the peer). Earlier entries come from the
+ * resolved, a Kubernetes ingress appends the peer). Earlier entries come from the
  * browser side and can be forged. No header: the socket's peer (no proxy).
  */
 export function visitorIp(forwardedFor: string | undefined | null, socketIp: string | undefined | null) {

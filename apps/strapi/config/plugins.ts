@@ -43,11 +43,11 @@ export default ({ env }: { env: any }) => {
   // Blank entries in .env (`OIDC_BUTTON_COLOR=`) must mean "unset", not "".
   const optional = (key: string): string | undefined => env(key) || undefined;
 
-  // Both read process.env (on the platform: the platform's bucket and smtp Secrets).
+  // Both read process.env (S3 bucket and SMTP settings from the platform).
   const upload = uploadConfig(process.env);
   const email = emailConfig(process.env);
   return {
-    // Always: the type allow list (src/utils/upload.ts); the bucket on the platform.
+    // Always: the type allow list (src/utils/upload.ts); the bucket with S3 storage.
     upload,
     ...(email && { email }),
     // GraphQL is public (the Public role's find permissions apply to it).

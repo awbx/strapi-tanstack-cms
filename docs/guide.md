@@ -2,7 +2,7 @@
 
 A fully type-safe, component-driven CMS built with **Strapi 5.66** and **TanStack Start**. This system automatically syncs component definitions from Strapi to your frontend, eliminating manual type duplication and ensuring end-to-end type safety.
 
-**Deployment.** The template runs anywhere Docker runs: `docker compose` (see Quick start) or any Kubernetes. It was built and is hosted on the platform, a private platform; its files are kept as a worked example of a production deploy, not something you need: `.axis-ci/` (GitLab CI with SBOMs), `deploy/the platform/` (the project spec, with placeholder Entra IDs) and `docker-compose.e2e.axis.yml`. Replace or delete them for your own setup.
+**Deployment.** The template runs anywhere Docker runs: `docker compose` (see Quick start) or any Kubernetes. See [Running in production](#️-running-in-production) for what each service reads.
 
 
 ## 🎯 Features
@@ -244,7 +244,7 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
 ### Security headers and uploads
 
 **The site** (`apps/client/src/lib/security/headers.ts`, set by
-`src/server.ts` on every response, in compose and on the platform alike):
+`src/server.ts` on every response, behind the compose nginx or not):
 
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy:
   strict-origin-when-cross-origin`, `Permissions-Policy: camera=(),
@@ -264,11 +264,11 @@ So after changing `STRAPI_URL`, run `make build` (then `make up`).
   `off` drops it. `vite dev` sends none.
 - In production a route error reaches the browser without its message
   (`lib/security/dehydrated-error.ts`); the server still reports it in full.
-  Source maps are only built when the build can upload them to GlitchTip
-  (not on the platform today, see "Running on the platform"); they are never served.
+  Source maps are only built when the build can upload them to Sentry or
+  GlitchTip (see "Running in production"); they are never served.
 
 **Uploads.** Media are served from the site's own origin (compose:
-`/strapi/uploads/`, the platform: the bucket behind `<site>/uploads`), so a file a
+`/strapi/uploads/`, S3 storage: a bucket behind `<site>/uploads`), so a file a
 browser would run as a page (SVG, HTML) would run script with the site's
 cookies. Two layers:
 
@@ -283,16 +283,17 @@ cookies. Two layers:
   nosniff` and `Content-Security-Policy: default-src 'none'; img-src 'self'
   data:; media-src 'self'; style-src 'unsafe-inline'; sandbox`: whatever got
   in is an inert document without script or cookies.
-- On the platform the `/uploads` bucket route cannot set response headers (the
-  spec has no per-route headers). Keep the allow list on, and for files
-  editors must upload as SVG or HTML, serve uploads from a separate,
-  cookieless host (a second route host, e.g. `example.com`,
-  with `UPLOADS_PUBLIC_URL` pointing at it) instead of the site's host.
+- If the route that serves a bucket's `/uploads` cannot set response
+  headers, keep the allow list on, and for files editors must upload as SVG
+  or HTML, serve uploads from a separate, cookieless host (e.g.
+  `media.example.com`, with `UPLOADS_PUBLIC_URL` pointing at it) instead of
+  the site's host.
 
 **Containers.** The images' code belongs to root and the runtime user can
 only write its data directories (`public/uploads`, `form-files`, `.tmp`) and
-`/tmp`. Compose runs both apps with `read_only: true` and tmpfs; the the platform
-spec sets `readOnlyRootFilesystem` with emptyDirs. Strapi's CLI commands
+`/tmp`. Compose runs both apps with `read_only: true` and tmpfs; on
+Kubernetes, set `readOnlyRootFilesystem` with emptyDirs for those
+directories. Strapi's CLI commands
 (above) still work: the compiled `dist/` is up to date, so their recompile
 writes nothing.
 
@@ -324,69 +325,51 @@ address (the host nginx reaches it through Docker's gateway), so Strapi sees
 replaced by the connection's scheme. The real client IP is recovered from
 `X-Forwarded-For`. Add HSTS at the TLS-terminating proxy only.
 
-## ☸️ Running on the platform
+## ☸️ Running in production
 
-On the platform the template runs as the project `cms` (runtime
-`cms`, production only). Its shape (services, hosts, buckets,
-database, secrets, volumes) is `deploy/the platform/cms.yaml`;
-change the file, then apply it with
-`the platform CLI project update cms -f deploy/the platform/cms.yaml`
-(`--dry-run` first). CI is `.axis-ci/gitlab-ci.yml` on the platform's GitLab: merge
-requests and pushes run the tests, the generated-types check and the E2E
-stack; a push to `main` also builds both images from `apps/*/Dockerfile.axis`
-(the platform component `platform/ci/build-image`), pushes them to the registry
-(`example.com/axis/cms-{strapi,client}:<sha8>`) and writes the tag into
-the GitOps repository, which deploys it. Strapi and the client have their own
-hosts, without the `/strapi` prefix the compose stack uses:
+The same two images run anywhere (any Kubernetes or Docker host). Strapi and
+the client can share one host (compose's `/strapi` prefix) or have their own
+(`https://cms.example.com` and `https://cms-strapi.example.com`, without the
+prefix). What each service reads:
 
-| | production |
-| --- | --- |
-| client | `https://cms.example.com` |
-| Strapi (admin, API) | `https://cms-api.example.com` |
-| media | `https://cms.example.com/uploads/…` (the `uploads` bucket) |
-
-Secrets are set with `the platform CLI secret set
-cms/production/<secret> KEY=value` (merged per
-key); the spec lists `app` (Strapi), `client` and `search` (Meilisearch).
-What each service reads there:
-
-- **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL` (the platform's
-  database, `databases: [main]`); `PUBLIC_URL`, `IS_PROXIED=true`;
-  `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`,
-  `ENCRYPTION_KEY`, `JWT_SECRET` (the `app` secret).
-  - **Media Library** in the project's `uploads` bucket
-    (`@strapi/provider-upload-aws-s3`) when `S3_BUCKET_UPLOADS` is set, with
-    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
-    `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE` (the platform's
-    bucket Secret, `uses: buckets`). Files are linked as
-    `UPLOADS_PUBLIC_URL/<key>`; the bucket is public-read. Without a bucket,
-    the local provider (compose).
-  - **Errors** to GlitchTip (`@strapi/plugin-sentry`) when `SENTRY_DSN` is
-    set (the platform's `glitchtip` Secret): `SENTRY_ENVIRONMENT`, release
-    `APP_VERSION`, `POD_NAME`.
+- **Strapi**: `DATABASE_CLIENT=postgres`, `DATABASE_URL`; `PUBLIC_URL`,
+  `IS_PROXIED=true`; `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`,
+  `TRANSFER_TOKEN_SALT`, `ENCRYPTION_KEY`, `JWT_SECRET`.
+  - **Media Library** in an S3 bucket (`@strapi/provider-upload-aws-s3`)
+    when `S3_BUCKET_UPLOADS` is set, with `AWS_ACCESS_KEY_ID`,
+    `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_ENDPOINT_URL`,
+    `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE`. Files are linked as
+    `UPLOADS_PUBLIC_URL/<key>` (e.g. a public-read bucket served at
+    `<site>/uploads`). Without a bucket, the local provider (compose).
+  - **Errors** to Sentry or GlitchTip (`@strapi/plugin-sentry`) when
+    `SENTRY_DSN` is set: `SENTRY_ENVIRONMENT`, release `APP_VERSION`,
+    `POD_NAME`.
 - **Preview**: Strapi `CLIENT_URL`, `PREVIEW_SECRET`; client
-  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN` (`app` and `client` secrets), see
+  `PREVIEW_SECRET`, `STRAPI_PREVIEW_TOKEN`, see
   [Preview](#️-preview-draft-pages-in-the-admin).
-- **Purge on publish**: Strapi `CLIENT_REVALIDATE_URL` (spec) and
-  `REVALIDATE_SECRET` (`app` secret); client `REVALIDATE_SECRET` (`client`
-  secret, same value), `PAGE_CACHE_TTL` (spec); see [Caching](#-caching).
+- **Purge on publish**: Strapi `CLIENT_REVALIDATE_URL` and
+  `REVALIDATE_SECRET`; client `REVALIDATE_SECRET` (same value),
+  `PAGE_CACHE_TTL`; see [Caching](#-caching).
 - **Client**: `STRAPI_INTERNAL_URL`; `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (SSR's
   errors), `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` (the browser's,
   served at runtime as `/app-config`). Source maps: the build makes and
   uploads them only when it is given `SENTRY_URL`, `SENTRY_ORG`,
-  `SENTRY_PROJECT` and the `sentry_auth_token` BuildKit secret; `.axis-ci`
-  passes none of them, so the the platform images have no source maps and nothing
-  is uploaded (browser errors arrive minified). Maps are never served either
-  way. `SITE_URL` and `SITE_INDEXING=true` on production only, see
+  `SENTRY_PROJECT` and the `sentry_auth_token` BuildKit secret; without them
+  the images have no source maps and nothing is uploaded (browser errors
+  arrive minified). Maps are never served either way. `SITE_URL` and
+  `SITE_INDEXING=true` on production only, see
   [Sitemap and robots](#️-sitemap-and-robots).
-- Each image's SBOM (CycloneDX, by Syft) is attached to its digest in
-  the registry, under the image's accessories, and uploaded to Dependency-Track
-  (project `axis/cms-<app>`, version the environment):
-  `oras discover --artifact-type application/vnd.cyclonedx+json example.com/axis/cms-strapi:<sha8>`.
+- **Email**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `MAIL_FROM`; any server but a local catcher gets TLS 1.2 at least, and
+  STARTTLS is required on port 587.
+- **SBOM**: for a production image, generate an SBOM of the pushed digest
+  (e.g. CycloneDX with Syft) and keep it with the image (an OCI referrer) or
+  in a tracker such as Dependency-Track. The client ships a bundle without
+  `node_modules`, so include pnpm's SBOM of its runtime dependencies
+  (`pnpm --filter <app> sbom --sbom-format cyclonedx --prod`).
 - Both images carry `APP_VERSION` (the commit, their tag) and serve
   Prometheus metrics at `GET /metrics` to direct scrapes only (a request
-  through the Gateway, with `X-Forwarded-For`, gets 404). The the platform spec
-  sets `noMetrics: true`, so the platform does not scrape them.
+  through a proxy, with `X-Forwarded-For`, gets 404).
 
 ## 👁️ Preview (draft pages in the admin)
 
@@ -442,8 +425,8 @@ client reads them at runtime (in dev, from `apps/client/.env`).
 ## ⚡ Caching
 
 Public pages are not rendered, and Strapi is not called, on every request.
-There is no CDN or proxy cache in front (the platform routes through its Gateway,
-compose through nginx without `proxy_cache`), so the client caches in its own
+There is no CDN or proxy cache in front (compose routes through nginx without
+`proxy_cache`), so the client caches in its own
 process (`apps/client/src/lib/cache`):
 
 - **Pages:** the server-rendered HTML of a visitor who is not signed in, for
@@ -495,7 +478,7 @@ render that started before a purge is not stored.
 
 | Where | Variable | Value |
 | --- | --- | --- |
-| Strapi | `CLIENT_REVALIDATE_URL` | the client's route from Strapi: `http://client:3000/api/revalidate` (compose, the platform), `http://localhost:3000/api/revalidate` (dev) |
+| Strapi | `CLIENT_REVALIDATE_URL` | the client's route from Strapi: `http://client:3000/api/revalidate` (compose, Kubernetes), `http://localhost:3000/api/revalidate` (dev) |
 | Strapi and client | `REVALIDATE_SECRET` | the same value, `openssl rand -base64 32`; unset, the route answers 404 and Strapi sends nothing |
 | Strapi | `CLIENT_REVALIDATE_FANOUT` | `true` to call every address of the URL's host (below) |
 | client | `PAGE_CACHE_TTL` | seconds, `0` turns the cache off (default 60 in production, 0 otherwise) |
@@ -504,12 +487,11 @@ render that started before a purge is not stored.
 reach all of them. With `CLIENT_REVALIDATE_FANOUT=true`, Strapi resolves the
 URL's host and calls each address: compose does this (Docker's DNS returns
 every replica of `client`). On Kubernetes that needs a headless Service
-(`clusterIP: None`) for the client, which the platform CLI does not create; through
-the normal Service only one replica is purged, and the others serve the old
-page until their TTL (60 s) runs out. The the platform deployment runs one client
-replica. Before scaling it, either accept that delay, add a headless Service,
-or move the cache to Redis (`redis: true` in the spec gives `REDIS_URL`; not
-implemented here: a shared store, or a pub/sub purge channel, is the next
+(`clusterIP: None`) for the client; through the normal Service only one
+replica is purged, and the others serve the old page until their TTL (60 s)
+runs out. With one client replica nothing is needed. Before scaling it,
+either accept that delay, add a headless Service, or move the cache to Redis
+(not implemented here: a shared store, or a pub/sub purge channel, is the next
 step). A CDN in front would honour `s-maxage` but is not purged: changes
 would show up to `PAGE_CACHE_TTL` late there.
 
@@ -653,8 +635,7 @@ and `robots[.]txt.ts`).
   (which includes preview) and ends with `Sitemap: ${SITE_URL}/sitemap.xml`.
   Otherwise (staging, dev, the default) it is `Disallow: /` and every page
   carries `<meta name="robots" content="noindex">`, so a linked staging site is
-  not indexed either. Set it on the production deployment only
-  (`deploy/the platform/cms.yaml` does). `NODE_ENV` does not decide
+  not indexed either. Set it on the production deployment only. `NODE_ENV` does not decide
   it: every image runs with `NODE_ENV=production`.
 - **`SITE_URL` is required in production**: the client stops at start
   without an absolute `SITE_URL` (`[config] SITE_URL is required in
@@ -850,7 +831,7 @@ shown, cropped around the point the editor chose.
   original upload, resizes it (never up, EXIF orientation applied) and
   encodes it (AVIF quality 50, WebP 75). Only our uploads: Strapi's
   `/uploads/…` (read from Strapi on the internal network), the site's own
-  `SITE_URL/uploads/` (the bucket on the platform), or a prefix listed in
+  `SITE_URL/uploads/` (a bucket behind the site's host), or a prefix listed in
   `IMAGE_SOURCES`; any other source, width or format is a 400, so it is not
   an open proxy and the number of variants per file is bounded. When the
   original cannot be read or converted it answers a 302 to the original, so a
@@ -889,12 +870,11 @@ shown, cropped around the point the editor chose.
    `formats` option. It would take an override of Strapi's image service or
    an upload provider wrapper, and a backfill job for every existing file.
 2. *An endpoint in the client* (chosen). No new service: it runs in the
-   client container on the platform and in compose, reads the same uploads the
+   client container, reads the same uploads the
    browser does, works for existing files on first request, and only the
    widths the site asks for are made.
 3. *imgproxy as a service.* The most capable (smart crop, more formats), but
-   one more image to pin, deploy and secure (URL signing) on the platform and in
-   compose, for what sharp already does here.
+   one more image to pin, deploy and secure (URL signing), for what sharp already does here.
 
 On the home page of the seeded site (production build, cache disabled,
 Chromium, everything scrolled into view), images went from 390 KB to 97 KB at
@@ -1191,7 +1171,7 @@ Strictly necessary cookies need no consent and cannot be switched off.
 | `_ga`, `_ga_<id>` | GA4 | Visit counts | 2 years (Google) | Analytics (ad signals follow Marketing) |
 | YouTube player | youtube-nocookie.com | Embedded videos store identifiers once the player loads | Google's | Marketing: a placeholder with "Load video (sets cookies)" until then |
 
-Error tracking (GlitchTip, `@sentry/react`, only with `PUBLIC_SENTRY_DSN`)
+Error tracking (Sentry or GlitchTip, `@sentry/react`, only with `PUBLIC_SENTRY_DSN`)
 stores nothing in the browser: no Session Replay, and the session
 integration is removed (`lib/error-tracking/client.ts`). Adding Replay would
 need analytics consent first. Cloudflare Turnstile on the contact form (when
@@ -1442,7 +1422,7 @@ and deleted 2 hours after upload by a cron job every 15 minutes (429
 | --- | --- |
 | `pnpm dev` | `apps/strapi/.tmp/form-files` (`FORMS_FILES_DIR`) |
 | docker compose | the `form-files` named volume |
-| the platform | the private `form-files` bucket (`buckets` in deploy/the platform, no route), `S3_BUCKET_FORM_FILES` from the platform's s3 Secret |
+| S3 storage | a private bucket (e.g. `form-files`, never served publicly), `S3_BUCKET_FORM_FILES` with the same `AWS_*` credentials as the uploads bucket |
 
 Without a bucket in production Strapi still boots, logs a warning and keeps
 files on the container's disk.
@@ -1602,15 +1582,15 @@ schema in `packages/strapi-schemas/src/contact` (then `pnpm cms-types`).
 ### Client IP
 
 Strapi limits by `ctx.request.ip`. With `IS_PROXIED=true` and
-`PROXY_MAX_IPS_COUNT=1` (docker compose and the platform), Koa takes the **last**
+`PROXY_MAX_IPS_COUNT=1` (docker compose), Koa takes the **last**
 `X-Forwarded-For` entry, the one the nearest proxy wrote, so a forged entry
 earlier in the header is ignored. The client's server function sends one
 entry: the last `X-Forwarded-For` entry it received itself (the gateway's),
 else its socket peer. Both hops therefore trust exactly one proxy:
 
 - Strapi must only be reachable through a proxy that sets or appends
-  `X-Forwarded-For` (the compose nginx sets it to the resolved client IP; the
-  the platform gateway appends the peer) or from the client's server on the
+  `X-Forwarded-For` (the compose nginx sets it to the resolved client IP; a
+  Kubernetes ingress appends the peer) or from the client's server on the
   internal network. Anything else that can reach Strapi directly can choose
   its own IP.
 - With another proxy in front (a CDN, a host nginx), resolve the visitor's IP
@@ -2007,8 +1987,7 @@ else the `CMS_FEATURES_WORKFLOW_EXAMPLE=...` token alone, so the CI
   `workflowExampleOverride`, `WORKFLOW_EXAMPLE_FEATURES`
 - `packages/strapi-schemas/package.json`: the `./workflow-example` export
 - `CMS_FEATURES_WORKFLOW_EXAMPLE` in `turbo.json`, the Dockerfiles,
-  `docker-compose.yml`, `docker-compose.e2e.yml`, `.axis-ci/gitlab-ci.yml`,
-  `deploy/the platform/cms.yaml`, the `.env.example` files and
+  `docker-compose.yml`, `docker-compose.e2e.yml`, the `.env.example` files and
   `apps/client/vite.config.ts`
 - the client's feature folder and routes, the header link
   (`components/layout/navbar.tsx`) and the account page card
@@ -2253,7 +2232,7 @@ Admins are matched by email, so only an email the provider vouches for is
 taken (`apps/strapi/src/utils/admin-sso.ts`): `email_verified: true`, or for
 Microsoft Entra ID `xms_edov: true`; never `preferred_username`. Otherwise the
 sign-in is refused. One exception: with a single-tenant Entra issuer
-(`https://login.microsoftonline.com/<tenant id>/v2.0`, as on the platform), a token
+(`https://login.microsoftonline.com/<tenant id>/v2.0`), a token
 from that same tenant (`tid`) is trusted for its `email` or UPN
 (`preferred_username`), since only that tenant's admins can set them; no extra
 claims are needed. For a multi-tenant Entra issuer (`common`,
@@ -2542,23 +2521,18 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
 
 ### Deploying
 
-- **the platform** (`deploy/the platform/cms.yaml`): a `meilisearch`
-  service (port 7700, the same pinned image, non-root uid 1000, 512Mi,
-  `Recreate`) and the search variables on Strapi and the client. Its data is
-  on the 5Gi `meilisearch-data` PersistentVolumeClaim (mounted at
-  `/meili_data`), so the index and the keys survive a restart. Its master key
-  is in the project's `search` secret, which the pod reads as `secret-search`
-  (`MEILI_MASTER_KEY: secret:secret-search/MEILISEARCH_MASTER_KEY`, and the
-  only Secret it gets). Secrets, before the first deploy:
+- **Kubernetes**: a `meilisearch` service (port 7700, the same pinned
+  image, non-root uid 1000, about 512Mi, `Recreate`) and the search variables
+  on Strapi and the client. Keep its data on a PersistentVolumeClaim (e.g.
+  5Gi, mounted at `/meili_data`), so the index and the keys survive a
+  restart. Give it only its master key (`MEILI_MASTER_KEY`) from a Secret.
+  The keys, before the first deploy:
 
   ```bash
-  P=cms/production
-  the platform CLI secret set $P/search MEILISEARCH_MASTER_KEY=<master key>
-  # Keys made from it (fixed uids, so they can be computed before Meilisearch runs):
+  # Keys made from the master key (fixed uids, so they can be computed before Meilisearch runs):
   printf %s 2f6a1c3e-9b7d-4e21-8c55-0d3e7a9b1c01 | openssl dgst -sha256 -hmac '<master key>'  # admin
   printf %s 7c4e2a91-3f5b-4d8e-a6c2-5b1d9e0f2a02 | openssl dgst -sha256 -hmac '<master key>'  # search
-  the platform CLI secret set $P/app MEILISEARCH_ADMIN_KEY=<admin key>
-  the platform CLI secret set $P/client MEILISEARCH_SEARCH_KEY=<search key>
+  # Strapi: MEILISEARCH_ADMIN_KEY=<admin key>; client: MEILISEARCH_SEARCH_KEY=<search key>
   ```
 
   The keys must also exist in Meilisearch: once it runs, create them with
@@ -2566,7 +2540,7 @@ MEILISEARCH_HOST=http://127.0.0.1:7700 MEILISEARCH_MASTER_KEY=<master key> sh sc
   They are kept on the volume; run it again only on a new (empty) volume. If
   the index is lost or stale, Strapi's check rebuilds it within 10 minutes (or
   `pnpm search:reindex`).
-- **Elsewhere**: give Strapi and the client the same variables (a Meilisearch
+- **Anywhere**: give Strapi and the client the same variables (a Meilisearch
   service and the keys), or set `CMS_FEATURES_SEARCH=0` on Strapi and as the
   client's build arg; without either, production Strapi stops at boot.
 

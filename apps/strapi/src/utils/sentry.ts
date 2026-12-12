@@ -1,7 +1,7 @@
 /**
- * @strapi/plugin-sentry, reporting to the platform's GlitchTip (Sentry-compatible).
- * The platform gives every environment SENTRY_DSN and SENTRY_ENVIRONMENT (its
- * Secret `glitchtip`); without a DSN the plugin stays off (compose, local).
+ * @strapi/plugin-sentry, reporting to Sentry or a Sentry-compatible service
+ * (GlitchTip). The platform gives every environment SENTRY_DSN and
+ * SENTRY_ENVIRONMENT; without a DSN the plugin stays off (compose, local).
  *
  * The plugin attaches the Koa request to every event (body, cookies, headers,
  * query): a failed sign-in would carry the password, an admin error the admin

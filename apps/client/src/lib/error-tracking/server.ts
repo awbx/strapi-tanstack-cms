@@ -6,8 +6,8 @@ import { type CaptureContext, claimReport, DATA_COLLECTION, scrubEvent, withoutI
  * The SSR server's SDK (Node). Never imported by browser code: the server entry
  * (instrument.server.ts, server.ts) and server-only middleware load it.
  *
- * the platform gives the pod SENTRY_DSN and SENTRY_ENVIRONMENT (its Secret
- * glitchtip); the image carries APP_VERSION (CI's commit). Without a DSN it
+ * The platform provides SENTRY_DSN and SENTRY_ENVIRONMENT; the image carries
+ * APP_VERSION (CI's commit). Without a DSN it
  * stays off.
  */
 const REPLACED_INTEGRATIONS = ['OnUncaughtException', 'OnUnhandledRejection', 'ProcessSession']

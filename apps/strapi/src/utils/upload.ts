@@ -1,11 +1,11 @@
 /**
  * Where the Media Library stores files.
  *
- * On the platform the project's `uploads` bucket comes with the platform's bucket
- * Secret (`uses: buckets`: S3_BUCKET_UPLOADS and short-lived AWS_*
- * credentials) and browsers read objects through the site's own host
- * (UPLOADS_PUBLIC_URL, e.g. https://cms.example.com/uploads), which the
- * platform serves from the public-read bucket. Without a bucket
+ * With S3 storage the `uploads` bucket comes from the environment
+ * (S3_BUCKET_UPLOADS and AWS_* credentials) and browsers read objects
+ * through the site's own host (UPLOADS_PUBLIC_URL, e.g.
+ * https://cms.example.com/uploads), which the platform serves from the
+ * public-read bucket. Without a bucket
  * (docker compose, local development) Strapi keeps its local provider.
  */
 type Env = Record<string, string | undefined>;
@@ -14,7 +14,7 @@ type Env = Record<string, string | undefined>;
  * What the Media Library accepts, checked by Strapi on
  * the file's content, extension and declared type (plugin.upload.security,
  * @strapi/upload's mime-validation). Uploads are served from the site's own
- * origin (compose: /strapi/uploads; the platform: the bucket behind
+ * origin (compose: /strapi/uploads; S3 storage: a bucket behind
  * <site>/uploads): a file a browser runs as a page or script there (HTML,
  * SVG, XML, JavaScript) would run with the site's cookies. Raster images,
  * video, audio, PDF and office documents only. SVG is an opt-in,

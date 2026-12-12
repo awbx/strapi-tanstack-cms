@@ -5,7 +5,7 @@ import { mediaOrigins, uploadConfig, uploadSecurity } from './upload.ts';
 
 const s3 = {
   S3_BUCKET_UPLOADS: 'cms-production.uploads',
-  UPLOADS_PUBLIC_URL: 'https://example.com/uploads/',
+  UPLOADS_PUBLIC_URL: 'https://cms.example.com/uploads/',
   AWS_ACCESS_KEY_ID: 'id',
   AWS_SECRET_ACCESS_KEY: 'secret',
   AWS_SESSION_TOKEN: 'token',
@@ -25,7 +25,7 @@ describe('uploadConfig', () => {
     const { config } = uploadConfig(s3) as { config: any };
     assert.equal(config.provider, 'aws-s3');
     assert.deepEqual(config.security, uploadSecurity(s3));
-    assert.equal(config.providerOptions.baseUrl, 'https://example.com/uploads');
+    assert.equal(config.providerOptions.baseUrl, 'https://cms.example.com/uploads');
     const o = config.providerOptions.s3Options;
     assert.deepEqual(o.credentials, { accessKeyId: 'id', secretAccessKey: 'secret', sessionToken: 'token' });
     assert.equal(o.endpoint, s3.AWS_ENDPOINT_URL);
@@ -71,7 +71,7 @@ describe('uploadSecurity', () => {
 
 describe('mediaOrigins', () => {
   it('is the public URL origin, or nothing', () => {
-    assert.deepEqual(mediaOrigins(s3), ['https://example.com']);
+    assert.deepEqual(mediaOrigins(s3), ['https://cms.example.com']);
     assert.deepEqual(mediaOrigins({}), []);
     assert.deepEqual(mediaOrigins({ UPLOADS_PUBLIC_URL: 'not a url' }), []);
   });

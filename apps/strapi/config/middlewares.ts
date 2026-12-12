@@ -2,7 +2,7 @@ import { corsOrigins } from '../src/utils/cors';
 import { mediaOrigins } from '../src/utils/upload';
 
 export default ({ env }) => {
-  // Media come from the bucket's public URL on the platform (UPLOADS_PUBLIC_URL),
+  // Media come from the bucket's public URL with S3 storage (UPLOADS_PUBLIC_URL),
   // which the admin panel's CSP must allow besides Strapi's defaults.
   const media = ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', ...mediaOrigins(process.env)];
   return [

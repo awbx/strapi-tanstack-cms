@@ -63,7 +63,7 @@ describe('resolveImageSource (only our uploads)', () => {
     })
   })
 
-  it("reads the site's /uploads/ (the bucket on the platform) and IMAGE_SOURCES prefixes as they are", () => {
+  it("reads the site's /uploads/ (a bucket behind the site's host) and IMAGE_SOURCES prefixes as they are", () => {
     expect(resolveImageSource('https://cms.example.com/uploads/b.png', axis)?.fetchUrl).toBe('https://cms.example.com/uploads/b.png')
     expect(resolveImageSource('https://cdn.example.net/media/c.png', axis)?.fetchUrl).toBe('https://cdn.example.net/media/c.png')
   })

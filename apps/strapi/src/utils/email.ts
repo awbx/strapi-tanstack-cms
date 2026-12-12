@@ -3,8 +3,8 @@
  * SMTP with @strapi/provider-email-nodemailer. Mailpit in docker compose
  * (`--profile dev`) catches everything in development. Without SMTP_HOST
  * Strapi keeps its default sendmail provider, and auth-extras refuses to
- * start magic links. On the platform (`email: true`) the project's smtp Secret
- * names the sender MAIL_FROM and the user SMTP_USER: both are read too.
+ * start magic links. MAIL_FROM (the sender) and SMTP_USER (the user), names
+ * some platforms' SMTP Secrets use, are read too.
  * Any server but a local catcher (localhost, mailpit) gets TLS 1.2 at least,
  * and STARTTLS is required on a non-implicit-TLS port (587).
  */

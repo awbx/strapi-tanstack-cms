@@ -148,7 +148,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      // Public URL: absolute when the media live in the bucket (the platform).
+      // Public URL: absolute when the media live in a bucket (S3 storage).
       ...(loaderData?.faviconUrl ? [{ rel: "icon", href: loaderData.faviconUrl }] : []),
       ...(loaderData?.feed ? [{ rel: "alternate", type: "application/rss+xml", title: loaderData.feed.title, href: loaderData.feed.href }] : []),
     ],

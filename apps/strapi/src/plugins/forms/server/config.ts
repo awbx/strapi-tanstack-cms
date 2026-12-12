@@ -1,7 +1,7 @@
 /**
  * The plugin's settings from the environment. Pure (no relative imports):
  * unit tested in config.test.ts. Nothing here is required: a fresh install
- * (and the platform without the form-files bucket) boots with local storage.
+ * (and a deploy without a form-files bucket) boots with local storage.
  */
 import path from 'node:path';
 
