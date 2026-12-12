@@ -4,7 +4,7 @@ import { analyticsPageUrl } from './page-url'
 
 const origin = 'https://site.test'
 
-describe('analyticsPageUrl (security audit L2)', () => {
+describe('analyticsPageUrl', () => {
   it('sends the path, without the query or fragment', () => {
     expect(analyticsPageUrl('/articles/hello?q=private+search#top', origin)).toBe('https://site.test/articles/hello')
     expect(analyticsPageUrl('https://site.test/search?q=my+name', origin)).toBe('https://site.test/search')

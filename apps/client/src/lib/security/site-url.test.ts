@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { checkSiteUrl } from './site-url'
 
-describe('checkSiteUrl (security audit L5)', () => {
+describe('checkSiteUrl', () => {
   it('refuses to start in production without an absolute SITE_URL', () => {
     expect(() => checkSiteUrl({ NODE_ENV: 'production' })).toThrow(/SITE_URL/)
     expect(() => checkSiteUrl({ NODE_ENV: 'production', SITE_URL: '  ' })).toThrow(/SITE_URL/)

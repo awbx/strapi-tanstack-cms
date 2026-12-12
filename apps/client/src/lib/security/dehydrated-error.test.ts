@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PUBLIC_ERROR_MESSAGE, publicErrorAdapter } from './dehydrated-error'
 
-describe('publicErrorAdapter (security audit: server error messages in the page)', () => {
+describe('publicErrorAdapter', () => {
   it('sends a generic message to the browser in production, keeping an expected status', () => {
     const adapter = publicErrorAdapter({ production: true, server: true })
     const error = new Error('connect ECONNREFUSED 10.0.3.7:1337 (strapi.internal)')

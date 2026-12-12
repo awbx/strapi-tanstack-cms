@@ -1,6 +1,5 @@
 /**
- * The Media Library's type allow list (src/utils/upload.ts, security audit
- * M2): an editor can upload images and documents, not a file a browser would
+ * The Media Library's type allow list (src/utils/upload.ts): an editor can upload images and documents, not a file a browser would
  * run as a page or script on the site's origin (SVG, HTML), whatever its name
  * or declared type says.
  */

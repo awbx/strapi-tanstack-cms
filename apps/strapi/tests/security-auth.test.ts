@@ -1,5 +1,5 @@
 /**
- * Regression tests for the auth security audit (A1, A2, A6, A7, A9, A10):
+ * Regression tests for account-takeover and abuse cases:
  * each test replays the attack over HTTP against Strapi in-process.
  * Config: config/env/test/plugins.ts (every method on, in-memory mailer).
  */

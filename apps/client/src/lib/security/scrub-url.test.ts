@@ -8,7 +8,7 @@ function fakeWindow(href: string) {
   return { win: { location: { href }, history: { state, replaceState } }, replaceState, state }
 }
 
-describe('scrubUrlParams (security audit L2)', () => {
+describe('scrubUrlParams', () => {
   it('removes the token from the address bar, keeping the rest and the history state', () => {
     const { win, replaceState, state } = fakeWindow('https://site.test/auth/magic-link?token=secret&callbackURL=%2Faccount#x')
     scrubUrlParams(win, ['token'])

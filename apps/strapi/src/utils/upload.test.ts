@@ -40,7 +40,7 @@ describe('uploadConfig', () => {
   });
 });
 
-describe('uploadSecurity (security audit M2)', () => {
+describe('uploadSecurity', () => {
   const { allowedTypes, deniedTypes } = uploadSecurity({});
   const allowed = (mime: string) =>
     allowedTypes.some((pattern) => pattern === mime) && !deniedTypes.includes(mime);

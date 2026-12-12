@@ -1,5 +1,5 @@
 /**
- * The page URL analytics gets (security audit L2): the path, and of the query
+ * The page URL analytics gets: the path, and of the query
  * only the campaign parameters (`utm_*`). Search terms, tokens and anything
  * else a URL carries stay out. Auth and newsletter pages (reset codes, magic
  * link and newsletter tokens) lose their whole query.

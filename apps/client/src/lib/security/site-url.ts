@@ -1,5 +1,5 @@
 /**
- * Production needs SITE_URL (security audit L5): without it, absolute URLs
+ * Production needs SITE_URL: without it, absolute URLs
  * (canonical, hreflang, sitemap, RSS, JSON-LD) come from the request's
  * X-Forwarded-Proto/Host, which a client can set, and those pages are cached
  * and served to everyone. The server entry calls this at start: a missing or

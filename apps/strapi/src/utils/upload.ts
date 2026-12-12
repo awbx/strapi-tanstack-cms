@@ -11,7 +11,7 @@
 type Env = Record<string, string | undefined>;
 
 /*
- * What the Media Library accepts (security audit M2), checked by Strapi on
+ * What the Media Library accepts, checked by Strapi on
  * the file's content, extension and declared type (plugin.upload.security,
  * @strapi/upload's mime-validation). Uploads are served from the site's own
  * origin (compose: /strapi/uploads; the platform: the bucket behind

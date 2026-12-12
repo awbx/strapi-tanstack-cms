@@ -67,7 +67,7 @@ describe('responses', () => {
     expect(await response.text()).toBe('<html>gone</html>')
   })
 
-  it('keeps a signed-in visitor\'s 410 out of shared caches (security audit L4)', () => {
+  it('keeps a signed-in visitor\'s 410 out of shared caches', () => {
     const page = () => new Response('<html>gone</html>', { status: 404, headers: { 'content-type': 'text/html' } })
     const signedIn = get('/old-event', { headers: { cookie: 'theme=dark; cms_session=abc' } })
     expect(goneResponse(page(), signedIn).headers.get('cache-control')).toBe('private, no-store')

@@ -19,7 +19,7 @@ import type { VariantCache } from './variant-cache.server'
  * - `v` (the file's `updatedAt`) changes when a file is replaced in the Media
  *   Library at the same URL. With it the response is immutable for a year;
  *   without it, a day.
- * - Bounded work (security audit M3): the cache key is the file (its URL in a
+ * - Bounded work: the cache key is the file (its URL in a
  *   canonical form, `src` with a query or fragment refused), width and format,
  *   not `v`, so made-up versions or query strings do not make new variants.
  *   `v` only says how new the variant must be: a cached variant made before

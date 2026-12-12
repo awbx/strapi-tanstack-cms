@@ -22,7 +22,7 @@ RUN pnpm dlx turbo@2.10.12 prune client --docker
 # Install deps and build the client
 FROM base AS builder
 WORKDIR /app
-# The pnpm store cache's scope (supply-chain audit 1): a CI building
+# The pnpm store cache's scope: a CI building
 # production images passes its own (e.g. PNPM_CACHE_SCOPE=production), so
 # a pull request's build on a shared BuildKit cannot plant packages in the
 # store a production build reads.
@@ -98,7 +98,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs client
 
-# Owned by root, read-only for the runtime user (supply-chain audit 4): it
+# Owned by root, read-only for the runtime user: it
 # writes only to /tmp (the image variants' cache, IMAGE_CACHE_DIR).
 COPY --from=builder /app/apps/client/.output ./.output
 # Never loaded: the SBOM of the packages the bundle inlines.

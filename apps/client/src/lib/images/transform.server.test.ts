@@ -205,7 +205,7 @@ describe('GET /api/image', () => {
     expect((await handle(new Request('http://site/api/image?src=%2Fuploads%2Fa.jpg&w=640&f=webp', { method: 'POST' }))).status).toBe(405)
     expect(fetchOriginal).not.toHaveBeenCalled()
   })
-  describe('cache flooding and queueing (security audit M3)', () => {
+  describe('cache flooding and queueing', () => {
     const quiet = () => undefined
     const t0 = Date.parse('2026-12-01T10:00:00Z')
 

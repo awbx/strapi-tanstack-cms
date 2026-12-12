@@ -23,7 +23,7 @@ RUN pnpm dlx turbo@2.10.12 prune strapi --docker
 # Install deps and build the admin panel
 FROM base AS builder
 WORKDIR /app
-# The pnpm store cache's scope (supply-chain audit 1): a CI building
+# The pnpm store cache's scope: a CI building
 # production images passes its own (e.g. PNPM_CACHE_SCOPE=production), so
 # a pull request's build on a shared BuildKit cannot plant packages in the
 # store a production build reads.
@@ -104,8 +104,7 @@ RUN addgroup --system --gid 1001 nodejs \
 # Same path as before so the uploads volume mount stays /app/apps/strapi/public/uploads
 WORKDIR /app/apps/strapi
 # The code belongs to root, read-only for the runtime user: a compromised
-# process cannot rewrite dist/, config/ or node_modules (supply-chain audit
-# 4). Only the directories Strapi writes are its own: public/uploads (the
+# process cannot rewrite dist/, config/ or node_modules. Only the directories Strapi writes are its own: public/uploads (the
 # local provider; a volume in compose), form-files (the form builder's
 # private files without a bucket) and .tmp (temporary files). Everything
 # else it writes goes to /tmp (a tmpfs / emptyDir under a read-only root).
