@@ -123,8 +123,6 @@ Before a pull request, run `pnpm test`, `pnpm cms-types:check` and the end-to-en
 
 The stack is plain Docker images (one for Strapi, one for the site), so it runs on any host or Kubernetes cluster. You need Postgres, S3-compatible storage for uploads, SMTP for emails and, if search is on, Meilisearch.
 
-The `.axis-ci/`, `deploy/the platform/` and `docker-compose.e2e.axis.yml` files are the template's own deploy on the platform, a private platform: GitLab CI that builds the images with an SBOM, and the project spec. Keep them as an example or delete them.
-
 ## Documentation
 
 - [Guide](docs/guide.md): every feature in detail, with its settings, admin usage and how it works
