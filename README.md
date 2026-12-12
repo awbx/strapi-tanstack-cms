@@ -51,6 +51,18 @@ Every optional feature can be turned off with a switch (see [Configuration](#con
 
 ## Quick start
 
+<!-- create-cli:begin -->
+### Create a project
+
+```bash
+pnpm create strapi-tanstack-cms my-site    # or: npm create strapi-tanstack-cms@latest my-site
+```
+
+It asks which features to keep (the others are switched off, the example workflow is removed), the languages, the site's name and brand colour, then copies the template, writes the `.env` files with new secrets, installs and makes the first commit. Every question has a flag (`--yes` takes the defaults): see [create-strapi-tanstack-cms](packages/create-strapi-tanstack-cms/README.md).
+
+### From a clone
+<!-- create-cli:end -->
+
 Requirements: Node.js 22+, pnpm 12 (pinned in `package.json`), and Docker for the full stack.
 
 **With Docker** (Postgres, Strapi, the site and an nginx proxy on one origin):
